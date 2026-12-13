@@ -11,7 +11,9 @@ import {
   BORROMEUS_COMPOUND_ZONES,
   MONJU_CENTER_POS,
   MONJU_COMPOUND_ZONES,
+  MONJU_FRAME,
   UNPAD_COMPOUND_ZONES,
+  UNPAD_FOUNTAIN_POS,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
@@ -23,6 +25,7 @@ import {
   isPointInsideNeoHotelStrip,
   isPointInsideNeoToSekeloaStrip,
   isPointInsideSekeloaToRizkiEyeStrip,
+  isPointInsideSimpangDagoEastStrip,
   isPointInsideUnpadCompound,
   isPointInsideYamahaOppositeStrip,
   northUpMapToWorld,
@@ -41,8 +44,18 @@ import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
 import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
+import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
+import { buildIthbNeoclassicalMain } from './IthbNeoclassicalBuilder';
+import { buildIthbGreenGlassTower } from './IthbGlassTowerBuilder';
+import { buildIndomaretDipatiUkur80 } from './IndomaretDipatiUkur80Builder';
+import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
+import { buildKampusDagoFrontParking } from './KampusDagoFrontAndKiosksBuilder';
+import { buildKampusDagoSouthSideVilla } from './KampusDagoSouthSideBuilder';
+import { buildAlmazDayTransRow } from './AlmazDayTransRowBuilder';
+import { buildCircleKLintasSimpangDagoRow } from './CircleKLintasSimpangDagoBuilder';
+import { buildUnpadDipatiUkurFront, UNPAD_FRONT_LAYOUT } from './UnpadDipatiUkurFrontBuilder';
 import { createSignAtlas } from './signAtlas';
-import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
+import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
 describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
   it('maintains 1:1 real-life Bandung scale and exact orthogonal North-Up projection round-trip', () => {
@@ -381,9 +394,9 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       expect(obj?.castShadow, `${shadowCasterName} must cast shadows`).toBe(true);
     }
 
-    // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers stay lightweight
+    // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers + Monju/UNPAD front batches stay lightweight
     expect(meshCount).toBeGreaterThan(14);
-    expect(meshCount).toBeLessThan(85);
+    expect(meshCount).toBeLessThan(115);
     expect(totalVertices).toBeGreaterThan(5000);
     expect(BANDUNG_ROADS.length).toBeGreaterThanOrEqual(20);
 
@@ -549,19 +562,26 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     city.dispose();
   });
 
-  it('maps the full 14-building UNPAD Kampus Dipati Ukur satellite compound with tiled colliders, zero filler intrusion, lawns, and front fountain', () => {
+  it('maps the UNPAD Kampus Dipati Ukur satellite compound with 11 rear/campus buildings, tiled colliders, zero filler intrusion, lawns, and 1:1 front complex', () => {
     const unpadBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('unpad-'));
-    expect(unpadBuildings.length).toBe(14);
+    expect(unpadBuildings.length).toBe(11);
     for (const b of unpadBuildings) {
       expect(b.kind).toBe('CAMPUS');
       expect(isPointInsideUnpadCompound(b.cx, b.cz)).toBe(true);
     }
 
-    // Iconic UNPAD wings & roof styles match satellite photo
-    const mainPavilion = unpadBuildings.find((b) => b.id === 'unpad-main-center-pavilion');
+    // Old placeholder front boxes are removed; iconic rear/campus UNPAD wings remain intact
+    for (const removedId of [
+      'unpad-main-north-wing',
+      'unpad-main-center-pavilion',
+      'unpad-main-south-wing',
+    ]) {
+      expect(unpadBuildings.find((b) => b.id === removedId)).toBeUndefined();
+    }
+    const rearCross = unpadBuildings.find((b) => b.id === 'unpad-main-rear-cross');
     const westTerracotta = unpadBuildings.find((b) => b.id === 'unpad-west-long-terracotta');
     const grahaSanusi = unpadBuildings.find((b) => b.id === 'unpad-graha-sanusi');
-    expect(mainPavilion?.label).toBe('UNIVERSITAS PADJADJARAN');
+    expect(rearCross?.roofStyle).toBe('HIPPED');
     expect(westTerracotta?.roofStyle).toBe('HIPPED');
     expect(grahaSanusi?.label).toBe('GRAHA SANUSI UNPAD');
 
@@ -577,7 +597,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     );
     expect(terracottaCols.length).toBeGreaterThanOrEqual(4);
 
-    // Site zones & 3D compound meshes (paving, twin lawns, circular fountain) exist cleanly
+    // Site zones & 3D compound meshes exist cleanly; old 3-cylinder BandungUnpadFountain is replaced by UnpadDipatiUkurFront
     expect(UNPAD_COMPOUND_ZONES.length).toBeGreaterThanOrEqual(6);
     const city = buildBandungCityMap();
     const names = new Set<string>();
@@ -586,7 +606,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     });
     expect(names.has('BandungCompoundPaving')).toBe(true);
     expect(names.has('BandungCompoundGardens')).toBe(true);
-    expect(names.has('BandungUnpadFountain')).toBe(true);
+    expect(names.has('BandungUnpadFountain')).toBe(false);
+    expect(names.has('UnpadDipatiUkurFront')).toBe(true);
     city.dispose();
   });
 
@@ -628,7 +649,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     });
     expect(names.has('BandungMonjuMonument')).toBe(true);
     expect(names.has('BandungStreetSignPoles')).toBe(true);
-    expect(meshCount).toBeLessThan(85);
+    expect(meshCount).toBeLessThan(115);
     city.dispose();
   });
 
@@ -800,10 +821,12 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
   });
 
-  it('builds Yamaha Sentra Anugrah Motor & Classic White Villa directly East opposite Martabak Pecenongan 78 without OSM overlap or road-blocking colliders', () => {
+  it('builds Yamaha Sentra Anugrah Motor & Classic White Villa directly East opposite Martabak Mertua without OSM overlap or road-blocking colliders', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'yamaha-sentra-du');
     expect(lm).toBeDefined();
     expect(lm?.label).toBe('YM');
+    expect(lm!.z).toBeGreaterThanOrEqual(-308);
+    expect(lm!.z).toBeLessThanOrEqual(-301);
     expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('YAMAHA');
 
     const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideYamahaOppositeStrip(b.cx, b.cz));
@@ -829,7 +852,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(akhbarCornerIntruders).toEqual([]);
 
     const yamahaCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-yamaha-du-'));
-    expect(yamahaCols.length).toBeGreaterThanOrEqual(8);
+    expect(yamahaCols.length).toBe(8);
     for (const c of yamahaCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;
@@ -842,22 +865,26 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(handle.group.getObjectByName('YamahaLeftPosSatpamAndPoles')).toBeTruthy();
     expect(handle.carSlots.length).toBe(1);
     expect(handle.carSlots[0].variant).toBe('HATCHBACK');
-    expect(handle.bikeSlots.length).toBe(7);
+    expect(handle.bikeSlots.length).toBe(11);
     expect(handle.cullZones.length).toBe(1);
+    expect(handle.cullZones[0].minZ).toBe(-322.5);
+    expect(handle.cullZones[0].maxZ).toBe(-275.0);
     for (const bs of handle.bikeSlots) {
       expect(bs.bikeRoot.parent).toBe(handle.cullZones[0].group);
     }
-    handle.dispose();
+    expect(() => handle.dispose()).not.toThrow();
   });
 
   it('builds Brother Chang (No. 73) directly East across from ITHB with BRIKFAST wing, hedged lot, 5 car slots, and non-road-blocking colliders', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'brother-chang-du');
     expect(lm).toBeDefined();
     expect(lm?.label).toBe('BC');
+    expect(lm!.z).toBeGreaterThanOrEqual(-336);
+    expect(lm!.z).toBeLessThanOrEqual(-330);
     expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('BROTHER CHANG');
 
     const bcCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-brother-chang-'));
-    expect(bcCols.length).toBeGreaterThanOrEqual(5);
+    expect(bcCols.length).toBe(5);
     for (const c of bcCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;
@@ -870,6 +897,400 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(handle.group.getObjectByName('BrotherChangSouthGardenHouse')).toBeTruthy();
     expect(handle.carSlots.length).toBe(5);
     expect(handle.cullZones.length).toBe(1);
-    handle.dispose();
+    expect(handle.cullZones[0].minZ).toBe(-351.5);
+    expect(handle.cullZones[0].maxZ).toBe(-320.0);
+    expect(handle.signAtlasOverflow).toBe(false);
+
+    const mats = new Set<THREE.Material>();
+    let multiMaterialMeshCount = 0;
+    let meshCount = 0;
+    handle.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        meshCount += 1;
+        const m = (obj as THREE.Mesh).material;
+        if (Array.isArray(m)) {
+          multiMaterialMeshCount += 1;
+          m.forEach((x) => mats.add(x));
+        } else if (m) {
+          mats.add(m);
+        }
+      }
+    });
+    expect(meshCount).toBeGreaterThan(100);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    // Open-frame sign must be alpha-cut with no opaque backing
+    const openSign = [...mats].find((m) => (m as THREE.MeshStandardMaterial).alphaTest === 0.45);
+    expect(openSign).toBeDefined();
+    expect(() => handle.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 ITHB Neoclassical Main & Kampus Harapan Bangsa Glass Tower cleanly with bounded materials, zero atlas overflow, zero multi-material arrays, and intact AkhbarToIthbRow cullZones/bikeSlots', () => {
+    const inspectBatchHygiene = (root: THREE.Object3D) => {
+      const mats = new Set<THREE.Material>();
+      let meshCount = 0;
+      let multiMaterialMeshCount = 0;
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          meshCount += 1;
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) {
+            multiMaterialMeshCount += 1;
+            mat.forEach((m) => mats.add(m));
+          } else if (mat) {
+            mats.add(mat);
+          }
+        }
+      });
+      return { meshCount, uniqueMaterialCount: mats.size, multiMaterialMeshCount };
+    };
+
+    const neo = buildIthbNeoclassicalMain();
+    expect(neo.signAtlasOverflow).toBe(false);
+    const neoStats = inspectBatchHygiene(neo.group);
+    expect(neoStats.meshCount).toBeGreaterThan(20);
+    expect(neoStats.multiMaterialMeshCount).toBe(0);
+    expect(neoStats.uniqueMaterialCount).toBeLessThanOrEqual(22);
+    expect(() => neo.dispose()).not.toThrow();
+
+    const glass = buildIthbGreenGlassTower();
+    expect(glass.signAtlasOverflow).toBe(false);
+    const glassStats = inspectBatchHygiene(glass.group);
+    expect(glassStats.meshCount).toBeGreaterThan(20);
+    expect(glassStats.multiMaterialMeshCount).toBe(0);
+    expect(glassStats.uniqueMaterialCount).toBeLessThanOrEqual(18);
+    expect(glass.group.getObjectByName('IthbVeritasMonument')).toBeTruthy();
+    expect(() => glass.dispose()).not.toThrow();
+
+    const row = buildAkhbarToIthbRow({ groundY: 0 });
+    const ithbZone = row.cullZones.find((cz) => cz.name === 'IthbCampusComplex');
+    expect(ithbZone).toBeDefined();
+    expect(ithbZone!.minZ).toBe(-371.5);
+    expect(ithbZone!.maxZ).toBe(-317.5);
+    expect(ithbZone!.group.getObjectByName('IthbNeoclassicalMain')).toBeTruthy();
+    expect(ithbZone!.group.getObjectByName('IthbGreenGlassTower')).toBeTruthy();
+
+    const cullZoneGroups = new Set<THREE.Object3D>(row.cullZones.map((cz) => cz.group));
+    expect(row.bikeSlots.length).toBeGreaterThanOrEqual(10);
+    for (const bs of row.bikeSlots) {
+      expect(bs.bikeRoot.parent).toBeTruthy();
+      expect(cullZoneGroups.has(bs.bikeRoot.parent!)).toBe(true);
+    }
+    const ithbZoneBikes = row.bikeSlots.filter((bs) => bs.bikeRoot.parent === ithbZone!.group);
+    expect(ithbZoneBikes.length).toBe(4);
+    expect(row.carSlots.length).toBe(7);
+    expect(() => row.dispose()).not.toThrow();
+
+    const southRow = buildIthbToMakaroniNgeheRow({ groundY: 0 });
+    expect(southRow.group.getObjectByName('IthbVeritasMonument')).toBeFalsy();
+    expect(() => southRow.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Indomaret Dipatiukur 80A + Warmindo + RM Uni Kapau Jaya + Pole Sign + Gantry cleanly with bounded materials, zero atlas overflow, zero multi-material arrays, and intact IthbEndToIndomaretRow cullZones/bikeSlots', () => {
+    const indo = buildIndomaretDipatiUkur80();
+    expect(indo.signAtlasOverflow).toBe(false);
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    indo.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        meshCount += 1;
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          multiMaterialMeshCount += 1;
+          mat.forEach((m) => mats.add(m));
+        } else if (mat) {
+          mats.add(mat);
+        }
+      }
+    });
+    expect(meshCount).toBeGreaterThan(20);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    expect(indo.group.getObjectByName('IndomaretRoadsidePoleSign')).toBeTruthy();
+    expect(() => indo.dispose()).not.toThrow();
+
+    const row = buildIthbToMakaroniNgeheRow({ groundY: 0 });
+    const indoZone = row.cullZones.find((cz) => cz.name === 'IthbEndToIndomaretRow');
+    expect(indoZone).toBeDefined();
+    expect(indoZone!.minZ).toBe(-399.0);
+    expect(indoZone!.maxZ).toBe(-368.0);
+    expect(indoZone!.group.getObjectByName('IndomaretDipatiUkur80Complex')).toBeTruthy();
+
+    const cullZoneGroups = new Set<THREE.Object3D>(row.cullZones.map((cz) => cz.group));
+    expect(row.bikeSlots.length).toBe(15);
+    for (const bs of row.bikeSlots) {
+      expect(bs.bikeRoot.parent).toBeTruthy();
+      expect(cullZoneGroups.has(bs.bikeRoot.parent!)).toBe(true);
+    }
+    const indoZoneBikes = row.bikeSlots.filter((bs) => bs.bikeRoot.parent === indoZone!.group);
+    expect(indoZoneBikes.length).toBe(8);
+    expect(() => row.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Kampus Dago motorcycle gate shelter and adjacent South colonial heritage villa cleanly with zero atlas overflow, zero multi-material arrays, bounded materials, and clean disposal', () => {
+    const inspectHygiene = (root: THREE.Object3D) => {
+      const mats = new Set<THREE.Material>();
+      let meshCount = 0;
+      let multiMaterialMeshCount = 0;
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          meshCount += 1;
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) {
+            multiMaterialMeshCount += 1;
+            mat.forEach((m) => mats.add(m));
+          } else if (mat) {
+            mats.add(mat);
+          }
+        }
+      });
+      return { meshCount, uniqueMaterialCount: mats.size, multiMaterialMeshCount };
+    };
+
+    const villa = buildKampusDagoSouthSideVilla({ groundY: 0, swY: 0.14 });
+    expect(villa.signAtlasOverflow).toBe(false);
+    expect(villa.group.name).toBe('KampusDagoSouthSideVilla');
+    expect(villa.group.getObjectByName('ColonialMosaicFenceAndGate')).toBeTruthy();
+    expect(villa.group.getObjectByName('IndonesianMerahPutihFlag')).toBeTruthy();
+    expect(villa.group.getObjectByName('ColonialSouthGazeboAndGarden')).toBeTruthy();
+    expect(villa.group.getObjectByName('ColonialSouthSideStreetscape')).toBeTruthy();
+    const villaStats = inspectHygiene(villa.group);
+    expect(villaStats.meshCount).toBeGreaterThan(80);
+    expect(villaStats.multiMaterialMeshCount).toBe(0);
+    expect(villaStats.uniqueMaterialCount).toBeLessThanOrEqual(22);
+    expect(() => villa.dispose()).not.toThrow();
+
+    const front = buildKampusDagoFrontParking({ y: 0, swY: 0.14 });
+    expect(front.signAtlasOverflow).toBe(false);
+    expect(front.group.name).toBe('KampusDagoMainGate');
+    expect(front.group.getObjectByName('KampusDagoMotorcycleGateShelter')).toBeTruthy();
+    expect(front.bikeSlots?.length).toBeGreaterThanOrEqual(3);
+    const frontStats = inspectHygiene(front.group);
+    expect(frontStats.meshCount).toBeGreaterThan(50);
+    expect(frontStats.multiMaterialMeshCount).toBe(0);
+    expect(frontStats.uniqueMaterialCount).toBeLessThanOrEqual(36);
+    expect(() => front.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Simpang Dago East curve strip (Almaz, DayTrans, Circle K, Lintas Shuttle) cleanly with zero dummy-building overlap, bounded materials, direct cullZone parenting, and clean disposal', () => {
+    // 1. Zero procedural or OSM dummy buildings intrude inside the Simpang Dago East 1:1 strip (center or corners)
+    const stripIntruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const hw = b.width * 0.5;
+      const hd = b.depth * 0.5;
+      const pts: Array<[number, number]> = [
+        [0, 0],
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ];
+      return pts.some(([lx, lz]) =>
+        isPointInsideSimpangDagoEastStrip(b.cx + lx * cos + lz * sin, b.cz - lx * sin + lz * cos)
+      );
+    });
+    expect(stripIntruders).toEqual([]);
+
+    // 2. Verify static building colliders exist and stay clear of roads & Simpang Dago intersection
+    const sdCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-simpang-dago-'));
+    expect(sdCols.length).toBe(14);
+    for (const c of sdCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must stay clear of road`).toBe(false);
+    }
+
+    const inspectRow = (
+      handle: {
+        group: THREE.Group;
+        carSlots: Array<{ carRoot: THREE.Object3D }>;
+        bikeSlots: Array<{ bikeRoot: THREE.Object3D }>;
+        cullZones: Array<{ group: THREE.Object3D }>;
+        signAtlasOverflow: boolean;
+        dispose: () => void;
+      },
+      label: string
+    ) => {
+      expect(handle.signAtlasOverflow, `${label} signAtlasOverflow`).toBe(false);
+      const mats = new Set<THREE.Material>();
+      let meshCount = 0;
+      let multiMaterialMeshCount = 0;
+      handle.group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          meshCount += 1;
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) {
+            multiMaterialMeshCount += 1;
+            mat.forEach((m) => mats.add(m));
+          } else if (mat) {
+            mats.add(mat);
+          }
+        }
+      });
+      expect(meshCount, `${label} meshCount`).toBeGreaterThan(40);
+      expect(multiMaterialMeshCount, `${label} multiMaterialMeshCount`).toBe(0);
+      expect(mats.size, `${label} uniqueMaterialCount`).toBeLessThanOrEqual(22);
+
+      const zoneGroups = new Set<THREE.Object3D>(handle.cullZones.map((cz) => cz.group));
+      expect(handle.cullZones.length, `${label} cullZones`).toBeGreaterThanOrEqual(2);
+      for (const cs of handle.carSlots) {
+        expect(cs.carRoot.parent, `${label} carSlot parent`).toBeTruthy();
+        expect(zoneGroups.has(cs.carRoot.parent!), `${label} carSlot parented to cullZone`).toBe(true);
+      }
+      for (const bs of handle.bikeSlots) {
+        expect(bs.bikeRoot.parent, `${label} bikeSlot parent`).toBeTruthy();
+        expect(zoneGroups.has(bs.bikeRoot.parent!), `${label} bikeSlot parented to cullZone`).toBe(true);
+      }
+      expect(() => handle.dispose(), `${label} dispose`).not.toThrow();
+    };
+
+    const almazDayTrans = buildAlmazDayTransRow({ groundY: 0 });
+    expect(almazDayTrans.bikeSlots.length).toBeGreaterThanOrEqual(2);
+    inspectRow(almazDayTrans, 'AlmazDayTransRow');
+
+    const circleKLintas = buildCircleKLintasSimpangDagoRow({ groundY: 0 });
+    expect(circleKLintas.carSlots.length).toBeGreaterThanOrEqual(1);
+    expect(circleKLintas.bikeSlots.length).toBeGreaterThanOrEqual(1);
+    inspectRow(circleKLintas, 'CircleKLintasSimpangDagoRow');
+  });
+
+  it('builds the 1:1 UNPAD Dipati Ukur front complex strictly West of Jl. Dipati Ukur with bounded materials, removed placeholders, open main gate, and solid fence/Gedung 1 colliders', () => {
+    const unpad = buildUnpadDipatiUkurFront({ groundY: 0 });
+    unpad.group.updateMatrixWorld(true);
+    expect(unpad.signAtlasOverflow).toBe(false);
+    expect(UNPAD_FRONT_LAYOUT.mainGateS).toEqual({ minS: -6.5, maxS: 6.5 });
+
+    // Compute exact West (UNPAD-side) normal of DU_UNPAD_NE -> DU_UNPAD_SE
+    const a = BANDUNG_NODES.DU_UNPAD_NE;
+    const b = BANDUNG_NODES.DU_UNPAD_SE;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len;
+    const tz = dz / len;
+    // East/Monju normal is (+tz, -tx); West/UNPAD normal is (-tz, +tx)
+    const westNx = -tz;
+    const westNz = tx;
+    expect((UNPAD_FOUNTAIN_POS.x - a.x) * westNx + (UNPAD_FOUNTAIN_POS.z - a.z) * westNz).toBeGreaterThan(40);
+
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    let minWestOffset = Infinity;
+    let minGroundWestOffset = Infinity;
+    const v = new THREE.Vector3();
+
+    unpad.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        meshCount += 1;
+        if (Array.isArray(mesh.material)) {
+          multiMaterialMeshCount += 1;
+          mesh.material.forEach((m) => mats.add(m));
+        } else if (mesh.material) {
+          mats.add(mesh.material);
+        }
+        const pos = mesh.geometry.getAttribute('position');
+        expect(pos).toBeDefined();
+        const step = Math.max(1, Math.floor(pos.count / 400));
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+          const westLat = (v.x - a.x) * westNx + (v.z - a.z) * westNz;
+          if (westLat < minWestOffset) minWestOffset = westLat;
+          if (v.y < 3.0 && westLat < minGroundWestOffset) minGroundWestOffset = westLat;
+        }
+      }
+    });
+
+    expect(meshCount).toBeGreaterThan(0);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    // Strictly West of Jl. Dipati Ukur asphalt (halfWidth = 6.4m; zero road/Monju overlap)
+    // and all ground-level structures (y < 3m) stay strictly West of the 8.6m West sidewalk back edge!
+    expect(minWestOffset).toBeGreaterThan(6.4);
+    expect(minGroundWestOffset).toBeGreaterThan(8.5);
+    expect(() => unpad.dispose()).not.toThrow();
+    // Idempotent dispose must also not throw
+    expect(() => unpad.dispose()).not.toThrow();
+
+    // Old placeholder front buildings must be removed from BANDUNG_DUMMY_BUILDINGS
+    for (const oldId of [
+      'unpad-main-north-wing',
+      'unpad-main-center-pavilion',
+      'unpad-main-south-wing',
+    ]) {
+      expect(BANDUNG_DUMMY_BUILDINGS.some((bld) => bld.id === oldId)).toBe(false);
+    }
+
+    // Static colliders exist for Gedung 1, fountain island, perimeter fence & Pos Satpam, strictly off road/sidewalk
+    const gedung1Cols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-unpad-gedung1-'));
+    const fountainCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-unpad-fountain-island-'));
+    const northFenceCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-unpad-fence-north-'));
+    const southFenceCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-unpad-fence-south-'));
+    const satpamCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-unpad-pos-satpam-'));
+    expect(gedung1Cols.length).toBeGreaterThanOrEqual(25);
+    expect(fountainCols.length).toBeGreaterThanOrEqual(10);
+    expect(northFenceCols.length).toBeGreaterThanOrEqual(30);
+    expect(southFenceCols.length).toBeGreaterThanOrEqual(30);
+    expect(satpamCols.length).toBe(4);
+
+    for (const c of [...gedung1Cols, ...fountainCols, ...northFenceCols, ...southFenceCols, ...satpamCols]) {
+      const cx = (c.minX + c.maxX) * 0.5;
+      const cz = (c.minZ + c.maxZ) * 0.5;
+      const surf = queryBandungRoadSurface(cx, cz);
+      expect(surf.onRoad, `${c.id} must not overlap road`).toBe(false);
+      expect(surf.onSidewalk, `${c.id} must not overlap sidewalk`).toBe(false);
+      const westLat = (cx - a.x) * westNx + (cz - a.z) * westNz;
+      expect(westLat, `${c.id} must be strictly >= 8.8m West of road center`).toBeGreaterThanOrEqual(8.8);
+    }
+
+    const unpadEsToWorld = (e: number, s: number) => ({
+      x: UNPAD_FOUNTAIN_POS.x + e * MONJU_FRAME.eastX + s * MONJU_FRAME.southX,
+      z: UNPAD_FOUNTAIN_POS.z + e * MONJU_FRAME.eastZ + s * MONJU_FRAME.southZ,
+    });
+
+    const walkUnpadEs = (fromE: number, fromS: number, toE: number, toS: number): boolean => {
+      let { x, z } = unpadEsToWorld(fromE, fromS);
+      const goal = unpadEsToWorld(toE, toS);
+      for (let i = 0; i < 240; i += 1) {
+        const remX = goal.x - x;
+        const remZ = goal.z - z;
+        const dist = Math.hypot(remX, remZ);
+        if (dist < 0.08) return true;
+        const step = Math.min(0.12, dist);
+        const next = resolvePlayerMovement(
+          x,
+          z,
+          x + (remX / dist) * step,
+          z + (remZ / dist) * step,
+          PLAYER_RADIUS,
+          undefined,
+          false,
+          undefined,
+          COURTYARD_UPPER_Y + 0.08
+        );
+        if (Math.hypot(next.x - x, next.z - z) < 1e-4) return false;
+        x = next.x;
+        z = next.z;
+      }
+      return Math.hypot(goal.x - x, goal.z - z) < 0.15;
+    };
+
+    // Main Entrance Gate (s = 0, plus s = -4 & s = +4 inside -6.5..+6.5m) must be 100% OPEN & passable from sidewalk into forecourt
+    expect(walkUnpadEs(46.0, 0.0, 26.0, 0.0), 'Main gate center (s=0) must be passable').toBe(true);
+    expect(walkUnpadEs(46.0, -4.0, 26.0, -4.0), 'Main gate north lane (s=-4) must be passable').toBe(true);
+    expect(walkUnpadEs(46.0, 4.0, 26.0, 4.0), 'Main gate south lane (s=+4) must be passable').toBe(true);
+
+    // Closed North & South fence stretches must block crossing from sidewalk into UNPAD grounds
+    expect(walkUnpadEs(46.0, -24.0, 32.0, -24.0), 'North perimeter fence must block').toBe(false);
+    expect(walkUnpadEs(47.0, 24.0, 32.0, 24.0), 'South perimeter fence must block').toBe(false);
+
+    // Roundabout fountain island & Gedung 1 (central pavilion + wings) must block properly
+    expect(walkUnpadEs(16.0, 0.0, -6.0, 0.0), 'Fountain island must block').toBe(false);
+    expect(walkUnpadEs(-20.0, 0.0, -42.0, 0.0), 'Gedung 1 central pavilion must block').toBe(false);
+    expect(walkUnpadEs(-24.0, -25.0, -44.0, -25.0), 'Gedung 1 North wing must block').toBe(false);
+    expect(walkUnpadEs(-24.0, 25.0, -44.0, 25.0), 'Gedung 1 South wing must block').toBe(false);
   });
 });

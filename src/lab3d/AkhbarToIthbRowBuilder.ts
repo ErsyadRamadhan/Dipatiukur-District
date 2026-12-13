@@ -7,6 +7,8 @@ import type {
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { buildAkhbarToGadaiZone } from './AkhbarToGadaiRowBuilder';
+import { buildIthbNeoclassicalMain } from './IthbNeoclassicalBuilder';
+import { buildIthbGreenGlassTower } from './IthbGlassTowerBuilder';
 
 export interface AkhbarToIthbHandle {
   group: THREE.Group;
@@ -21,8 +23,6 @@ const BRAND_URLS = {
   wartegDu: '/textures/unikom/brands/warteg_du_bahari_fascia.jpg',
   martabakMertua: '/textures/unikom/brands/martabak_mertua_banner.jpg',
   warungDisny: '/textures/unikom/brands/warung_disny_fascia.jpg',
-  ithbBeasiswa: '/textures/unikom/brands/ithb_beasiswa_billboard.jpg',
-  ithbProdi: '/textures/unikom/brands/ithb_prodi_banner.jpg',
 } as const;
 
 // Exact yaw aligning local -Z along DU_BETUAH_S (-41.5, -282.0) -> DU_MULTATULI (-34.16, -375.72)
@@ -62,7 +62,10 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
  *  2. OxvaToPecenonganRow (z = -282.0 .. -318.0): Toko Plastik DU 86 / OXVA -> Toko Setia -> Warteg DU Bahari -> Martabak Mertua -> Warung Disny -> Martabak Pecenongan 78
  *  3. IthbCampusComplex (z = -318.0 .. -370.5): ITHB Neoclassical Main Building + ATM BCA + Kampus Harapan Bangsa Green-Glass Tower
  */
-export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthbHandle {
+export function buildAkhbarToIthbRow(options: {
+  groundY: number;
+  renderer?: THREE.WebGLRenderer;
+}): AkhbarToIthbHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
   group.name = 'DipatiUkurAkhbarToIthbRow';
@@ -203,24 +206,19 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
   // =========================================================================
   const whiteWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeae7e0, roughness: 0.84 }));
   const creamWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d6, roughness: 0.82 }));
-  const stoneWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c5b58, roughness: 0.92 }));
   const darkInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.92 }));
   const warmInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe5dac5, roughness: 0.85 }));
   const tileFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.72 }));
   const concreteApronMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8b8f94, roughness: 0.9 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.56, metalness: 0.44 }));
-  const silverAlumMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbac2cb, roughness: 0.36, metalness: 0.52 }));
   const whiteTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.46, metalness: 0.14 }));
   const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7b4f2b, roughness: 0.76 }));
-  const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.78 }));
   const orangeConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.52 }));
   const redPlasticMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.48 }));
   const greenBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62 }));
   const oliveBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5f6b45, roughness: 0.7 }));
   const limeWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7bc26d, roughness: 0.78 }));
   const navyPylonMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e3264, roughness: 0.38, metalness: 0.22 }));
-  const ithbTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc2bfb7, roughness: 0.78 }));
-  const ithbPlinthMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x56595e, roughness: 0.84 }));
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.94 }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x245224, roughness: 0.8 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b7631, roughness: 0.76 }));
@@ -231,15 +229,6 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
       metalness: 0.28,
       transparent: true,
       opacity: 0.62,
-    })
-  );
-  const ithbGreenGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x2d7b74,
-      roughness: 0.14,
-      metalness: 0.58,
-      transparent: true,
-      opacity: 0.84,
     })
   );
 
@@ -300,27 +289,6 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
     },
     { roughness: 0.78 }
   );
-
-  // ITHB diamond-grid stone parking forecourt texture (Photos 11-15!)
-  const ithbDiamondPavingMat = (() => {
-    const res = makeCanvas(256, 256);
-    let tex: THREE.CanvasTexture | null = null;
-    if (res) {
-      const { canvas, ctx } = res;
-      ctx.fillStyle = '#6c6a66';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = '#d8dad5';
-      ctx.lineWidth = 22;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(256, 256);
-      ctx.moveTo(256, 0);
-      ctx.lineTo(0, 256);
-      ctx.stroke();
-      tex = trackTex(makeTex(canvas, 14, 4, true));
-    }
-    return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.86 }));
-  })();
 
   // Helper: roadside shade tree
   const addShadeTree = (parent: THREE.Object3D, x: number, z: number, scale = 1.0) => {
@@ -741,243 +709,31 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
   zone3.rotation.y = DU_SOUTH_ROT_Y;
   group.add(zone3);
 
-  // Iconic diamond-grid stone-and-concrete front parking forecourt across entire ITHB frontage
-  addBox(zone3, 8.6, 0.12, 52.0, -4.3, -0.04, -62.0, ithbDiamondPavingMat);
+  // 11. 1:1 ITHB Neoclassical Main Building + Diamond-Grid Stone Forecourt + ATM BCA + Pos Security + Basement Ramp
+  const ithbMainResult = buildIthbNeoclassicalMain(options.renderer);
+  zone3.add(ithbMainResult.group);
 
-  // 11. ITHB NEOCLASSICAL MAIN BUILDING + ATM BCA + BILLBOARDS + PYLON (localZ: -36.0 .. -68.0, Photos 11-14)
-  const ithbMain = new THREE.Group();
-  ithbMain.name = 'IthbNeoclassicalMain';
+  // 12. 1:1 Kampus Harapan Bangsa Modern Green-Glass Tower + 4 Tilted Navy Pylons + Flagpole + Veritas Monument
+  const ithbGlassResult = buildIthbGreenGlassTower(options.renderer);
+  zone3.add(ithbGlassResult.group);
 
-  // 11A. Left dark-stone boundary wall + navy "Beasiswa Rp. 20 juta + Free Study Tour Singapore" billboard
-  addBox(ithbMain, 5.2, 2.8, 0.36, -4.6, 1.4, -36.2, stoneWallMat);
-  addBox(ithbMain, 0.45, 2.8, 6.2, -7.0, 1.4, -39.1, stoneWallMat);
-  const beasiswaMat = makeImgBannerMat(BRAND_URLS.ithbBeasiswa, 512, 288, (ctx, w, h) => {
-    ctx.fillStyle = '#172554';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 26px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('INSTITUT TEKNOLOGI', 36, 62);
-    ctx.fillText('HARAPAN BANGSA', 36, 94);
-    ctx.fillStyle = '#facc15';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.fillText('Beasiswa Rp. 20 juta', 36, 168);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 24px Arial, sans-serif';
-    ctx.fillText('+ Free Study Tour Singapore', 36, 212);
-  });
-  addBox(ithbMain, 0.25, 3.1, 6.1, -6.4, 4.45, -39.1, navyPylonMat, true);
-  addSignPlane(ithbMain, 6.0, 3.0, -6.24, 4.45, -39.1, beasiswaMat);
+  // 7 GLB Drivable Parked Cars across ITHB's diamond-paved front parking forecourt
+  // Kept strictly clear of the 4 tilted navy pylons (localX = -0.75, localZ = -52.5/-62.5/-73.0/-81.5),
+  // Pos Security (-65.8..-67.8), basement ramp (-66.95), portico columns, cones, and flagpole (-83.8)
+  addCarSlot(zone3, -3.15, -40.2, -Math.PI / 2 - 0.12, 'MPV', 0xcbd5e1, 4.45);
+  addCarSlot(zone3, -2.75, -43.2, -Math.PI / 2 - 0.08, 'HATCHBACK', 0x94a3b8, 3.85);
+  addCarSlot(zone3, -2.85, -46.2, -Math.PI / 2 + 0.06, 'MPV', 0xf8fafc, 4.35);
+  addCarSlot(zone3, -2.05, -56.0, 0.04, 'SUV', 0x18181b, 4.4);
+  addCarSlot(zone3, -3.25, -60.5, -Math.PI / 2 + 0.1, 'SEDAN', 0xb0b8c1, 4.35);
+  addCarSlot(zone3, -2.1, -75.4, -0.04, 'SUV', 0x334155, 4.35);
+  addCarSlot(zone3, -2.15, -80.5, 0.05, 'SEDAN', 0xe2e8f0, 4.2);
 
-  // 11B. ATM BCA white flat-roof pavilion on left wing (localZ: -42.2 .. -49.2)
-  addBox(ithbMain, 3.4, 3.3, 6.8, -6.6, 1.65, -45.6, whiteWallMat, true);
-  addBox(ithbMain, 4.2, 0.42, 7.4, -6.2, 3.45, -45.6, whiteTrimMat, true);
-  addBox(ithbMain, 0.14, 2.55, 5.4, -4.88, 1.35, -45.6, shopGlassMat);
-  const atmBcaMat = makeBannerMat(
-    256,
-    192,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#1e3a8a';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 54px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('ATM', w / 2, 74);
-      ctx.font = 'italic 900 66px Arial, sans-serif';
-      ctx.fillText('BCA', w / 2, 148);
-    },
-    { emissiveHex: 0x1d4ed8, emissiveIntensity: 0.45 }
-  );
-  addBox(ithbMain, 0.26, 1.25, 1.55, -4.55, 4.35, -44.2, navyPylonMat);
-  addSignPlane(ithbMain, 1.48, 1.18, -4.4, 4.35, -44.2, atmBcaMat);
-
-  // Royal-blue campus banner "RAIH KARIER GLOBAL DENGAN PILIHAN PRODI SARJANA TERBAIK"
-  const prodiMat = makeImgBannerMat(BRAND_URLS.ithbProdi, 512, 224, (ctx, w, h) => {
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#facc15';
-    ctx.font = '900 24px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RAIH KARIER GLOBAL · PRODI SARJANA TERBAIK', w / 2, 54);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.fillText('DKV • Online Business • Sistem Informasi • Teknik Industri', w / 2, 114);
-    ctx.fillText('Manajemen • Akuntansi • Informatika', w / 2, 148);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 174, w, 50);
-    ctx.fillStyle = '#f472b6';
-    ctx.font = '900 22px Arial, sans-serif';
-    ctx.fillText('3+1 TAHUN  |  67% BEKERJA SEBELUM LULUS  |  ithb.ac.id', w / 2, 206);
-  });
-  addBox(ithbMain, 0.16, 2.25, 6.2, -7.85, 5.1, -48.0, navyPylonMat);
-  addSignPlane(ithbMain, 6.1, 2.18, -7.75, 5.1, -48.0, prodiMat);
-
-  // 11C. Grand 4-Story Light-Taupe Neoclassical Main Facade (localZ: -42.2 .. -68.0, localX: -8.2 .. -20.5)
-  addBox(ithbMain, 12.2, 14.2, 25.8, -14.3, 7.1, -55.1, ithbTaupeMat, true);
-  // Dark-charcoal ground-floor neoclassical plinth
-  addBox(ithbMain, 0.3, 3.6, 25.9, -8.15, 1.8, -55.1, ithbPlinthMat);
-  // White horizontal classical cornices & mansard attic crown
-  addBox(ithbMain, 12.8, 0.55, 26.2, -14.1, 11.4, -55.1, whiteTrimMat, true);
-  addBox(ithbMain, 11.6, 2.4, 24.8, -14.5, 13.0, -55.1, ithbTaupeMat);
-  addBox(ithbMain, 12.2, 0.52, 25.4, -14.3, 14.4, -55.1, whiteTrimMat);
-  // Central raised attic parapet crown
-  addBox(ithbMain, 11.2, 1.6, 10.6, -14.2, 15.2, -55.0, ithbTaupeMat);
-  addBox(ithbMain, 11.6, 0.44, 11.0, -14.1, 16.1, -55.0, whiteTrimMat);
-
-  // Fluted neoclassical pilasters & multi-pane Georgian windows with triangular pediments
-  for (const wz of [-44.5, -48.0, -60.5, -64.2]) {
-    addBox(ithbMain, 0.18, 2.6, 1.9, -8.12, 7.2, wz, shopGlassMat);
-    addBox(ithbMain, 0.24, 0.22, 2.25, -8.06, 8.6, wz, whiteTrimMat);
-    // Triangular window pediment
-    const ped = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.18, 0.65, 3)), whiteTrimMat);
-    ped.rotation.y = Math.PI / 2;
-    ped.position.set(-8.04, 9.0, wz);
-    ithbMain.add(ped);
-    addBox(ithbMain, 0.18, 1.8, 1.8, -8.12, 10.2, wz, shopGlassMat);
-    addBox(ithbMain, 0.22, 0.16, 2.0, -8.08, 11.15, wz, whiteTrimMat);
-  }
-  for (const pz of [-42.6, -46.2, -59.0, -62.5, -66.0]) {
-    addCyl(ithbMain, 0.26, 0.3, 7.6, 10, -8.02, 7.4, pz, whiteTrimMat, true);
-  }
-
-  // 11D. ICONIC GRAND TRIANGULAR PEDIMENT PORTICO (centered at localZ = -54.8, Photos 12-13!)
-  addBox(ithbMain, 4.4, 0.95, 9.8, -6.0, 6.25, -54.8, whiteTrimMat, true);
-  // Classical triangular gable pediment above portico
-  const gableGeo = trackGeo(new THREE.CylinderGeometry(0.1, 4.85, 2.1, 3));
-  // Build crisp triangular prism pediment using ExtrudeGeometry
-  const pedShape = new THREE.Shape();
-  pedShape.moveTo(-4.95, 0);
-  pedShape.lineTo(4.95, 0);
-  pedShape.lineTo(0, 2.05);
-  pedShape.closePath();
-  const pedGeo = trackGeo(
-    new THREE.ExtrudeGeometry(pedShape, { depth: 4.2, bevelEnabled: false })
-  );
-  pedGeo.rotateY(Math.PI / 2);
-  const pedMesh = new THREE.Mesh(pedGeo, whiteTrimMat);
-  pedMesh.position.set(-8.1, 6.72, -54.8);
-  pedMesh.castShadow = true;
-  ithbMain.add(pedMesh);
-  void gableGeo;
-  // Entablature signage "INSTITUT TEKNOLOGI HARAPAN BANGSA"
-  const ithbEntabMat = makeBannerMat(1024, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e5e7eb';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1f2937';
-    ctx.font = '800 44px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('INSTITUT TEKNOLOGI HARAPAN BANGSA', w / 2, 82);
-  });
-  addSignPlane(ithbMain, 9.5, 0.85, -3.77, 6.25, -54.8, ithbEntabMat);
-  // 4 massive fluted classical portico columns with molded bases & capitals
-  for (const cz of [-50.5, -53.35, -56.25, -59.1]) {
-    addBox(ithbMain, 0.95, 0.42, 0.95, -4.35, 0.21, cz, ithbPlinthMat);
-    addCyl(ithbMain, 0.34, 0.4, 5.45, 14, -4.35, 3.1, cz, whiteTrimMat, true);
-    addBox(ithbMain, 0.92, 0.34, 0.92, -4.35, 5.75, cz, whiteTrimMat);
-  }
-  // Arched dark-wood main campus entrance doorway
-  addBox(ithbMain, 0.24, 3.1, 2.5, -8.02, 1.55, -54.8, darkWoodMat);
-  addBox(ithbMain, 0.16, 2.35, 1.35, -8.02, 1.45, -52.2, darkWoodMat);
-  addBox(ithbMain, 0.16, 2.35, 1.35, -8.02, 1.45, -57.4, darkWoodMat);
-
-  // 11E. Right wing: Purple Magister Manajemen banner + Green electrical boxes + Pos Satpam + Arched Passage (Photo 14)
-  const mmBannerMat = makeBannerMat(512, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#6d28d9';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fde047';
-    ctx.font = '900 26px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('MAGISTER MANAJEMEN HARAPAN BANGSA', w / 2, 54);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 30px Arial, sans-serif';
-    ctx.fillText('Kuliah sambil tetap bekerja!', w / 2, 120);
-    ctx.fillText('12-18 bulan • Rp. 30 juta', w / 2, 174);
-  });
-  addBox(ithbMain, 0.16, 2.15, 4.4, -7.85, 5.15, -62.2, navyPylonMat);
-  addSignPlane(ithbMain, 4.3, 2.08, -7.75, 5.15, -62.2, mmBannerMat);
-  // Twin green electrical cabinets + Cream Pos Satpam security booth
-  addBox(ithbMain, 1.25, 1.95, 1.6, -5.8, 0.98, -65.2, greenBinMat, true);
-  addBox(ithbMain, 1.85, 2.15, 2.4, -3.1, 1.08, -66.6, creamWallMat, true);
-  addBox(ithbMain, 2.25, 0.24, 2.8, -3.1, 2.25, -66.6, whiteTrimMat);
-  addBox(ithbMain, 0.12, 1.05, 1.95, -2.14, 1.35, -66.6, shopGlassMat);
-
-  // 11F. Iconic tilted navy-blue vertical totem pylon "INSTITUT ... BANGSA" at front forecourt edge
-  const pylonMat = makeBannerMat(
-    192,
-    512,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#1e3264';
-      ctx.fillRect(0, 0, w, h);
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 44px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('INSTITUT HARAPAN BANGSA', 0, 14);
-      ctx.restore();
-    },
-    { doubleSide: true }
-  );
-  const pylon1 = addBox(ithbMain, 0.42, 4.6, 1.05, -0.75, 2.3, -58.6, navyPylonMat, true);
-  pylon1.rotation.x = -0.1;
-  const p1Face = addSignPlane(ithbMain, 0.98, 4.45, -0.52, 2.3, -58.6, pylonMat);
-  p1Face.rotation.x = -0.1;
-  zone3.add(ithbMain);
-
-  // 12. KAMPUS HARAPAN BANGSA — MODERN EMERALD-GREEN GLASS TOWER (localZ: -68.0 .. -88.0, Photos 14 & 15)
-  const ithbGlass = new THREE.Group();
-  ithbGlass.name = 'IthbGreenGlassTower';
-  // Rear dark interior core + stepped emerald/teal curtain-wall glass facade (6 stories, height ~18.5m)
-  addBox(ithbGlass, 13.0, 18.2, 19.8, -14.8, 9.1, -78.0, darkInteriorMat, true);
-  addBox(ithbGlass, 0.28, 18.0, 19.6, -8.25, 9.0, -78.0, ithbGreenGlassMat);
-  // Protruding stepped modern glass bay on right/south half
-  addBox(ithbGlass, 2.4, 14.2, 13.8, -7.2, 11.0, -80.4, ithbGreenGlassMat, true);
-  // Crisp silver-grey horizontal & vertical aluminum curtain-wall mullions
-  for (let fy = 3.8; fy <= 17.8; fy += 2.8) {
-    addBox(ithbGlass, 0.34, 0.16, 19.7, -8.16, fy, -78.0, silverAlumMat);
-    if (fy >= 4.2) {
-      addBox(ithbGlass, 2.5, 0.16, 13.9, -7.15, fy, -80.4, silverAlumMat);
-    }
-  }
-  for (let mz = -68.6; mz >= -87.6; mz -= 2.35) {
-    addBox(ithbGlass, 0.34, 18.0, 0.14, -8.16, 9.0, mz, silverAlumMat);
-  }
-  // Sleek modern flat metallic portico canopy with "KAMPUS HARAPAN BANGSA"
-  addBox(ithbGlass, 5.2, 0.78, 14.2, -5.6, 5.25, -79.2, silverAlumMat, true);
-  const khbSignMat = makeBannerMat(768, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '900 46px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KAMPUS HARAPAN BANGSA', w / 2, 82);
-  });
-  addSignPlane(ithbGlass, 13.6, 0.68, -2.97, 5.25, -79.2, khbSignMat);
-  // 4 tall paneled rectangular modern lobby columns
-  for (const cz of [-73.5, -77.2, -81.0, -84.8]) {
-    addBox(ithbGlass, 0.78, 5.0, 0.78, -3.75, 2.5, cz, silverAlumMat, true);
-  }
-  // Entrance planter bed + shrubs + second tilted navy monolith pylon "HARAPAN BANGSA"
-  addBox(ithbGlass, 2.2, 0.52, 4.8, -5.4, 0.26, -71.5, stoneWallMat);
-  for (let i = 0; i < 4; i += 1) {
-    const shrub = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.68, 0)), leafMidMat);
-    shrub.position.set(-5.3, 0.95, -69.8 - i * 1.15);
-    ithbGlass.add(shrub);
-  }
-  const pylon2 = addBox(ithbGlass, 0.42, 4.6, 1.05, -0.75, 2.3, -75.0, navyPylonMat, true);
-  pylon2.rotation.x = -0.1;
-  const p2Face = addSignPlane(ithbGlass, 0.98, 4.45, -0.52, 2.3, -75.0, pylonMat);
-  p2Face.rotation.x = -0.1;
-  zone3.add(ithbGlass);
-
-  // 6 GLB Drivable Parked Cars across ITHB's diamond-paved front parking forecourt (Photos 11-15!)
-  addCarSlot(zone3, -2.95, -40.2, -Math.PI / 2 - 0.14, 'MPV', 0xcbd5e1, 4.55);
-  addCarSlot(zone3, -2.85, -43.0, -Math.PI / 2 - 0.08, 'HATCHBACK', 0x94a3b8, 3.85);
-  addCarSlot(zone3, -2.75, -45.8, -Math.PI / 2 + 0.06, 'MPV', 0xf8fafc, 4.35);
-  addCarSlot(zone3, -3.15, -51.8, -Math.PI / 2 + 0.04, 'SUV', 0x18181b, 4.5);
-  addCarSlot(zone3, -2.65, -55.4, -Math.PI / 2 - 0.12, 'HATCHBACK', 0x4b5563, 3.9);
-  addCarSlot(zone3, -2.85, -60.8, -Math.PI / 2 + 0.16, 'SEDAN', 0xb0b8c1, 4.45);
+  // 4 GLB Parked Scooters neatly beside/in front of Pos Security (Photo 10)
+  // Directly parented to zone3 so batchBikeSlotsUnder batches them cleanly
+  addBikeSlot(zone3, -1.55, -65.05, -Math.PI / 2 + 0.2, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(zone3, -1.55, -65.85, -Math.PI / 2 + 0.14, 'MAXI', 0x0f172a, -0.07);
+  addBikeSlot(zone3, -2.55, -64.55, Math.PI + 0.12, 'SCOOPY_RETRO', 0x991b1b, 0.08);
+  addBikeSlot(zone3, -3.35, -64.55, Math.PI - 0.08, 'MATIC', 0x334155, -0.07);
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone1, minZ: -283.0, maxZ: -252.0, name: 'AkhbarToGadaiRow' },
@@ -988,6 +744,8 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
   const dispose = () => {
     disposed = true;
     akhbarToGadai.dispose();
+    ithbMainResult.dispose();
+    ithbGlassResult.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

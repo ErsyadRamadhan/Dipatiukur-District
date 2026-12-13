@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
+import { MONJU_OUTER_GATES, buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { MONJU_COLLIDER_SQUARES, MONJU_PLAN as P, monjuLocalGroundOffset, monjuWingHeight } from './monjuLayout';
 import {
   BANDUNG_CITY_COLLIDERS,
+  BANDUNG_DUMMY_BUILDINGS,
+  BANDUNG_NODES,
   MONJU_FRAME,
   getMonjuGroundOffset,
   isOnMonjuMound,
+  isPointInsideMonjuOuterPerimeterStrip,
   queryBandungRoadSurface,
   worldToMonjuLocal,
 } from './BandungRoadNetwork';
@@ -237,5 +241,136 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
       expect(queryBandungRoadSurface((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2).onRoad, c.id).toBe(false);
       expect(isOnMonjuMound((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2), c.id).toBe(true);
     }
+  });
+
+  it('builds the 1:1 Monju outer perimeter strictly on the Monju side with bounded materials, zero dummy-building overlap, and open passable gates', () => {
+    const outer = buildMonjuOuterPerimeter({ groundY: 0 });
+    outer.group.updateMatrixWorld(true);
+    expect(outer.signAtlasOverflow).toBe(false);
+
+    const a = BANDUNG_NODES.DU_UNPAD_NE;
+    const b = BANDUNG_NODES.DU_UNPAD_SE;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len;
+    const tz = dz / len;
+    // Verified East/Monju normal pointing from road toward MONJU_FRAME
+    const nx = tz;
+    const nz = -tx;
+    expect((MONJU_FRAME.cx - a.x) * nx + (MONJU_FRAME.cz - a.z) * nz).toBeGreaterThan(50);
+
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    const v = new THREE.Vector3();
+    let minLat = Infinity;
+
+    outer.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        meshCount += 1;
+        if (Array.isArray(mesh.material)) {
+          multiMaterialMeshCount += 1;
+          mesh.material.forEach((m) => mats.add(m));
+        } else if (mesh.material) {
+          mats.add(mesh.material);
+        }
+        const pos = mesh.geometry.getAttribute('position');
+        expect(pos).toBeDefined();
+        const step = Math.max(1, Math.floor(pos.count / 400));
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+          const lat = (v.x - a.x) * nx + (v.z - a.z) * nz;
+          if (lat < minLat) minLat = lat;
+        }
+      }
+    });
+
+    expect(meshCount).toBeGreaterThan(0);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    // Strictly on the Monju side of DU_UNPAD_NE -> DU_UNPAD_SE (road half-width = 6.4m; zero road or UNPAD overlap!)
+    expect(minLat).toBeGreaterThan(6.4);
+    expect(() => outer.dispose()).not.toThrow();
+
+    // Zero dummy buildings intrude into the Monju outer perimeter strip (including SW gate / Le Minerale warung corner lz = 130..141m)
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((bld) => {
+      const cos = Math.cos(bld.rotY);
+      const sin = Math.sin(bld.rotY);
+      const hw = bld.width * 0.5;
+      const hd = bld.depth * 0.5;
+      const pts: Array<[number, number]> = [
+        [0, 0],
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ];
+      return pts.some(([lx, lz]) =>
+        isPointInsideMonjuOuterPerimeterStrip(bld.cx + lx * cos + lz * sin, bld.cz - lx * sin + lz * cos)
+      );
+    });
+    expect(intruders).toEqual([]);
+
+    // Static fence & guardhouse colliders exist and stay strictly off the road and sidewalk
+    const fenceCols = BANDUNG_CITY_COLLIDERS.filter(
+      (c) =>
+        c.id.startsWith('col-monju-fence-') ||
+        c.id.startsWith('col-monju-guardhouse-') ||
+        c.id === 'col-monju-le-minerale-warung'
+    );
+    expect(fenceCols.length).toBeGreaterThan(40);
+    for (const c of fenceCols) {
+      const cx = (c.minX + c.maxX) * 0.5;
+      const cz = (c.minZ + c.maxZ) * 0.5;
+      const surf = queryBandungRoadSurface(cx, cz);
+      expect(surf.onRoad, `${c.id} must not overlap road`).toBe(false);
+      expect(surf.onSidewalk, `${c.id} must not overlap sidewalk`).toBe(false);
+    }
+
+    // Walk across the fence line from sidewalk (lat = 7.4m) into Monju plaza (lat = 13.5m)
+    const walkAcrossLine = (lz: number): boolean => {
+      let x = a.x + tx * lz + nx * 7.4;
+      let z = a.z + tz * lz + nz * 7.4;
+      const goalX = a.x + tx * lz + nx * 13.5;
+      const goalZ = a.z + tz * lz + nz * 13.5;
+      for (let i = 0; i < 160; i += 1) {
+        const remX = goalX - x;
+        const remZ = goalZ - z;
+        const dist = Math.hypot(remX, remZ);
+        if (dist < 0.05) return true;
+        const step = Math.min(0.08, dist);
+        const next = resolvePlayerMovement(
+          x,
+          z,
+          x + (remX / dist) * step,
+          z + (remZ / dist) * step,
+          PLAYER_RADIUS,
+          undefined,
+          false,
+          undefined,
+          SW_Y
+        );
+        if (Math.hypot(next.x - x, next.z - z) < 1e-6) return false;
+        x = next.x;
+        z = next.z;
+      }
+      return Math.hypot(goalX - x, goalZ - z) < 0.2;
+    };
+
+    // Both gates MUST remain open & passable
+    const mainMidLz = (MONJU_OUTER_GATES.mainVehicle.minLz + MONJU_OUTER_GATES.mainVehicle.maxLz) * 0.5;
+    const pedMidLz = (MONJU_OUTER_GATES.southPedestrian.minLz + MONJU_OUTER_GATES.southPedestrian.maxLz) * 0.5;
+    expect(walkAcrossLine(mainMidLz), 'Main vehicle gate must be open and passable').toBe(true);
+    expect(walkAcrossLine(MONJU_OUTER_GATES.mainVehicle.minLz + 1.0), 'Main vehicle gate North half passable').toBe(true);
+    expect(walkAcrossLine(MONJU_OUTER_GATES.mainVehicle.maxLz - 1.0), 'Main vehicle gate South half passable').toBe(true);
+    expect(walkAcrossLine(pedMidLz), 'South pedestrian gate must be open and passable').toBe(true);
+    expect(walkAcrossLine(MONJU_OUTER_GATES.southPedestrian.minLz + 0.9), 'South ped gate North half passable').toBe(true);
+    expect(walkAcrossLine(MONJU_OUTER_GATES.southPedestrian.maxLz - 0.9), 'South ped gate South half passable').toBe(true);
+
+    // Closed wrought-iron fence & closed double gate stretches MUST block walking straight through
+    expect(walkAcrossLine(50.0), 'Closed wrought-iron fence must block').toBe(false);
+    expect(walkAcrossLine(118.0), 'Closed scroll-top double gate must block').toBe(false);
   });
 });

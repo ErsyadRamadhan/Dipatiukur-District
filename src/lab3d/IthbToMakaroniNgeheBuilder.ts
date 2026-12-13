@@ -6,6 +6,12 @@ import type {
 } from './DipatiUkurNorthToBetuahBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { buildIndomaretDipatiUkur80 } from './IndomaretDipatiUkur80Builder';
+
+export interface IthbToMakaroniOptions {
+  groundY: number;
+  renderer?: THREE.WebGLRenderer;
+}
 
 export interface IthbToMakaroniHandle {
   group: THREE.Group;
@@ -52,7 +58,7 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
  *  1. IthbEndToIndomaretRow: ITHB South Wing & Veritas Signboard -> Warmindo Gede MiMilik -> Indomaret 80A / RM Uni Kapau Jaya
  *  2. VilourToMakaroniNgeheRow: Red-Brick Heritage Building & VILOUR 76A -> Apotek Nusa Indah / Gokil Zone / Makaroni Ngehe
  */
-export function buildIthbToMakaroniNgeheRow(options: { groundY: number }): IthbToMakaroniHandle {
+export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): IthbToMakaroniHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
   group.name = 'DipatiUkurIthbToMakaroniRow';
@@ -158,23 +164,18 @@ export function buildIthbToMakaroniNgeheRow(options: { groundY: number }): IthbT
   // SHARED ARCHITECTURAL & PROCEDURAL MATERIALS
   // =========================================================================
   const whiteWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.84 }));
-  const creamWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d6, roughness: 0.82 }));
   const paleBlueWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9cb4cc, roughness: 0.86 }));
   const ithbTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc2bfb7, roughness: 0.78 }));
-  const stoneWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x545452, roughness: 0.92 }));
-  const darkSlateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.65, metalness: 0.22 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.56, metalness: 0.44 }));
   const silverAlumMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbac2cb, roughness: 0.36, metalness: 0.52 }));
   const whiteTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.46, metalness: 0.14 }));
   const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.78 }));
-  const warmWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7c4e2a, roughness: 0.72 }));
   const copperMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9a5534, roughness: 0.34, metalness: 0.62 }));
   const redAwningMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.68 }));
   const orangeConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.52 }));
   const greenBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62 }));
   const blueSignMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.48 }));
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ea2a6, roughness: 0.9 }));
-  const conblockMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x828487, roughness: 0.92 }));
   const whiteTileMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.62 }));
   const rustedTinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b4c3d, roughness: 0.88, metalness: 0.18 }));
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.94 }));
@@ -324,57 +325,8 @@ export function buildIthbToMakaroniNgeheRow(options: { groundY: number }): IthbT
   addBox(ithbEnd, 0.45, 0.72, 0.45, -7.2, 0.36, 0.85, greenBinMat);
   addCyl(ithbEnd, 0.06, 0.18, 0.56, 8, -1.35, 0.28, 0.95, orangeConeMat);
   addCyl(ithbEnd, 0.06, 0.18, 0.56, 8, -1.65, 0.28, 0.45, orangeConeMat);
-  // Iconic large dark-slate monument signboard "INSTITUT TEKNOLOGI HARAPAN BANGSA / Veritas vos liberabit"
-  addBox(ithbEnd, 5.2, 1.45, 0.42, -3.9, 0.72, -2.2, stoneWallMat, true);
-  const veritasMat = makeBannerMat(768, 384, (ctx, w, h) => {
-    ctx.fillStyle = '#474c52';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 18;
-    ctx.strokeRect(9, 9, w - 18, h - 18);
-    // Shield crest with blue lighthouse & crimson wave
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(64, 72);
-    ctx.lineTo(206, 72);
-    ctx.lineTo(206, 210);
-    ctx.quadraticCurveTo(206, 274, 135, 308);
-    ctx.quadraticCurveTo(64, 274, 64, 210);
-    ctx.closePath();
-    ctx.lineWidth = 12;
-    ctx.strokeStyle = '#1d4ed8';
-    ctx.stroke();
-    // Lighthouse tower
-    ctx.fillStyle = '#1e40af';
-    ctx.fillRect(118, 126, 34, 108);
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillRect(126, 144, 18, 16);
-    ctx.fillRect(126, 174, 18, 16);
-    // Crimson wave ribbon
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(76, 232);
-    ctx.quadraticCurveTo(135, 200, 194, 238);
-    ctx.lineTo(182, 266);
-    ctx.quadraticCurveTo(135, 240, 88, 264);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-    // Silver metallic stacked lettering
-    ctx.fillStyle = '#e5e7eb';
-    ctx.font = '900 48px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('INSTITUT', 248, 110);
-    ctx.fillText('TEKNOLOGI', 248, 168);
-    ctx.fillText('HARAPAN', 248, 226);
-    ctx.fillText('BANGSA', 248, 284);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = 'italic 700 32px Georgia, serif';
-    ctx.fillText('Veritas vos liberabit', 248, 336);
-  });
-  addBox(ithbEnd, 4.9, 2.45, 0.32, -3.7, 2.65, -2.2, darkSlateMat, true);
-  addSignPlane(ithbEnd, 4.72, 2.3, -3.7, 2.65, -2.02, veritasMat, 0);
-  // Big overhanging shade tree right beside the Veritas signboard (Photo 2)
+  // Canonical "Veritas vos liberabit" monument signboard now lives in IthbGlassTowerBuilder.ts (zone3 south end)
+  // Big overhanging shade tree right at the ITHB / Warmindo boundary (Photo 2)
   addShadeTree(ithbEnd, -1.2, -2.5, 1.35);
   zone1.add(ithbEnd);
   // 3 GLB Drivable Parked Cars on diamond paving (white MPV, light-blue hatchback, black hatchback)
@@ -382,206 +334,18 @@ export function buildIthbToMakaroniNgeheRow(options: { groundY: number }): IthbT
   addCarSlot(zone1, -3.55, -0.15, -Math.PI / 2 - 0.1, 'HATCHBACK', 0x7ea1c4, 3.75);
   addCarSlot(zone1, -3.8, -1.45, -Math.PI / 2 - 0.08, 'HATCHBACK', 0x18181b, 3.7);
 
-  // 2. WARMINDO GEDE MIMILIK & RM UNI KAPAU JAYA ALLEY KIOSK (localZ: -2.5 .. -8.0, Photo 4 left)
-  const warmindo = new THREE.Group();
-  warmindo.name = 'WarmindoGedeMiMilik';
-  addBox(warmindo, 7.6, 0.1, 5.5, -3.8, -0.05, -5.25, concreteFloorMat);
-  addBox(warmindo, 5.2, 3.3, 5.4, -6.2, 1.65, -5.25, whiteWallMat, true);
-  addBox(warmindo, 4.8, 0.14, 5.5, -3.8, 3.25, -5.25, rustedTinMat);
-  // Green/brown fascia "Warmindo Gede MiMilik"
-  const warmindoMat = makeBannerMat(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'italic 900 44px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Warmindo Gede MiMilik', w / 2, 78);
-  });
-  addBox(warmindo, 0.18, 0.78, 5.2, -1.65, 3.1, -5.25, darkWoodMat);
-  addSignPlane(warmindo, 5.1, 0.72, -1.54, 3.1, -5.25, warmindoMat);
-  // Indomie showcase with red "INDOMIE SELERAKU" skirt + hanging vertical RM UNI KAPAU JAYA banner
-  addBox(warmindo, 0.95, 1.65, 2.6, -2.5, 0.84, -4.7, shopGlassMat);
-  addBox(warmindo, 0.98, 0.85, 2.65, -2.48, 0.44, -4.7, redAwningMat);
-  const kapauStripMat = makeBannerMat(
-    128,
-    384,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#dc2626';
-      ctx.font = '900 24px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('RM UNI', w / 2, 46);
-      ctx.fillText('KAPAU', w / 2, 92);
-      ctx.fillText('JAYA', w / 2, 138);
-      ctx.fillStyle = '#15803d';
-      ctx.font = '700 16px Arial, sans-serif';
-      ctx.fillText('Lantai 2', w / 2, 220);
-      ctx.fillText('No. 80A', w / 2, 260);
-    },
-    { doubleSide: true }
-  );
-  addSignPlane(warmindo, 0.75, 2.1, -1.65, 1.75, -5.45, kapauStripMat);
-  // Red-checkered sidewalk table & black office chair
-  addBox(warmindo, 0.82, 0.72, 0.95, -1.25, 0.36, -6.5, redAwningMat);
-  addBox(warmindo, 0.46, 0.85, 0.46, -1.0, 0.43, -5.3, darkSteelMat);
-  zone1.add(warmindo);
-
-  // 3. INDOMARET DIPATI UKUR 80A (L1) + RM UNI KAPAU JAYA (L2) + POLE SIGN (localZ: -8.0 .. -22.5, Photos 4-6)
-  const indomaret80 = new THREE.Group();
-  indomaret80.name = 'IndomaretUniKapau80A';
-  addBox(indomaret80, 9.2, 0.1, 14.5, -4.6, -0.05, -15.25, conblockMat);
-  // 2-story commercial building shell
-  addBox(indomaret80, 9.5, 7.8, 14.4, -10.8, 3.9, -15.25, creamWallMat, true);
-  addBox(indomaret80, 10.6, 0.36, 14.5, -10.2, 7.9, -15.25, darkSteelMat);
-  // Iconic full-width red-blue-yellow Indomaret fascia ribbon + brown wood-slat soffit
-  const indoRibbonMat = makeBannerMat(1024, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, h * 0.34);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, h * 0.34, w, h * 0.34);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, h * 0.68, w, h * 0.32);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('DIPATIUKUR 80 A', 22, 34);
-    // Oval Indomaret emblem on right
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.ellipse(w - 135, h / 2, 106, 46, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = '#1d4ed8';
-    ctx.font = 'italic 900 34px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Indomaret', w - 135, h / 2 + 12);
-  });
-  addBox(indomaret80, 0.28, 1.32, 14.4, -5.6, 6.75, -15.25, warmWoodMat, true);
-  addSignPlane(indomaret80, 14.3, 1.18, -5.44, 6.75, -15.25, indoRibbonMat);
-  // Floor 2: Left yellow "RM UNI KAPAU JAYA PINDAH KE LANTAI 2" banner + center red-white bunting balcony + right RM Uni Kapau Jaya
-  const kapauMoveMat = makeBannerMat(384, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#d4d46c';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#14532d';
-    ctx.font = '900 32px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RM UNI KAPAU JAYA', w / 2, 66);
-    ctx.fillText('PINDAH KE LANTAI 2', w / 2, 118);
-  });
-  addSignPlane(indomaret80, 4.4, 1.45, -5.65, 5.15, -10.5, kapauMoveMat);
-  // Center L2 balcony draped in red-and-white independence bunting
-  const buntingMat = makeBannerMat(256, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, h * 0.55);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, h * 0.55, w, h * 0.45);
-  });
-  addBox(indomaret80, 1.2, 0.95, 4.4, -5.45, 4.2, -15.0, buntingMat);
-  // Right L2 RM Uni Kapau Jaya window banner with Minangkabau Rumah Gadang roof emblem
-  const kapauMainMat = makeBannerMat(768, 384, (ctx, w, h) => {
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(0, 0, w, h * 0.74);
-    ctx.fillStyle = '#d4d46c';
-    ctx.fillRect(0, h * 0.74, w, h * 0.26);
-    ctx.fillStyle = '#dc2626';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.font = '900 54px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.strokeText('RM UNI KAPAU JAYA', w / 2, 74);
-    ctx.fillText('RM UNI KAPAU JAYA', w / 2, 74);
-    // Spiked Minangkabau Rumah Gadang roof silhouette
-    ctx.beginPath();
-    ctx.moveTo(230, 194);
-    ctx.lineTo(270, 118);
-    ctx.quadraticCurveTo(320, 166, 354, 108);
-    ctx.lineTo(384, 152);
-    ctx.lineTo(414, 108);
-    ctx.quadraticCurveTo(448, 166, 498, 118);
-    ctx.lineTo(538, 194);
-    ctx.closePath();
-    ctx.fillStyle = '#b91c1c';
-    ctx.fill();
-    ctx.strokeStyle = '#fca5a5';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 32px Arial, sans-serif';
-    ctx.fillText('Jln. Dipatiukur No. 80A', w / 2, 250);
-    ctx.fillStyle = '#14532d';
-    ctx.font = '900 40px Georgia, serif';
-    ctx.fillText('RM UNI KAPAU JAYA', w / 2, 344);
-  });
-  addSignPlane(indomaret80, 4.8, 2.35, -5.55, 4.85, -19.8, kapauMainMat);
-  // Floor 1: White canopy + classical round columns + Indomaret entrance + "PROMO INDOMARET" & "PARKIR GRATIS" banners
-  addBox(indomaret80, 2.2, 0.22, 14.5, -5.1, 3.35, -15.25, whiteTrimMat, true);
-  for (const cz of [-10.2, -13.2, -16.8, -19.8]) {
-    addCyl(indomaret80, 0.22, 0.26, 3.3, 10, -5.25, 1.65, cz, whiteTrimMat, true);
-  }
-  addBox(indomaret80, 0.16, 2.85, 7.6, -6.1, 1.45, -15.6, shopGlassMat);
-  const promoMat = makeBannerMat(384, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 18px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PROMO INDOMARET PALING MURAH', w / 2, 24);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.fillText('17.900  •  13.500  •  14.900', w / 2, 92);
-  });
-  addSignPlane(indomaret80, 3.2, 0.95, -4.95, 2.75, -11.4, promoMat);
-  const parkirMat = makeBannerMat(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PARKIR GRATIS', w / 2, 64);
-    ctx.font = '700 14px Arial, sans-serif';
-    ctx.fillText('KHUSUS KONSUMEN INDOMARET', w / 2, 96);
-  });
-  addSignPlane(indomaret80, 2.4, 0.85, -4.95, 2.75, -18.8, parkirMat);
-  // Iconic Roadside Indomaret Double-Sided Pole Sign + Blue Amenities Strip + Coffee Gold Disc (Photo 6!)
-  const indoPoleMat = makeBannerMat(
-    512,
-    192,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(0, 0, w, h * 0.34);
-      ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(0, h * 0.34, w, h * 0.34);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, h * 0.68, w, h * 0.32);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h / 2, 160, 62, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#1d4ed8';
-      ctx.font = 'italic 900 52px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Indomaret', w / 2, h / 2 + 18);
-    },
-    { doubleSide: true }
-  );
-  addCyl(indomaret80, 0.08, 0.1, 4.9, 8, -0.95, 2.45, -21.9, silverAlumMat, true);
-  addBox(indomaret80, 2.45, 0.92, 0.24, -1.65, 4.35, -21.9, whiteTrimMat, true);
-  addSignPlane(indomaret80, 2.35, 0.84, -1.65, 4.35, -21.77, indoPoleMat, 0);
-  addSignPlane(indomaret80, 2.35, 0.84, -1.65, 4.35, -22.03, indoPoleMat, Math.PI);
-  addBox(indomaret80, 2.45, 0.44, 0.2, -1.65, 3.6, -21.9, blueSignMat);
-  addCyl(indomaret80, 0.06, 0.18, 0.56, 8, -0.75, 0.28, -22.15, orangeConeMat);
-  zone1.add(indomaret80);
-  // 5 GLB Parked Scooters on Indomaret conblock forecourt
-  addBikeSlot(zone1, -3.1, -9.8, -Math.PI / 2 + 0.14, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(zone1, -3.1, -11.0, -Math.PI / 2 + 0.1, 'MAXI', 0x1e293b, -0.07);
-  addBikeSlot(zone1, -3.1, -12.3, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x991b1b, 0.08);
-  addBikeSlot(zone1, -3.1, -17.8, -Math.PI / 2 + 0.18, 'MATIC', 0x0f172a, 0.08);
-  addBikeSlot(zone1, -3.1, -19.2, -Math.PI / 2 - 0.08, 'MATIC', 0x334155, -0.07);
+  // 2 & 3. WARMINDO GEDE MIMILIK + INDOMARET DIPATIUKUR 80A (L1) + RM UNI KAPAU JAYA (L2) + POLE SIGN + GANTRY
+  const indomaret80Result = buildIndomaretDipatiUkur80(options.renderer);
+  zone1.add(indomaret80Result.group);
+  // 8 GLB Parked Scooters on Indomaret conblock forecourt (4 left in front of stairs/Warmindo, 4 right in front of veranda cafe tables)
+  addBikeSlot(zone1, -3.2, -8.8, -Math.PI / 2 + 0.16, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(zone1, -3.25, -10.0, -Math.PI / 2 + 0.12, 'MAXI', 0x1e293b, -0.07);
+  addBikeSlot(zone1, -3.2, -11.3, -Math.PI / 2 + 0.08, 'SCOOPY_RETRO', 0x991b1b, 0.08);
+  addBikeSlot(zone1, -3.25, -12.6, -Math.PI / 2 - 0.1, 'MATIC', 0xf8fafc, -0.07);
+  addBikeSlot(zone1, -3.2, -17.5, -Math.PI / 2 + 0.16, 'MATIC', 0x0f172a, 0.08);
+  addBikeSlot(zone1, -3.25, -18.7, -Math.PI / 2 + 0.06, 'SCOOPY_RETRO', 0xd6d3d1, -0.07);
+  addBikeSlot(zone1, -3.2, -19.8, -Math.PI / 2 - 0.08, 'MAXI', 0x334155, 0.08);
+  addBikeSlot(zone1, -3.25, -20.9, -Math.PI / 2 - 0.14, 'MATIC', 0x7f1d1d, -0.07);
 
   // =========================================================================
   // ZONE 2: VILOUR RED-BRICK BUILDING (No. 76A) -> APOTEK NUSA INDAH / GOKIL ZONE / MAKARONI NGEHE (No. 76)
@@ -919,6 +683,7 @@ export function buildIthbToMakaroniNgeheRow(options: { groundY: number }): IthbT
   ];
 
   const dispose = () => {
+    indomaret80Result.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

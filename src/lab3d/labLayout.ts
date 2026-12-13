@@ -1199,10 +1199,19 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'indomaret-du-scooters-north', minX: -25.8 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -157.8, maxZ: -153.8 },
   { id: 'indomaret-du-scooters-south', minX: -25.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -151.0, maxZ: -146.4 },
   { id: 'indomaret-du-scooters-pole', minX: -28.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.7 + DIPATI_UKUR_SHIFT_X, minZ: -148.0, maxZ: -145.8 },
-  // 32 Jl. Dipati Ukur roadside Angsana tree trunks (tight ±0.34m AABBs keeping sidewalks walkable around every trunk)
+  // 2 photo-matched South colonial villa Staghorn-fern Angsana tree trunks (KampusDagoSouthSideBuilder.ts)
   ...([
-    74 + KAMPUS_DAGO_FRONT_SHIFT_Z,
-    62 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+    77.5 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+    65.5 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+  ] as const).map((tz, idx) => ({
+    id: `kampus-dago-south-villa-tree-${idx}`,
+    minX: -30.55 - 0.44 + DIPATI_UKUR_SHIFT_X,
+    maxX: -30.55 + 0.44 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.44,
+    maxZ: tz + 0.44,
+  })),
+  // Jl. Dipati Ukur roadside Angsana tree trunks (tight ±0.34m AABBs keeping sidewalks walkable around every trunk)
+  ...([
     32.6,
     15.8,
     2.8,
@@ -1386,7 +1395,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
   { id: 'unikommart-parked-whitesuv', minX: -30.4, maxX: -26.2, minZ: -4.0, maxZ: -2.1 },
   { id: 'unikommart-parked-scooters', minX: -29.1, maxX: -26.5, minZ: -10.9, maxZ: -8.7 },
-  { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },

@@ -6,6 +6,7 @@ import {
 } from './CourtyardVisualAssets';
 import { DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { createSignAtlas } from './signAtlas';
 
 export interface KampusDagoFrontOptions {
   y: number;
@@ -28,6 +29,7 @@ export interface KioskBikeSlot {
 export interface SimpleSceneHandle {
   group: THREE.Group;
   bikeSlots?: KioskBikeSlot[];
+  signAtlasOverflow?: boolean;
   dispose: () => void;
 }
 
@@ -419,25 +421,681 @@ export function buildKampusDagoFrontParking(
   addRopeSegmentGroup([37.4 + kz, 39.5 + kz, 41.5 + kz]);
   addRopeSegmentGroup([49.4 + kz, 51.8 + kz, 54.4 + kz, 57.0 + kz]);
 
-  // 5. Right/South corner rustic gatehouse shelter, orange barrier box & 3 commuter scooters (Image 1 right)
-  addBox(group, 2.6, 0.14, 3.8, -26.4, Y + 2.65, 55.6 + kz, zincMat);
-  for (const [sx, sz] of [
-    [-27.5, 53.8 + kz],
-    [-27.5, 57.4 + kz],
-    [-25.3, 53.8 + kz],
-    [-25.3, 57.4 + kz],
-  ] as const) {
-    addBox(group, 0.12, 2.65, 0.12, sx, Y + 1.325, sz, shelterWoodMat);
-  }
-  // Orange automated parking ticket/barrier box ("palang parkir oranye", x = -28.2, z = 53.6 + kz)
-  addBox(group, 0.42, 1.08, 0.42, -28.2, Y + 0.54, 53.6 + kz, signConeMat, undefined, true);
-  addBox(group, 0.08, 0.08, 2.1, -28.2, Y + 0.92, 52.35 + kz, fadedLineMat, undefined, true);
+  // 5. South corner UNIKOM Kampus Dago Motorcycle Parking Gate Shelter (1:1 Photo 1!)
+  //    x = -29.4 + DIPATI_UKUR_SHIFT_X .. -24.8, z = 52.8 + kz .. 58.6 + kz
+  const sx = DIPATI_UKUR_SHIFT_X;
+  const shelterGroup = new THREE.Group();
+  shelterGroup.name = 'KampusDagoMotorcycleGateShelter';
 
-  // 3 Parked commuter scooters matching Image 1 right foreground (1:1 GLB slots!)
+  const signAtlas = createSignAtlas(2048, 2048);
+
+  // Procedural corrugated galvalume/zinc roof texture for the sloped shelter roof
+  const shelterRoofTex = makeCanvasTexture(
+    textures,
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#9ea6ae';
+      ctx.fillRect(0, 0, w, h);
+      for (let rx = 0; rx < w; rx += 16) {
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(rx, 0, 6, h);
+        ctx.fillStyle = 'rgba(30,38,48,0.26)';
+        ctx.fillRect(rx + 8, 0, 5, h);
+      }
+      // Subtle tropical rain streak & leaf stain near eaves
+      ctx.fillStyle = 'rgba(72, 66, 52, 0.14)';
+      ctx.fillRect(0, 0, w, h * 0.24);
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+    },
+    3,
+    2
+  );
+  const shelterRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd8dfe6,
+      map: shelterRoofTex ?? undefined,
+      roughness: 0.46,
+      metalness: 0.48,
+    })
+  );
+  const unikomBlueSteelMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x154b9e,
+      roughness: 0.42,
+      metalness: 0.46,
+    })
+  );
+  const unikomWallWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xedeff2,
+      roughness: 0.84,
+    })
+  );
+  const unikomDadoBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0d367d,
+      roughness: 0.72,
+    })
+  );
+  const concretePadMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xa4a6a2,
+      roughness: 0.92,
+    })
+  );
+  const ticketBoxOrangeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc96414,
+      roughness: 0.46,
+      metalness: 0.25,
+    })
+  );
+  const ticketBoxAmberMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc2801a,
+      roughness: 0.5,
+      metalness: 0.22,
+    })
+  );
+  const milestoneYellowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd9a816,
+      roughness: 0.74,
+    })
+  );
+
+  // 5a. Concrete floor pad & gentle ramp curb inside the shelter bay
+  const padTopY = SW_Y + 0.02;
+  const roofFrontX = -29.38 + sx;
+  const roofBackX = -24.82;
+  const roofDepthX = roofBackX - roofFrontX;
+  const roofCenterX = (roofFrontX + roofBackX) * 0.5;
+  const roofCenterZ = 55.65 + kz;
+  const roofSpanZ = 5.78;
+
+  addBox(
+    shelterGroup,
+    roofDepthX,
+    0.1,
+    5.65,
+    roofCenterX,
+    padTopY - 0.05,
+    55.68 + kz,
+    concretePadMat,
+    'ParkingGateConcretePad'
+  );
+  // Dark shadowed rear parking bay ceiling interior backdrop on East-South corner
+  addBox(
+    shelterGroup,
+    0.18,
+    3.1,
+    2.1,
+    -24.92,
+    padTopY + 1.55,
+    57.35 + kz,
+    darkSlateMat
+  );
+
+  // 5b. Sloped corrugated galvalume/zinc roof + steel eaves purlins + blue painted cylindrical steel posts
+  const roofPlate = addBox(
+    shelterGroup,
+    roofDepthX,
+    0.09,
+    roofSpanZ,
+    roofCenterX,
+    padTopY + 2.98,
+    roofCenterZ,
+    shelterRoofMat,
+    'ParkingGateCorrugatedRoof',
+    true
+  );
+  roofPlate.rotation.z = 0.06; // Gently slopes down toward Jl. Dipati Ukur (-X)
+
+  // Front fascia & corrugated edge trim bar along eaves
+  addBox(
+    shelterGroup,
+    0.1,
+    0.12,
+    roofSpanZ,
+    roofFrontX + 0.06,
+    padTopY + 2.74,
+    roofCenterZ,
+    zincMat
+  );
+  // Roof purlins & weathered timber eaves rafters supporting the corrugated sheet
+  for (const px of [roofFrontX + 1.6, roofCenterX, roofBackX - 0.5]) {
+    const t = (px - roofFrontX) / roofDepthX;
+    addBox(
+      shelterGroup,
+      0.08,
+      0.09,
+      roofSpanZ - 0.12,
+      px,
+      padTopY + 2.71 + t * 0.45,
+      roofCenterZ,
+      px === roofBackX - 0.5 ? shelterWoodMat : darkSlateMat
+    );
+  }
+
+  // Blue painted cylindrical steel support posts (matching Photo 1 front-left & interior posts)
+  const bluePostGeo = trackGeo(new THREE.CylinderGeometry(0.052, 0.055, 2.86, 10));
+  const postPositions: ReadonlyArray<readonly [number, number, number]> = [
+    [-29.1 + sx, 53.72 + kz, 2.76],
+    [-27.1 + sx, 54.45 + kz, 2.88],
+    [-25.05, 53.35 + kz, 3.16],
+    [-25.05, 57.6 + kz, 3.16],
+  ];
+  for (const [px, pz, ph] of postPositions) {
+    const post = new THREE.Mesh(bluePostGeo, unikomBlueSteelMat);
+    post.scale.y = ph / 2.86;
+    post.position.set(px, padTopY + ph * 0.5, pz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    shelterGroup.add(post);
+  }
+
+  // 5c. Giant horizontal banner draped across front eaves:
+  //     "KAMPUS UNIKOM / BEBAS ASAP ROKOK" (lime-green), "NO SMOKING AREA !!!" (red), + large No-Smoking icon (white right third)
+  const noSmokingBannerTile = signAtlas.addTile(
+    768,
+    256,
+    (ctx, w, h) => {
+      const splitX = Math.round(w * 0.72);
+      const redTopY = Math.round(h * 0.65);
+
+      // Left upper lime-green band
+      const greenGrad = ctx.createLinearGradient(0, 0, 0, redTopY);
+      greenGrad.addColorStop(0, '#6db324');
+      greenGrad.addColorStop(1, '#79bf2a');
+      ctx.fillStyle = greenGrad;
+      ctx.fillRect(0, 0, splitX, redTopY);
+
+      // Left lower bright crimson red band
+      ctx.fillStyle = '#c81c1c';
+      ctx.fillRect(0, redTopY, splitX, h - redTopY);
+
+      // Right third clean off-white vinyl panel
+      ctx.fillStyle = '#eef2f5';
+      ctx.fillRect(splitX, 0, w - splitX, h);
+
+      // Subtle vertical tarpaulin ripple shading
+      for (let vx = 24; vx < w; vx += 78) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(vx, 0, 18, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fillRect(vx + 22, 0, 14, h);
+      }
+
+      // Typography on left 72%
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Line 1: KAMPUS UNIKOM (gold-outlined bold letters)
+      ctx.font = '900 58px sans-serif';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#d97706';
+      ctx.strokeText('KAMPUS UNIKOM', splitX * 0.5, h * 0.22);
+      ctx.fillStyle = '#f2f7b0';
+      ctx.fillText('KAMPUS UNIKOM', splitX * 0.5, h * 0.22);
+
+      // Line 2: BEBAS ASAP ROKOK (crisp white bold letters)
+      ctx.font = '900 46px sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#365314';
+      ctx.strokeText('BEBAS ASAP ROKOK', splitX * 0.5, h * 0.49);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('BEBAS ASAP ROKOK', splitX * 0.5, h * 0.49);
+
+      // Line 3: NO SMOKING AREA !!! (bright yellow-gold on red)
+      ctx.font = '900 46px sans-serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.strokeText('NO SMOKING AREA !!!', splitX * 0.5, redTopY + (h - redTopY) * 0.52);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('NO SMOKING AREA !!!', splitX * 0.5, redTopY + (h - redTopY) * 0.52);
+
+      // Right third: huge bold red circle-slash No Smoking cigarette icon
+      const cx = splitX + (w - splitX) * 0.5;
+      const cy = h * 0.52;
+      const rad = Math.min(w - splitX, h) * 0.4;
+
+      // Diagonal cigarette (tan filter top-left -> white body -> ash tip bottom-right)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI * 0.25);
+      // Filter
+      ctx.fillStyle = '#c98226';
+      ctx.fillRect(-rad * 1.05, -13, rad * 0.62, 26);
+      // White paper body
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(-rad * 0.43, -13, rad * 1.28, 26);
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-rad * 1.05, -13, rad * 1.9, 26);
+      // Ash tip
+      ctx.fillStyle = '#374151';
+      ctx.fillRect(rad * 0.85, -13, rad * 0.22, 26);
+      ctx.restore();
+
+      // Wispy smoke curl on right of cigarette tip
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + rad * 0.62, cy + rad * 0.22);
+      ctx.bezierCurveTo(cx + rad * 0.88, cy + rad * 0.05, cx + rad * 0.52, cy - rad * 0.2, cx + rad * 0.78, cy - rad * 0.42);
+      ctx.stroke();
+
+      // Bold red prohibition circle & diagonal slash
+      ctx.strokeStyle = '#c81e1e';
+      ctx.lineWidth = 20;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - rad * 0.72, cy + rad * 0.72);
+      ctx.lineTo(cx + rad * 0.72, cy - rad * 0.72);
+      ctx.stroke();
+    },
+    { doubleSide: true }
+  );
+  const bannerMesh = signAtlas.createSignMesh(4.65, 1.02, noSmokingBannerTile, trackGeo);
+  bannerMesh.name = 'UnikomNoSmokingBanner';
+  bannerMesh.position.set(roofFrontX - 0.015, padTopY + 2.26, 55.22 + kz);
+  bannerMesh.rotation.y = -Math.PI / 2;
+  shelterGroup.add(bannerMesh);
+
+  // 5d. Raised concrete curb island + 2 tall orange/amber automated parking ticket dispenser boxes
+  const islandX = -27.25 + sx;
+  const islandZ = 55.98 + kz;
+  addBox(
+    shelterGroup,
+    2.05,
+    0.16,
+    0.72,
+    islandX,
+    padTopY + 0.08,
+    islandZ,
+    concretePadMat,
+    'TicketDispenserIsland',
+    true
+  );
+
+  // Front orange ticket dispenser cabinet
+  const frontTicketX = -27.9 + sx;
+  addBox(
+    shelterGroup,
+    0.5,
+    1.22,
+    0.54,
+    frontTicketX,
+    padTopY + 0.16 + 0.61,
+    islandZ,
+    ticketBoxOrangeMat,
+    'TicketDispenserFront',
+    true
+  );
+  // Subtle recessed dark dispenser slot & keypad cavity on West face + side service panel bevel
+  addBox(
+    shelterGroup,
+    0.04,
+    0.26,
+    0.28,
+    frontTicketX - 0.25,
+    padTopY + 0.98,
+    islandZ,
+    darkSlateMat
+  );
+  addBox(
+    shelterGroup,
+    0.34,
+    0.72,
+    0.04,
+    frontTicketX,
+    padTopY + 0.76,
+    islandZ + 0.27,
+    darkSlateMat
+  );
+
+  // Crisp "TAKE TICKET HERE" plaque on front orange ticket dispenser
+  const takeTicketTile = signAtlas.addTile(192, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#f3ead2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 32px sans-serif';
+    ctx.fillText('TAKE', w * 0.5, h * 0.28);
+    ctx.fillText('TICKET', w * 0.5, h * 0.54);
+    ctx.fillText('HERE', w * 0.5, h * 0.8);
+  });
+  const takeTicketFace = signAtlas.createSignMesh(0.24, 0.2, takeTicketTile, trackGeo);
+  takeTicketFace.position.set(frontTicketX - 0.262, padTopY + 0.74, islandZ);
+  takeTicketFace.rotation.y = -Math.PI / 2;
+  shelterGroup.add(takeTicketFace);
+
+  // Rear golden-amber second automated gate cabinet + raised barrier arm inside bay
+  const rearTicketX = -26.82 + sx;
+  addBox(
+    shelterGroup,
+    0.48,
+    1.18,
+    0.5,
+    rearTicketX,
+    padTopY + 0.16 + 0.59,
+    islandZ,
+    ticketBoxAmberMat,
+    'TicketDispenserRear',
+    true
+  );
+  addBox(
+    shelterGroup,
+    0.06,
+    0.06,
+    1.55,
+    rearTicketX + 0.18,
+    padTopY + 1.06,
+    islandZ + 0.85,
+    fadedLineMat
+  );
+
+  // 5e. Blue concrete-filled bucket bollards + draped dark metal chain barrier
+  const bucketGeo = trackGeo(new THREE.CylinderGeometry(0.165, 0.14, 0.38, 12));
+  const bucketRimGeo = trackGeo(new THREE.CylinderGeometry(0.175, 0.175, 0.04, 12));
+  const bucketConcreteGeo = trackGeo(new THREE.CylinderGeometry(0.155, 0.155, 0.03, 12));
+  const addBlueBucket = (bx: number, bz: number) => {
+    const b = new THREE.Mesh(bucketGeo, unikomBlueSteelMat);
+    b.position.set(bx, padTopY + 0.19, bz);
+    b.castShadow = true;
+    b.receiveShadow = true;
+    const rim = new THREE.Mesh(bucketRimGeo, unikomBlueSteelMat);
+    rim.position.set(bx, padTopY + 0.37, bz);
+    const cap = new THREE.Mesh(bucketConcreteGeo, concretePadMat);
+    cap.position.set(bx, padTopY + 0.38, bz);
+    shelterGroup.add(b, rim, cap);
+  };
+
+  // Front-left standalone blue bucket bollard with short vertical pipe
+  const frontBucketX = -29.12 + sx;
+  const frontBucketZ = 54.96 + kz;
+  addBlueBucket(frontBucketX, frontBucketZ);
+  const bucketPipe = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.024, 0.026, 0.44, 8)),
+    unikomBlueSteelMat
+  );
+  bucketPipe.position.set(frontBucketX, padTopY + 0.58, frontBucketZ);
+  shelterGroup.add(bucketPipe);
+
+  // Inner steel divider post behind motorcycle
+  const innerChainPost = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.026, 0.028, 0.94, 8)),
+    poleGalvMat
+  );
+  innerChainPost.position.set(-27.65 + sx, padTopY + 0.47, 54.68 + kz);
+  shelterGroup.add(innerChainPost);
+
+  // Draped dark metal chains (left bay & front entry bay)
+  const addDrapedChain = (p0: THREE.Vector3, p1: THREE.Vector3, sag: number) => {
+    const mid = p0.clone().lerp(p1, 0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    const chain = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(curve, 12, 0.016, 6, false)),
+      darkSlateMat
+    );
+    shelterGroup.add(chain);
+  };
+  addDrapedChain(
+    new THREE.Vector3(frontBucketX, padTopY + 0.72, frontBucketZ),
+    new THREE.Vector3(-29.06 + sx, padTopY + 0.52, 57.06 + kz),
+    0.34
+  );
+  addDrapedChain(
+    new THREE.Vector3(-29.1 + sx, padTopY + 0.78, 53.72 + kz),
+    new THREE.Vector3(-27.65 + sx, padTopY + 0.82, 54.68 + kz),
+    0.16
+  );
+
+  // 5f. Right/South white perimeter wall with dark-blue bottom dado stripe + overhanging green vines
+  const southWallZ = 58.35 + kz;
+  // White upper perimeter wall extending along South edge of shelter
+  addBox(
+    shelterGroup,
+    roofDepthX,
+    2.22,
+    0.26,
+    roofCenterX,
+    padTopY + 0.68 + 1.11,
+    southWallZ,
+    unikomWallWhiteMat,
+    'UnikomSouthPerimeterWall',
+    true
+  );
+  // Dark-blue bottom dado stripe along the perimeter wall
+  addBox(
+    shelterGroup,
+    roofDepthX + 0.02,
+    0.68,
+    0.28,
+    roofCenterX,
+    padTopY + 0.34,
+    southWallZ,
+    unikomDadoBlueMat
+  );
+  // Front-facing West return wall behind the blue U-frame sign stand (matches Photo 1 right backdrop!)
+  const wallFaceX = -28.92 + sx;
+  addBox(
+    shelterGroup,
+    0.26,
+    2.22,
+    1.55,
+    wallFaceX,
+    padTopY + 0.68 + 1.11,
+    57.68 + kz,
+    unikomWallWhiteMat,
+    undefined,
+    true
+  );
+  addBox(
+    shelterGroup,
+    0.28,
+    0.68,
+    1.57,
+    wallFaceX,
+    padTopY + 0.34,
+    57.68 + kz,
+    unikomDadoBlueMat
+  );
+  // Crisp white end corner pier at South edge (z = 58.52 + kz, meeting the colonial villa compound)
+  addBox(
+    shelterGroup,
+    0.5,
+    2.96,
+    0.38,
+    -29.26 + sx,
+    padTopY + 1.48,
+    58.48 + kz,
+    unikomWallWhiteMat,
+    undefined,
+    true
+  );
+
+  // Overhanging lush green vines cascading down top-right edge of the white wall (Photo 1 upper right!)
+  const vineCardGeo = trackGeo(createCrossedBotanicalCardGeometry(0.74));
+  const vineCoords: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-29.28 + sx, padTopY + 2.86, 57.65 + kz, 1.05],
+    [-29.22 + sx, padTopY + 2.66, 58.02 + kz, 1.15],
+    [-29.32 + sx, padTopY + 2.38, 58.28 + kz, 0.92],
+    [-29.15 + sx, padTopY + 2.94, 58.38 + kz, 1.08],
+    [-28.85 + sx, padTopY + 2.82, 57.88 + kz, 0.88],
+    [-29.18 + sx, padTopY + 2.02, 58.26 + kz, 0.62],
+  ];
+  vineCoords.forEach(([vx, vy, vz, sc], vi) => {
+    const vine = new THREE.Mesh(
+      vineCardGeo,
+      vi % 2 === 0 ? canopyMidMat : canopyLightMat
+    );
+    vine.position.set(vx, vy, vz);
+    vine.scale.set(sc * 0.85, sc * 1.12, sc * 0.85);
+    vine.rotation.set(0.15, vi * 0.9, -0.18);
+    shelterGroup.add(vine);
+  });
+
+  // 5g. Blue U-shaped tubular steel sign stand in twin blue concrete-filled buckets
+  //     holding the weathered white "UNIVERSITAS KOMPUTER INDONESIA · PINTU MASUK" instructions board
+  const signStandX = -29.1 + sx;
+  const signLeftZ = 57.08 + kz;
+  const signRightZ = 57.86 + kz;
+  const signMidZ = (signLeftZ + signRightZ) * 0.5;
+  addBlueBucket(signStandX, signLeftZ);
+  addBlueBucket(signStandX, signRightZ);
+
+  const standLegGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 1.56, 8));
+  for (const lz of [signLeftZ, signRightZ]) {
+    const leg = new THREE.Mesh(standLegGeo, unikomBlueSteelMat);
+    leg.position.set(signStandX, padTopY + 0.36 + 0.78, lz);
+    shelterGroup.add(leg);
+  }
+  // Rounded U-top horizontal bar & curved corners
+  const topBar = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.024, 0.024, signRightZ - signLeftZ - 0.14, 8)),
+    unikomBlueSteelMat
+  );
+  topBar.rotation.x = Math.PI / 2;
+  topBar.position.set(signStandX, padTopY + 1.98, signMidZ);
+  shelterGroup.add(topBar);
+  const cornerArcGeo = trackGeo(new THREE.TorusGeometry(0.07, 0.024, 6, 8, Math.PI * 0.5));
+  const leftCorner = new THREE.Mesh(cornerArcGeo, unikomBlueSteelMat);
+  leftCorner.rotation.y = Math.PI / 2;
+  leftCorner.rotation.z = Math.PI * 0.5;
+  leftCorner.position.set(signStandX, padTopY + 1.91, signLeftZ + 0.07);
+  const rightCorner = new THREE.Mesh(cornerArcGeo, unikomBlueSteelMat);
+  rightCorner.rotation.y = Math.PI / 2;
+  rightCorner.position.set(signStandX, padTopY + 1.91, signRightZ - 0.07);
+  shelterGroup.add(leftCorner, rightCorner);
+
+  // Metal backing board + weathered white UNIVERSITAS KOMPUTER INDONESIA · PINTU MASUK texture
+  addBox(
+    shelterGroup,
+    0.032,
+    1.34,
+    0.76,
+    signStandX + 0.01,
+    padTopY + 1.24,
+    signMidZ,
+    unikomWallWhiteMat
+  );
+  const pintuMasukTile = signAtlas.addTile(256, 384, (ctx, w, h) => {
+    ctx.fillStyle = '#e8ebee';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 18px sans-serif';
+    ctx.fillText('UNIVERSITAS', w * 0.5, 42);
+    ctx.font = '900 17px sans-serif';
+    ctx.fillText('KOMPUTER INDONESIA', w * 0.5, 64);
+
+    // Weathered emblem/window box in middle
+    ctx.fillStyle = '#d1d5db';
+    ctx.fillRect(w * 0.2, 86, w * 0.6, 84);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(w * 0.2, 86, w * 0.6, 84);
+    // Subtle weathering blotches inside box
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(w * 0.28, 102, 16, 22);
+    ctx.fillRect(w * 0.58, 118, 22, 14);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 15px sans-serif';
+    ctx.fillText('PINTU MASUK', w * 0.5, 194);
+
+    // Subtle faded street marker scribble matching Photo 1
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.28, 238);
+    ctx.bezierCurveTo(w * 0.4, 218, w * 0.56, 254, w * 0.68, 230);
+    ctx.stroke();
+
+    // Parking instruction rules at lower third
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 12px sans-serif';
+    ctx.fillText('HATI-HATI PALANG OTOMATIS', w * 0.5, 286);
+    ctx.fillText('TANPA STNK DILARANG MASUK', w * 0.5, 304);
+    ctx.fillText('GUNAKAN KUNCI GANDA', w * 0.5, 322);
+    ctx.font = '900 13px sans-serif';
+    ctx.fillText('PARKIR MOTOR Rp. 1.000,- FLAT', w * 0.5, 344);
+  });
+  const pintuMasukFace = signAtlas.createSignMesh(0.74, 1.3, pintuMasukTile, trackGeo);
+  pintuMasukFace.name = 'UnikomPintuMasukBoard';
+  pintuMasukFace.position.set(signStandX - 0.016, padTopY + 1.24, signMidZ);
+  pintuMasukFace.rotation.y = -Math.PI / 2;
+  shelterGroup.add(pintuMasukFace);
+
+  // 5h. Small yellow "RMJ 2019" roadside concrete milestone block at base of white/blue wall
+  const milestoneX = -29.14 + sx;
+  const milestoneZ = 58.22 + kz;
+  addBox(
+    shelterGroup,
+    0.18,
+    0.54,
+    0.2,
+    milestoneX,
+    padTopY + 0.27,
+    milestoneZ,
+    milestoneYellowMat,
+    'MilestoneRMJ2019',
+    true
+  );
+  const rmjTile = signAtlas.addTile(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1e293b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 38px sans-serif';
+    ctx.fillText('RMJ', w * 0.5, 42);
+    // Small Bandung/Jabar crest shield
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(w * 0.3, 74, w * 0.4, 46);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(w * 0.3, 98, w * 0.4, 22);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '900 34px sans-serif';
+    ctx.fillText('2019', w * 0.5, 160);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(w * 0.24, 198, w * 0.52, 26);
+  });
+  const rmjFace = signAtlas.createSignMesh(0.18, 0.5, rmjTile, trackGeo);
+  rmjFace.position.set(milestoneX - 0.1, padTopY + 0.27, milestoneZ);
+  rmjFace.rotation.y = -Math.PI / 2;
+  shelterGroup.add(rmjFace);
+
+  signAtlas.finalize();
+  group.add(shelterGroup);
+
+  // 5i. 3 Parked motorcycles (1 dark-red sport/commuter bike inside left shelter bay matching Photo 1 + 2 clear slots)
+  //     Directly parented to `group` so existing callers work identically!
   const frontBikeSlots: KioskBikeSlot[] = [];
-  const addScooterSlot = (sx: number, sz: number, rotY: number, hex: number, lean: number) => {
+  const addScooterSlot = (
+    sxPos: number,
+    szPos: number,
+    rotY: number,
+    hex: number,
+    lean: number,
+    variant: OpenSourceBikeVariant = 'MATIC'
+  ) => {
     const sGroup = new THREE.Group();
-    sGroup.position.set(sx, Y, sz);
+    sGroup.position.set(sxPos, padTopY, szPos);
     sGroup.rotation.y = rotY;
     const fb = new THREE.Group();
     const paintMat = trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.34 }));
@@ -458,19 +1116,23 @@ export function buildKampusDagoFrontParking(
     frontBikeSlots.push({
       bikeRoot: sGroup,
       fallbackGroup: fb,
-      variant: 'MATIC',
+      variant,
       bodyHex: hex,
       leanZ: lean,
     });
   };
-  addScooterSlot(-27.2, 54.6 + kz, -0.35, 0xdc2626, 0.07);
-  addScooterSlot(-27.6, 55.6 + kz, -0.28, 0x1e293b, -0.06);
-  addScooterSlot(-27.0, 56.6 + kz, -0.42, 0x1d4ed8, 0.07);
+  // Photo 1 dark-red sport/commuter motorcycle parked inside left bay behind chain
+  addScooterSlot(-28.15 + sx, 54.22 + kz, -0.62, 0x7f1d1d, 0.08, 'SPORT');
+  // Two additional commuter scooters neatly tucked inside East-North side of shelter clear of ticket island & chain
+  addScooterSlot(-25.95, 53.75 + kz, -0.32, 0x1e293b, -0.06, 'MATIC');
+  addScooterSlot(-25.85, 54.95 + kz, -0.4, 0x1d4ed8, 0.07, 'MATIC');
 
   return {
     group,
     bikeSlots: frontBikeSlots,
+    signAtlasOverflow: signAtlas.hasOverflowed(),
     dispose: () => {
+      signAtlas.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

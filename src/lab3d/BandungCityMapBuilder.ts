@@ -12,7 +12,6 @@ import {
   MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
-  UNPAD_FOUNTAIN_POS,
   isPointInsideYamahaOppositeStrip,
   pxToGame,
   type BandungDummyBuilding,
@@ -39,8 +38,10 @@ import {
 } from './BandungCityTextures';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y } from './labLayout';
-import { freezeStaticTransforms } from './scenePerfUtils';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
+import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
+import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
 
 export interface BandungCityMapHandle {
   group: THREE.Group;
@@ -1102,13 +1103,6 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       );
     }
 
-    // Merge UNPAD fountain green lawn island directly into compoundGardenParts (0 extra draw calls)
-    const fIslandRaw = new THREE.CylinderGeometry(9.0, 9.3, 0.14, 24);
-    fIslandRaw.translate(UNPAD_FOUNTAIN_POS.x, SIDEWALK_Y + 0.07, UNPAD_FOUNTAIN_POS.z);
-    const fIslandGeo = fIslandRaw.toNonIndexed();
-    fIslandRaw.dispose();
-    compoundGardenParts.push(fIslandGeo);
-
     addMergedMesh(compoundPavingParts, asphaltMat, 'BandungCompoundPaving', true);
     const compoundGardenMat = trackMat(
       new THREE.MeshStandardMaterial({
@@ -1119,43 +1113,23 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     );
     addMergedMesh(compoundGardenParts, compoundGardenMat, 'BandungCompoundGardens', true);
 
-    // Iconic UNPAD circular front fountain (single vertex-colored merged mesh = 1 draw call!)
-    const makeColoredCyl = (
-      rTop: number,
-      rBot: number,
-      h: number,
-      seg: number,
-      y: number,
-      rgb: readonly [number, number, number]
-    ): THREE.BufferGeometry => {
-      const raw = new THREE.CylinderGeometry(rTop, rBot, h, seg);
-      raw.translate(UNPAD_FOUNTAIN_POS.x, SIDEWALK_Y + y, UNPAD_FOUNTAIN_POS.z);
-      const geo = raw.toNonIndexed();
-      raw.dispose();
-      const count = geo.getAttribute('position').count;
-      const col = new Float32Array(count * 3);
-      for (let i = 0; i < count; i += 1) {
-        col[i * 3] = rgb[0];
-        col[i * 3 + 1] = rgb[1];
-        col[i * 3 + 2] = rgb[2];
+    // 1:1 Universitas Padjadjaran (Kampus Iwa Koesoemasoemantri) Front Complex:
+    // Gedung 1, D-shaped roundabout lawn, tiered fountain & flagpole, open-frame sign,
+    // front perimeter fence, open main gate & twin Pos Satpam along Jl. Dipati Ukur
+    const unpadFront = buildUnpadDipatiUkurFront({ groundY: SIDEWALK_Y });
+    const unpadFrontBatch = batchStaticMeshes(unpadFront.group, {
+      batchNamePrefix: 'BandungUnpadFront',
+      includeNamedMeshes: true,
+      mergeByColor: true,
+    });
+    for (const bm of unpadFrontBatch.mergedMeshes) {
+      const posAttr = bm.geometry.getAttribute('position');
+      if (posAttr && !bm.geometry.getAttribute('uv')) {
+        bm.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      return geo;
-    };
-    const fountainParts = [
-      makeColoredCyl(5.8, 6.1, 0.56, 24, 0.34, [0.85, 0.87, 0.89]),
-      makeColoredCyl(5.2, 5.2, 0.52, 24, 0.37, [0.13, 0.55, 0.66]),
-      makeColoredCyl(1.05, 1.55, 1.85, 16, 1.05, [0.85, 0.87, 0.89]),
-    ];
-    const fountainMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.45,
-        metalness: 0.12,
-      })
-    );
-    addMergedMesh(fountainParts, fountainMat, 'BandungUnpadFountain', true);
+    }
+    group.add(unpadFront.group);
+    extraDisposers.push(unpadFrontBatch.dispose, unpadFront.dispose);
 
     // Monumen Perjuangan Rakyat Jawa Barat (MONJU) + Taman 1 Reflecting Pool
     // Single vertex-colored merged mesh (1 draw call for entire sculptural monument + amphitheater + pool!)
@@ -1216,6 +1190,22 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       monju.group.rotation.y = MONJU_FRAME.rotY;
       group.add(monju.group);
       extraDisposers.push(monju.dispose);
+
+      // 1:1 Monju outer perimeter fence, gates, white sarnafil tents, PKL carts, guardhouse & billboard (depan UNPAD)
+      const monjuPerimeter = buildMonjuOuterPerimeter({ groundY: SIDEWALK_Y });
+      const monjuPerimeterBatch = batchStaticMeshes(monjuPerimeter.group, {
+        batchNamePrefix: 'BandungMonjuPerimeter',
+        includeNamedMeshes: true,
+        mergeByColor: true,
+      });
+      for (const bm of monjuPerimeterBatch.mergedMeshes) {
+        const posAttr = bm.geometry.getAttribute('position');
+        if (posAttr && !bm.geometry.getAttribute('uv')) {
+          bm.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
+        }
+      }
+      group.add(monjuPerimeter.group);
+      extraDisposers.push(monjuPerimeterBatch.dispose, monjuPerimeter.dispose);
     }
   }
 
@@ -1630,7 +1620,13 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
-        if ((tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) || isPointInsideYamahaOppositeStrip(tx, tz)) continue;
+        if (
+          (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) ||
+          isPointInsideYamahaOppositeStrip(tx, tz) ||
+          (seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE' && (side === -1 || side === 1))
+        ) {
+          continue;
+        }
         treeTransforms.push({
           x: tx,
           z: tz,
@@ -1665,19 +1661,14 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     treeTransforms.push({ x: pt.x, z: pt.z, scale: 0.96 });
   }
 
-  // Lush UNPAD Kampus Dipati Ukur canopy framing north parking arc, twin front lawns, spine & Graha Sanusi
+  // Lush UNPAD Kampus Dipati Ukur canopy framing north parking arc, rear spine & Graha Sanusi
+  // (Front lawn, roundabout & gate trees are built 1:1 by UnpadDipatiUkurFrontBuilder!)
   for (const [px, py, sc] of [
     [304, 480, 1.12],
     [314, 485, 1.16],
     [323, 492, 1.18],
     [331, 502, 1.15],
     [336, 513, 1.12],
-    [340, 524, 1.14],
-    [341, 536, 1.12],
-    [341, 546, 1.08],
-    [340, 566, 1.14],
-    [338, 578, 1.18],
-    [334, 590, 1.16],
     [326, 601, 1.14],
     [318, 610, 1.12],
     [312, 622, 1.1],
@@ -1695,8 +1686,6 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     [295, 598, 1.08],
     [306, 600, 1.1],
     [316, 596, 1.1],
-    [316, 572, 1.06],
-    [316, 584, 1.08],
   ] as const) {
     const pt = pxToGame(px, py);
     treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });

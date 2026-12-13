@@ -41,6 +41,8 @@ import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
+import { buildAlmazDayTransRow } from './AlmazDayTransRowBuilder';
+import { buildCircleKLintasSimpangDagoRow } from './CircleKLintasSimpangDagoBuilder';
 import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -50,6 +52,7 @@ import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
 } from './KampusDagoFrontAndKiosksBuilder';
+import { buildKampusDagoSouthSideVilla } from './KampusDagoSouthSideBuilder';
 import {
   batchStaticMeshes,
   splitMultiMaterialMeshes,
@@ -1354,7 +1357,7 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(radenPatahRoad, 22.0, 0.12, 0.6, -18.8, SW_Y - 0.06, -112.85, sidewalkMat);
   roadGroup.add(radenPatahRoad);
 
-  // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +58.40)
+  // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +84.50 + KZ)
   const eastTerrazzoTex = (() => {
     const res = makeCanvas(256, 256);
     if (!res) return null;
@@ -1381,7 +1384,7 @@ export function buildDagoToUnikomStreetCorridor(
     })
   );
   addBox(roadGroup, 2.26, 0.006, 27.8 + KZ, -30.95, SW_Y + 0.017, 28.1 + KZ * 0.5, eastTerrazzoMat);
-  addBox(roadGroup, 2.26, 0.006, 9.2, -30.95, SW_Y + 0.017, 53.8 + KZ, eastTerrazzoMat);
+  addBox(roadGroup, 2.26, 0.006, 35.3, -30.95, SW_Y + 0.017, 66.85 + KZ, eastTerrazzoMat);
 
   // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly across UNIKOM vehicle entrance & real 3D Warmindo Betuah curb (-246.2..-233.0)
   addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
@@ -1430,9 +1433,9 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -266; bz <= 76; bz += 8.5) {
     if (bz >= 40 + KZ && bz <= 51 + KZ) continue;
-    // Leave Unikommart + Kampus Dago lot, gerobak zone (-25.8..-18.5), Forklik wide IN driveway (-72.0..-65.0), side alley (-63.8..-59.0) & Jl. Raden Patah mouth (-124.5..-114.0) open
+    // Leave Unikommart + Kampus Dago lot + South colonial villa sidewalk, gerobak zone (-25.8..-18.5), Forklik wide IN driveway (-72.0..-65.0), side alley (-63.8..-59.0) & Jl. Raden Patah mouth (-124.5..-114.0) open
     if (
-      !(bz >= -17.2 && bz <= 58.0 + KZ) &&
+      !(bz >= -17.2 && bz <= 84.5 + KZ) &&
       !(bz >= -25.8 && bz <= -18.5) &&
       !(bz >= -72.0 && bz <= -59.0) &&
       !(bz >= -124.5 && bz <= -114.0) &&
@@ -2317,8 +2320,9 @@ export function buildDagoToUnikomStreetCorridor(
   const eastBuildings = new THREE.Group();
   eastBuildings.name = 'DipatiUkurEastKampusSide';
 
-  // Single low Bandung heritage tiled-roof house behind the South car-lot wall
-  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, 73.0 + KZ, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
+  // Photo-matched colonial heritage villa compound immediately South of Kampus Dago parking wall (z = 58.6 + KZ .. 84.5 + KZ)
+  const kampusDagoSouthVilla = buildKampusDagoSouthSideVilla({ groundY: Y, swY: SW_Y });
+  eastBuildings.add(kampusDagoSouthVilla.group);
 
   // Unikommart (Alfamart) real-life 1:1 deep-lot convenience store + 6.8m Tempat HIMA vine pergola (aligned flush at x = -23.2!)
   const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -23.2, anchorZ: -4.7 });
@@ -3906,9 +3910,10 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
-  // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
+  // (South villa z = 58+KZ..85+KZ uses its own 2 photo-matched Staghorn-fern trees in KampusDagoSouthSideBuilder;
+  //  1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
-    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
+    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
     -113.4, -125.0, -143.6, -158, -175.8, -218, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
@@ -5071,8 +5076,8 @@ export function buildDagoToUnikomStreetCorridor(
   const betuahOppositeEstate = buildBetuahOppositeEstate({ groundY: SW_Y });
   northHorizon.add(betuahOppositeEstate.group);
 
-  // East North shophouse past Warmindo 24 Jam (z = -268 .. -282, detailed recessed facade)
-  addBandungShophouse('EAST', -275.0, 14.0, 9.8, sageFacadeMat, roofDarkMat, orangeAccentMat, rollingDoorMats[1], {
+  // East North shophouse bridging BetuahOppositeEstate (-268.0) seamlessly into WhiteVilla (-276.8)
+  addBandungShophouse('EAST', -272.2, 8.4, 9.8, sageFacadeMat, roofDarkMat, orangeAccentMat, rollingDoorMats[1], {
     bg: '#14532d',
     border: '#86efac',
     title: 'WARUNG NASI & ES KELAPA DU',
@@ -5089,7 +5094,7 @@ export function buildDagoToUnikomStreetCorridor(
   const akhbarToIthbRow = buildAkhbarToIthbRow({ groundY: SW_Y });
   staticGroup.add(akhbarToIthbRow.group);
 
-  // --- WORLD-SPACE EAST-SIDE YAMAHA SENTRA ANUGRAH MOTOR & CLASSIC WHITE VILLA DIRECTLY ACROSS FROM MARTABAK PECENONGAN 78 ---
+  // --- WORLD-SPACE EAST-SIDE YAMAHA SENTRA ANUGRAH MOTOR & CLASSIC WHITE VILLA DIRECTLY ACROSS FROM MARTABAK MERTUA ---
   const yamahaSentraRow = buildYamahaSentraAnugrahRow({ groundY: SW_Y });
   staticGroup.add(yamahaSentraRow.group);
 
@@ -5112,6 +5117,14 @@ export function buildDagoToUnikomStreetCorridor(
   // --- WORLD-SPACE JL. SEKELOA TO GRAHA 68, VAPEBOSS & OPTIK RIZKI EYE+ (world z = -528 .. -600) ---
   const sekeloaToRizkiEyeRow = buildSekeloaToRizkiEyeRow({ groundY: SW_Y });
   staticGroup.add(sekeloaToRizkiEyeRow.group);
+
+  // --- WORLD-SPACE SIMPANG DAGO EAST CURVE: HERITAGE HOUSE, ALMAZ FRIED CHICKEN, DAYTRANS & WARUNG KOPI ABAH ---
+  const almazDayTransRow = buildAlmazDayTransRow({ groundY: SW_Y });
+  staticGroup.add(almazDayTransRow.group);
+
+  // --- WORLD-SPACE SIMPANG DAGO EAST CURVE: MIE AYAM GODAGO, CIRCLE K, LINTAS SHUTTLE & SIMPANG DAGO CORNER ---
+  const circleKLintasRow = buildCircleKLintasSimpangDagoRow({ groundY: SW_Y });
+  staticGroup.add(circleKLintasRow.group);
 
   // --- GPU-INSTANCED CC0 PBR STREET PROPS (convex mirrors, fire hydrants, benches, potted plants, bollards, AC outdoor units) ---
   const glbStreetProps = buildDipatiUkurStreetProps({ groundY: SW_Y, shiftX: DIPATI_UKUR_SHIFT_X });
@@ -5443,6 +5456,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...neoHotel.carSlots,
     ...neoToSekeloaRow.carSlots,
     ...sekeloaToRizkiEyeRow.carSlots,
+    ...almazDayTransRow.carSlots,
+    ...circleKLintasRow.carSlots,
   ]) {
     dynamicSubtrees.push(rCar.carRoot);
     zoneParkedCarRoots.push(rCar.carRoot);
@@ -5561,6 +5576,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...neoHotel.bikeSlots,
     ...neoToSekeloaRow.bikeSlots,
     ...sekeloaToRizkiEyeRow.bikeSlots,
+    ...almazDayTransRow.bikeSlots,
+    ...circleKLintasRow.bikeSlots,
     ...raraySaeFourCs.bikeSlots,
     ...tomoroCoffee.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
@@ -5759,6 +5776,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
   const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
     { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
+    { group: kampusDagoSouthVilla.group, minZ: 58, maxZ: 88, name: 'KampusDagoSouthVilla' },
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
     { group: oppositeKiosks.group, minZ: 30, maxZ: 75, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
@@ -5785,6 +5803,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...neoHotel.cullZones,
     ...neoToSekeloaRow.cullZones,
     ...sekeloaToRizkiEyeRow.cullZones,
+    ...almazDayTransRow.cullZones,
+    ...circleKLintasRow.cullZones,
   ];
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
@@ -5930,6 +5950,20 @@ export function buildDagoToUnikomStreetCorridor(
       batchBikeSlotsUnder(
         cz.group,
         sekeloaToRizkiEyeRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of almazDayTransRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        almazDayTransRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of circleKLintasRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        circleKLintasRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
         `${cz.name}BikesBatch`
       );
     }
@@ -6176,6 +6210,7 @@ export function buildDagoToUnikomStreetCorridor(
     for (const b of perBuildingBatches) b.dispose();
     for (const b of bikeLotBatches) b.dispose();
     kampusDagoFront.dispose();
+    kampusDagoSouthVilla.dispose();
     masjidSouthKiosks.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();
@@ -6195,6 +6230,8 @@ export function buildDagoToUnikomStreetCorridor(
     neoHotel.dispose();
     neoToSekeloaRow.dispose();
     sekeloaToRizkiEyeRow.dispose();
+    almazDayTransRow.dispose();
+    circleKLintasRow.dispose();
     glbStreetProps.dispose();
     tomoroCoffee.dispose();
     raraySaeFourCs.dispose();
