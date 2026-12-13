@@ -238,11 +238,15 @@ import {
   type PlayerPosition,
   type PlayerPunchBroadcastPayload,
   type PunchComboStep,
+  type RemoteCarRideState,
   type SharedWhiteboardState,
   type SharedWorldBikeRecord,
+  type SharedWorldCarRecord,
   type WhiteboardBroadcastPayload,
   type WorldBikeEventAction,
   type WorldBikeEventPayload,
+  type WorldCarEventAction,
+  type WorldCarEventPayload,
 } from '../multiplayer/types';
 
 // Patch three.js light loop before any material compiles: skip zero-contribution point/spot lights per fragment.
@@ -1429,6 +1433,7 @@ export class LabSceneEngine {
       this.drivableCarsGroup.name = 'DrivableCarsGroup';
       this.scene.add(this.drivableCarsGroup);
       this.reconcileSyncedWorldBikes();
+      this.reconcileSyncedWorldCars();
       this.remoteAvatars = new RemoteAvatarManager(this.scene);
 
       const syncAvatarsNow = () => {
@@ -5124,6 +5129,7 @@ export class LabSceneEngine {
     }
     this.betuahHandle.group.add(this.betuahPlacedFoodGroup);
     this.reconcileSyncedWorldBikes();
+    this.reconcileSyncedWorldCars();
   }
 
   private applyRenderDistance(distance: number, inClub = false): void {
@@ -6728,6 +6734,19 @@ export class LabSceneEngine {
     this.lastBikeHudPushMs = nowMs;
     soundEngine.playCarDoor(true);
     soundEngine.updateCarEngine(true, 0, false);
+    this.broadcastActiveCarWorldEvent('MOUNT');
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: carX, y: groundY + PLAYER_EYE_HEIGHT, z: carZ },
+      rotation: { yaw: carYaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: null,
+      bike: null,
+      car: this.buildActiveCarRidePayload(),
+      hp: lab.playerHealth,
+      wasted: lab.playerWasted,
+      ragdoll: false,
+    });
   }
 
   private repairActiveCar(): void {
@@ -6746,6 +6765,23 @@ export class LabSceneEngine {
       boosting: cur?.boosting ?? false,
       gear: cur?.gear ?? 'N',
       integrity: 100,
+    });
+    this.broadcastActiveCarWorldEvent('REPAIR');
+    multiplayerService.forceBroadcastPlayerState({
+      position: {
+        x: car.visual.root.position.x,
+        y: car.groundY + PLAYER_EYE_HEIGHT,
+        z: car.visual.root.position.z,
+      },
+      rotation: { yaw: car.physics.yaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: null,
+      bike: null,
+      car: this.buildActiveCarRidePayload(),
+      hp: lab.playerHealth,
+      wasted: lab.playerWasted,
+      ragdoll: false,
     });
   }
 
@@ -6791,8 +6827,56 @@ export class LabSceneEngine {
           if (oldest.sourceParkedId) {
             setParkedCarTaken(oldest.sourceParkedId, false);
           }
+          multiplayerService.broadcastWorldCarEvent('RESTORE', {
+            id: oldest.id,
+            sourceParkedId: oldest.sourceParkedId,
+            variant: oldest.variant,
+            bodyHex: oldest.bodyHex,
+            targetLength: oldest.targetLength,
+            heightFactor: oldest.heightFactor,
+            status: 'PARKED',
+            driverId: null,
+            x: oldest.x,
+            y: oldest.y,
+            z: oldest.z,
+            yaw: oldest.yaw,
+            impacts: [],
+          });
         }
       }
+      multiplayerService.broadcastWorldCarEvent('PARK', {
+        id: worldCarId,
+        sourceParkedId: car.sourceParkedId,
+        variant: car.variant,
+        bodyHex: car.bodyHex,
+        targetLength: car.targetLength,
+        heightFactor: car.heightFactor,
+        status: 'PARKED',
+        driverId: null,
+        x: carX,
+        y: carY,
+        z: carZ,
+        yaw: carYaw,
+        impacts: car.visual.getRecordedImpacts(),
+      });
+    }
+
+    if (options?.skipSpawnReparked) {
+      multiplayerService.broadcastWorldCarEvent('RESTORE', {
+        id: worldCarId,
+        sourceParkedId: car.sourceParkedId,
+        variant: car.variant,
+        bodyHex: car.bodyHex,
+        targetLength: car.targetLength,
+        heightFactor: car.heightFactor,
+        status: 'PARKED',
+        driverId: null,
+        x: carX,
+        y: carY,
+        z: carZ,
+        yaw: carYaw,
+        impacts: [],
+      });
     }
 
     this.activeCar = null;
@@ -6817,6 +6901,18 @@ export class LabSceneEngine {
     this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
     this.localAvatarYaw = carYaw;
     lab.setRidingMotorcycle(null);
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: safeSpot.x, y: groundY + PLAYER_EYE_HEIGHT, z: safeSpot.z },
+      rotation: { yaw: carYaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: lab.activeEmote,
+      bike: null,
+      car: null,
+      hp: lab.playerHealth,
+      wasted: lab.playerWasted,
+      ragdoll: false,
+    });
   }
 
   private updateCarDriving(dtSec: number): void {
@@ -7286,6 +7382,7 @@ export class LabSceneEngine {
                 soundEngine.playWastedSound();
               }
             }
+            this.broadcastActiveCarWorldEvent('IMPACT');
           }
         }
 
@@ -7323,6 +7420,7 @@ export class LabSceneEngine {
           );
           if (otherDent.applied) {
             otherCar.lastImpactMs = nowMs;
+            this.broadcastReParkedCarImpact(otherCar);
             if (!playerCrashPlayed) {
               soundEngine.playCarCrashCrunch(otherDent.dentStrength);
               playerCrashPlayed = true;
@@ -7507,6 +7605,7 @@ export class LabSceneEngine {
                 this.lastCarCrashSpeed = impactSpd;
                 playerDented = true;
                 bestStrength = Math.max(bestStrength, playerEval.dentStrength);
+                this.broadcastActiveCarWorldEvent('IMPACT');
               }
             }
             if (dent?.applied || playerDented) {
@@ -9802,8 +9901,15 @@ export class LabSceneEngine {
         const seatedOnBetuah = lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose !== null;
         const sleepingOnKostBed = lab.interactionMode === 'KOST_SLEEP' && lab.kostBedPose !== null;
         const seatedAtLecturer = lab.interactionMode === 'LECTURER_SEAT';
+        const drivingCarNow = this.activeCar;
         const broadcastPos =
-          sleepingOnKostBed && lab.kostBedPose
+          drivingCarNow
+            ? {
+                x: drivingCarNow.visual.root.position.x,
+                y: drivingCarNow.groundY + PLAYER_EYE_HEIGHT,
+                z: drivingCarNow.visual.root.position.z,
+              }
+            : sleepingOnKostBed && lab.kostBedPose
             ? {
                 x: lab.kostBedPose.x,
                 y: lab.kostBedPose.y,
@@ -9827,7 +9933,9 @@ export class LabSceneEngine {
                 z: this.playerPos.z,
               };
         const broadcastYaw =
-          ridingBikeNow
+          drivingCarNow
+            ? drivingCarNow.physics.yaw
+            : ridingBikeNow
             ? ridingBikeNow.physics.yaw
             : sleepingOnKostBed && lab.kostBedPose
             ? lab.kostBedPose.yaw
@@ -9840,20 +9948,22 @@ export class LabSceneEngine {
             : this.yaw;
 
         const isRagdollNow = this.ragdollTimerSec > 0;
-        const broadcastBikePayload = ridingBikeNow
-          ? {
-              variant: ridingBikeNow.variant,
-              bodyHex: ridingBikeNow.bodyHex,
-              leanZ: Number(ridingBikeNow.physics.leanZ.toFixed(3)),
-              speed: Number(ridingBikeNow.physics.speed.toFixed(2)),
-              pitchX: Number(
-                (ridingBikeNow.slopePitchX + ridingBikeNow.physics.accelPitchX).toFixed(3)
-              ),
-              braking: ridingBikeNow.lastBraking,
-              boosting: ridingBikeNow.lastBoosting,
-              worldBikeId: ridingBikeNow.id,
-            }
-          : null;
+        const broadcastCarPayload = this.buildActiveCarRidePayload();
+        const broadcastBikePayload =
+          !drivingCarNow && ridingBikeNow
+            ? {
+                variant: ridingBikeNow.variant,
+                bodyHex: ridingBikeNow.bodyHex,
+                leanZ: Number(ridingBikeNow.physics.leanZ.toFixed(3)),
+                speed: Number(ridingBikeNow.physics.speed.toFixed(2)),
+                pitchX: Number(
+                  (ridingBikeNow.slopePitchX + ridingBikeNow.physics.accelPitchX).toFixed(3)
+                ),
+                braking: ridingBikeNow.lastBraking,
+                boosting: ridingBikeNow.lastBoosting,
+                worldBikeId: ridingBikeNow.id,
+              }
+            : null;
 
         if (this.wasRagdollActive && !isRagdollNow) {
           multiplayerService.forceBroadcastPlayerState({
@@ -9864,8 +9974,9 @@ export class LabSceneEngine {
               lab.interactionMode === 'WORKSTATION' && !lab.isSpectating
                 ? lab.focusedWorkstationId
                 : null,
-            emote: ridingBikeNow ? null : lab.activeEmote,
+            emote: ridingBikeNow || drivingCarNow ? null : lab.activeEmote,
             bike: broadcastBikePayload,
+            car: broadcastCarPayload,
             hp: lab.playerHealth,
             wasted: lab.playerWasted,
             ragdoll: false,
@@ -9879,8 +9990,9 @@ export class LabSceneEngine {
               lab.interactionMode === 'WORKSTATION' && !lab.isSpectating
                 ? lab.focusedWorkstationId
                 : null,
-            emote: ridingBikeNow ? null : lab.activeEmote,
+            emote: ridingBikeNow || drivingCarNow ? null : lab.activeEmote,
             bike: broadcastBikePayload,
+            car: broadcastCarPayload,
             hp: lab.playerHealth,
             wasted: lab.playerWasted,
             ragdoll: isRagdollNow,
@@ -10552,6 +10664,7 @@ export class LabSceneEngine {
               if (crashEval.applied) {
                 this.lastCarCrashMs = nowMs;
                 this.lastCarCrashSpeed = impactSpd;
+                this.broadcastActiveCarWorldEvent('IMPACT');
                 soundEngine.playCarCrashCrunch(crashEval.dentStrength);
                 this.gameFeel.trigger(
                   crashEval.dentStrength >= 0.5 ? 'large' : 'medium',
@@ -11468,6 +11581,209 @@ export class LabSceneEngine {
     const synced = multiplayerService.getSyncedWorldBikes();
     if (synced.length > 0) {
       this.handleRemoteWorldBikeSnapshot(synced);
+    }
+  }
+
+  private buildActiveCarRidePayload(): RemoteCarRideState | null {
+    const car = this.activeCar;
+    if (!car) return null;
+    return {
+      variant: car.variant,
+      bodyHex: car.bodyHex,
+      speed: Number(car.physics.speed.toFixed(2)),
+      steer: Number(car.physics.steerSmoothed.toFixed(3)),
+      pitchX: Number((car.slopePitchX + car.physics.accelPitchX).toFixed(3)),
+      rollZ: Number(car.physics.bodyRollZ.toFixed(3)),
+      braking: car.physics.speed < -0.1 || this.keys.has('Space'),
+      boosting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint,
+      targetLength: car.targetLength,
+      heightFactor: car.heightFactor,
+      worldCarId: car.id,
+      impacts: car.visual.getRecordedImpacts(),
+    };
+  }
+
+  private broadcastActiveCarWorldEvent(action: WorldCarEventAction): void {
+    const car = this.activeCar;
+    if (!car) return;
+    const myId = useMultiplayerStore.getState().playerId;
+    multiplayerService.broadcastWorldCarEvent(action, {
+      id: car.id,
+      sourceParkedId: car.sourceParkedId,
+      variant: car.variant,
+      bodyHex: car.bodyHex,
+      targetLength: car.targetLength,
+      heightFactor: car.heightFactor,
+      status: 'DRIVEN',
+      driverId: myId,
+      x: car.visual.root.position.x,
+      y: car.groundY,
+      z: car.visual.root.position.z,
+      yaw: car.physics.yaw,
+      impacts: car.visual.getRecordedImpacts(),
+    });
+  }
+
+  private broadcastReParkedCarImpact(entry: {
+    id: string;
+    sourceParkedId: string | null;
+    variant: OpenSourceCarVariant;
+    bodyHex: number;
+    targetLength?: number;
+    heightFactor?: number;
+    visual: DrivableCarVisualHandle;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+  }): void {
+    multiplayerService.broadcastWorldCarEvent('IMPACT', {
+      id: entry.id,
+      sourceParkedId: entry.sourceParkedId,
+      variant: entry.variant,
+      bodyHex: entry.bodyHex,
+      targetLength: entry.targetLength,
+      heightFactor: entry.heightFactor,
+      status: 'PARKED',
+      driverId: null,
+      x: entry.x,
+      y: entry.y,
+      z: entry.z,
+      yaw: entry.yaw,
+      impacts: entry.visual.getRecordedImpacts(),
+    });
+  }
+
+  private removeReParkedCarById(id: string): void {
+    const idx = this.reParkedCars.findIndex((c) => c.id === id);
+    if (idx < 0) return;
+    const [removed] = this.reParkedCars.splice(idx, 1);
+    removed.visual.dispose();
+  }
+
+  private applyWorldCarRecord(
+    record: SharedWorldCarRecord,
+    action: WorldCarEventAction,
+    playSpatialSfx: boolean
+  ): void {
+    const myId = useMultiplayerStore.getState().playerId;
+    const dist = Math.hypot(record.x - this.playerPos.x, record.z - this.playerPos.z);
+
+    if (action === 'RESTORE') {
+      if (this.activeCar && this.activeCar.id === record.id) return;
+      this.removeReParkedCarById(record.id);
+      if (record.sourceParkedId) {
+        setParkedCarTaken(record.sourceParkedId, false);
+      }
+      return;
+    }
+
+    if (record.status === 'DRIVEN') {
+      if (record.driverId === myId) return;
+      if (this.activeCar && this.activeCar.id === record.id) {
+        this.dismountCar({ skipSpawnReparked: true });
+      }
+      this.removeReParkedCarById(record.id);
+      if (record.sourceParkedId) {
+        const extraColliderIds = findOverlappingParkedCarColliderIds(record.x, record.z, record.y, 0.35);
+        setParkedCarTaken(record.sourceParkedId, true, extraColliderIds);
+      }
+      if (playSpatialSfx && action === 'IMPACT' && dist < 38) {
+        soundEngine.playCarCrashCrunch(0.55);
+      } else if (playSpatialSfx && action === 'MOUNT' && dist < 20) {
+        soundEngine.playCarDoor(true);
+      }
+      return;
+    }
+
+    // PARKED world car (including damaged/re-parked cars left by peers)
+    if (this.activeCar && this.activeCar.id === record.id) return;
+    if (record.sourceParkedId) {
+      const extraColliderIds = findOverlappingParkedCarColliderIds(record.x, record.z, record.y, 0.35);
+      setParkedCarTaken(record.sourceParkedId, true, extraColliderIds);
+    }
+
+    const groundY = getCourtyardGroundY(record.x, record.z, record.y);
+    const existing = this.reParkedCars.find((c) => c.id === record.id);
+    if (existing) {
+      existing.x = record.x;
+      existing.y = groundY;
+      existing.z = record.z;
+      existing.yaw = record.yaw;
+      existing.visual.setActiveState(false);
+      existing.visual.setBraking(false);
+      existing.visual.setSuspension(0, 0);
+      existing.visual.root.position.set(record.x, groundY, record.z);
+      existing.visual.root.rotation.y = record.yaw;
+      const curLen = existing.visual.getRecordedImpacts().length;
+      if (record.impacts.length < curLen || action === 'REPAIR') {
+        existing.visual.repair();
+        for (const imp of record.impacts) {
+          existing.visual.applyCrashImpact(imp.zone, imp.localOffsetX, imp.impactSpeed);
+        }
+      } else if (record.impacts.length > curLen) {
+        for (let i = curLen; i < record.impacts.length; i += 1) {
+          const imp = record.impacts[i];
+          existing.visual.applyCrashImpact(imp.zone, imp.localOffsetX, imp.impactSpeed);
+        }
+      }
+      if (playSpatialSfx && action === 'IMPACT' && dist < 36) {
+        soundEngine.playCarCrashCrunch(0.5);
+      }
+      return;
+    }
+
+    const visual = createDrivableCarVisual(record.variant, record.bodyHex, {
+      active: false,
+      targetLength: record.targetLength,
+      heightFactor: record.heightFactor,
+      initialImpacts: record.impacts,
+    });
+    visual.root.position.set(record.x, groundY, record.z);
+    visual.root.rotation.y = record.yaw;
+    this.drivableCarsGroup.add(visual.root);
+    this.reParkedCars.push({
+      id: record.id,
+      sourceParkedId: record.sourceParkedId,
+      variant: record.variant,
+      bodyHex: record.bodyHex,
+      targetLength: record.targetLength,
+      heightFactor: record.heightFactor,
+      visual,
+      x: record.x,
+      y: groundY,
+      z: record.z,
+      yaw: record.yaw,
+    });
+    if (playSpatialSfx && action === 'PARK' && dist < 20) {
+      soundEngine.playCarDoor(false);
+    }
+    if (this.reParkedCars.length > 18) {
+      const oldest = this.reParkedCars.shift();
+      if (oldest) {
+        oldest.visual.dispose();
+        if (oldest.sourceParkedId) {
+          setParkedCarTaken(oldest.sourceParkedId, false);
+        }
+      }
+    }
+  }
+
+  public handleRemoteWorldCarEvent(payload: WorldCarEventPayload): void {
+    this.applyWorldCarRecord(payload.car, payload.action, true);
+  }
+
+  public handleRemoteWorldCarSnapshot(cars: SharedWorldCarRecord[]): void {
+    for (let i = 0; i < cars.length; i += 1) {
+      const c = cars[i];
+      this.applyWorldCarRecord(c, c.status === 'DRIVEN' ? 'MOUNT' : 'PARK', false);
+    }
+  }
+
+  private reconcileSyncedWorldCars(): void {
+    const synced = multiplayerService.getSyncedWorldCars();
+    if (synced.length > 0) {
+      this.handleRemoteWorldCarSnapshot(synced);
     }
   }
 

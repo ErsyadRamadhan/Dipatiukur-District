@@ -9,6 +9,10 @@ import {
   type DrivableMotorcycleVisualHandle,
 } from './OpenSourceMotorcycleLoader';
 import {
+  createDrivableCarVisual,
+  type DrivableCarVisualHandle,
+} from './OpenSourceCarLoader';
+import {
   computeStandingFootPlant,
   computeTwoBoneIkElbow,
   getMotorcycleWheelRadius,
@@ -24,6 +28,7 @@ import {
   type PlayerEmoteId,
   type PlayerStateBroadcastPayload,
   type PunchComboStep,
+  type RemoteCarRideState,
 } from '../multiplayer/types';
 import type { MeleeTargetCandidate } from './MeleeCombatSystem';
 
@@ -361,6 +366,10 @@ interface AvatarEntry {
   bikeRide: AvatarBikeRideParams | null;
   bikeVisual: DrivableMotorcycleVisualHandle | null;
   bikeVisualSig: string;
+  carRide: RemoteCarRideState | null;
+  carVisual: DrivableCarVisualHandle | null;
+  carVisualSig: string;
+  carAppliedImpactCount: number;
   labelSprite: THREE.Sprite;
   labelCanvas: HTMLCanvasElement;
   labelTexture: THREE.CanvasTexture;
@@ -1398,6 +1407,10 @@ export class RemoteAvatarManager {
       bikeRide: null,
       bikeVisual: null,
       bikeVisualSig: '',
+      carRide: null,
+      carVisual: null,
+      carVisualSig: '',
+      carAppliedImpactCount: 0,
       labelSprite,
       labelCanvas,
       labelTexture,
@@ -1704,6 +1717,17 @@ export class RemoteAvatarManager {
         this.lastHiddenSeatedPcId !== null && entry.seatedPcId === this.lastHiddenSeatedPcId
       );
 
+      const clearRemoteCar = () => {
+        entry.carRide = null;
+        entry.carAppliedImpactCount = 0;
+        if (entry.carVisual) {
+          entry.carVisual.dispose();
+          entry.carVisual = null;
+          entry.carVisualSig = '';
+        }
+        entry.bodyGroup.visible = true;
+      };
+
       if (seatedPcId) {
         entry.bikeRide = null;
         if (entry.bikeVisual) {
@@ -1711,13 +1735,50 @@ export class RemoteAvatarManager {
           entry.bikeVisual = null;
           entry.bikeVisualSig = '';
         }
+        clearRemoteCar();
         const slot = getWorkstationSlot(seatedPcId);
         // Center seated technician on StudentLabStool directly facing the keyboard and Acer monitor
         entry.targetPos.set(slot.x - 0.12, LAB_FLOOR_Y, slot.z + 0.56);
         entry.targetYaw = 0;
       } else if (live) {
-        const remoteBike = live.bike ?? null;
-        if (remoteBike) {
+        const remoteCar = live.car ?? null;
+        const remoteBike = remoteCar ? null : (live.bike ?? null);
+        if (remoteCar) {
+          entry.bikeRide = null;
+          if (entry.bikeVisual) {
+            entry.bikeVisual.dispose();
+            entry.bikeVisual = null;
+            entry.bikeVisualSig = '';
+          }
+          entry.carRide = remoteCar;
+          const carSig = `${remoteCar.variant}|${remoteCar.bodyHex}|${remoteCar.targetLength ?? ''}|${remoteCar.heightFactor ?? ''}|${remoteCar.worldCarId ?? ''}`;
+          if (!entry.carVisual || entry.carVisualSig !== carSig) {
+            entry.carVisual?.dispose();
+            entry.carVisual = createDrivableCarVisual(remoteCar.variant, remoteCar.bodyHex, {
+              active: true,
+              targetLength: remoteCar.targetLength,
+              heightFactor: remoteCar.heightFactor,
+            });
+            entry.carVisualSig = carSig;
+            entry.carAppliedImpactCount = 0;
+            entry.root.add(entry.carVisual.root);
+          }
+          const impacts = remoteCar.impacts ?? [];
+          if (impacts.length < entry.carAppliedImpactCount) {
+            entry.carVisual.repair();
+            entry.carAppliedImpactCount = 0;
+          }
+          for (let i = entry.carAppliedImpactCount; i < impacts.length; i += 1) {
+            const imp = impacts[i];
+            entry.carVisual.applyCrashImpact(imp.zone, imp.localOffsetX, imp.impactSpeed);
+          }
+          entry.carAppliedImpactCount = impacts.length;
+          entry.bodyGroup.visible = false;
+          const groundY = Math.max(LAB_FLOOR_Y, live.position.y - PLAYER_EYE_HEIGHT);
+          entry.targetPos.set(live.position.x, groundY, live.position.z);
+          entry.targetYaw = live.rotation.yaw;
+        } else if (remoteBike) {
+          clearRemoteCar();
           entry.bikeRide = {
             variant: remoteBike.variant,
             bodyHex: remoteBike.bodyHex,
@@ -1747,6 +1808,7 @@ export class RemoteAvatarManager {
           entry.targetPos.set(live.position.x, groundY, live.position.z);
           entry.targetYaw = live.rotation.yaw;
         } else {
+          clearRemoteCar();
           entry.bikeRide = null;
           if (entry.bikeVisual) {
             entry.bikeVisual.dispose();
@@ -1758,6 +1820,7 @@ export class RemoteAvatarManager {
           entry.targetYaw = live.rotation.yaw;
         }
       } else if (record) {
+        clearRemoteCar();
         entry.bikeRide = null;
         if (entry.bikeVisual) {
           entry.bikeVisual.dispose();
@@ -2055,7 +2118,30 @@ export class RemoteAvatarManager {
   ): void {
       const isSeated = entry.animationState === 'seated';
       const bikeRide = entry.bikeRide;
-      entry.contactShadowMesh.visible = !bikeRide;
+      const carRide = entry.carRide;
+      entry.contactShadowMesh.visible = !bikeRide && !carRide;
+      if (carRide && entry.carVisual) {
+        entry.carVisual.setSuspension(carRide.pitchX ?? 0, carRide.rollZ ?? 0);
+        entry.carVisual.setSteerAngle(THREE.MathUtils.clamp(carRide.steer * 0.48, -0.52, 0.52));
+        entry.carVisual.setBraking(
+          typeof carRide.braking === 'boolean' ? carRide.braking : carRide.speed < -0.1
+        );
+        if (Math.abs(carRide.speed) > 0.05) {
+          entry.carVisual.spinWheels((carRide.speed * clampedDt) / 0.34);
+        }
+        entry.carVisual.updateEffects(clampedDt, Math.abs(carRide.speed));
+        entry.labelSprite.position.y = 2.05;
+        if (entry.chatSprite) {
+          const remaining = entry.chatExpiresAt - Date.now();
+          entry.chatSprite.visible = remaining > 0;
+          if (remaining > 0) {
+            entry.chatSprite.position.y = entry.labelSprite.position.y + 0.32;
+            const mat = entry.chatSprite.material as THREE.SpriteMaterial;
+            mat.opacity = remaining < 700 ? Math.max(0, remaining / 700) : 1;
+          }
+        }
+        return;
+      }
       if (bikeRide && entry.bikeVisual) {
         entry.bikeVisual.setLean(bikeRide.leanZ);
         entry.bikeVisual.setPitch(bikeRide.pitchX ?? 0);
@@ -3550,6 +3636,13 @@ export class RemoteAvatarManager {
       entry.bikeVisual.dispose();
       entry.bikeVisual = null;
       entry.bikeVisualSig = '';
+    }
+    if (entry.carVisual) {
+      entry.carVisual.dispose();
+      entry.carVisual = null;
+      entry.carVisualSig = '';
+      entry.carRide = null;
+      entry.carAppliedImpactCount = 0;
     }
     if (entry.localFppMask) {
       for (let i = 0; i < entry.localFppMask.armMeshes.length; i += 1) {

@@ -12,6 +12,13 @@ import {
   releaseBikesForDepartedPeer,
   sanitizeWorldBikeRecord,
 } from './bikeSync';
+import {
+  mergeWorldCarRecord,
+  releaseCarsForDepartedPeer,
+  sanitizeCarImpactList,
+  sanitizeRemoteCarRideState,
+  sanitizeWorldCarRecord,
+} from './carSync';
 import type {
   AnimationState,
   BikeHornBroadcastPayload,
@@ -29,6 +36,7 @@ import type {
   PlayerStateBroadcastPayload,
   PresenceMeta,
   RemoteBikeRideState,
+  RemoteCarRideState,
   RemoteWorkstationStatePayload,
   ChatReplyReference,
   SharedChatMessage,
@@ -39,6 +47,7 @@ import type {
   SharedRoomLightsState,
   SharedWhiteboardState,
   SharedWorldBikeRecord,
+  SharedWorldCarRecord,
   VoiceAnswerPayload,
   VoiceIcePayload,
   VoiceOfferPayload,
@@ -46,6 +55,8 @@ import type {
   WhiteboardBroadcastPayload,
   WorldBikeEventAction,
   WorldBikeEventPayload,
+  WorldCarEventAction,
+  WorldCarEventPayload,
 } from './types';
 import type { WorkstationId } from '../store/workstationRegistry';
 
@@ -75,6 +86,8 @@ export interface MultiplayerHandlers {
   onRemotePunch?: (payload: PlayerPunchBroadcastPayload) => void;
   onRemoteWorldBikeEvent?: (payload: WorldBikeEventPayload) => void;
   onRemoteWorldBikeSnapshot?: (bikes: SharedWorldBikeRecord[]) => void;
+  onRemoteWorldCarEvent?: (payload: WorldCarEventPayload) => void;
+  onRemoteWorldCarSnapshot?: (cars: SharedWorldCarRecord[]) => void;
   onRemoteBikeHorn?: (payload: BikeHornBroadcastPayload) => void;
   onRemoteBikeHit?: (payload: PlayerBikeHitBroadcastPayload) => void;
   onPeerJoined?: (playerId: string) => void;
@@ -130,10 +143,12 @@ class MultiplayerService {
   private latestSeatedPcId: WorkstationId | null = null;
   private latestEmote: PlayerEmoteId | null = null;
   private latestBike: RemoteBikeRideState | null = null;
+  private latestCar: RemoteCarRideState | null = null;
   private latestHp = 100;
   private latestWasted = false;
   private latestRagdoll = false;
   private readonly worldBikes = new Map<string, SharedWorldBikeRecord>();
+  private readonly worldCars = new Map<string, SharedWorldCarRecord>();
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
@@ -293,10 +308,12 @@ class MultiplayerService {
     this.chatSendTimestamps = [];
     this.latestEmote = null;
     this.latestBike = null;
+    this.latestCar = null;
     this.latestHp = 100;
     this.latestWasted = false;
     this.latestRagdoll = false;
     this.worldBikes.clear();
+    this.worldCars.clear();
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -611,6 +628,7 @@ class MultiplayerService {
       seated_pc_id: this.latestSeatedPcId,
       emote: this.latestEmote,
       bike: this.latestBike,
+      car: this.latestCar,
       hp: this.latestHp,
       wasted: this.latestWasted,
       ragdoll: this.latestRagdoll,
@@ -677,6 +695,18 @@ class MultiplayerService {
             } satisfies BroadcastEnvelope<SharedWorldBikeRecord[]>,
           });
         }
+        if (this.worldCars.size > 0 && mpNow.connectionState === 'connected') {
+          void channel.send({
+            type: 'broadcast',
+            event: 'world_car_snapshot',
+            payload: {
+              eventId: makeEventId('car-snap-presence'),
+              sender_id: mpNow.playerId,
+              sent_at: Date.now(),
+              payload: Array.from(this.worldCars.values()),
+            } satisfies BroadcastEnvelope<SharedWorldCarRecord[]>,
+          });
+        }
       }
     });
 
@@ -692,6 +722,7 @@ class MultiplayerService {
             }
           : null;
         this.releaseWorldBikesForPeer(key, fallbackPose);
+        this.releaseWorldCarsForPeer(key, fallbackPose);
         this.recentlyLeftAt.set(key, Date.now());
         useMultiplayerStore.getState().removeRemotePlayer(key);
         this.handlers.onPeerLeft?.(key);
@@ -825,6 +856,18 @@ class MultiplayerService {
           } satisfies BroadcastEnvelope<SharedWorldBikeRecord[]>,
         });
       }
+      if (this.worldCars.size > 0 && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'world_car_snapshot',
+          payload: {
+            eventId: makeEventId('car-snap-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: Array.from(this.worldCars.values()),
+          } satisfies BroadcastEnvelope<SharedWorldCarRecord[]>,
+        });
+      }
       const cleanJoinName = sanitizeChatText(joined.username || '').slice(0, 24);
       if (cleanJoinName) {
         useMultiplayerStore.getState().addChatMessage(
@@ -868,6 +911,7 @@ class MultiplayerService {
           }
         : null;
       this.releaseWorldBikesForPeer(left.player_id, fallbackPose);
+      this.releaseWorldCarsForPeer(left.player_id, fallbackPose);
       const leavingName =
         mpState.players.find((p) => p.player_id === left.player_id)?.username ??
         mpState.remoteStates[left.player_id]?.username ??
@@ -1015,6 +1059,18 @@ class MultiplayerService {
     channel.on('broadcast', { event: 'world_bike_snapshot' }, ({ payload }) => {
       this.applyRemoteWorldBikeSnapshot(
         payload as BroadcastEnvelope<SharedWorldBikeRecord[]> | undefined
+      );
+    });
+
+    channel.on('broadcast', { event: 'world_car_event' }, ({ payload }) => {
+      this.applyRemoteWorldCarEvent(
+        payload as BroadcastEnvelope<WorldCarEventPayload> | undefined
+      );
+    });
+
+    channel.on('broadcast', { event: 'world_car_snapshot' }, ({ payload }) => {
+      this.applyRemoteWorldCarSnapshot(
+        payload as BroadcastEnvelope<SharedWorldCarRecord[]> | undefined
       );
     });
 
@@ -1200,6 +1256,7 @@ class MultiplayerService {
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
     bike?: RemoteBikeRideState | null;
+    car?: RemoteCarRideState | null;
     hp?: number;
     wasted?: boolean;
     ragdoll?: boolean;
@@ -1213,6 +1270,9 @@ class MultiplayerService {
     }
     if (input.bike !== undefined) {
       this.latestBike = input.bike;
+    }
+    if (input.car !== undefined) {
+      this.latestCar = input.car ? sanitizeRemoteCarRideState(input.car) : null;
     }
     if (typeof input.hp === 'number' && Number.isFinite(input.hp)) {
       this.latestHp = Math.max(0, Math.min(100, Math.round(input.hp)));
@@ -1235,6 +1295,7 @@ class MultiplayerService {
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
     bike?: RemoteBikeRideState | null;
+    car?: RemoteCarRideState | null;
     hp?: number;
     wasted?: boolean;
     ragdoll?: boolean;
@@ -1248,6 +1309,9 @@ class MultiplayerService {
     }
     if (input.bike !== undefined) {
       this.latestBike = input.bike;
+    }
+    if (input.car !== undefined) {
+      this.latestCar = input.car ? sanitizeRemoteCarRideState(input.car) : null;
     }
     if (typeof input.hp === 'number' && Number.isFinite(input.hp)) {
       this.latestHp = Math.max(0, Math.min(100, Math.round(input.hp)));
@@ -1270,7 +1334,13 @@ class MultiplayerService {
     const bikeSig = b
       ? `${b.variant}:${b.bodyHex}:${b.leanZ.toFixed(2)}:${(b.pitchX ?? 0).toFixed(2)}:${b.braking ? 1 : 0}:${b.boosting ? 1 : 0}:${b.worldBikeId ?? ''}`
       : '';
-    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}|${this.latestRagdoll ? 1 : 0}`;
+    const c = this.latestCar;
+    const carImpLen = c?.impacts?.length ?? 0;
+    const lastCarImp = carImpLen > 0 ? c!.impacts![carImpLen - 1] : null;
+    const carSig = c
+      ? `${c.variant}:${c.bodyHex}:${c.steer.toFixed(2)}:${(c.pitchX ?? 0).toFixed(2)}:${(c.rollZ ?? 0).toFixed(2)}:${c.braking ? 1 : 0}:${c.boosting ? 1 : 0}:${c.worldCarId ?? ''}:${carImpLen}:${lastCarImp ? `${lastCarImp.zone}${lastCarImp.impactSpeed.toFixed(1)}` : ''}`
+      : '';
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${carSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}|${this.latestRagdoll ? 1 : 0}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }
@@ -1447,6 +1517,135 @@ class MultiplayerService {
     }
     if (acceptedList.length > 0) {
       this.handlers.onRemoteWorldBikeSnapshot?.(acceptedList);
+    }
+    return acceptedList;
+  }
+
+  public getSyncedWorldCars(): SharedWorldCarRecord[] {
+    return Array.from(this.worldCars.values());
+  }
+
+  public clearSyncedWorldCars(): void {
+    this.worldCars.clear();
+  }
+
+  private releaseWorldCarsForPeer(
+    peerId: string,
+    fallbackPose: { x: number; y: number; z: number; yaw: number } | null
+  ): void {
+    const { parked, restored } = releaseCarsForDepartedPeer(
+      this.worldCars,
+      peerId,
+      fallbackPose,
+      this.getSyncedNowMs()
+    );
+    for (const car of parked) {
+      this.handlers.onRemoteWorldCarEvent?.({ action: 'PARK', car });
+    }
+    for (const car of restored) {
+      this.handlers.onRemoteWorldCarEvent?.({ action: 'RESTORE', car });
+    }
+  }
+
+  public broadcastWorldCarEvent(
+    action: WorldCarEventAction,
+    car: Omit<SharedWorldCarRecord, 'updatedAt' | 'updatedBy'>
+  ): SharedWorldCarRecord {
+    const store = useMultiplayerStore.getState();
+    const stamped: SharedWorldCarRecord = {
+      ...car,
+      x: Number(car.x.toFixed(3)),
+      y: Number(car.y.toFixed(3)),
+      z: Number(car.z.toFixed(3)),
+      yaw: Number(car.yaw.toFixed(3)),
+      impacts: sanitizeCarImpactList(car.impacts),
+      updatedAt: this.getSyncedNowMs(),
+      updatedBy: store.playerId,
+    };
+
+    if (action === 'RESTORE') {
+      this.worldCars.delete(stamped.id);
+    } else {
+      const { evicted } = mergeWorldCarRecord(this.worldCars, stamped);
+      for (const oldCar of evicted) {
+        this.handlers.onRemoteWorldCarEvent?.({ action: 'RESTORE', car: oldCar });
+      }
+    }
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'world_car_event',
+        payload: {
+          eventId: makeEventId('car'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: { action, car: stamped },
+        } satisfies BroadcastEnvelope<WorldCarEventPayload>,
+      });
+    }
+    return stamped;
+  }
+
+  public applyRemoteWorldCarEvent(
+    env: BroadcastEnvelope<WorldCarEventPayload> | null | undefined
+  ): boolean {
+    if (!env || typeof env !== 'object' || !env.payload) return false;
+    if (env.sender_id === useMultiplayerStore.getState().playerId) return false;
+    if (!this.recordEventId(env.eventId)) return false;
+
+    const action = env.payload.action;
+    if (
+      action !== 'MOUNT' &&
+      action !== 'PARK' &&
+      action !== 'IMPACT' &&
+      action !== 'REPAIR' &&
+      action !== 'RESTORE'
+    ) {
+      return false;
+    }
+    const clean = sanitizeWorldCarRecord(env.payload.car);
+    if (!clean) return false;
+
+    if (action === 'RESTORE') {
+      const existing = this.worldCars.get(clean.id);
+      if (existing && existing.updatedAt > clean.updatedAt) return false;
+      this.worldCars.delete(clean.id);
+      this.handlers.onRemoteWorldCarEvent?.({ action: 'RESTORE', car: clean });
+      return true;
+    }
+
+    const { applied, evicted } = mergeWorldCarRecord(this.worldCars, clean);
+    if (!applied) return false;
+    for (const oldCar of evicted) {
+      this.handlers.onRemoteWorldCarEvent?.({ action: 'RESTORE', car: oldCar });
+    }
+    this.handlers.onRemoteWorldCarEvent?.({ action, car: clean });
+    return true;
+  }
+
+  public applyRemoteWorldCarSnapshot(
+    env: BroadcastEnvelope<SharedWorldCarRecord[]> | null | undefined
+  ): SharedWorldCarRecord[] {
+    if (!env || typeof env !== 'object' || !Array.isArray(env.payload)) return [];
+    if (env.sender_id === useMultiplayerStore.getState().playerId) return [];
+    if (!this.recordEventId(env.eventId)) return [];
+
+    const acceptedList: SharedWorldCarRecord[] = [];
+    for (const raw of env.payload.slice(0, 24)) {
+      const clean = sanitizeWorldCarRecord(raw);
+      if (!clean) continue;
+      const { applied, evicted } = mergeWorldCarRecord(this.worldCars, clean);
+      if (applied) {
+        acceptedList.push(clean);
+        for (const oldCar of evicted) {
+          this.handlers.onRemoteWorldCarEvent?.({ action: 'RESTORE', car: oldCar });
+        }
+      }
+    }
+    if (acceptedList.length > 0) {
+      this.handlers.onRemoteWorldCarSnapshot?.(acceptedList);
     }
     return acceptedList;
   }

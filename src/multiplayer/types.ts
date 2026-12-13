@@ -18,6 +18,59 @@ export type PunchComboStep = 0 | 1 | 2;
 
 export type BikeVariantId = 'MATIC' | 'MAXI' | 'SCOOPY_RETRO' | 'SPORT' | 'STREET';
 
+export type CarVariantId = 'SEDAN' | 'HATCHBACK' | 'SUV' | 'MPV' | 'VAN';
+
+export type CarDamageZoneId = 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
+
+export interface SharedCarImpactRecord {
+  zone: CarDamageZoneId;
+  localOffsetX: number;
+  impactSpeed: number;
+  dentStrength: number;
+}
+
+export interface RemoteCarRideState {
+  variant: CarVariantId;
+  bodyHex: number;
+  speed: number;
+  steer: number;
+  pitchX?: number;
+  rollZ?: number;
+  braking?: boolean;
+  boosting?: boolean;
+  targetLength?: number;
+  heightFactor?: number;
+  worldCarId?: string;
+  impacts?: SharedCarImpactRecord[];
+}
+
+export type SharedWorldCarStatus = 'DRIVEN' | 'PARKED';
+
+export interface SharedWorldCarRecord {
+  id: string;
+  sourceParkedId: string | null;
+  variant: CarVariantId;
+  bodyHex: number;
+  targetLength?: number;
+  heightFactor?: number;
+  status: SharedWorldCarStatus;
+  driverId: string | null;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  impacts: SharedCarImpactRecord[];
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export type WorldCarEventAction = 'MOUNT' | 'PARK' | 'IMPACT' | 'REPAIR' | 'RESTORE';
+
+export interface WorldCarEventPayload {
+  action: WorldCarEventAction;
+  car: SharedWorldCarRecord;
+}
+
 export interface RemoteBikeRideState {
   variant: BikeVariantId;
   bodyHex: number;
@@ -318,6 +371,7 @@ export interface PlayerStateBroadcastPayload {
   seated_pc_id: WorkstationId | null;
   emote?: PlayerEmoteId | null;
   bike?: RemoteBikeRideState | null;
+  car?: RemoteCarRideState | null;
   hp?: number;
   wasted?: boolean;
   ragdoll?: boolean;

@@ -1483,6 +1483,7 @@ export interface DrivableCarVisualHandle {
   ) => CarImpactEvaluation;
   updateEffects: (dtSec: number, carSpeed: number) => void;
   getDamageState: () => CarDamageState;
+  getRecordedImpacts: () => WorldCarImpactRecord[];
   repair: () => void;
   dispose: () => void;
 }
@@ -1597,7 +1598,7 @@ export function createDrivableCarVisual(
   let isBraking = false;
   let lastSteerAngle = 0;
   let damageState: CarDamageState = createInitialCarDamageState();
-  const recordedImpacts: Array<{ zone: CarDamageZone; localOffsetX: number; dentStrength: number }> = [];
+  const recordedImpacts: WorldCarImpactRecord[] = [];
 
   const syncWheelDamageVisuals = () => {
     const activeWheels = glbWheels.length > 0 ? glbWheels : fallbackWheels;
@@ -1687,7 +1688,7 @@ export function createDrivableCarVisual(
     if (!evalRes.applied) return evalRes;
     const newlyBrokenLamps = getNewlyBrokenLampCorners(prevState, evalRes.nextState);
     damageState = evalRes.nextState;
-    recordedImpacts.push({ zone, localOffsetX, dentStrength: evalRes.dentStrength });
+    recordedImpacts.push({ zone, localOffsetX, impactSpeed, dentStrength: evalRes.dentStrength });
     const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
     deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
     applyBrokenLampDetachment(activeGeos, damageState, halfLen, 0.92);
@@ -1757,6 +1758,13 @@ export function createDrivableCarVisual(
       }
     },
     getDamageState: () => damageState,
+    getRecordedImpacts: () =>
+      recordedImpacts.map((imp) => ({
+        zone: imp.zone,
+        localOffsetX: imp.localOffsetX,
+        impactSpeed: imp.impactSpeed,
+        dentStrength: imp.dentStrength,
+      })),
     repair: () => {
       damageState = createInitialCarDamageState();
       recordedImpacts.length = 0;

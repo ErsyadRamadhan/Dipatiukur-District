@@ -476,6 +476,12 @@ export function App() {
       onRemoteWorldBikeSnapshot: (bikes) => {
         engineRef.current?.handleRemoteWorldBikeSnapshot(bikes);
       },
+      onRemoteWorldCarEvent: (payload) => {
+        engineRef.current?.handleRemoteWorldCarEvent(payload);
+      },
+      onRemoteWorldCarSnapshot: (cars) => {
+        engineRef.current?.handleRemoteWorldCarSnapshot(cars);
+      },
       onRemoteBikeHorn: (payload) => {
         engineRef.current?.handleRemoteBikeHorn(payload);
       },

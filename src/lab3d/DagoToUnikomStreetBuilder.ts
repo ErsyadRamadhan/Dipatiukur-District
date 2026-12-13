@@ -43,6 +43,8 @@ import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildAlmazDayTransRow } from './AlmazDayTransRowBuilder';
 import { buildCircleKLintasSimpangDagoRow } from './CircleKLintasSimpangDagoBuilder';
+import { buildSimpangDagoWestNorthRow } from './SimpangDagoWestNorthBuilder';
+import { buildSimpangDagoWestSouthRow } from './SimpangDagoWestSouthBuilder';
 import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -5126,6 +5128,14 @@ export function buildDagoToUnikomStreetCorridor(
   const circleKLintasRow = buildCircleKLintasSimpangDagoRow({ groundY: SW_Y });
   staticGroup.add(circleKLintasRow.group);
 
+  // --- WORLD-SPACE SIMPANG DAGO WEST OUTER CURVE: WARTEG, BHISA, PASTEUR TRANS, KING, PUSAT GADAI & RINDU 99 ---
+  const simpangWestNorthRow = buildSimpangDagoWestNorthRow({ groundY: SW_Y });
+  staticGroup.add(simpangWestNorthRow.group);
+
+  // --- WORLD-SPACE SIMPANG DAGO WEST OUTER CURVE: VILLA PARFUM, TIGA PUTRA, SAJI RASA, DU MOTOR & BENGKEL MIZZLE ---
+  const simpangWestSouthRow = buildSimpangDagoWestSouthRow({ groundY: SW_Y });
+  staticGroup.add(simpangWestSouthRow.group);
+
   // --- GPU-INSTANCED CC0 PBR STREET PROPS (convex mirrors, fire hydrants, benches, potted plants, bollards, AC outdoor units) ---
   const glbStreetProps = buildDipatiUkurStreetProps({ groundY: SW_Y, shiftX: DIPATI_UKUR_SHIFT_X });
   dynamicGroup.add(glbStreetProps.group);
@@ -5458,6 +5468,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...sekeloaToRizkiEyeRow.carSlots,
     ...almazDayTransRow.carSlots,
     ...circleKLintasRow.carSlots,
+    ...simpangWestNorthRow.carSlots,
+    ...simpangWestSouthRow.carSlots,
   ]) {
     dynamicSubtrees.push(rCar.carRoot);
     zoneParkedCarRoots.push(rCar.carRoot);
@@ -5578,6 +5590,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...sekeloaToRizkiEyeRow.bikeSlots,
     ...almazDayTransRow.bikeSlots,
     ...circleKLintasRow.bikeSlots,
+    ...simpangWestNorthRow.bikeSlots,
+    ...simpangWestSouthRow.bikeSlots,
     ...raraySaeFourCs.bikeSlots,
     ...tomoroCoffee.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
@@ -5805,6 +5819,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...sekeloaToRizkiEyeRow.cullZones,
     ...almazDayTransRow.cullZones,
     ...circleKLintasRow.cullZones,
+    ...simpangWestNorthRow.cullZones,
+    ...simpangWestSouthRow.cullZones,
   ];
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
@@ -5964,6 +5980,20 @@ export function buildDagoToUnikomStreetCorridor(
       batchBikeSlotsUnder(
         cz.group,
         circleKLintasRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of simpangWestNorthRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        simpangWestNorthRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of simpangWestSouthRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        simpangWestSouthRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
         `${cz.name}BikesBatch`
       );
     }
@@ -6232,6 +6262,8 @@ export function buildDagoToUnikomStreetCorridor(
     sekeloaToRizkiEyeRow.dispose();
     almazDayTransRow.dispose();
     circleKLintasRow.dispose();
+    simpangWestNorthRow.dispose();
+    simpangWestSouthRow.dispose();
     glbStreetProps.dispose();
     tomoroCoffee.dispose();
     raraySaeFourCs.dispose();

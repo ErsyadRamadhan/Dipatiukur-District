@@ -26,6 +26,7 @@ import {
   isPointInsideNeoToSekeloaStrip,
   isPointInsideSekeloaToRizkiEyeStrip,
   isPointInsideSimpangDagoEastStrip,
+  isPointInsideSimpangDagoWestStrip,
   isPointInsideUnpadCompound,
   isPointInsideYamahaOppositeStrip,
   northUpMapToWorld,
@@ -53,6 +54,8 @@ import { buildKampusDagoFrontParking } from './KampusDagoFrontAndKiosksBuilder';
 import { buildKampusDagoSouthSideVilla } from './KampusDagoSouthSideBuilder';
 import { buildAlmazDayTransRow } from './AlmazDayTransRowBuilder';
 import { buildCircleKLintasSimpangDagoRow } from './CircleKLintasSimpangDagoBuilder';
+import { buildSimpangDagoWestNorthRow } from './SimpangDagoWestNorthBuilder';
+import { buildSimpangDagoWestSouthRow } from './SimpangDagoWestSouthBuilder';
 import { buildUnpadDipatiUkurFront, UNPAD_FRONT_LAYOUT } from './UnpadDipatiUkurFrontBuilder';
 import { createSignAtlas } from './signAtlas';
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
@@ -130,7 +133,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     //     keep real-world sizes, and never replace the corridor itself
     const osm = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.source === 'OSM');
     expect(osm.length).toBeGreaterThanOrEqual(60);
-    expect(osm.filter((b) => b.cz > 88).length).toBeGreaterThanOrEqual(3);
+    // Both East & West sides of dipati-ukur-north (cz > 88) are now 1:1 detailed, leaving only outer OSM blocks
+    expect(osm.filter((b) => b.cz > 88).length).toBeGreaterThanOrEqual(1);
     expect(osm.filter((b) => b.cz < -284).length).toBeGreaterThanOrEqual(50);
     const justSouthOfBetuah = osm.filter((b) => b.cz < -284 && b.cz > -380);
     expect(justSouthOfBetuah.some((b) => b.cx < -41.5)).toBe(true);
@@ -1292,5 +1296,90 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(walkUnpadEs(-20.0, 0.0, -42.0, 0.0), 'Gedung 1 central pavilion must block').toBe(false);
     expect(walkUnpadEs(-24.0, -25.0, -44.0, -25.0), 'Gedung 1 North wing must block').toBe(false);
     expect(walkUnpadEs(-24.0, 25.0, -44.0, 25.0), 'Gedung 1 South wing must block').toBe(false);
+  });
+
+  it('builds 1:1 Simpang Dago West outer curve strip (Warteg, Bhisa, Pasteur Trans, Villa Parfum, Tiga Putra, Saji Rasa, DU Motor, Bengkel Mizzle) cleanly with zero dummy-building overlap, bounded materials, direct cullZone parenting, and clean disposal', () => {
+    // 1. Zero procedural or OSM dummy buildings intrude inside the Simpang Dago West 1:1 strip (center or corners)
+    const stripIntruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const hw = b.width * 0.5;
+      const hd = b.depth * 0.5;
+      const pts: Array<[number, number]> = [
+        [0, 0],
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ];
+      return pts.some(([lx, lz]) =>
+        isPointInsideSimpangDagoWestStrip(b.cx + lx * cos + lz * sin, b.cz - lx * sin + lz * cos)
+      );
+    });
+    expect(stripIntruders).toEqual([]);
+
+    // 2. Verify static building colliders exist and stay strictly clear of roads & sidewalks
+    const swCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-simpang-west-'));
+    expect(swCols.length).toBeGreaterThanOrEqual(12);
+    for (const c of swCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      const surf = queryBandungRoadSurface(midX, midZ);
+      expect(surf.onRoad, `${c.id} must stay clear of road`).toBe(false);
+      expect(surf.onSidewalk, `${c.id} must stay clear of sidewalk`).toBe(false);
+    }
+
+    const inspectRow = (
+      handle: {
+        group: THREE.Group;
+        carSlots: Array<{ carRoot: THREE.Object3D }>;
+        bikeSlots: Array<{ bikeRoot: THREE.Object3D }>;
+        cullZones: Array<{ group: THREE.Object3D }>;
+        signAtlasOverflow: boolean;
+        dispose: () => void;
+      },
+      label: string
+    ) => {
+      expect(handle.signAtlasOverflow, `${label} signAtlasOverflow`).toBe(false);
+      const mats = new Set<THREE.Material>();
+      let meshCount = 0;
+      let multiMaterialMeshCount = 0;
+      handle.group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          meshCount += 1;
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) {
+            multiMaterialMeshCount += 1;
+            mat.forEach((m) => mats.add(m));
+          } else if (mat) {
+            mats.add(mat);
+          }
+        }
+      });
+      expect(meshCount, `${label} meshCount`).toBeGreaterThan(40);
+      expect(multiMaterialMeshCount, `${label} multiMaterialMeshCount`).toBe(0);
+      expect(mats.size, `${label} uniqueMaterialCount`).toBeLessThanOrEqual(22);
+
+      const zoneGroups = new Set<THREE.Object3D>(handle.cullZones.map((cz) => cz.group));
+      expect(handle.cullZones.length, `${label} cullZones`).toBeGreaterThanOrEqual(1);
+      for (const cs of handle.carSlots) {
+        expect(cs.carRoot.parent, `${label} carSlot parent`).toBeTruthy();
+        expect(zoneGroups.has(cs.carRoot.parent!), `${label} carSlot parented to cullZone`).toBe(true);
+      }
+      for (const bs of handle.bikeSlots) {
+        expect(bs.bikeRoot.parent, `${label} bikeSlot parent`).toBeTruthy();
+        expect(zoneGroups.has(bs.bikeRoot.parent!), `${label} bikeSlot parented to cullZone`).toBe(true);
+      }
+      expect(() => handle.dispose(), `${label} dispose`).not.toThrow();
+    };
+
+    const westNorth = buildSimpangDagoWestNorthRow({ groundY: 0 });
+    expect(westNorth.bikeSlots.length).toBeGreaterThanOrEqual(3);
+    inspectRow(westNorth, 'SimpangDagoWestNorthRow');
+
+    const westSouth = buildSimpangDagoWestSouthRow({ groundY: 0 });
+    expect(westSouth.bikeSlots.length).toBeGreaterThanOrEqual(5);
+    expect(westSouth.cullZones.length).toBe(2);
+    inspectRow(westSouth, 'SimpangDagoWestSouthRow');
   });
 });

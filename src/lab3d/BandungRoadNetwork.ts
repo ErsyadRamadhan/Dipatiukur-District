@@ -1276,6 +1276,46 @@ export function isPointInsideSimpangDagoEastStrip(x: number, z: number): boolean
 }
 
 /**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed OUTER (North/West) strip along `dipati-ukur-north`
+ * (`SIMPANG_DAGO -> DU_CURVE_N2 -> DU_CURVE_N1 -> DU_KAMPUS_N`):
+ * Warteg Simpang Dago, Bhisa Shuttle, Bolu Susu Lembang, Pasteur Trans / RM Pondok Kamu,
+ * Toko Sumber Rezeki / Bubur Lemu, King Photo Copy, Pusat Gadai Indonesia, Rindu 99 Printing,
+ * Villa Parfum, Sultan Global, Tiga Putra / MLD SPOT, Vape Bandung Store, Heritage Yellow House,
+ * Saji Rasa Sambal Bakar / Caffé, Gadai Express / Dipati Ukur Motor (Shell HELIX) & Bengkel Mizzle.
+ * Starts at `along >= 8.5m` from `SIMPANG_DAGO` so `SIMPANG_DAGO` junction & Jl. Ir. H. Juanda stay 100% clear!
+ */
+export function isPointInsideSimpangDagoWestStrip(x: number, z: number): boolean {
+  if (x < -72.0 || x > 40.0 || z < 84.0 || z > 162.0) return false;
+  const segs: ReadonlyArray<{
+    a: BandungRoadNode;
+    b: BandungRoadNode;
+    minAlong: number;
+    maxAlong: number;
+  }> = [
+    { a: BANDUNG_NODES.SIMPANG_DAGO, b: BANDUNG_NODES.DU_CURVE_N2, minAlong: 8.5, maxAlong: 41.5 },
+    { a: BANDUNG_NODES.DU_CURVE_N2, b: BANDUNG_NODES.DU_CURVE_N1, minAlong: -1.0, maxAlong: 32.0 },
+    { a: BANDUNG_NODES.DU_CURVE_N1, b: BANDUNG_NODES.DU_KAMPUS_N, minAlong: -1.0, maxAlong: 24.5 },
+  ];
+  for (let i = 0; i < segs.length; i += 1) {
+    const { a, b, minAlong, maxAlong } = segs[i];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len;
+    const tz = dz / len;
+    // Outer (North/West) normal when traversing SIMPANG_DAGO -> DU_KAMPUS_N: N_outer = (+tz, -tx)
+    const nx = tz;
+    const nz = -tx;
+    const along = (x - a.x) * tx + (z - a.z) * tz;
+    const lat = (x - a.x) * nx + (z - a.z) * nz;
+    if (along >= minAlong && along <= maxAlong && lat >= 7.5 && lat <= 30.0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * True when `(x, z)` lies inside the 1:1 Monju outer perimeter fence, gates, guardhouse,
  * banyan motorcycle lot & Le Minerale warung strip along `DU_UNPAD_NE -> DU_UNPAD_SE`
  * (`lz = -1.0 .. 143.0`, strictly on the Monju East side `lat = 7.5 .. 26.0`).
@@ -1404,7 +1444,8 @@ function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
     isPointInsideNeoHotelStrip(x, z) ||
     isPointInsideNeoToSekeloaStrip(x, z) ||
     isPointInsideSekeloaToRizkiEyeStrip(x, z) ||
-    isPointInsideSimpangDagoEastStrip(x, z)
+    isPointInsideSimpangDagoEastStrip(x, z) ||
+    isPointInsideSimpangDagoWestStrip(x, z)
   );
 }
 
@@ -2340,6 +2381,69 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushUnpadEsAabb(`col-unpad-pos-satpam-${tag}-0`, boothCenterE, side * 10.2, 1.85);
         pushUnpadEsAabb(`col-unpad-pos-satpam-${tag}-1`, boothCenterE, side * 12.4, 1.85);
       }
+    }
+
+    // 12. Simpang Dago West outer-curve strip (`SIMPANG_DAGO -> DU_CURVE_N2 -> DU_CURVE_N1 -> DU_KAMPUS_N`)
+    //     Solid building colliders behind the storefronts of Warteg / Bhisa / Pasteur Trans / King / Rindu 99,
+    //     Villa Parfum / Sultan Global / Tiga Putra / Vape Bandung / Heritage House / Saji Rasa / Caffé,
+    //     and Gadai Express / Dipati Ukur Motor (Shell HELIX) / Bengkel Mizzle.
+    //     Uses pushSafeAabb so all sidewalks, road lanes, forecourts & SIMPANG_DAGO / TUBAGUS_ISMAIL junctions stay 100% clear!
+    const pushOuterCurveAabb = (
+      id: string,
+      segA: BandungRoadNode,
+      segB: BandungRoadNode,
+      lz: number,
+      lx: number,
+      halfSize: number
+    ) => {
+      const sdx = segB.x - segA.x;
+      const sdz = segB.z - segA.z;
+      const slen = Math.hypot(sdx, sdz) || 1;
+      const tx = sdx / slen;
+      const tz = sdz / slen;
+      const nx = tz;
+      const nz = -tx;
+      const lat = 8.6 + lx;
+      const cx = segA.x + tx * lz + nx * lat;
+      const cz = segA.z + tz * lz + nz * lat;
+      pushSafeAabb(id, cx - halfSize, cx + halfSize, cz - halfSize, cz + halfSize);
+    };
+
+    // 12A. Seg 3 (`SIMPANG_DAGO -> DU_CURVE_N2`): Warteg -> Bhisa -> Pasteur Trans -> Sumber Rezeki -> King -> Pusat Gadai -> Rindu 99
+    for (const [id, lz, lx, halfSize] of [
+      ['col-simpang-west-warteg', 12.2, 4.2, 1.5],
+      ['col-simpang-west-bhisa', 17.5, 5.4, 1.5],
+      ['col-simpang-west-pasteur', 25.2, 5.4, 1.5],
+      ['col-simpang-west-sumber-rezeki', 30.0, 3.8, 1.35],
+      ['col-simpang-west-king', 33.5, 3.6, 1.35],
+      ['col-simpang-west-pusat-gadai', 36.6, 3.4, 1.2],
+      ['col-simpang-west-rindu99', 39.1, 2.2, 1.1],
+    ] as const) {
+      pushOuterCurveAabb(id, BANDUNG_NODES.SIMPANG_DAGO, BANDUNG_NODES.DU_CURVE_N2, lz, lx, halfSize);
+    }
+
+    // 12B. Seg 2 (`DU_CURVE_N2 -> DU_CURVE_N1`): Villa Parfum -> Sultan Global -> Tiga Putra -> Vape Bandung -> Heritage Yellow House -> Saji Rasa / Caffé
+    for (const [id, lz, lx, halfSize] of [
+      ['col-simpang-west-villa-parfum', 2.7, 3.8, 1.65],
+      ['col-simpang-west-sultan-global', 6.8, 3.8, 1.65],
+      ['col-simpang-west-tiga-putra', 11.2, 3.8, 1.65],
+      ['col-simpang-west-vape-bandung', 15.6, 3.8, 1.65],
+      ['col-simpang-west-heritage-house', 20.2, 4.6, 1.9],
+      ['col-simpang-west-saji-rasa', 25.2, 5.2, 1.9],
+      ['col-simpang-west-caffe', 28.4, 5.2, 1.9],
+    ] as const) {
+      pushOuterCurveAabb(id, BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.DU_CURVE_N1, lz, lx, halfSize);
+    }
+
+    // 12C. Seg 1 (`DU_CURVE_N1 -> DU_KAMPUS_N`): Gadai Express -> Dipati Ukur Motor (Shell HELIX) -> Bengkel Mizzle / Championship Parts
+    for (const [id, lz, lx, halfSize] of [
+      ['col-simpang-west-gadai-express', 3.2, 4.6, 1.9],
+      ['col-simpang-west-du-motor-0', 7.2, 4.6, 1.9],
+      ['col-simpang-west-du-motor-1', 11.2, 4.6, 1.9],
+      ['col-simpang-west-mizzle-0', 15.8, 4.4, 1.9],
+      ['col-simpang-west-mizzle-1', 19.2, 4.4, 1.9],
+    ] as const) {
+      pushOuterCurveAabb(id, BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_KAMPUS_N, lz, lx, halfSize);
     }
   }
 
