@@ -1316,6 +1316,27 @@ export function isPointInsideSimpangDagoWestStrip(x: number, z: number): boolean
 }
 
 /**
+ * True when `(x, z)` lies inside any of the 4 iconic 1:1 Simpang Dago intersection
+ * landmark quadrants built by `SimpangDagoIntersectionBuilder`:
+ * 1. East/NE Quadrant: 16-story Dago Suites tower, McDonald's Simpang Dago + Golden Arches pylon,
+ *    NE corner LED Videotron, and RASA GARPIT vertical billboard (`x: 44..90, z: 119..160`).
+ * 2. SE Quadrant: 2-story glass TOMORO COFFEE corner pavilion & shade trees (`x: 56..78, z: 87..118`).
+ * 3. SW Corner: LED Videotron + `Belok Kiri Langsung` sign (`x: 32.5..38.5, z: 111.5..117.5`).
+ * 4. NW Corner: BAIC billboard + 2-story Jl. Dago North ruko (`x: 13.5..29.5, z: 137.5..163.0`).
+ */
+export function isPointInsideSimpangDagoHub(x: number, z: number): boolean {
+  // 1. East/NE Quadrant (Dago Suites + McDonald's + Pylon + NE Videotron + RASA GARPIT)
+  if (x >= 44.0 && x <= 90.0 && z >= 119.0 && z <= 160.0) return true;
+  // 2. SE Quadrant (TOMORO COFFEE glass pavilion + shade trees)
+  if (x >= 56.0 && x <= 78.0 && z >= 87.0 && z <= 118.0) return true;
+  // 3. SW Corner (LED Videotron beside Lintas Shuttle)
+  if (x >= 32.5 && x <= 38.5 && z >= 111.5 && z <= 117.5) return true;
+  // 4. NW Corner (BAIC billboard + Jl. Dago North 2-story ruko)
+  if (x >= 13.5 && x <= 29.5 && z >= 137.5 && z <= 163.0) return true;
+  return false;
+}
+
+/**
  * True when `(x, z)` lies inside the 1:1 Monju outer perimeter fence, gates, guardhouse,
  * banyan motorcycle lot & Le Minerale warung strip along `DU_UNPAD_NE -> DU_UNPAD_SE`
  * (`lz = -1.0 .. 143.0`, strictly on the Monju East side `lat = 7.5 .. 26.0`).
@@ -1445,7 +1466,8 @@ function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
     isPointInsideNeoToSekeloaStrip(x, z) ||
     isPointInsideSekeloaToRizkiEyeStrip(x, z) ||
     isPointInsideSimpangDagoEastStrip(x, z) ||
-    isPointInsideSimpangDagoWestStrip(x, z)
+    isPointInsideSimpangDagoWestStrip(x, z) ||
+    isPointInsideSimpangDagoHub(x, z)
   );
 }
 
@@ -2444,6 +2466,76 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       ['col-simpang-west-mizzle-1', 19.2, 4.4, 1.9],
     ] as const) {
       pushOuterCurveAabb(id, BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_KAMPUS_N, lz, lx, halfSize);
+    }
+
+    // 13. Simpang Dago 4-corner iconic landmark hub (`SimpangDagoIntersectionBuilder.ts`)
+    //     Solid building & pedestal colliders for Dago Suites tower, McDonald's pavilion + pylon,
+    //     NE & SW LED Videotrons, RASA GARPIT pole, SE Tomoro Coffee, and NW BAIC billboard + Jl. Dago North ruko.
+    //     Uses pushSafeAabb so all 4 road arms (`dipati-ukur-north`, `ir-h-juanda`,
+    //     `ir-h-juanda-north-cap`, `tubagus-ismail-east`) and all sidewalks stay 100% clear!
+    pushSafeAabb('col-simpang-dago-hub-dago-suites', 70.0, 86.0, 124.0, 152.0);
+    pushSafeAabb('col-simpang-dago-hub-mcdonalds', 57.0, 68.0, 122.0, 136.0);
+    pushSafeAabb('col-simpang-dago-hub-mcd-pylon', 56.0, 57.0, 138.5, 139.5);
+    pushSafeAabb('col-simpang-dago-hub-ne-videotron', 52.8, 54.2, 136.8, 138.2);
+    pushSafeAabb('col-simpang-dago-hub-rasa-garpit', 46.0, 47.0, 153.5, 154.5);
+    pushSafeAabb('col-simpang-dago-hub-sw-videotron', 34.25, 35.15, 113.75, 114.65);
+    pushSafeAabb('col-simpang-dago-hub-baic-billboard', 24.4, 25.6, 139.8, 141.0);
+
+    // SE Quadrant: TOMORO COFFEE 2-story glass pavilion aligned along `ir-h-juanda` South
+    {
+      const ja = BANDUNG_NODES.SIMPANG_DAGO;
+      const jb = BANDUNG_NODES.JUANDA_KAMPUS;
+      const jdx = jb.x - ja.x;
+      const jdz = jb.z - ja.z;
+      const jlen = Math.hypot(jdx, jdz) || 1;
+      const jtx = jdx / jlen;
+      const jtz = jdz / jlen;
+      // East normal (+X side of Southward `ir-h-juanda`)
+      const jnx = -jtz;
+      const jnz = jtx;
+      for (const [idx, s, offEast, halfSize] of [
+        [0, 24.5, 15.5, 3.2],
+        [1, 31.5, 15.5, 3.2],
+      ] as const) {
+        const cx = ja.x + jtx * s + jnx * offEast;
+        const cz = ja.z + jtz * s + jnz * offEast;
+        pushSafeAabb(
+          `col-simpang-dago-hub-tomoro-${idx}`,
+          cx - halfSize,
+          cx + halfSize,
+          cz - halfSize,
+          cz + halfSize
+        );
+      }
+    }
+
+    // NW Corner: 2-story Jl. Dago North weathered ruko aligned along `ir-h-juanda-north-cap` West side
+    {
+      const na = BANDUNG_NODES.SIMPANG_DAGO;
+      const nb = BANDUNG_NODES.JUANDA_NORTH_END;
+      const ndx = nb.x - na.x;
+      const ndz = nb.z - na.z;
+      const nlen = Math.hypot(ndx, ndz) || 1;
+      const ntx = ndx / nlen;
+      const ntz = ndz / nlen;
+      // West normal (-X side of Northward `ir-h-juanda-north-cap`)
+      const nnx = -ntz;
+      const nnz = ntx;
+      for (const [idx, s, offWest, halfSize] of [
+        [0, 24.0, 13.8, 2.6],
+        [1, 29.2, 13.8, 2.6],
+        [2, 34.4, 13.8, 2.6],
+      ] as const) {
+        const cx = na.x + ntx * s + nnx * offWest;
+        const cz = na.z + ntz * s + nnz * offWest;
+        pushSafeAabb(
+          `col-simpang-dago-hub-nw-ruko-${idx}`,
+          cx - halfSize,
+          cx + halfSize,
+          cz - halfSize,
+          cz + halfSize
+        );
+      }
     }
   }
 

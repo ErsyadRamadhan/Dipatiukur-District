@@ -5331,10 +5331,7 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(radenPatahGroup, 3.4, 2.0, 0.14, wx, SW_Y + 9.4, -126.36, glassShopMat);
   }
 
-  // 5B. South side: Low white-stucco guard/kiosk wall along Jackal Holidays North forecourt edge (x = -26.2..-20.6, z = -112.9)
-  addBox(radenPatahGroup, 5.6, 2.85, 0.42, -23.4, SW_Y + 1.425, -112.9, creamFacadeMat, undefined, true);
-  addBox(radenPatahGroup, 5.9, 0.24, 0.85, -23.4, SW_Y + 2.95, -113.05, darkSlateMat);
-  addBox(radenPatahGroup, 1.8, 1.5, 0.12, -23.4, SW_Y + 1.55, -113.12, glassShopMat);
+  // 5B. (Old low white-stucco guard/kiosk wall at x = -26.2..-20.6, z = -112.9 removed — replaced 1:1 by JackalHolidaysBuilder!)
 
   // 5C. South side tall white/cream multi-story commercial building behind Jackal Holidays (Photo 2 right, x = -5.5..+18.5, z = -106.0)
   addBox(radenPatahGroup, 24.0, 13.2, 12.0, 6.5, SW_Y + 6.6, -106.0, whiteMat, undefined, true);

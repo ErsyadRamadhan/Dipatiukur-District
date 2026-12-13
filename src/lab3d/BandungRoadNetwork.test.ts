@@ -26,6 +26,7 @@ import {
   isPointInsideNeoToSekeloaStrip,
   isPointInsideSekeloaToRizkiEyeStrip,
   isPointInsideSimpangDagoEastStrip,
+  isPointInsideSimpangDagoHub,
   isPointInsideSimpangDagoWestStrip,
   isPointInsideUnpadCompound,
   isPointInsideYamahaOppositeStrip,
@@ -56,6 +57,9 @@ import { buildAlmazDayTransRow } from './AlmazDayTransRowBuilder';
 import { buildCircleKLintasSimpangDagoRow } from './CircleKLintasSimpangDagoBuilder';
 import { buildSimpangDagoWestNorthRow } from './SimpangDagoWestNorthBuilder';
 import { buildSimpangDagoWestSouthRow } from './SimpangDagoWestSouthBuilder';
+import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
+import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
+import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
 import { buildUnpadDipatiUkurFront, UNPAD_FRONT_LAYOUT } from './UnpadDipatiUkurFrontBuilder';
 import { createSignAtlas } from './signAtlas';
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
@@ -1098,7 +1102,9 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(stripIntruders).toEqual([]);
 
     // 2. Verify static building colliders exist and stay clear of roads & Simpang Dago intersection
-    const sdCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-simpang-dago-'));
+    const sdCols = BANDUNG_CITY_COLLIDERS.filter(
+      (c) => c.id.startsWith('col-simpang-dago-') && !c.id.startsWith('col-simpang-dago-hub-')
+    );
     expect(sdCols.length).toBe(14);
     for (const c of sdCols) {
       const midX = (c.minX + c.maxX) * 0.5;
@@ -1381,5 +1387,152 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(westSouth.bikeSlots.length).toBeGreaterThanOrEqual(5);
     expect(westSouth.cullZones.length).toBe(2);
     inspectRow(westSouth, 'SimpangDagoWestSouthRow');
+  });
+
+  it('builds 1:1 Simpang Dago Intersection & Iconic 4-Corner Landmarks cleanly with zero dummy-building intrusion, road-arm-clear colliders, bounded materials, and clean disposal', () => {
+    const hub = buildSimpangDagoIntersection({ roadY: 0, sidewalkY: 0.08 });
+    expect(hub.signAtlasOverflow).toBe(false);
+
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    hub.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        meshCount += 1;
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          multiMaterialMeshCount += 1;
+          mat.forEach((m) => mats.add(m));
+        } else if (mat) {
+          mats.add(mat);
+        }
+      }
+    });
+    expect(meshCount).toBeGreaterThan(40);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    expect(() => hub.dispose()).not.toThrow();
+    expect(() => hub.dispose()).not.toThrow();
+
+    // Zero dummy procedural or OSM buildings intrude inside the 4 Simpang Dago hub zones (center or corners)
+    const hubIntruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const hw = b.width * 0.5;
+      const hd = b.depth * 0.5;
+      const pts: Array<[number, number]> = [
+        [0, 0],
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ];
+      return pts.some(([lx, lz]) =>
+        isPointInsideSimpangDagoHub(b.cx + lx * cos + lz * sin, b.cz - lx * sin + lz * cos)
+      );
+    });
+    expect(hubIntruders).toEqual([]);
+
+    // All col-simpang-dago-hub-* colliders exist and stay strictly clear of all 4 road arms & sidewalks
+    const hubCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-simpang-dago-hub-'));
+    expect(hubCols.length).toBeGreaterThanOrEqual(10);
+
+    const fourArms = BANDUNG_ROAD_SEGMENTS.filter(
+      (s) =>
+        s.roadId === 'dipati-ukur-north' ||
+        s.roadId === 'ir-h-juanda' ||
+        s.roadId === 'ir-h-juanda-north-cap' ||
+        s.roadId === 'tubagus-ismail-east'
+    );
+    expect(fourArms.length).toBeGreaterThanOrEqual(4);
+
+    for (const c of hubCols) {
+      const samplePts: Array<[number, number]> = [
+        [(c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5],
+        [c.minX, c.minZ],
+        [c.maxX, c.minZ],
+        [c.maxX, c.maxZ],
+        [c.minX, c.maxZ],
+      ];
+      for (const [px, pz] of samplePts) {
+        const surf = queryBandungRoadSurface(px, pz);
+        expect(surf.onRoad, `${c.id} must stay clear of road asphalt`).toBe(false);
+        expect(surf.onSidewalk, `${c.id} must stay clear of sidewalk`).toBe(false);
+        for (const seg of fourArms) {
+          const t = Math.max(0, Math.min(1, ((px - seg.ax) * seg.dirX + (pz - seg.az) * seg.dirZ) / seg.length));
+          const cx = seg.ax + seg.dirX * (t * seg.length);
+          const cz = seg.az + seg.dirZ * (t * seg.length);
+          const dist = Math.hypot(px - cx, pz - cz);
+          const minClear = seg.width * 0.5 + seg.sidewalkWidth;
+          expect(dist, `${c.id} corner (${px.toFixed(1)},${pz.toFixed(1)}) must clear ${seg.roadId}`).toBeGreaterThan(
+            minClear
+          );
+        }
+      }
+    }
+  });
+
+  it('builds 1:1 Jackal Holidays Dipati Ukur & Raden Patah complex cleanly with SignAtlas non-overflow, bounded materials, and idempotent disposal', () => {
+    const jackal = buildJackalHolidaysComplex({ groundY: 0 });
+    expect(jackal.signAtlasOverflow).toBe(false);
+    expect(jackal.group.getObjectByName('DipatiUkurBlueCommercialBuilding')).toBeDefined();
+
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    jackal.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        meshCount += 1;
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          multiMaterialMeshCount += 1;
+          mat.forEach((m) => mats.add(m));
+        } else if (mat) {
+          mats.add(mat);
+        }
+      }
+    });
+
+    expect(meshCount).toBeGreaterThan(40);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    expect(() => jackal.dispose()).not.toThrow();
+    expect(() => jackal.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Richeese Factory Dipati Ukur cleanly with SignAtlas non-overflow, bounded materials, direct-child bikeSlots, and idempotent disposal', () => {
+    const richeese = buildRicheeseFactoryBuilding({ groundY: 0 });
+    expect(richeese.signAtlasOverflow).toBe(false);
+    expect(richeese.group.name).toBe('DipatiUkurRicheeseFactory');
+    expect(richeese.group.getObjectByName('RadenPatahBoomBarrier')).toBeDefined();
+    expect(richeese.group.getObjectByName('BatagorSaskiaPushcart')).toBeDefined();
+    expect(richeese.group.getObjectByName('NeighborBandungHouseRoof')).toBeDefined();
+    expect(richeese.carSlots.length).toBeGreaterThanOrEqual(3);
+    expect(richeese.bikeSlots.length).toBeGreaterThanOrEqual(5);
+    for (const bs of richeese.bikeSlots) {
+      expect(bs.bikeRoot.parent).toBe(richeese.group);
+    }
+
+    const mats = new Set<THREE.Material>();
+    let meshCount = 0;
+    let multiMaterialMeshCount = 0;
+    richeese.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        meshCount += 1;
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          multiMaterialMeshCount += 1;
+          mat.forEach((m) => mats.add(m));
+        } else if (mat) {
+          mats.add(mat);
+        }
+      }
+    });
+
+    expect(meshCount).toBeGreaterThan(80);
+    expect(multiMaterialMeshCount).toBe(0);
+    expect(mats.size).toBeLessThanOrEqual(22);
+    expect(() => richeese.dispose()).not.toThrow();
+    expect(() => richeese.dispose()).not.toThrow();
   });
 });

@@ -41,6 +41,7 @@ import { COURTYARD_UPPER_Y } from './labLayout';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
 import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
+import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
 import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
 
 export interface BandungCityMapHandle {
@@ -1207,6 +1208,24 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       group.add(monjuPerimeter.group);
       extraDisposers.push(monjuPerimeterBatch.dispose, monjuPerimeter.dispose);
     }
+  }
+
+  // 1:1 Simpang Dago Intersection & Iconic 4-Corner Landmarks (Dago Suites, McDonald's, Tomoro Coffee, Videotrons, BAIC/Dago North ruko)
+  {
+    const simpangDagoHub = buildSimpangDagoIntersection({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
+    const simpangDagoHubBatch = batchStaticMeshes(simpangDagoHub.group, {
+      batchNamePrefix: 'BandungSimpangDagoHub',
+      includeNamedMeshes: true,
+      mergeByColor: true,
+    });
+    for (const bm of simpangDagoHubBatch.mergedMeshes) {
+      const posAttr = bm.geometry.getAttribute('position');
+      if (posAttr && !bm.geometry.getAttribute('uv')) {
+        bm.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
+      }
+    }
+    group.add(simpangDagoHub.group);
+    extraDisposers.push(simpangDagoHubBatch.dispose, simpangDagoHub.dispose);
   }
 
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
