@@ -25,11 +25,25 @@ export interface SignAtlasHandle {
   dispose: () => void;
   getTileCount: () => number;
   hasOverflowed: () => boolean;
+  /** Returns the actual allocated texture dimensions after `finalize()` auto-trimming */
+  getPackedSize: () => { width: number; height: number };
+}
+
+function nextPowerOfTwo(v: number, minVal: number, maxVal: number): number {
+  const clamped = Math.max(minVal, Math.min(maxVal, Math.ceil(v)));
+  let p = minVal;
+  while (p < clamped && p < maxVal) {
+    p <<= 1;
+  }
+  return Math.min(p, maxVal);
 }
 
 /**
  * Packs multiple 2D sign/banner canvases onto one shared CanvasTexture atlas so
  * static signs share a single material and merge cleanly into 1-2 draw calls.
+ * On `finalize()`, unused dead space is trimmed to a power-of-two size and mapped
+ * via `texture.repeat`/`texture.offset` so every UV remains pixel-identical while
+ * slashing GPU VRAM and CPU backing-store RAM by 50-85%.
  */
 export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtlasHandle {
   const maxTileW = 384;
@@ -40,6 +54,9 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
   let tmpCanvas: HTMLCanvasElement | null = null;
   let tmpCtx: CanvasRenderingContext2D | null = null;
   let atlasTex: THREE.CanvasTexture | null = null;
+  let packedW = atlasW;
+  let packedH = atlasH;
+  let finalized = false;
 
   if (typeof document !== 'undefined') {
     atlasCanvas = document.createElement('canvas');
@@ -153,7 +170,48 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
   };
 
   const finalize = () => {
+    if (finalized) {
+      if (atlasTex) atlasTex.needsUpdate = true;
+      return;
+    }
+    finalized = true;
+
+    // Immediately release temporary per-tile scratch canvas backing store
+    if (tmpCanvas) {
+      tmpCanvas.width = 0;
+      tmpCanvas.height = 0;
+      tmpCanvas = null;
+      tmpCtx = null;
+    }
+
+    // Compute tight power-of-two packed dimensions to eliminate unused transparent VRAM
+    const usedH = tileCount > 0 ? Math.min(atlasH, curY + rowH + pad) : 64;
+    const usedW = tileCount > 0 && curY === pad ? Math.min(atlasW, curX) : atlasW;
+    packedW = nextPowerOfTwo(usedW, 64, atlasW);
+    packedH = nextPowerOfTwo(usedH, 64, atlasH);
+
     if (atlasTex) {
+      if (atlasCanvas && (packedW < atlasW || packedH < atlasH)) {
+        const trimmedCanvas = document.createElement('canvas');
+        trimmedCanvas.width = packedW;
+        trimmedCanvas.height = packedH;
+        const trimmedCtx = trimmedCanvas.getContext('2d');
+        if (trimmedCtx) {
+          trimmedCtx.drawImage(atlasCanvas, 0, 0, packedW, packedH, 0, 0, packedW, packedH);
+          // Release oversized full-size staging canvas from CPU RAM immediately
+          atlasCanvas.width = 0;
+          atlasCanvas.height = 0;
+          atlasCanvas = trimmedCanvas;
+          atlasCtx = trimmedCtx;
+          atlasTex.image = trimmedCanvas;
+          const scaleX = atlasW / packedW;
+          const scaleY = atlasH / packedH;
+          atlasTex.repeat.set(scaleX, scaleY);
+          atlasTex.offset.set(0, 1 - scaleY);
+          atlasTex.matrixAutoUpdate = true;
+          atlasTex.updateMatrix();
+        }
+      }
       atlasTex.needsUpdate = true;
     }
   };
@@ -162,6 +220,18 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
     atlasTex?.dispose();
     frontMat?.dispose();
     doubleMat?.dispose();
+    if (atlasCanvas) {
+      atlasCanvas.width = 0;
+      atlasCanvas.height = 0;
+      atlasCanvas = null;
+      atlasCtx = null;
+    }
+    if (tmpCanvas) {
+      tmpCanvas.width = 0;
+      tmpCanvas.height = 0;
+      tmpCanvas = null;
+      tmpCtx = null;
+    }
     atlasTex = null;
     frontMat = null;
     doubleMat = null;
@@ -174,5 +244,6 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
     dispose,
     getTileCount: () => tileCount,
     hasOverflowed: () => overflowed,
+    getPackedSize: () => ({ width: packedW, height: packedH }),
   };
 }

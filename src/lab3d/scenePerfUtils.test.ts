@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { createSignAtlas } from './signAtlas';
 import { FusedOutputFinishPass } from './PostProcessingPipeline';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
 import { isNearUnikomBasementOpenings } from './UnikomSmartBasementBuilder';
@@ -292,6 +293,55 @@ describe('scenePerfUtils', () => {
       // Inside B1 garage -> visible
       expect(isNearUnikomBasementOpenings(-72.0 + DIPATI_UKUR_SHIFT_X, -90.0, DIPATI_UKUR_SHIFT_X, 3.5)).toBe(true);
       unikom.dispose();
+    });
+
+    it('trims unused SignAtlas vertical/horizontal dead space on finalize() to slash VRAM', () => {
+      const atlas = createSignAtlas(2048, 2048, 6);
+      // Pack 3 small tiles (fits on a single row < 1024px wide and < 256px tall)
+      for (let i = 0; i < 3; i += 1) {
+        atlas.addTile(256, 128, () => {});
+      }
+      expect(atlas.hasOverflowed()).toBe(false);
+      atlas.finalize();
+      const packed = atlas.getPackedSize();
+      expect(packed.width).toBeLessThanOrEqual(1024);
+      expect(packed.height).toBeLessThanOrEqual(256);
+      atlas.dispose();
+    });
+
+    it('seals mergeByColor batches cleanly and distance-culls far BandungCityMap mega-landmarks', () => {
+      const root = new THREE.Group();
+      const box = new THREE.BoxGeometry(1, 1, 1);
+      const m1 = new THREE.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.7 });
+      const m2 = new THREE.MeshStandardMaterial({ color: 0x2222cc, roughness: 0.3 });
+      root.add(new THREE.Mesh(box, m1), new THREE.Mesh(box, m2));
+      const res = batchStaticMeshes(root, { batchNamePrefix: 'SealTest', mergeByColor: true });
+      expect(res.colorGroupCount).toBe(1);
+      res.sealColorBatches();
+      // After sealing, mutating source materials no longer triggers costly reverts
+      m1.color.setHex(0x00ff00);
+      expect(res.refreshChangedMaterials()).toBe(0);
+      expect(res.mergedMeshes.length).toBe(1);
+      res.dispose();
+      box.dispose();
+      m1.dispose();
+      m2.dispose();
+
+      // BandungCityMapBuilder mega-landmarks (Simpang Dago, UNPAD, Monju) cull when player is at UNIKOM
+      const city = buildBandungCityMap();
+      const simpangGroup = city.group.getObjectByName('SimpangDagoIntersectionAndLandmarks');
+      const unpadGroup = city.group.getObjectByName('UnpadDipatiUkurFront');
+      expect(simpangGroup).toBeDefined();
+      expect(unpadGroup).toBeDefined();
+      // Player near Lab/UNIKOM (x=-41, z=-101) on LOW quality -> Simpang Dago (~z=+365) & UNPAD (~z=-380) culled
+      city.updateDistanceCulling({ x: -41, z: -101 }, 100, 'LOW');
+      expect(simpangGroup?.visible).toBe(false);
+      expect(unpadGroup?.visible).toBe(false);
+      // Warmup forces all landmarks visible
+      city.setForceAllVisibleForWarmup(true);
+      expect(simpangGroup?.visible).toBe(true);
+      expect(unpadGroup?.visible).toBe(true);
+      city.dispose();
     });
   });
 });

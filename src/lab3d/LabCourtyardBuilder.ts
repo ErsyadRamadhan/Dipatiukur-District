@@ -4552,6 +4552,7 @@ export function buildLabCourtyard(
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
     dagoToUnikom.setForceAllVisibleForWarmup(forceAll, focus);
+    bandungCity.setForceAllVisibleForWarmup(forceAll, focus);
     if (forceAll) {
       dagoZoneGroup.visible = true;
       kampusInnerGroup.visible = true;
@@ -4637,11 +4638,21 @@ export function buildLabCourtyard(
         expansions.update(timeSec, hitsRadioStation);
       }
       dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
-      if (lastDagoColorBatchCheckSec < 0 || Math.abs(timeSec - lastDagoColorBatchCheckSec) >= 0.5) {
-        lastDagoColorBatchCheckSec = timeSec;
-        dagoStaticBatch.refreshChangedMaterials();
-        expansionsStaticBatch.refreshChangedMaterials();
-        courtyardStaticBatch.refreshChangedMaterials();
+      if (!forceAllVisibleForWarmup && playerTrafficInput) {
+        bandungCity.updateDistanceCulling(playerTrafficInput, renderDistance, currentQuality);
+      }
+      if (timeSec <= 25) {
+        if (lastDagoColorBatchCheckSec < 0 || Math.abs(timeSec - lastDagoColorBatchCheckSec) >= 0.5) {
+          lastDagoColorBatchCheckSec = timeSec;
+          dagoStaticBatch.refreshChangedMaterials();
+          expansionsStaticBatch.refreshChangedMaterials();
+          courtyardStaticBatch.refreshChangedMaterials();
+        }
+      } else if (lastDagoColorBatchCheckSec !== -999) {
+        lastDagoColorBatchCheckSec = -999;
+        dagoStaticBatch.sealColorBatches();
+        expansionsStaticBatch.sealColorBatches();
+        courtyardStaticBatch.sealColorBatches();
       }
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
       const densityWave = evaluateTrafficDensityWave(timeSec);

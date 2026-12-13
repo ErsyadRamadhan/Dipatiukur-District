@@ -47,6 +47,12 @@ import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
 export interface BandungCityMapHandle {
   group: THREE.Group;
   applyQuality: (quality: GraphicsQuality) => void;
+  updateDistanceCulling: (
+    playerPos: { x: number; z: number },
+    renderDistance: number,
+    quality: GraphicsQuality
+  ) => void;
+  setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   dispose: () => void;
 }
 
@@ -971,6 +977,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   const extraDisposers: Array<() => void> = [];
+  const culledLandmarkObjects: THREE.Object3D[] = [];
   const addMergedMesh = (
     parts: THREE.BufferGeometry[],
     mat: THREE.Material,
@@ -1130,6 +1137,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       }
     }
     group.add(unpadFront.group);
+    unpadFrontBatch.sealColorBatches();
+    culledLandmarkObjects.push(unpadFront.group);
     extraDisposers.push(unpadFrontBatch.dispose, unpadFront.dispose);
 
     // Monumen Perjuangan Rakyat Jawa Barat (MONJU) + Taman 1 Reflecting Pool
@@ -1184,12 +1193,15 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         })
       );
       addMergedMesh(monjuParts, monjuMat, 'BandungMonjuTamanPool', true);
+      const tamanPoolMesh = group.children[group.children.length - 1];
+      if (tamanPoolMesh) culledLandmarkObjects.push(tamanPoolMesh);
 
       // The monument itself: photo-matched rebuild in its own frame (faces real South), see MonjuMonumentBuilder.ts
       const monju = buildMonjuMonument();
       monju.group.position.set(MONJU_FRAME.cx, SIDEWALK_Y, MONJU_FRAME.cz);
       monju.group.rotation.y = MONJU_FRAME.rotY;
       group.add(monju.group);
+      culledLandmarkObjects.push(monju.group);
       extraDisposers.push(monju.dispose);
 
       // 1:1 Monju outer perimeter fence, gates, white sarnafil tents, PKL carts, guardhouse & billboard (depan UNPAD)
@@ -1206,6 +1218,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         }
       }
       group.add(monjuPerimeter.group);
+      monjuPerimeterBatch.sealColorBatches();
+      culledLandmarkObjects.push(monjuPerimeter.group);
       extraDisposers.push(monjuPerimeterBatch.dispose, monjuPerimeter.dispose);
     }
   }
@@ -1225,6 +1239,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       }
     }
     group.add(simpangDagoHub.group);
+    simpangDagoHubBatch.sealColorBatches();
+    culledLandmarkObjects.push(simpangDagoHub.group);
     extraDisposers.push(simpangDagoHubBatch.dispose, simpangDagoHub.dispose);
   }
 
@@ -1914,6 +1930,75 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
   freezeStaticTransforms(group);
 
+  // Precompute 2D bounding circles for heavy Bandung mega-landmarks (UNPAD, Monju, Simpang Dago)
+  // so distant landmarks emit 0 draw calls and 0 triangles when the player is hundreds of meters away.
+  group.updateMatrixWorld(true);
+  const tmpLandmarkBox = new THREE.Box3();
+  const tmpLandmarkCenter = new THREE.Vector3();
+  const tmpLandmarkSize = new THREE.Vector3();
+  const culledLandmarks = culledLandmarkObjects.map((obj) => {
+    tmpLandmarkBox.setFromObject(obj);
+    tmpLandmarkBox.getCenter(tmpLandmarkCenter);
+    tmpLandmarkBox.getSize(tmpLandmarkSize);
+    const radius = Math.hypot(tmpLandmarkSize.x * 0.5, tmpLandmarkSize.z * 0.5);
+    return {
+      object: obj,
+      centerX: tmpLandmarkCenter.x,
+      centerZ: tmpLandmarkCenter.z,
+      radius: Number.isFinite(radius) ? radius : 45,
+    };
+  });
+
+  let forceAllLandmarksVisible = false;
+  const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }): void => {
+    forceAllLandmarksVisible = forceAll;
+    if (forceAll) {
+      for (let i = 0; i < culledLandmarks.length; i += 1) {
+        culledLandmarks[i].object.visible = true;
+      }
+    } else if (focus) {
+      for (let i = 0; i < culledLandmarks.length; i += 1) {
+        const lm = culledLandmarks[i];
+        const dist = Math.hypot(focus.x - lm.centerX, focus.z - lm.centerZ);
+        lm.object.visible = dist <= lm.radius + 145;
+      }
+    }
+  };
+
+  const updateDistanceCulling = (
+    playerPos: { x: number; z: number },
+    renderDistance: number,
+    quality: GraphicsQuality
+  ): void => {
+    if (forceAllLandmarksVisible) return;
+    const rawRadius = Math.max(85, Math.min(260, renderDistance + 35));
+    const cullRadius =
+      quality === 'LOW'
+        ? Math.min(rawRadius, 110)
+        : quality === 'MEDIUM'
+          ? Math.min(rawRadius, 155)
+          : rawRadius;
+    let activationsThisFrame = 0;
+    for (let i = 0; i < culledLandmarks.length; i += 1) {
+      const lm = culledLandmarks[i];
+      const hyst = lm.object.visible ? 14 : 0;
+      const maxDist = lm.radius + cullRadius + hyst;
+      const dx = playerPos.x - lm.centerX;
+      const dz = playerPos.z - lm.centerZ;
+      const near = dx * dx + dz * dz <= maxDist * maxDist;
+      if (lm.object.visible !== near) {
+        if (near) {
+          if (activationsThisFrame < 1) {
+            lm.object.visible = true;
+            activationsThisFrame += 1;
+          }
+        } else {
+          lm.object.visible = false;
+        }
+      }
+    }
+  };
+
   const applyQuality = (quality: GraphicsQuality): void => {
     if (!treeTrunkInst || !treeCrownInst || !treePlanterInst) return;
     if (quality === 'LOW') {
@@ -1940,6 +2025,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   return {
     group,
     applyQuality,
+    updateDistanceCulling,
+    setForceAllVisibleForWarmup,
     dispose: () => {
       group.parent?.remove(group);
       for (const g of geos) g.dispose();

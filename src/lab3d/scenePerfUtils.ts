@@ -49,6 +49,12 @@ export interface StaticBatchResult {
    * restoring the original meshes so async-loaded posters/textures always show. Returns the number of reverted groups.
    */
   refreshChangedMaterials: () => number;
+  /**
+   * Releases detached source-mesh and snapshot references for all non-reverted `mergeByColor` batches once
+   * async textures have settled (or immediately for purely procedural geometry), freeing JS heap RAM and
+   * turning subsequent `refreshChangedMaterials()` calls into zero-cost no-ops.
+   */
+  sealColorBatches: () => void;
   dispose: () => void;
 }
 
@@ -748,6 +754,17 @@ export function batchStaticMeshes(
     return reverted;
   };
 
+  let colorBatchesSealed = false;
+  const sealColorBatches = (): void => {
+    if (colorBatchesSealed || options.reversible) return;
+    colorBatchesSealed = true;
+    for (let r = 0; r < colorRecords.length; r += 1) {
+      const rec = colorRecords[r];
+      rec.sources.length = 0;
+      rec.snapshots.length = 0;
+    }
+  };
+
   let unbatched = false;
   const unbatch = options.reversible
     ? () => {
@@ -779,6 +796,7 @@ export function batchStaticMeshes(
     colorGroupCount: colorRecords.length,
     unbatch,
     refreshChangedMaterials,
+    sealColorBatches,
     dispose: () => {
       for (let i = 0; i < mergedGeometries.length; i += 1) {
         mergedGeometries[i].dispose();

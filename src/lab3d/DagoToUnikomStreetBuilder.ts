@@ -6109,14 +6109,18 @@ export function buildDagoToUnikomStreetCorridor(
     }
     const clampedDt = Math.min(dtSec, 0.05);
     const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
-    // Check for async poster/texture loads during initial ~25s (every 2s) so settled batches incur 0 periodic overhead
-    if (
-      safeTimeSec <= 25 &&
-      (lastColorBatchCheckSec < 0 || Math.abs(safeTimeSec - lastColorBatchCheckSec) >= 2.0)
-    ) {
-      lastColorBatchCheckSec = safeTimeSec;
+    // Check for async poster/texture loads during initial ~25s (every 2s), then seal batches to free detached mesh RAM
+    if (safeTimeSec <= 25) {
+      if (lastColorBatchCheckSec < 0 || Math.abs(safeTimeSec - lastColorBatchCheckSec) >= 2.0) {
+        lastColorBatchCheckSec = safeTimeSec;
+        for (let i = 0; i < perBuildingBatches.length; i += 1) {
+          perBuildingBatches[i].refreshChangedMaterials();
+        }
+      }
+    } else if (lastColorBatchCheckSec !== -999) {
+      lastColorBatchCheckSec = -999;
       for (let i = 0; i < perBuildingBatches.length; i += 1) {
-        perBuildingBatches[i].refreshChangedMaterials();
+        perBuildingBatches[i].sealColorBatches();
       }
     }
     // Only animate UNIKOM cloth flag vertices/normals when UNIKOM is visible, throttled to ~30Hz
