@@ -368,43 +368,43 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     { repeatX: 4, repeatY: 1, roughness: 0.82, metalness: 0.06 }
   );
 
-  // 4. 512x512 Natural irregular dark stone masonry (boundary wall, Pos Security base, ramp planters)
+  // 4. 512x512 Tight-fitted dark Bandung split-face andesite masonry (boundary wall, Pos Security base, ramp planters)
   const stoneMasonryMat = makePatternMat(
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#7c7974';
+      ctx.fillStyle = '#5c5e60';
       ctx.fillRect(0, 0, w, h);
-      const shades = ['#484643', '#56524d', '#3e3d3a', '#635e57', '#4e4b47', '#383633'];
-      const cols = 7;
-      const rows = 7;
+      const shades = ['#484a4c', '#535558', '#3f4144', '#5d5f62', '#4c4e51', '#444649'];
+      const cols = 9;
+      const rows = 9;
       const cw = w / cols;
       const ch = h / rows;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const seed = (r * 41 + c * 83) & 255;
-          const cx = (c + 0.5) * cw + ((seed % 9) - 4) * 2.5;
-          const cy = (r + 0.5) * ch + (((seed * 3) % 9) - 4) * 2.5;
+      for (let r = -1; r <= rows; r++) {
+        for (let c = -1; c <= cols; c++) {
+          const seed = ((r + 5) * 41 + (c + 5) * 83) & 255;
+          const cx = (c + 0.5) * cw + ((seed % 7) - 3) * 1.6;
+          const cy = (r + 0.5) * ch + (((seed * 3) % 7) - 3) * 1.6;
           ctx.fillStyle = shades[seed % shades.length];
           ctx.beginPath();
           const sides = 5 + (seed % 3);
           for (let i = 0; i < sides; i++) {
-            const ang = (i / sides) * Math.PI * 2 + (seed % 4) * 0.2;
-            const rad = 0.45 * Math.min(cw, ch) * (0.82 + ((seed + i * 17) % 7) * 0.04);
-            const px = cx + Math.cos(ang) * rad * 1.15;
+            const ang = (i / sides) * Math.PI * 2 + (seed % 4) * 0.16;
+            const rad = 0.54 * Math.min(cw, ch) * (0.88 + ((seed + i * 17) % 5) * 0.025);
+            const px = cx + Math.cos(ang) * rad * 1.12;
             const py = cy + Math.sin(ang) * rad * 1.05;
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
           }
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = '#99958e';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(138, 140, 142, 0.55)';
+          ctx.lineWidth = 1.8;
           ctx.stroke();
         }
       }
     },
-    { repeatX: 2, repeatY: 1, roughness: 0.92, metalness: 0.04 }
+    { repeatX: 2.5, repeatY: 1.4, roughness: 0.9, metalness: 0.04 }
   );
 
   // 5. 512x512 Multi-pane white-mullion Georgian sash window texture (reused across all bays!)
@@ -558,19 +558,19 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // SIGN ATLAS TILES (ALL PROCEDURAL SIGNS & BANNERS IN ONE 2048x2048 ATLAS)
   // =========================================================================
   const entablatureTile = signAtlas.addTile(768, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#d3d1ca';
+    ctx.fillStyle = '#c8c6be';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.fillRect(0, 0, w, 6);
-    ctx.fillRect(0, h - 6, w, 6);
-    ctx.font = '800 35px Georgia, "Times New Roman", serif';
+    ctx.fillRect(0, 0, w, 5);
+    ctx.fillRect(0, h - 5, w, 5);
+    ctx.font = '800 30px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Subtle 3D relief drop shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillText('INSTITUT TEKNOLOGI HARAPAN BANGSA', w / 2 + 2, h / 2 + 3);
-    ctx.fillStyle = '#1f2328';
-    ctx.fillText('INSTITUT TEKNOLOGI HARAPAN BANGSA', w / 2, h / 2);
+    // Subtle 3D relief drop shadow (maxWidth guarantees full text never clips first 'I' or last 'A')
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillText('INSTITUT TEKNOLOGI HARAPAN BANGSA', w / 2 + 1.5, h / 2 + 2.5, w - 36);
+    ctx.fillStyle = '#1b1e23';
+    ctx.fillText('INSTITUT TEKNOLOGI HARAPAN BANGSA', w / 2, h / 2, w - 36);
   });
 
   const atmBcaTile = signAtlas.addTile(256, 192, (ctx, w, h) => {
@@ -751,11 +751,13 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     group.add(crown);
   }
 
-  // Navy "Beasiswa Rp. 20 juta + Free Study Tour Singapore" billboard
-  addCyl(group, 0.1, 0.12, 5.8, 8, -6.55, 2.9, -37.2, darkMetalMat);
-  addCyl(group, 0.1, 0.12, 5.8, 8, -6.55, 2.9, -41.0, darkMetalMat);
-  addBox(group, 0.22, 3.08, 6.08, -6.42, 4.45, -39.1, darkMetalMat, true);
-  addSignPlane(group, 5.96, 2.96, -6.28, 4.45, -39.1, beasiswaMat);
+  // Navy "Beasiswa Rp. 20 juta + Free Study Tour Singapore" billboard mounted on North stone wall
+  // FACING NORTH (+Z, perpendicular to Jl. Dipati Ukur, strictly matching Photo 10 beside Martabak Pecenongan 78!)
+  addCyl(group, 0.09, 0.11, 5.5, 8, -2.55, 2.75, -36.25, darkMetalMat);
+  addCyl(group, 0.09, 0.11, 5.5, 8, -6.25, 2.75, -36.25, darkMetalMat);
+  addBox(group, 5.75, 2.95, 0.22, -4.4, 4.32, -36.2, darkMetalMat, true);
+  addSignPlane(group, 5.6, 2.82, -4.4, 4.32, -36.07, beasiswaMat, 0);
+  addSignPlane(group, 5.6, 2.82, -4.4, 4.32, -36.33, beasiswaMat, Math.PI);
 
   // =========================================================================
   // 3. ATM BCA FLAT-ROOF PAVILION + SATELLITE DISH + PRODI SARJANA BANNER
@@ -1053,72 +1055,99 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     addCyl(group, 0.06, 0.08, 0.34, 8, -4.35, 7.62, iz, darkMetalMat);
   }
 
-  // Stone-base Pos Security glass booth (localZ = -65.8 .. -67.8, localX = -2.2 .. -4.2)
-  addBox(group, 1.98, 1.04, 1.98, -3.2, 0.52, -66.8, stoneMasonryMat, true);
-  addBox(group, 2.12, 0.1, 2.12, -3.2, 1.08, -66.8, concretePoleMat);
+  // Stone-base Pos Security glass booth positioned NORTH of the basement ramp (localZ = -62.4, NEVER blocking the arch!)
+  const POS_Z = -62.45;
+  addBox(group, 1.98, 1.04, 1.98, -3.15, 0.52, POS_Z, stoneMasonryMat, true);
+  addBox(group, 2.12, 0.1, 2.12, -3.15, 1.08, POS_Z, concretePoleMat);
   // Glass upper booth enclosure + 4 corner mullions + interior desk
-  addBox(group, 1.84, 1.14, 1.84, -3.2, 1.7, -66.8, shopGlassMat);
-  addBox(group, 0.85, 0.72, 1.2, -3.45, 1.48, -66.8, darkMetalMat);
+  addBox(group, 1.84, 1.14, 1.84, -3.15, 1.7, POS_Z, shopGlassMat);
+  addBox(group, 0.85, 0.72, 1.2, -3.4, 1.48, POS_Z, darkMetalMat);
   for (const [mx, mz] of [
-    [-2.28, -65.88],
-    [-2.28, -67.72],
-    [-4.12, -65.88],
-    [-4.12, -67.72],
+    [-2.23, POS_Z + 0.92],
+    [-2.23, POS_Z - 0.92],
+    [-4.07, POS_Z + 0.92],
+    [-4.07, POS_Z - 0.92],
   ]) {
     addBox(group, 0.12, 1.18, 0.12, mx, 1.7, mz, concretePoleMat);
   }
   // Overhanging concrete roof slab + POS SECURITY decal
-  addBox(group, 2.52, 0.34, 2.52, -3.2, 2.44, -66.8, concretePoleMat, true);
-  addSignPlane(group, 0.72, 0.24, -2.26, 1.38, -66.8, posSecurityTile);
+  addBox(group, 2.52, 0.34, 2.52, -3.15, 2.44, POS_Z, concretePoleMat, true);
+  addSignPlane(group, 0.72, 0.24, -2.21, 1.38, POS_Z, posSecurityTile);
 
-  // Orange & Blue plastic trash bins beside Pos Security front-South corner
-  addBox(group, 0.44, 0.68, 0.44, -1.75, 0.34, -67.05, orangeBinMat);
-  addBox(group, 0.48, 0.2, 0.48, -1.75, 0.76, -67.05, orangeBinMat);
-  addBox(group, 0.44, 0.68, 0.44, -1.75, 0.34, -67.6, blueBinMat);
-  addBox(group, 0.48, 0.2, 0.48, -1.75, 0.76, -67.6, blueBinMat);
+  // Orange & Blue plastic trash bins neatly beside Pos Security North edge
+  addBox(group, 0.44, 0.68, 0.44, -1.75, 0.34, POS_Z + 0.7, orangeBinMat);
+  addBox(group, 0.48, 0.2, 0.48, -1.75, 0.76, POS_Z + 0.7, orangeBinMat);
+  addBox(group, 0.44, 0.68, 0.44, -1.75, 0.34, POS_Z + 0.15, blueBinMat);
+  addBox(group, 0.48, 0.2, 0.48, -1.75, 0.76, POS_Z + 0.15, blueBinMat);
 
-  // Arched white-trimmed basement vehicle ramp & side stair metal canopy (localZ = -65.8 .. -68.0)
-  // Dark basement tunnel recess & sloping concrete ramp floor
-  addBox(group, 4.6, 3.4, 2.2, -9.2, 1.65, -66.95, darkMetalMat);
-  const rampFloor = addBox(group, 5.2, 0.14, 2.2, -6.9, -0.18, -66.95, concretePoleMat);
-  rampFloor.rotation.z = 0.1;
+  // 1:1 OPEN ARCHED BASEMENT VEHICLE RAMP & LEFT EXTERIOR GLASS-CANOPY STAIRCASE (Photos 1, 3, 4)
+  // Completely unobstructed open driveway (localZ = -65.5 .. -68.4)
+  const ARCH_Z = -66.95;
+  // Deep open dark tunnel interior behind the semicircular white arch
+  addBox(group, 4.8, 3.6, 2.8, -9.8, 1.55, ARCH_Z, darkMetalMat);
+  // Sloped grey concrete vehicle ramp descending from forecourt into tunnel
+  const rampFloor = addBox(group, 6.2, 0.16, 2.65, -5.85, -0.22, ARCH_Z, concretePoleMat);
+  rampFloor.rotation.z = 0.085;
+  // Upper horizontal 3-pane interior window nestled inside the top semicircle of the arch (Photo 4)
+  addBox(group, 0.14, 1.12, 2.05, -7.85, 2.75, ARCH_Z, whiteTrimMat);
+  addBox(group, 0.18, 0.96, 1.9, -7.82, 2.75, ARCH_Z, shopGlassMat);
+  for (const mz of [ARCH_Z - 0.32, ARCH_Z + 0.32]) {
+    addBox(group, 0.2, 0.98, 0.06, -7.8, 2.75, mz, whiteTrimMat);
+  }
 
-  // Crisp white semicircular arch portal framing the basement ramp
+  // Crisp white semicircular arch portal framing the open basement driveway (Photos 1 & 4)
   const rampArchShape = new THREE.Shape();
-  rampArchShape.absarc(0, 0, 1.15, 0, Math.PI, false);
-  rampArchShape.absarc(0, 0, 0.98, Math.PI, 0, true);
+  rampArchShape.absarc(0, 0, 1.44, 0, Math.PI, false);
+  rampArchShape.absarc(0, 0, 1.24, Math.PI, 0, true);
   rampArchShape.closePath();
   const rampArchGeo = trackGeo(
-    new THREE.ExtrudeGeometry(rampArchShape, { depth: 0.32, bevelEnabled: false, curveSegments: 16 })
+    new THREE.ExtrudeGeometry(rampArchShape, { depth: 0.36, bevelEnabled: false, curveSegments: 20 })
   );
   rampArchGeo.rotateY(Math.PI / 2);
   const rampArchMesh = new THREE.Mesh(rampArchGeo, whiteTrimMat);
-  rampArchMesh.position.set(-7.05, 2.1, -66.95);
+  rampArchMesh.position.set(-7.12, 2.15, ARCH_Z);
   group.add(rampArchMesh);
-  addBox(group, 0.32, 2.15, 0.18, -6.89, 1.07, -65.9, whiteTrimMat);
-  addBox(group, 0.32, 2.15, 0.18, -6.89, 1.07, -67.95, whiteTrimMat);
+  addBox(group, 0.36, 2.18, 0.2, -6.94, 1.09, ARCH_Z + 1.34, whiteTrimMat);
+  addBox(group, 0.36, 2.18, 0.2, -6.94, 1.09, ARCH_Z - 1.34, whiteTrimMat);
 
-  // Flanking stone planter beds with white coping & lush green shrubs along ramp sides
-  for (const pz of [-65.72, -67.92]) {
-    addBox(group, 2.9, 0.68, 0.36, -5.65, 0.34, pz, stoneMasonryMat);
-    addBox(group, 2.98, 0.08, 0.42, -5.65, 0.72, pz, whiteTrimMat);
-    for (let s = 0; s < 3; s++) {
-      const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.32, 0)), foliageMat);
-      bush.position.set(-4.65 - s * 0.92, 0.96, pz);
-      bush.scale.set(1.2, 0.85, 0.78);
+  // Flanking dark-stone retaining planter walls w/ crisp white coping & smooth green pandan shrubs (Photos 1 & 4)
+  for (const pz of [ARCH_Z + 1.48, ARCH_Z - 1.48]) {
+    addBox(group, 3.6, 0.72, 0.42, -5.25, 0.36, pz, stoneMasonryMat, true);
+    addBox(group, 3.68, 0.09, 0.48, -5.25, 0.76, pz, whiteTrimMat);
+    for (let s = 0; s < 4; s++) {
+      const bush = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 12, 9)), foliageMat);
+      bush.position.set(-3.95 - s * 0.85, 0.98, pz);
+      bush.scale.set(1.15, 0.78, 0.85);
       group.add(bush);
     }
   }
 
-  // Side stair metal canopy + steel handrail beside basement ramp
-  addBox(group, 2.1, 0.08, 1.35, -5.85, 2.38, -65.2, whiteTrimMat);
-  addBox(group, 1.95, 0.04, 1.2, -5.85, 2.43, -65.2, shopGlassMat);
-  addCyl(group, 0.04, 0.04, 2.38, 6, -4.92, 1.19, -65.78, whiteTrimMat);
-  addBox(group, 2.2, 0.06, 0.06, -5.8, 1.25, -65.75, darkMetalMat);
+  // Left-side exterior steel staircase + flat translucent polycarbonate canopy + sloped glass stair canopy (Photo 3)
+  const STAIR_Z = -64.55;
+  // Flat white steel frame + translucent canopy over lower stair landing
+  addBox(group, 2.45, 0.08, 1.55, -5.75, 2.32, STAIR_Z, whiteTrimMat);
+  addBox(group, 2.3, 0.04, 1.4, -5.75, 2.37, STAIR_Z, shopGlassMat);
+  for (const [px, pz] of [
+    [-4.6, STAIR_Z - 0.7],
+    [-4.6, STAIR_Z + 0.7],
+    [-6.9, STAIR_Z - 0.7],
+  ]) {
+    addBox(group, 0.07, 2.32, 0.07, px, 1.16, pz, whiteTrimMat);
+  }
+  // Sloped white-framed glass canopy rising toward the arched 2nd-floor doorway (Photo 3)
+  const slopedCanopy = addBox(group, 1.65, 0.07, 1.12, -6.95, 3.15, STAIR_Z - 0.2, whiteTrimMat);
+  slopedCanopy.rotation.z = -0.62;
+  const slopedGlass = addBox(group, 1.55, 0.04, 1.0, -6.95, 3.2, STAIR_Z - 0.2, shopGlassMat);
+  slopedGlass.rotation.z = -0.62;
+  // Dark steel descending stair treads + handrail beside the North planter wall
+  for (let st = 0; st < 7; st += 1) {
+    addBox(group, 0.28, 0.06, 0.85, -5.3 - st * 0.26, 0.25 + st * 0.28, STAIR_Z - 0.22, darkMetalMat);
+  }
+  addBox(group, 2.2, 0.05, 0.05, -5.65, 1.05, STAIR_Z + 0.65, darkMetalMat);
 
-  // Royal-blue "Selamat & Bangga atas diraihnya Akreditasi Unggul" banner above basement arch
-  addBox(group, 0.42, 0.98, 3.6, -6.68, 4.18, -66.25, taupePlasterMat, true);
-  addSignPlane(group, 3.52, 0.9, -6.45, 4.18, -66.25, akreditasiTile);
+  // Royal-blue "Selamat & Bangga atas diraihnya Akreditasi Unggul" banner CENTERED cleanly above the basement arch (Photos 1 & 5)
+  addBox(group, 0.36, 1.0, 4.2, -6.82, 4.18, ARCH_Z, taupePlasterMat, true);
+  addSignPlane(group, 4.1, 0.92, -6.62, 4.18, ARCH_Z, akreditasiTile);
 
   signAtlas.finalize();
 

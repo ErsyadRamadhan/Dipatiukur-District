@@ -471,32 +471,24 @@ export function buildSimpangDagoIntersection(
     ctx.fillText('DRIVE THRU', w * 0.5, h * 0.66);
   });
 
-  // 3. NE Corner LED Videotron screen (Photo 5 red burst / dark LED matrix)
+  // 3. NE Corner LED Videotron screen (Photos 5 & 6 dark matte LED cabinet)
   const neVideotronTile = signAtlas.addTile(384, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#2b2d29';
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#3a3c36');
+    bg.addColorStop(0.5, '#333630');
+    bg.addColorStop(1, '#262823');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    // Subtle LED pixel grid
+    // Subtle matte LED cabinet grid lines
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
-    // Dynamic crimson-coral particle burst (Photo 5)
-    const rg = ctx.createRadialGradient(w * 0.48, h * 0.42, 8, w * 0.48, h * 0.46, 120);
-    rg.addColorStop(0, 'rgba(248,113,113,0.92)');
-    rg.addColorStop(0.55, 'rgba(220,38,38,0.68)');
-    rg.addColorStop(1, 'rgba(43,45,41,0)');
-    ctx.fillStyle = rg;
+    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+    for (let x = 0; x < w; x += 32) ctx.fillRect(x, 0, 1, h);
+    // Subtle sky sheen across upper left
+    const sheen = ctx.createLinearGradient(0, 0, w * 0.7, h * 0.7);
+    sheen.addColorStop(0, 'rgba(220,228,220,0.09)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 110; i += 1) {
-      const a = hash2(i, 2.2) * Math.PI * 2;
-      const rad = 14 + hash2(i, 6.7) * 96;
-      const px = w * 0.48 + Math.cos(a) * rad * 1.15;
-      const py = h * 0.45 + Math.sin(a) * rad * 0.72;
-      ctx.fillStyle = i % 3 === 0 ? '#fecaca' : '#ef4444';
-      ctx.fillRect(px, py, 5, 5);
-    }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = '800 20px Arial, sans-serif';
-    ctx.fillText('SIMPANG DAGO · BANDUNG', w * 0.5, h - 22);
   });
 
   // 4. Tall RASA GARPIT · 16.000 vertical billboard (Photos 2 & 5)
@@ -562,51 +554,69 @@ export function buildSimpangDagoIntersection(
     ctx.fillText('TOMORO COFFEE', w * 0.5, 62);
   });
 
-  // 6. SE Corner blue/yellow police traffic & green promo street notice board (Photos 3 & 4)
-  const tomoroNoticeTile = signAtlas.addTile(320, 160, (ctx, w, h) => {
-    // Upper blue Polrestabes banner
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, 58);
-    ctx.fillStyle = '#facc15';
-    ctx.textAlign = 'center';
-    ctx.font = '900 16px Arial, sans-serif';
-    ctx.fillText('SATUAN LALU LINTAS POLRESTABES BANDUNG', w * 0.5, 24);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 14px Arial, sans-serif';
-    ctx.fillText('PATUHI RAMBU - RAMBU LALU LINTAS', w * 0.5, 46);
-    // Lower bright lime-yellow/white banner
-    ctx.fillStyle = '#ecfccb';
-    ctx.fillRect(0, 58, w, h - 58);
+  // 6. SE Corner `SIDO MUNCUL NATURAL CALCI BONE - Bergerak Bebas Tanpa Batas` wrap billboard (Photos 2, 5, 7)
+  const tomoroNoticeTile = signAtlas.addTile(384, 144, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, '#f3f7e8');
+    g.addColorStop(0.55, '#d9f0a3');
+    g.addColorStop(1, '#a7d96c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Subtle botanical wave accent
+    ctx.fillStyle = 'rgba(22, 163, 74, 0.16)';
+    ctx.beginPath();
+    ctx.arc(w * 0.85, h * 0.9, 90, 0, Math.PI * 2);
+    ctx.fill();
+    // Left branding: SIDO MUNCUL NATURAL / CALCI BONE
     ctx.fillStyle = '#15803d';
-    ctx.fillRect(w * 0.36, 72, w * 0.28, 72);
+    ctx.textAlign = 'left';
+    ctx.font = '800 13px Arial, sans-serif';
+    ctx.fillText('SIDO MUNCUL', 18, 42);
     ctx.fillStyle = '#166534';
-    ctx.font = '900 18px Arial, sans-serif';
-    ctx.fillText('DAGO', w * 0.18, 114);
-    ctx.fillText('BANDUNG', w * 0.82, 114);
+    ctx.font = '700 10px Arial, sans-serif';
+    ctx.fillText('NATURAL', 18, 56);
+    ctx.fillStyle = '#14532d';
+    ctx.font = '900 22px Arial Black, Arial, sans-serif';
+    ctx.fillText('CALCI BONE', 18, 86);
+    // Center product bottle graphic
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(w * 0.44, 24, 34, 86);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(w * 0.44 + 4, 42, 26, 48);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(w * 0.44 + 7, 16, 20, 10);
+    // Right slogan: Bergerak Bebas Tanpa Batas
+    ctx.fillStyle = '#14532d';
+    ctx.textAlign = 'left';
+    ctx.font = 'italic 900 20px Georgia, serif';
+    ctx.fillText('Bergerak Bebas', w * 0.58, 62);
+    ctx.fillText('Tanpa Batas', w * 0.58, 88);
+    // Clean dark-green bottom rule
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, h - 12, w, 12);
   });
 
-  // 7. SW Corner LED Videotron screen (`0821 9900 8999` warm glowing ad, Photo 3)
+  // 7. SW Corner LED Videotron screen (Photo 1 crimson-red & charcoal abstract ad)
   const swVideotronTile = signAtlas.addTile(384, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#2d312c';
+    ctx.fillStyle = '#241b1b';
     ctx.fillRect(0, 0, w, h);
-    // Warm amber glowing central LED panel
-    const rg = ctx.createRadialGradient(w * 0.5, h * 0.52, 6, w * 0.5, h * 0.52, 130);
-    rg.addColorStop(0, '#f59e0b');
-    rg.addColorStop(0.45, '#9a5428');
-    rg.addColorStop(1, '#2d312c');
-    ctx.fillStyle = rg;
+    // Deep crimson-red angled ad panels (Photo 1!)
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#7f1d1d');
+    g.addColorStop(0.45, '#b91c1c');
+    g.addColorStop(0.7, '#451a1a');
+    g.addColorStop(1, '#991b1b');
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(138, 74, 38, 0.78)';
-    ctx.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.52);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(w * 0.2, h * 0.24, w * 0.6, h * 0.52);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = '900 22px Arial, sans-serif';
-    ctx.fillText('0821 9900 8999', w * 0.5, h * 0.44);
-    ctx.fillText('0821 1511 4474', w * 0.5, h * 0.58);
-    ctx.fillText('0812 1217 1011', w * 0.5, h * 0.72);
+    // Stylized dark silhouette center graphic matching Photo 1 LED board
+    ctx.fillStyle = 'rgba(28, 34, 30, 0.72)';
+    ctx.beginPath();
+    ctx.arc(w * 0.48, h * 0.54, 72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(w * 0.72, 18, 76, h - 36);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
   });
 
   // 8. Blue Indonesian `BELOK KIRI LANGSUNG` / pedestrian sign
@@ -631,55 +641,61 @@ export function buildSimpangDagoIntersection(
     ctx.fill();
   });
 
-  // 9. NW Corner towering `BAIC · GET READY TO BE SURPRISED` SUV billboard (Photos 6 & 7)
+  // 9. NW Corner towering `BAIC T1 · GET INSPIRED` SUV billboard (Photo 1!)
   const baicBillboardTile = signAtlas.addTile(384, 192, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#64748b');
-    g.addColorStop(0.55, '#475569');
-    g.addColorStop(1, '#1e293b');
+    g.addColorStop(0, '#93a8c4');
+    g.addColorStop(0.55, '#64748b');
+    g.addColorStop(1, '#334155');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-    // Stylized metallic SUV silhouette on left half
-    ctx.fillStyle = '#334155';
+    // Metallic blue-grey BAIC SUV silhouette on left half
+    ctx.fillStyle = '#2d3d52';
     ctx.beginPath();
-    ctx.moveTo(22, 128);
-    ctx.lineTo(36, 86);
-    ctx.lineTo(84, 62);
-    ctx.lineTo(156, 62);
-    ctx.lineTo(194, 92);
-    ctx.lineTo(206, 128);
+    ctx.moveTo(18, 134);
+    ctx.lineTo(34, 86);
+    ctx.lineTo(86, 58);
+    ctx.lineTo(166, 58);
+    ctx.lineTo(208, 90);
+    ctx.lineTo(222, 134);
     ctx.closePath();
     ctx.fill();
-    // SUV cabin glass & headlight glow
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(72, 70, 74, 24);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(182, 98, 20, 10);
+    // SUV cabin glass & LED DRL headlight bar
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(72, 66, 84, 24);
+    ctx.fillStyle = '#f0f9ff';
+    ctx.fillRect(194, 96, 24, 9);
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(64, 130, 18, 0, Math.PI * 2);
-    ctx.arc(166, 130, 18, 0, Math.PI * 2);
+    ctx.arc(66, 136, 19, 0, Math.PI * 2);
+    ctx.arc(174, 136, 19, 0, Math.PI * 2);
     ctx.fill();
-    // BAIC branding on right
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(66, 136, 9, 0, Math.PI * 2);
+    ctx.arc(174, 136, 9, 0, Math.PI * 2);
+    ctx.fill();
+    // BAIC T1 branding on right (Photo 1!)
     ctx.textAlign = 'left';
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '900 22px Arial Black, Arial, sans-serif';
-    ctx.fillText('BAIC', 228, 42);
     ctx.font = '900 18px Arial, sans-serif';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('GET READY TO', 218, 86);
+    ctx.fillText('BAIC', 238, 44);
+    ctx.font = '900 48px Arial Black, Arial, sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('BE SURPRISED', 218, 110);
+    ctx.fillText('T1', 238, 92);
+    ctx.font = '800 15px Arial, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('GET INSPIRED', 238, 122);
     // Clean white bottom footer strip
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, h - 32, w, 32);
+    ctx.fillRect(0, h - 28, w, 28);
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'center';
-    ctx.font = '800 14px Arial, sans-serif';
-    ctx.fillText('BAIC BANDUNG · SIMPANG DAGO · 0811-2200-888', w * 0.5, h - 11);
+    ctx.font = '800 13px Arial, sans-serif';
+    ctx.fillText('BAIC BANDUNG · SIMPANG DAGO · 0811-2200-888', w * 0.5, h - 9);
   });
 
-  // 10. White `DI SEWAKAN HUB` corner sign (Photos 6 & 7)
+  // 10. White `DI SEWAKAN 10 X 5` corner sign (Photo 1)
   const disewakanTile = signAtlas.addTile(320, 112, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
@@ -688,11 +704,11 @@ export function buildSimpangDagoIntersection(
     ctx.strokeRect(4, 4, w - 8, h - 8);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#0f172a';
-    ctx.font = '900 32px Arial Black, Arial, sans-serif';
-    ctx.fillText('DI SEWAKAN HUB', w * 0.5, 48);
-    ctx.font = '800 24px Arial, sans-serif';
+    ctx.font = '900 30px Arial Black, Arial, sans-serif';
+    ctx.fillText('DI SEWAKAN 10 X 5', w * 0.5, 48);
+    ctx.font = '800 22px Arial, sans-serif';
     ctx.fillStyle = '#1d4ed8';
-    ctx.fillText('0811-2244-8899', w * 0.5, 88);
+    ctx.fillText('0811-2334-704', w * 0.5, 86);
   });
 
   // 11. Green/white `RW 12` Bandung neighborhood sign (Photos 2 & 6)
@@ -743,19 +759,115 @@ export function buildSimpangDagoIntersection(
     ctx.fillText('KUE TRADISIONAL JL. DAGO', w * 0.5, 86);
   });
 
-  // 14. Red McDonald's street promo board near NE corner (Photo 2)
+  // 14. Red McDonald's `DISKON 100RB` street promo board near NE corner (Photo 6)
   const mcdPromoTile = signAtlas.addTile(224, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
+    ctx.fillStyle = '#e11d48';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = '#fef2f2';
+    ctx.fillRect(10, 10, w - 20, 42);
+    ctx.fillStyle = '#be123c';
     ctx.textAlign = 'center';
-    ctx.font = '900 28px Arial Black, Arial, sans-serif';
-    ctx.fillText('PAKET HEMAT', w * 0.5, 52);
+    ctx.font = '900 18px Arial, sans-serif';
+    ctx.fillText('PROMO BANK VISA', w * 0.5, 37);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = '900 22px Arial Black, Arial, sans-serif';
+    ctx.fillText('DISKON', w * 0.5, 82);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px Arial Black, Arial, sans-serif';
-    ctx.fillText('100RB', w * 0.5, 102);
-    ctx.font = '700 15px Arial, sans-serif';
-    ctx.fillText("McDonald's DAGO 24 JAM", w * 0.5, 138);
+    ctx.font = '900 36px Arial Black, Arial, sans-serif';
+    ctx.fillText('100RB', w * 0.5, 118);
+    ctx.font = '700 13px Arial, sans-serif';
+    ctx.fillText("McDonald's SIMPANG DAGO", w * 0.5, 146);
+  });
+
+  // 15. Dark brown `McCafé` fascia script sign for McDonald's pavilion (Photo 6)
+  const mcdCafeSignTile = signAtlas.addTile(256, 80, (ctx, w, h) => {
+    ctx.fillStyle = '#3b2419';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'italic 900 38px Georgia, serif';
+    ctx.fillText('McCafé', w * 0.5, 54);
+  });
+
+  // 16. `Indomaret Fresh` fascia sign before Gapura Jl. Dago (Photo 4)
+  const indomaretFreshTile = signAtlas.addTile(320, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    // Iconic Red / Blue / Yellow top stripes
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, w, 18);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 18, w, 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 32, w, 10);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic 900 36px Arial Black, Arial, sans-serif';
+    ctx.fillText('Indomaret', w * 0.5, 80);
+    ctx.fillStyle = '#15803d';
+    ctx.font = 'italic 800 26px Georgia, serif';
+    ctx.fillText('Fresh', w * 0.5, 112);
+  });
+
+  // 17. Blue `DRIVE THRU` arrow sign at Indomaret Fresh (Photo 4)
+  const driveThruBlueTile = signAtlas.addTile(160, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#facc15';
+    ctx.font = '900 26px Arial Black, Arial, sans-serif';
+    ctx.fillText('DRIVE', w * 0.5, 58);
+    ctx.fillText('THRU', w * 0.5, 92);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 32px Arial, sans-serif';
+    ctx.fillText('↙', w * 0.5, 134);
+  });
+
+  // 18. Indonesian Traffic Signs: Pedestrian Crosswalk, Bike Lane & No-Stopping (Photos 1, 2, 3, 6)
+  const pedCrossSignTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    // White triangle + walking person silhouette
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 22);
+    ctx.lineTo(w - 20, h - 22);
+    ctx.lineTo(20, h - 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, 54, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(w * 0.5 - 5, 62, 10, 22);
+    ctx.fillRect(w * 0.5 - 12, 84, 8, 16);
+    ctx.fillRect(w * 0.5 + 4, 84, 8, 16);
+  });
+
+  const noStopSignTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, 48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.font = '900 58px Arial Black, Arial, sans-serif';
+    ctx.fillText('S', w * 0.5, h * 0.5 + 21);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(26, 26);
+    ctx.lineTo(w - 26, h - 26);
+    ctx.stroke();
   });
 
   const addSignPlane = (
@@ -817,6 +929,25 @@ export function buildSimpangDagoIntersection(
       frond.position.set(x + Math.sin(a) * 1.15, sidewalkY + height * 0.94, z + Math.cos(a) * 1.15);
       frond.rotation.set(0.32, a, 0, 'YXZ');
       parent.add(frond);
+    }
+  };
+
+  // Tall columnar Cemara / Bandung Cypress trees lining Jl. Ir. H. Juanda toward Gapura (Photos 2, 3, 4, 7)
+  const cemaraConeGeo = trackGeo(new THREE.ConeGeometry(1.0, 2.8, 7));
+  const addCemaraTree = (parent: THREE.Object3D, x: number, z: number, height: number, castShadow = false) => {
+    const trunkH = height * 0.34;
+    addCyl(parent, 0.12, 0.2, trunkH, 7, x, sidewalkY + trunkH * 0.5, z, trunkBarkMat, castShadow);
+    const tiers = 5;
+    for (let t = 0; t < tiers; t += 1) {
+      const frac = t / (tiers - 1);
+      const r = (1.65 - frac * 0.98) * (height / 13.5);
+      const cy = sidewalkY + height * (0.34 + frac * 0.56);
+      const cone = new THREE.Mesh(cemaraConeGeo, t % 2 === 0 ? foliageDarkMat : foliageLightMat);
+      cone.position.set(x, cy, z);
+      cone.scale.set(r, (height * 0.24) / 2.8, r);
+      cone.castShadow = castShadow && t === tiers - 1;
+      cone.receiveShadow = true;
+      parent.add(cone);
     }
   };
 
@@ -904,31 +1035,61 @@ export function buildSimpangDagoIntersection(
   addTropicalTree(neGroup, 61.5, 139.5, 8.6, 3.0, true);
   addTropicalTree(neGroup, 64.5, 145.5, 9.4, 3.2, false);
 
-  // --- 1B. McDonald's Simpang Dago (`McDonald's DRIVE THRU`, x = 57..68, z = 122..136) ---
+  // --- 1B. McDonald's Simpang Dago (`McDonald's McCafé DRIVE THRU`, x = 57..68, z = 122..136, Photos 5 & 6) ---
   const mcdGroup = new THREE.Group();
   mcdGroup.name = 'McDonaldsSimpangDago';
   mcdGroup.position.set(62.5, sidewalkY, 129.0);
   neGroup.add(mcdGroup);
 
-  // Dark volcanic-stone retaining terrace & elevated patio (11m x 1.1m x 14m)
-  addBox(mcdGroup, 11.0, 1.1, 14.0, 0, 0.55, 0, darkStoneMat, true);
+  // Dark volcanic-stone retaining terrace & elevated patio (11.2m x 1.2m x 14.4m) + black-white curb blocks
+  addBox(mcdGroup, 11.2, 1.2, 14.4, 0, 0.6, 0, darkStoneMat, true);
+  for (let i = 0; i < 12; i += 1) {
+    addBox(
+      mcdGroup,
+      0.24,
+      0.22,
+      1.15,
+      -5.72,
+      0.11,
+      -6.4 + i * 1.16,
+      i % 2 === 0 ? darkCharcoalMat : weatheredWhiteMat
+    );
+  }
+  // Manicured green shrub hedge lining top of dark stone retaining terrace (Photo 6!)
+  for (let hz = -6.0; hz <= 6.0; hz += 1.5) {
+    const shrub = new THREE.Mesh(sharedCrownGeo, hz % 3 === 0 ? foliageLightMat : foliageDarkMat);
+    shrub.position.set(-5.05, 1.48, hz);
+    shrub.scale.set(0.55, 0.42, 0.72);
+    mcdGroup.add(shrub);
+  }
   // Dark metal perimeter terrace fence posts along West frontage
   for (let fz = -6.4; fz <= 6.4; fz += 1.6) {
-    addBox(mcdGroup, 0.08, 1.15, 0.08, -5.35, 1.65, fz, darkCharcoalMat);
+    addBox(mcdGroup, 0.08, 1.15, 0.08, -5.45, 1.75, fz, darkCharcoalMat);
   }
-  addBox(mcdGroup, 0.08, 0.08, 13.0, -5.35, 2.2, 0, darkCharcoalMat);
-  // Sleek dark-charcoal & glass modern restaurant pavilion (8.6m x 4.6m x 11.4m)
-  addBox(mcdGroup, 8.6, 4.6, 11.4, 0.8, 1.1 + 2.3, 0, darkCharcoalMat, true);
-  // Floor-to-ceiling tinted glass dining frontage facing Simpang Dago (-X)
-  addBox(mcdGroup, 0.16, 3.3, 9.8, -3.52, 1.1 + 1.75, 0, darkGlassMat);
-  // Warm interior ceiling glow strip visible through glass
-  addBox(mcdGroup, 0.4, 0.1, 9.2, -3.1, 1.1 + 3.25, 0, warmLampGlowMat);
-  // Cantilevered dark-charcoal roof overhang + signature McDonald's crimson/gold fascia trim
-  addBox(mcdGroup, 10.2, 0.72, 12.6, 0.2, 1.1 + 4.85, 0, darkCharcoalMat, true);
-  addBox(mcdGroup, 0.18, 0.22, 12.65, -4.92, 1.1 + 4.92, 0, mcdRedMat);
-  addBox(mcdGroup, 0.18, 0.12, 12.65, -4.92, 1.1 + 4.68, 0, mcdYellowMat);
-  // Crimson fascia accent sign on pavilion front
-  addSignPlane(mcdGroup, 3.2, 1.15, -4.95, 1.1 + 4.9, 0, mcdRedSignTile, -Math.PI / 2);
+  addBox(mcdGroup, 0.08, 0.08, 13.0, -5.45, 2.3, 0, darkCharcoalMat);
+  // Sleek 2-story dark-charcoal & glass curved-corner restaurant pavilion (Photo 6!)
+  addBox(mcdGroup, 8.6, 5.4, 11.4, 0.8, 1.2 + 2.7, 0, darkCharcoalMat, true);
+  // Curved semi-cylindrical glass & steel corner bay facing Simpang Dago (-X, Photo 6)
+  const mcdCurvedGlass = addCyl(mcdGroup, 3.6, 3.6, 4.6, 14, -2.1, 1.2 + 2.35, -0.4, darkGlassMat, true);
+  mcdCurvedGlass.scale.set(0.72, 1, 1.25);
+  // Curved white mid-level & roof fascia bands wrapping pavilion (Photo 6!)
+  const mcdCurvedCanopy = addCyl(mcdGroup, 4.15, 4.15, 0.34, 14, -2.1, 1.2 + 2.95, -0.4, weatheredWhiteMat);
+  mcdCurvedCanopy.scale.set(0.75, 1, 1.28);
+  const mcdCurvedRoof = addCyl(mcdGroup, 4.35, 4.35, 0.52, 14, -2.1, 1.2 + 5.15, -0.4, darkCharcoalMat, true);
+  mcdCurvedRoof.scale.set(0.78, 1, 1.32);
+  // Floor-to-ceiling tinted glass dining frontage + warm interior soffit glow
+  addBox(mcdGroup, 0.16, 3.6, 9.8, -3.52, 1.2 + 1.85, 0, darkGlassMat);
+  addBox(mcdGroup, 0.4, 0.1, 9.2, -3.1, 1.2 + 3.45, 0, warmLampGlowMat);
+  // Signature crimson vertical accent column on North/right flank of pavilion (Photo 6!)
+  addBox(mcdGroup, 1.4, 5.2, 1.9, -2.8, 1.2 + 2.6, 5.15, mcdRedMat, true);
+  // Cantilevered dark-charcoal roof overhang + white fascia + `McCafé` script sign (Photo 6!)
+  addBox(mcdGroup, 10.2, 0.68, 12.6, 0.2, 1.2 + 5.35, 0, darkCharcoalMat, true);
+  addBox(mcdGroup, 0.2, 0.26, 12.65, -4.92, 1.2 + 3.05, 0, weatheredWhiteMat);
+  addSignPlane(mcdGroup, 2.8, 0.88, -5.05, 1.2 + 3.65, -3.4, mcdCafeSignTile, -Math.PI / 2);
+  addSignPlane(mcdGroup, 3.2, 1.12, -5.05, 1.2 + 5.35, 0.6, mcdRedSignTile, -Math.PI / 2);
+  // Blue pedestrian crossing sign on pole right in front of McDonald's corner (Photo 6!)
+  addCyl(mcdGroup, 0.04, 0.045, 3.0, 8, -6.15, 1.5, -1.8, galvSteelMat);
+  addSignPlane(mcdGroup, 0.68, 0.68, -6.22, 2.75, -1.8, pedCrossSignTile, -Math.PI / 2);
 
   // --- 1C. Iconic Towering Golden Arches `M` + `McDonald's` + `DRIVE THRU` Pylon (h = 16.5m) ---
   // Positioned at (56.5, 139.0) — strictly 17.43m East of Juanda North centerline!
@@ -1031,49 +1192,95 @@ export function buildSimpangDagoIntersection(
   seGroup.rotation.y = juandaSouth.rotY;
   group.add(seGroup);
 
-  // Main 2-story dark-tinted reflective glass curtain-wall mass (10m deep X, 8.4m high, 16m wide Z)
+  // Main 3-story recessed dark-tinted glass curtain-wall mass (9.6m deep X, 10.6m high, 15.6m wide Z, Photos 2, 5, 7)
   // Front glass faces local +X (West toward Jl. Ir. H. Juanda) and local -Z (North toward Simpang Dago)
-  addBox(seGroup, 10.0, 8.4, 16.0, 0, 4.2, 0, darkGlassMat, true);
-  // Concrete structural floor slabs & rooftop coping
-  addBox(seGroup, 10.3, 0.35, 16.3, 0, 0.175, 0, weatheredConcreteMat);
-  addBox(seGroup, 10.25, 0.45, 16.25, 0, 8.45, 0, darkCharcoalMat);
+  addBox(seGroup, 9.6, 10.4, 15.6, -0.2, 5.2, 0, darkGlassMat, true);
+  // Concrete structural ground plinth & rooftop slab
+  addBox(seGroup, 10.4, 0.38, 16.4, 0, 0.19, 0, weatheredConcreteMat);
+  addBox(seGroup, 10.35, 0.45, 16.35, 0, 10.55, 0, darkCharcoalMat);
+  // Iconic WHITE CONCRETE OUTER PORTAL FRAME wrapping L1-L3 (Photos 2, 5, 7!)
+  for (const pz of [-8.0, -2.6, 2.8, 8.0]) {
+    addBox(seGroup, 0.56, 10.6, 0.56, 5.08, 5.3, pz, weatheredWhiteMat, true);
+  }
+  for (const px of [-4.8, 0.2, 5.08]) {
+    addBox(seGroup, 0.56, 10.6, 0.56, px, 5.3, -8.0, weatheredWhiteMat, true);
+  }
+  // White horizontal concrete portal beams at L2 (y=4.85m) and L3 roof (y=10.35m)
+  addBox(seGroup, 0.62, 0.58, 16.56, 5.08, 4.85, 0, weatheredWhiteMat, true);
+  addBox(seGroup, 0.62, 0.58, 16.56, 5.08, 10.35, 0, weatheredWhiteMat, true);
+  addBox(seGroup, 10.45, 0.58, 0.62, 0.14, 4.85, -8.0, weatheredWhiteMat, true);
+  addBox(seGroup, 10.45, 0.58, 0.62, 0.14, 10.35, -8.0, weatheredWhiteMat, true);
+  // Exposed dark-charcoal steel grid & diagonal X-bracing exoskeleton over L2-L3 glass (Photos 2 & 5!)
+  for (let mz = -7.5; mz <= 7.5; mz += 1.875) {
+    addBox(seGroup, 0.09, 5.4, 0.09, 4.78, 7.6, mz, darkCharcoalMat);
+  }
+  for (const my of [6.3, 7.8, 9.2]) {
+    addBox(seGroup, 0.09, 0.09, 15.8, 4.78, my, 0, darkCharcoalMat);
+    addBox(seGroup, 9.8, 0.09, 0.09, -0.1, my, -7.82, darkCharcoalMat);
+  }
+  for (const bz of [-5.3, 0.1, 5.4]) {
+    addBeam(
+      seGroup,
+      new THREE.Vector3(4.82, 5.15, bz - 2.4),
+      new THREE.Vector3(4.82, 10.05, bz + 2.4),
+      0.065,
+      darkCharcoalMat
+    );
+    addBeam(
+      seGroup,
+      new THREE.Vector3(4.82, 10.05, bz - 2.4),
+      new THREE.Vector3(4.82, 5.15, bz + 2.4),
+      0.065,
+      darkCharcoalMat
+    );
+  }
   // Warm interior glow bands behind ground & 2nd floor glass
-  addBox(seGroup, 0.25, 0.14, 14.8, 4.82, 3.35, 0, warmLampGlowMat);
-  addBox(seGroup, 0.25, 0.14, 14.8, 4.82, 7.65, 0, warmLampGlowMat);
-  // Crisp aluminum curtain-wall vertical & horizontal mullions (West +X and North -Z faces)
-  for (let mz = -7.5; mz <= 7.5; mz += 2.5) {
-    addBox(seGroup, 0.12, 8.3, 0.1, 5.04, 4.2, mz, galvSteelMat);
-  }
-  for (let mx = -4.5; mx <= 4.5; mx += 2.25) {
-    addBox(seGroup, 0.1, 8.3, 0.12, mx, 4.2, -8.04, galvSteelMat);
-  }
-  for (const my of [2.1, 6.2]) {
-    addBox(seGroup, 0.1, 0.1, 16.08, 5.04, my, 0, galvSteelMat);
-    addBox(seGroup, 10.08, 0.1, 0.1, 0, my, -8.04, galvSteelMat);
-  }
-  // Bright warm orange horizontal `TOMORO COFFEE` fascia band wrapping mid-level (Photos 3 & 4)
-  addBox(seGroup, 10.48, 0.96, 16.48, 0, 4.25, 0, tomoroOrangeMat, true);
-  addSignPlane(seGroup, 7.6, 0.86, 5.26, 4.25, -2.8, tomoroFasciaTile, Math.PI / 2);
-  addSignPlane(seGroup, 6.4, 0.86, 1.2, 4.25, -8.26, tomoroFasciaTile, Math.PI);
+  addBox(seGroup, 0.25, 0.14, 14.6, 4.45, 3.25, 0, warmLampGlowMat);
+  addBox(seGroup, 0.25, 0.14, 14.6, 4.45, 7.55, 0, warmLampGlowMat);
+  // Recessed warm orange `TOMORO COFFEE` fascia band inside L2 portal (Photos 5 & 7!)
+  addBox(seGroup, 9.95, 0.82, 15.85, -0.05, 4.15, 0, tomoroOrangeMat, true);
+  addSignPlane(seGroup, 7.2, 0.74, 4.94, 4.15, -2.2, tomoroFasciaTile, Math.PI / 2);
+  addSignPlane(seGroup, 6.2, 0.74, 1.0, 4.15, -7.95, tomoroFasciaTile, Math.PI);
 
-  // Corner steel upper billboard truss frame on NW roof corner (Photo 4 signature!)
-  const frameX = 4.6;
+  // Corner steel upper billboard truss frame on NW roof corner (Photo 7 signature!)
+  const frameX = 4.65;
   const frameZ = -7.6;
-  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 6.6, frameZ, galvSteelMat);
-  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 6.6, frameZ + 4.4, galvSteelMat);
-  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 8.85, frameZ + 2.2, galvSteelMat);
-  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 4.85, frameZ + 2.2, galvSteelMat);
+  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 8.2, frameZ, galvSteelMat);
+  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 8.2, frameZ + 4.4, galvSteelMat);
+  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 10.45, frameZ + 2.2, galvSteelMat);
+  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 6.45, frameZ + 2.2, galvSteelMat);
   addBeam(
     seGroup,
-    new THREE.Vector3(frameX, 4.85, frameZ),
-    new THREE.Vector3(frameX, 8.85, frameZ + 4.4),
+    new THREE.Vector3(frameX, 6.45, frameZ),
+    new THREE.Vector3(frameX, 10.45, frameZ + 4.4),
     0.07,
     galvSteelMat
   );
 
-  // Street-level blue/yellow Polrestabes + green promo notice board on front-North corner (Photos 3 & 4)
-  addBox(seGroup, 0.32, 2.75, 4.2, 5.65, 1.375, -6.2, weatheredWhiteMat);
-  addSignPlane(seGroup, 4.05, 1.85, 5.83, 1.85, -6.2, tomoroNoticeTile, Math.PI / 2);
+  // Ground-floor wraparound `SIDO MUNCUL NATURAL CALCI BONE` billboard + low green planter + black-white curb (Photos 2, 5, 7!)
+  addBox(seGroup, 0.28, 2.05, 11.4, 5.42, 2.35, -2.1, weatheredWhiteMat);
+  addSignPlane(seGroup, 11.1, 1.92, 5.58, 2.35, -2.1, tomoroNoticeTile, Math.PI / 2);
+  addBox(seGroup, 7.4, 2.05, 0.28, 1.6, 2.35, -8.22, weatheredWhiteMat);
+  addSignPlane(seGroup, 7.15, 1.92, 1.6, 2.35, -8.38, tomoroNoticeTile, Math.PI);
+  // Low green foliage planter strip & black-white curb along Juanda frontage (Photos 2 & 5)
+  for (let pz = -7.2; pz <= 4.2; pz += 1.4) {
+    const shrub = new THREE.Mesh(sharedCrownGeo, Math.abs(pz) % 2 < 1 ? foliageLightMat : foliageDarkMat);
+    shrub.position.set(5.65, 0.45, pz);
+    shrub.scale.set(0.45, 0.42, 0.65);
+    seGroup.add(shrub);
+  }
+  for (let i = 0; i < 12; i += 1) {
+    addBox(
+      seGroup,
+      0.24,
+      0.2,
+      1.2,
+      6.12,
+      0.1,
+      -7.4 + i * 1.24,
+      i % 2 === 0 ? darkCharcoalMat : weatheredWhiteMat
+    );
+  }
 
   // Lush tall corner shade trees flanking TOMORO COFFEE (strictly East of sidewalk, Photos 3 & 4)
   const seTreeCoords: Array<[number, number, number, number]> = [
@@ -1395,9 +1602,194 @@ export function buildSimpangDagoIntersection(
   // 2 lamps along Jl. Ir. H. Juanda North (z ≈ 144, 156)
   addOrnateDagoLamp(juandaNorth, 18.5);
   addOrnateDagoLamp(juandaNorth, 31.0);
-  // 2 lamps along Jl. Ir. H. Juanda South (z ≈ 106, 92)
-  addOrnateDagoLamp(juandaSouth, 21.0);
-  addOrnateDagoLamp(juandaSouth, 35.5);
+  // 3 lamps along Jl. Ir. H. Juanda South leading up to Gapura Jl. Dago (Photos 2, 3, 4)
+  addOrnateDagoLamp(juandaSouth, 19.5);
+  addOrnateDagoLamp(juandaSouth, 34.0);
+  addOrnateDagoLamp(juandaSouth, 47.5);
+
+  // =========================================================================
+  // 6. JL. IR. H. JUANDA SOUTH CORRIDOR: WHITE TWIN-ARCH GAPURA JL. DAGO,
+  //    CONTINUOUS MEDIAN, COLUMNAR CEMARA AVENUE, INDOMARET FRESH & SW ANGKOT POOL
+  //    (Photos 1, 2, 3, 4, 7)
+  // =========================================================================
+  const juandaSouthWestX = juandaSouth.rx; // (-0.9516, -0.3074) points West
+  const juandaSouthWestZ = juandaSouth.rz;
+
+  // --- 6A. Continuous Raised Median Strip connecting Simpang Dago lamps to Gapura (s = 16..55m, Photos 2, 3, 4) ---
+  const medianGroup = new THREE.Group();
+  medianGroup.name = 'JuandaSouthContinuousMedian';
+  medianGroup.position.set(
+    SD.x + juandaSouth.tx * 36.0,
+    roadY,
+    SD.z + juandaSouth.tz * 36.0
+  );
+  medianGroup.rotation.y = juandaSouth.rotY;
+  hwGroup.add(medianGroup);
+  // Continuous grey paver median deck (width 0.72m, height 0.18m, length 39m)
+  addBox(medianGroup, 0.72, 0.18, 39.0, 0, 0.09, 0, weatheredConcreteMat);
+  // Alternating crisp white & dark-charcoal curb blocks along median edges (Photos 2 & 3)
+  for (let i = 0; i < 24; i += 1) {
+    const mz = -18.7 + i * 1.62;
+    const mat = i % 2 === 0 ? weatheredWhiteMat : darkCharcoalMat;
+    addBox(medianGroup, 0.82, 0.19, 0.82, 0, 0.095, mz, mat);
+  }
+
+  // --- 6B. Iconic White Classical Twin-Arch Gate (`Gapura Jl. Dago`) at s = 56.0m (Photos 2, 3, 4, 7!) ---
+  const gapuraGroup = new THREE.Group();
+  gapuraGroup.name = 'GapuraJlDagoTwinArch';
+  gapuraGroup.position.set(
+    SD.x + juandaSouth.tx * 56.0,
+    roadY,
+    SD.z + juandaSouth.tz * 56.0
+  );
+  gapuraGroup.rotation.y = juandaSouth.rotY;
+  group.add(gapuraGroup);
+
+  // 3 main neoclassical piers (West x=-7.55, Center median x=0, East x=+7.55)
+  for (const [px, pw] of [
+    [-7.55, 1.18],
+    [0, 0.96],
+    [7.55, 1.18],
+  ]) {
+    // Stepped dark-stone & white base plinth
+    addBox(gapuraGroup, pw + 0.32, 0.55, 1.48, px, 0.275, 0, darkStoneMat, true);
+    addBox(gapuraGroup, pw + 0.2, 0.55, 1.36, px, 0.825, 0, weatheredWhiteMat, true);
+    // Main fluted/paneled pier shaft (y = 1.1 .. 7.35m)
+    addBox(gapuraGroup, pw, 6.25, 1.16, px, 4.225, 0, weatheredWhiteMat, true);
+    // Molded classical capital collar at arch springing line (y = 5.0m) & entablature base (y = 7.3m)
+    addBox(gapuraGroup, pw + 0.28, 0.26, 1.42, px, 5.05, 0, creamConcreteMat);
+    addBox(gapuraGroup, pw + 0.34, 0.28, 1.48, px, 7.35, 0, creamConcreteMat);
+    // Stepped decorative classical crest finial pedestal crowning each pier (y = 8.15 .. 9.05m, Photo 4!)
+    addBox(gapuraGroup, pw + 0.55, 0.52, 1.38, px, 8.42, 0, weatheredWhiteMat, true);
+    addBox(gapuraGroup, pw + 0.22, 0.36, 1.16, px, 8.86, 0, creamConcreteMat, true);
+  }
+
+  // Smooth extruded twin semicircular vehicle arch spandrel spanning x = -7.55 .. +7.55 (y = 5.0 .. 7.4m)
+  const archSpanShape = new THREE.Shape();
+  archSpanShape.moveTo(-7.55, 7.42);
+  archSpanShape.lineTo(7.55, 7.42);
+  archSpanShape.lineTo(7.55, 5.0);
+  // Right/East vehicle arch cutout (center x = +3.78, rx = 3.2, ry = 1.95 -> clearance 6.95m!)
+  archSpanShape.lineTo(6.98, 5.0);
+  archSpanShape.absellipse(3.78, 5.0, 3.2, 1.95, 0, Math.PI, false, 0);
+  archSpanShape.lineTo(0.48, 5.0);
+  // Center pier bridge
+  archSpanShape.lineTo(-0.48, 5.0);
+  // Left/West vehicle arch cutout (center x = -3.78, rx = 3.2, ry = 1.95 -> clearance 6.95m!)
+  archSpanShape.absellipse(-3.78, 5.0, 3.2, 1.95, 0, Math.PI, false, 0);
+  archSpanShape.lineTo(-7.55, 5.0);
+  archSpanShape.closePath();
+
+  const archSpanGeo = trackGeo(
+    new THREE.ExtrudeGeometry(archSpanShape, { depth: 1.06, bevelEnabled: false, curveSegments: 20 })
+  );
+  archSpanGeo.translate(0, 0, -0.53);
+  const archSpanMesh = new THREE.Mesh(archSpanGeo, weatheredWhiteMat);
+  archSpanMesh.castShadow = true;
+  archSpanMesh.receiveShadow = true;
+  gapuraGroup.add(archSpanMesh);
+
+  // Classical continuous entablature beam & stepped cornice molding across full span (y = 7.42 .. 8.18m)
+  addBox(gapuraGroup, 16.8, 0.56, 1.32, 0, 7.7, 0, weatheredWhiteMat, true);
+  addBox(gapuraGroup, 17.3, 0.24, 1.56, 0, 8.08, 0, creamConcreteMat, true);
+  // Central arched pediment plaque accent between the twin arches (Photo 4!)
+  addBox(gapuraGroup, 4.4, 0.42, 1.24, -3.78, 8.35, 0, weatheredWhiteMat);
+  addBox(gapuraGroup, 4.4, 0.42, 1.24, 3.78, 8.35, 0, weatheredWhiteMat);
+
+  // 2 outer pedestrian mini-arches flanking the main piers (x = ±7.55 .. ±10.25m, Photo 4!)
+  for (const side of [-1, 1]) {
+    addBox(gapuraGroup, 0.68, 4.2, 0.92, side * 10.15, 2.1, 0, weatheredWhiteMat, true);
+    addBox(gapuraGroup, 0.84, 0.35, 1.08, side * 10.15, 0.175, 0, darkStoneMat);
+    addBox(gapuraGroup, 2.85, 0.52, 0.98, side * 8.85, 3.95, 0, weatheredWhiteMat, true);
+    addBox(gapuraGroup, 3.05, 0.2, 1.14, side * 8.85, 4.3, 0, creamConcreteMat);
+  }
+
+  // --- 6C. Tall Columnar Cemara / Cypress Trees lining both sides of Jl. Ir. H. Juanda South (Photos 2, 3, 4, 7) ---
+  const cemaraPlacements: Array<[number, number, number]> = [
+    // [sAlongJuandaSouth, lateralOffset (+West / -East), height]
+    [25.0, 10.6, 14.5],
+    [35.5, 10.8, 16.0],
+    [45.5, 11.2, 15.2],
+    [52.0, 10.8, 13.8],
+    [63.5, 10.8, 15.5],
+    [29.0, -11.4, 13.5],
+    [42.0, -11.2, 15.8],
+    [50.5, -11.4, 14.6],
+    [62.0, -11.2, 15.0],
+  ];
+  for (const [cs, coff, ch] of cemaraPlacements) {
+    const cx = SD.x + juandaSouth.tx * cs + juandaSouthWestX * coff;
+    const cz = SD.z + juandaSouth.tz * cs + juandaSouthWestZ * coff;
+    addCemaraTree(group, cx, cz, ch, false);
+  }
+
+  // --- 6D. `Indomaret Fresh` + Blue `DRIVE THRU` Frontage on West side before Gapura (s = 44..51m, Photo 4) ---
+  const indoFreshGroup = new THREE.Group();
+  indoFreshGroup.name = 'IndomaretFreshBeforeGapura';
+  indoFreshGroup.position.set(
+    SD.x + juandaSouth.tx * 47.5 + juandaSouthWestX * 13.6,
+    sidewalkY,
+    SD.z + juandaSouth.tz * 47.5 + juandaSouthWestZ * 13.6
+  );
+  indoFreshGroup.rotation.y = juandaSouth.rotY;
+  group.add(indoFreshGroup);
+  // Crisp white commercial building backdrop + Indomaret Fresh pylon & fascia sign
+  addBox(indoFreshGroup, 5.2, 5.2, 8.6, 1.4, 2.6, 0, weatheredWhiteMat, true);
+  addBox(indoFreshGroup, 0.2, 2.6, 6.8, -1.25, 1.35, 0, darkGlassMat);
+  addCyl(indoFreshGroup, 0.14, 0.16, 6.2, 8, -2.6, 3.1, 1.8, galvSteelMat, true);
+  addBox(indoFreshGroup, 0.36, 1.7, 3.4, -2.6, 5.65, 1.8, weatheredWhiteMat, true);
+  addSignPlane(indoFreshGroup, 3.25, 1.56, -2.79, 5.65, 1.8, indomaretFreshTile, -Math.PI / 2);
+  addSignPlane(indoFreshGroup, 3.25, 1.56, -2.41, 5.65, 1.8, indomaretFreshTile, Math.PI / 2);
+  // Blue `DRIVE THRU` directional sign on sidewalk edge (Photo 4!)
+  addBox(indoFreshGroup, 0.16, 1.65, 1.15, -3.15, 0.85, -3.6, darkCharcoalMat);
+  addSignPlane(indoFreshGroup, 1.08, 1.08, -3.24, 1.12, -3.6, driveThruBlueTile, -Math.PI / 2);
+
+  // --- 6E. SW Corner Stone Retaining Wall, Street Signs, Blue-Tarp Stall & Parked Angkot Pool (Photos 1, 2, 3) ---
+  const swPoolGroup = new THREE.Group();
+  swPoolGroup.name = 'SimpangDagoSWAngkotPoolAndStall';
+  swPoolGroup.position.set(
+    SD.x + juandaSouth.tx * 24.5 + juandaSouthWestX * 10.6,
+    sidewalkY,
+    SD.z + juandaSouth.tz * 24.5 + juandaSouthWestZ * 10.6
+  );
+  swPoolGroup.rotation.y = juandaSouth.rotY;
+  group.add(swPoolGroup);
+  // Low volcanic-stone retaining wall bordering the shaded SW corner terrace (Photos 1, 2, 3)
+  addBox(swPoolGroup, 0.55, 0.92, 16.0, 0.45, 0.46, 0, darkStoneMat, true);
+  // Crossed-S No-Stopping traffic sign & blue pedestrian sign on sidewalk poles (Photos 1, 2, 3)
+  addCyl(swPoolGroup, 0.04, 0.045, 3.4, 8, -1.65, 1.7, -5.8, galvSteelMat);
+  addSignPlane(swPoolGroup, 0.64, 0.64, -1.7, 3.1, -5.8, noStopSignTile, -Math.PI / 2);
+  addCyl(swPoolGroup, 0.04, 0.045, 2.9, 8, -1.65, 1.45, -7.8, galvSteelMat);
+  addSignPlane(swPoolGroup, 0.68, 0.68, -1.7, 2.65, -7.8, pedCrossSignTile, -Math.PI / 2);
+  // Small roadside food cart & canopy stall (Photos 1, 2, 3!)
+  addBox(swPoolGroup, 1.6, 1.1, 2.2, -0.5, 0.55, 4.2, weatheredWhiteMat);
+  addBox(swPoolGroup, 2.1, 0.14, 2.8, -0.5, 2.35, 4.2, darkCharcoalMat, true);
+  for (const [px, pz] of [
+    [-1.4, 3.0],
+    [-1.4, 5.4],
+    [0.4, 3.0],
+    [0.4, 5.4],
+  ]) {
+    addCyl(swPoolGroup, 0.035, 0.035, 2.35, 6, px, 1.175, pz, galvSteelMat);
+  }
+  // 2 iconic parked Bandung green-and-white Angkot minivans tucked at SW pangkalan (Photos 1, 2, 3!)
+  for (const [az, bodyMat] of [
+    [-2.4, foliageLightMat],
+    [0.4, weatheredWhiteMat],
+  ] as Array<[number, THREE.Material]>) {
+    addBox(swPoolGroup, 1.55, 1.05, 3.35, -0.55, 0.72, az, bodyMat, true);
+    addBox(swPoolGroup, 1.48, 0.62, 2.95, -0.55, 1.48, az, darkGlassMat);
+    addBox(swPoolGroup, 1.5, 0.16, 3.05, -0.55, 1.85, az, weatheredWhiteMat);
+    for (const [wx, wz] of [
+      [-1.3, az - 1.05],
+      [0.2, az - 1.05],
+      [-1.3, az + 1.05],
+      [0.2, az + 1.05],
+    ]) {
+      const wheel = addCyl(swPoolGroup, 0.28, 0.28, 0.18, 8, wx, 0.28, wz, darkCharcoalMat);
+      wheel.rotation.z = Math.PI / 2;
+    }
+  }
 
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();

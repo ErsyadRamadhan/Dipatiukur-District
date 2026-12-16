@@ -1609,10 +1609,79 @@ export function buildIndomaretDipatiUkur80(
   // Galvanized silver side wing panels flanking the billboard (Photo 8)
   addBox(gantry, 0.92, BB_H + 0.12, 0.28, SPAN_CX - BB_W * 0.5 - 0.48, BB_Y, GANTRY_Z, stainlessMat, true);
   addBox(gantry, 0.92, BB_H + 0.12, 0.28, SPAN_CX + BB_W * 0.5 + 0.48, BB_Y, GANTRY_Z, stainlessMat, true);
-  // Main billboard backing & double-sided artwork
+  // South-facing (-Z) overhead gantry billboard: Yellow-green Partai Golkar "Selamat Hari Raya Idul Fitri 1447 H" (Photo 1)
+  const gantryBackGolkarTile = signAtlas.addTile(384, 176, (ctx, w, h) => {
+    const bg = ctx.createLinearGradient(0, 0, w, 0);
+    bg.addColorStop(0, '#c8ca3c');
+    bg.addColorStop(0.5, '#e2e25e');
+    bg.addColorStop(1, '#c6c838');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    // Subtle golden mosque dome silhouette at bottom center
+    ctx.fillStyle = 'rgba(180, 152, 24, 0.25)';
+    ctx.beginPath();
+    ctx.arc(w / 2, h - 18, 36, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(w / 2 - 58, h - 42, 116, 42);
+    // Top center Partai Golkar banyan crest
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(w / 2, 20, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(w / 2, 18, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#14532d';
+    ctx.font = '800 7px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PARTAI GOLKAR', w / 2, 38);
+    // Center green calligraphy-style greeting
+    ctx.fillStyle = '#146c3a';
+    ctx.font = '800 21px Georgia, serif';
+    ctx.fillText('Selamat Hari Raya', w / 2, 60);
+    ctx.font = '900 32px Georgia, serif';
+    ctx.fillText('Idul Fitri', w / 2 - 12, 92);
+    ctx.font = '800 11px Arial, sans-serif';
+    ctx.fillText('1447 H', w / 2 + 64, 82);
+    ctx.font = '700 10px Arial, sans-serif';
+    ctx.fillText('Taqabbalallahu Minna wa Minkum', w / 2, 112);
+    ctx.font = '800 13px Georgia, serif';
+    ctx.fillText('Mohon Maaf Lahir dan Batin', w / 2, 128);
+    // Left portrait silhouette (Radea Respati) & Right portrait silhouette (Bahlil Lahadalia w/ peci)
+    for (const [px, hasPeci] of [
+      [60, false],
+      [w - 60, true],
+    ] as const) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(px, 116, 36, 42, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(px - 36, 114, 72, 24);
+      ctx.fillStyle = '#d4a373';
+      ctx.beginPath();
+      ctx.ellipse(px, 60, 16, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hasPeci ? '#e5d3a1' : '#1e293b';
+      ctx.fillRect(px - 15, 38, 30, 12);
+    }
+    // Bottom green name ribbons
+    ctx.fillStyle = '#1b6e42';
+    ctx.fillRect(10, h - 34, 132, 26);
+    ctx.fillRect(w - 142, h - 34, 132, 26);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 10px Arial, sans-serif';
+    ctx.fillText('RADEA RESPATI', 76, h - 22);
+    ctx.fillText('BAHLIL LAHADALIA', w - 76, h - 22);
+    ctx.font = '600 7.5px Arial, sans-serif';
+    ctx.fillText('Bendahara Partai Golkar Kota Bandung', 76, h - 12);
+    ctx.fillText('Ketua Umum Partai Golkar', w - 76, h - 12);
+  });
+
+  // Main billboard backing & double-sided artwork (North +Z: Unpad Reuni Akbar, South -Z: Golkar Idul Fitri 1447 H)
   addBox(gantry, BB_W + 0.16, BB_H + 0.12, 0.32, SPAN_CX, BB_Y, GANTRY_Z, stainlessMat, true);
   placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z + 0.17, gantryBillboardTile, 0);
-  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z - 0.17, gantryBillboardTile, Math.PI);
+  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z - 0.17, gantryBackGolkarTile, Math.PI);
 
   // 3 angled overhead floodlight arms rising above the billboard (Photo 8)
   for (const lx of [SPAN_CX - 2.6, SPAN_CX, SPAN_CX + 2.6]) {

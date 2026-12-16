@@ -829,10 +829,10 @@ export function buildIthbGreenGlassTower(renderer?: THREE.WebGLRenderer): IthbGl
   const addCourtyardPlanterTree = (px: number, pz: number, scale: number) => {
     addBox(group, 1.9, 0.5, 3.2, px, 0.25, pz, stoneWallMat);
     addBox(group, 1.68, 0.08, 2.98, px, 0.52, pz, darkCharcoalMat);
-    // Ornamental smooth multi-stem trunk (warmWoodMat)
+    // Ornamental smooth multi-stem trunk (warmWoodMat, cleanly anchored into main trunk with zero floating branch!)
     addCyl(group, 0.08 * scale, 0.13 * scale, 2.35 * scale, 10, px, 0.5 + 1.15 * scale, pz, warmWoodMat);
-    const branch = addCyl(group, 0.05 * scale, 0.08 * scale, 1.3 * scale, 8, px + 0.28, 0.5 + 1.8 * scale, pz + 0.22, warmWoodMat);
-    branch.rotation.z = -0.42;
+    const branch = addCyl(group, 0.045 * scale, 0.075 * scale, 1.15 * scale, 8, px + 0.14 * scale, 0.5 + 1.75 * scale, pz + 0.1 * scale, warmWoodMat);
+    branch.rotation.z = -0.35;
     // Smooth organic multi-lobe tropical green canopy (no choppy low-poly facets)
     const canopyClusters: Array<[number, number, number, number, number, number, number]> = [
       [px + 0.12, 0.5 + 2.55 * scale, pz, 1.18 * scale, 1.25, 0.72, 1.32],
