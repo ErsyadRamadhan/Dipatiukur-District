@@ -129,7 +129,7 @@ function configureTex(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -1583,7 +1583,7 @@ export function buildDagoToUnikomStreetCorridor(
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     tex.needsUpdate = true;
     return trackTex(tex);
   })();
@@ -4850,7 +4850,7 @@ export function buildDagoToUnikomStreetCorridor(
             return;
           }
           loadedTex.colorSpace = THREE.SRGBColorSpace;
-          loadedTex.anisotropy = 8;
+          loadedTex.anisotropy = 4;
           loadedTex.needsUpdate = true;
           trackTex(loadedTex);
           targetMat.map = loadedTex;
