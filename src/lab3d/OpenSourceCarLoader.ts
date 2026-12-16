@@ -733,9 +733,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const mat = trackMat(
       new THREE.MeshStandardMaterial({
         color: hex,
-        roughness: 0.2,
-        metalness: 0.48,
-        envMapIntensity: 1.4,
+        roughness: 0.28,
+        metalness: 0.34,
+        envMapIntensity: 1.05,
         side: THREE.DoubleSide,
       })
     );
@@ -1169,6 +1169,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       excludeFromColorMergeMaterials: preservedCarMats,
     });
     for (const g of bodyBatch.mergedGeometries) {
+      // Recompute clean outward normals immediately after winding-safe batching so pre-crash shading
+      // matches post-crash `computeVertexNormals()` identically (no dark mirrored-normal blotches or shading pop on impact!)
+      g.computeVertexNormals();
       disposableGeometries.add(g);
     }
     for (const bm of bodyBatch.mergedMeshes) {
