@@ -34,7 +34,7 @@ async function inspectGlbOnDisk(publicRelUrl: string): Promise<{ size: number; n
 }
 
 describe('StreetPropsLoader (CC0 compressed GLB street props)', () => {
-  it('stores all 6 WebP+Meshopt compressed GLB kits under public/models/street/ with expected prefixes and compact sizes', async () => {
+  it('stores all 5 WebP+Meshopt compressed GLB kits under public/models/street/ with expected prefixes and compact sizes', async () => {
     const seenUrls = new Set<string>();
     for (const [kind, spec] of Object.entries(STREET_PROP_SPECS) as Array<
       [StreetPropKind, (typeof STREET_PROP_SPECS)[StreetPropKind]]
@@ -51,12 +51,12 @@ describe('StreetPropsLoader (CC0 compressed GLB street props)', () => {
 
       seenUrls.add(spec.url);
     }
-    expect(seenUrls.size).toBe(6);
+    expect(seenUrls.size).toBe(5);
   });
 
   it('places all street props strictly on sidewalks/facades (clear of Jl. Dipati Ukur asphalt lanes) and disposes cleanly', async () => {
     const placements = buildDipatiUkurStreetPropPlacements(1.26, DIPATI_UKUR_SHIFT_X);
-    expect(placements.length).toBeGreaterThanOrEqual(50);
+    expect(placements.length).toBeGreaterThanOrEqual(45);
 
     // Jl. Dipati Ukur straight asphalt lane is localX = -44.90 .. -32.10
     const asphaltMinX = -44.9 + DIPATI_UKUR_SHIFT_X;

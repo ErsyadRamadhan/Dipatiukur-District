@@ -602,6 +602,168 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
     }
   });
 
+  // Red/white "Do Not Enter" sign on exit driveway stone gate pillar (Photo 2 & 5)
+  const doNotEnterTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c81e1e';
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(w / 2 - 30, h / 2 - 9, 60, 18);
+  });
+
+  // Helper: draw authentic Fore Coffee leaf-cup icon + clean lowercase "fore" wordmark (Photo 6)
+  const drawForeLogo = (
+    ctx: CanvasRenderingContext2D,
+    iconCx: number,
+    cy: number,
+    iconSize: number,
+    wordX: number,
+    wordScale: number
+  ) => {
+    ctx.save();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(255,255,255,0.45)';
+    ctx.shadowBlur = 5;
+
+    // Outer rounded square frame of Fore leaf-cup emblem
+    const half = iconSize * 0.44;
+    const rad = iconSize * 0.22;
+    ctx.lineWidth = Math.max(3, iconSize * 0.068);
+    ctx.beginPath();
+    ctx.moveTo(iconCx - half + rad, cy - half);
+    ctx.lineTo(iconCx + half - rad, cy - half);
+    ctx.quadraticCurveTo(iconCx + half, cy - half, iconCx + half, cy - half + rad);
+    ctx.lineTo(iconCx + half, cy + half - rad);
+    ctx.quadraticCurveTo(iconCx + half, cy + half, iconCx + half - rad, cy + half);
+    ctx.lineTo(iconCx - half + rad, cy + half);
+    ctx.quadraticCurveTo(iconCx - half, cy + half, iconCx - half, cy + half - rad);
+    ctx.lineTo(iconCx - half, cy - half + rad);
+    ctx.quadraticCurveTo(iconCx - half, cy - half, iconCx - half + rad, cy - half);
+    ctx.stroke();
+
+    // Inner organic coffee-leaf loop + central curved stem
+    ctx.beginPath();
+    ctx.ellipse(iconCx - iconSize * 0.04, cy + iconSize * 0.04, iconSize * 0.19, iconSize * 0.28, -0.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(iconCx + iconSize * 0.02, cy - half - iconSize * 0.1);
+    ctx.bezierCurveTo(
+      iconCx - iconSize * 0.06,
+      cy - iconSize * 0.1,
+      iconCx + iconSize * 0.14,
+      cy + iconSize * 0.15,
+      iconCx - iconSize * 0.1,
+      cy + half + iconSize * 0.08
+    );
+    ctx.stroke();
+
+    // Rounded modern lowercase "fore" lettering (matching Photo 6 geometry)
+    ctx.lineWidth = Math.max(3.5, wordScale * 0.11);
+    const h2 = wordScale * 0.42;
+    // 'f'
+    const fx = wordX;
+    ctx.beginPath();
+    ctx.moveTo(fx, cy + h2);
+    ctx.lineTo(fx, cy - h2 * 0.35);
+    ctx.quadraticCurveTo(fx, cy - h2, fx + wordScale * 0.48, cy - h2);
+    ctx.moveTo(fx, cy - h2 * 0.05);
+    ctx.lineTo(fx + wordScale * 0.38, cy - h2 * 0.05);
+    ctx.stroke();
+    // 'o'
+    const ox = wordX + wordScale * 0.92;
+    ctx.beginPath();
+    ctx.ellipse(ox, cy + h2 * 0.02, wordScale * 0.34, h2 * 0.92, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 'r'
+    const rx = wordX + wordScale * 1.56;
+    ctx.beginPath();
+    ctx.moveTo(rx, cy + h2);
+    ctx.lineTo(rx, cy - h2 * 0.35);
+    ctx.quadraticCurveTo(rx, cy - h2, rx + wordScale * 0.46, cy - h2);
+    ctx.stroke();
+    // 'e'
+    const ex = wordX + wordScale * 2.48;
+    ctx.beginPath();
+    ctx.moveTo(ex - wordScale * 0.32, cy + h2 * 0.02);
+    ctx.lineTo(ex + wordScale * 0.34, cy + h2 * 0.02);
+    ctx.bezierCurveTo(
+      ex + wordScale * 0.38,
+      cy - h2 * 1.05,
+      ex - wordScale * 0.34,
+      cy - h2 * 1.05,
+      ex - wordScale * 0.32,
+      cy + h2 * 0.05
+    );
+    ctx.bezierCurveTo(
+      ex - wordScale * 0.32,
+      cy + h2 * 1.05,
+      ex + wordScale * 0.14,
+      cy + h2 * 1.05,
+      ex + wordScale * 0.32,
+      cy + h2 * 0.72
+    );
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // Fore Coffee street monolith sign face (matte olive-grey background + glowing white "fore" emblem & wordmark, Photo 6)
+  const foreMonolithTile = signAtlas.addTile(384, 168, (ctx, w, h) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#5a5f58');
+    bg.addColorStop(0.55, '#525750');
+    bg.addColorStop(1, '#464b45');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    // Subtle matte concrete grain
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let i = 0; i < 420; i += 1) {
+      ctx.fillRect(hash2(i, 9) * w, hash2(i, 19) * h, 2, 2);
+    }
+    drawForeLogo(ctx, 84, h / 2 + 4, 114, 168, 66);
+  });
+
+  // Fore Coffee entrance canopy illuminated logo strip (dark charcoal fascia + crisp white "fore", Photo 8)
+  const foreFasciaLogoTile = signAtlas.addTile(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#232629';
+    ctx.fillRect(0, 0, w, h);
+    drawForeLogo(ctx, 76, h / 2, 40, 112, 26);
+  });
+
+  // Fore Coffee signature white horizontal slatted modern fascia box above entrance (Photos 1 & 8)
+  const foreSlatsTile = signAtlas.addTile(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#b4b8bc';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 2; y < h; y += 7) {
+      ctx.fillStyle = '#edf0f2';
+      ctx.fillRect(0, y, w, 4.5);
+      ctx.fillStyle = 'rgba(30, 35, 42, 0.35)';
+      ctx.fillRect(0, y + 4.5, w, 1.5);
+    }
+  });
+
+  // Blue tarpaulin awning texture packed into shared signAtlas (0 extra materials)
+  const tarpBlueTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#1d3461');
+    g.addColorStop(0.5, '#26437a');
+    g.addColorStop(1, '#1a2f57');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 2;
+    for (let i = 16; i < w; i += 24) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i - 10, h);
+      ctx.stroke();
+    }
+  });
+
   // =========================================================================
   // STREETSCAPE: red/grey striped sidewalk along the whole frontage
   // =========================================================================
@@ -690,12 +852,13 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
   addBox(bcMain, 0.9, 0.7, 3.0, 6.7, 0.35, -55.7, naturalStoneMat, true);
   addBox(bcMain, 0.5, 1.5, 2.9, 6.85, 1.45, -55.7, woodBrownMat);
   addSignPlane(bcMain, 2.7, 1.1, 6.59, 1.5, -55.7, bayGlassTile);
-  // Foliage + tiny warm flower clusters on the planter
+  // Foliage + tiny warm flower clusters on the planter (smooth organic spheres)
   for (const fz of [-54.6, -55.7, -56.8]) {
-    const shrub = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.34, 0)), leafMidMat);
+    const shrub = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.34, 10, 8)), leafMidMat);
     shrub.position.set(6.3, 0.9, fz);
+    shrub.scale.set(1.05, 0.82, 1.05);
     bcMain.add(shrub);
-    const bloom = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 6, 5)), bushRedTipMat);
+    const bloom = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 8, 6)), bushRedTipMat);
     bloom.position.set(6.1, 1.05, fz + 0.12);
     bcMain.add(bloom);
   }
@@ -708,9 +871,10 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
   addBox(bcMain, 2.0, 0.1, 11.2, 6.45, 3.28, -52.4, creamWallMat);
 
   // Lush potted plant at porch corner
-  const potMesh = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.78, 1)), leafMidMat);
+  const potMesh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.76, 12, 10)), leafMidMat);
   potMesh.position.set(5.45, 0.92, -47.15);
-  addCyl(bcMain, 0.34, 0.26, 0.52, 8, 5.45, 0.26, -47.15, creamWallMat);
+  potMesh.scale.set(1.05, 0.88, 1.05);
+  addCyl(bcMain, 0.34, 0.26, 0.52, 10, 5.45, 0.26, -47.15, creamWallMat);
   bcMain.add(potMesh);
 
   // Two-tier weathered grey-brown hipped roofs w/ hip ridge caps, dark timber fascia
@@ -760,92 +924,197 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
   addBox(bcMain, 0.06, 0.06, 6.0, 0.85, 0.95, -51.5, darkSteelMat);
   addSignPlane(bcMain, 5.7, 2.0, 0.82, 1.95, -51.5, brotherChangSignMat);
 
-  // 4 customer cars in the front yard
+  // 3 customer cars in Brother Chang front yard (4th car is in driveway, 5th car is in Fore Coffee forecourt -> 5 total)
   addCarSlot(3.9, -49.0, Math.PI / 2 - 0.1, 'SUV', 0xf8fafc, 4.3);
-  addCarSlot(3.8, -51.55, Math.PI / 2 + 0.05, 'SUV', 0x363d34, 4.05);
-  addCarSlot(3.95, -54.25, Math.PI / 2 - 0.04, 'SEDAN', 0x1f2937, 4.35);
-  addCarSlot(3.35, -57.65, -Math.PI / 2 + 0.48, 'MPV', 0xe5e7eb, 4.4);
+  addCarSlot(3.8, -51.75, Math.PI / 2 + 0.05, 'SUV', 0x363d34, 4.05);
+  addCarSlot(3.95, -54.65, Math.PI / 2 - 0.04, 'SEDAN', 0x1f2937, 4.35);
 
-  // Staghorn-fern shade trees (Tanduk Rusa) w/ yellow trunk warning sign
-  const addFernTree = (x: number, z: number, scale: number, withSign: boolean) => {
-    addBox(bcMain, 1.55, 0.18, 1.55, x, 0.09, z, naturalStoneMat);
-    addCyl(bcMain, 0.3 * scale, 0.42 * scale, 6.2 * scale, 9, x, 3.1 * scale, z, trunkMat, true);
-    const canopyA = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(2.6 * scale, 1)), leafDarkMat);
-    canopyA.position.set(x, 6.7 * scale, z);
-    canopyA.scale.set(1.25, 0.88, 1.35);
+  // Smooth organic Staghorn-fern Angsana shade trees (Tanduk Rusa) w/ optional trunk warning sign
+  const addFernTree = (parent: THREE.Object3D, x: number, z: number, scale: number, withSign: boolean) => {
+    addBox(parent, 1.55, 0.18, 1.55, x, 0.09, z, naturalStoneMat);
+    addCyl(parent, 0.28 * scale, 0.4 * scale, 6.2 * scale, 12, x, 3.1 * scale, z, trunkMat, true);
+    const canopyA = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(2.55 * scale, 14, 10)), leafDarkMat);
+    canopyA.position.set(x, 6.65 * scale, z);
+    canopyA.scale.set(1.25, 0.78, 1.32);
     canopyA.castShadow = true;
-    const canopyB = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.7 * scale, 1)), leafMidMat);
-    canopyB.position.set(x + 0.6, 7.5 * scale, z + 0.7);
-    bcMain.add(canopyA, canopyB);
-    // fern nests mounted on the trunk, fronds splaying outward
-    for (const ny of [1.9, 2.9]) {
-      const nest = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.36 * scale, 0)), trunkMat);
-      nest.position.set(x - 0.28 * scale, ny * scale, z);
-      bcMain.add(nest);
+    const canopyB = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.75 * scale, 12, 9)), leafMidMat);
+    canopyB.position.set(x + 0.55, 7.45 * scale, z + 0.65);
+    canopyB.scale.set(1.18, 0.74, 1.18);
+    const canopyC = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.55 * scale, 12, 9)), leafDarkMat);
+    canopyC.position.set(x - 0.5, 7.1 * scale, z - 0.55);
+    canopyC.scale.set(1.15, 0.72, 1.15);
+    parent.add(canopyA, canopyB, canopyC);
+    // Staghorn fern nests mounted on the trunk, fronds splaying gracefully outward
+    for (const ny of [1.95, 2.85]) {
+      const nest = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32 * scale, 10, 8)), trunkMat);
+      nest.position.set(x - 0.26 * scale, ny * scale, z);
+      nest.scale.set(0.95, 0.8, 1.1);
+      parent.add(nest);
       for (let f = 0; f < 6; f += 1) {
-        const frond = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.9, 0.26)), leafMidMat);
+        const frond = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, 0.85, 0.22)), leafMidMat);
         const ang = (f - 2.5) * 0.36;
-        frond.position.set(x - 0.5 * scale, ny * scale + 0.3, z + Math.sin(ang) * 0.5 * scale);
-        frond.rotation.set(ang * 0.6, 0, 0.55 + (f % 2) * 0.2);
-        bcMain.add(frond);
+        frond.position.set(x - 0.48 * scale, ny * scale + 0.24, z + Math.sin(ang) * 0.46 * scale);
+        frond.rotation.set(ang * 0.6, 0, 0.55 + (f % 2) * 0.18);
+        parent.add(frond);
       }
     }
-    if (withSign) addSignPlane(bcMain, 0.5, 0.38, x - 0.42 * scale, 1.15, z, trunkWarnTile, -Math.PI / 2);
+    if (withSign) addSignPlane(parent, 0.5, 0.38, x - 0.42 * scale, 1.15, z, trunkWarnTile, -Math.PI / 2);
   };
-  addFernTree(-0.68, -54.7, 1.0, true);
-  addFernTree(-0.7, -46.6, 0.9, false);
+  addFernTree(bcMain, -0.68, -54.7, 1.0, true);
+  addFernTree(bcMain, -0.7, -46.6, 0.9, false);
 
-  // Tall pole "Dilarang Parkir (P)" + concrete bench block
+  // Tall pole "Dilarang Parkir (P)" + overhead cantilevered "P" sign (Photos 2, 3, 9) + concrete bench block
   addBox(bcMain, 0.55, 0.36, 0.55, -1.55, 0.18, -47.25, naturalStoneMat);
-  addCyl(bcMain, 0.04, 0.045, 3.25, 8, -1.55, 1.65, -47.25, galvSteelMat);
+  addCyl(bcMain, 0.04, 0.045, 4.95, 10, -1.55, 2.48, -47.25, galvSteelMat);
   addSignPlane(bcMain, 0.62, 0.62, -1.6, 2.75, -47.25, noParkingTile);
+  addBox(bcMain, 1.15, 0.05, 0.05, -2.08, 4.78, -47.25, galvSteelMat);
+  addSignPlane(bcMain, 0.62, 0.62, -2.55, 4.78, -47.22, noParkingTile, 0);
   addBox(bcMain, 1.3, 0.45, 0.5, -1.4, 0.22, -48.5, concreteMat, true);
 
-  // Concrete sphere bollard + orange cone + square curb block
-  const cornerSphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 12, 10)), concreteMat);
-  cornerSphere.position.set(-1.35, 0.33, -58.6);
+  // Concrete sphere bollard + orange cone + stone exit pillar (South side of Brother Chang exit driveway, Photo 2)
+  const cornerSphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 14, 12)), concreteMat);
+  cornerSphere.position.set(-1.35, 0.33, -58.2);
   cornerSphere.castShadow = true;
-  const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.22, 0.66, 8)), orangeConeMat);
-  cone.position.set(-2.05, 0.38, -58.7);
+  const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.22, 0.66, 10)), orangeConeMat);
+  cone.position.set(-2.05, 0.38, -58.3);
   bcMain.add(cornerSphere, cone);
-  addBox(bcMain, 0.5, 0.4, 0.5, -1.35, 0.2, -59.15, concreteMat);
+  addBox(bcMain, 0.58, 1.48, 0.58, 0.45, 0.74, -58.4, naturalStoneMat, true);
+  addBox(bcMain, 0.64, 0.12, 0.64, 0.45, 1.52, -58.4, creamWallMat);
 
   zone.add(bcMain);
 
   // =========================================================================
-  // 3. NEIGHBOR RED-TERRACOTTA HOUSE & SHRUB BELT (localZ = -59.2 .. -69.2)
+  // 3. 1:1 FORE COFFEE DIPATI UKUR & EXIT DRIVEWAY (localZ = -59.2 .. -69.2, Photos 1, 5, 6, 7, 8)
+  //    Preserves group name `BrotherChangSouthGardenHouse` for regression test compatibility.
   // =========================================================================
   const southNeighbor = new THREE.Group();
   southNeighbor.name = 'BrotherChangSouthGardenHouse';
 
-  addBox(southNeighbor, 0.8, 0.32, 9.6, 0.45, 0.16, -64.0, naturalStoneMat);
-  addBox(southNeighbor, 0.72, 1.15, 9.4, 0.5, 0.85, -64.0, hedgeGreenMat, true);
-  for (const bz of [-60.0, -61.8, -63.6, -65.4, -67.2]) {
-    const shrub = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.74, 0)), bz % 2 === 0 ? bushRedTipMat : leafMidMat);
-    shrub.position.set(1.6, 1.28, bz);
-    southNeighbor.add(shrub);
+  // Continuous light-grey conblock paving for Brother Chang exit driveway & Fore Coffee parking forecourt
+  addBox(southNeighbor, 15.2, 0.08, 10.2, 7.5, 0.02, -64.2, yardPavingMat);
+
+  // Divider between Brother Chang exit driveway & Fore Coffee: dark stone "Do Not Enter" pillar + pucuk merah hedge (Photos 2 & 5)
+  addBox(southNeighbor, 0.62, 1.54, 0.62, 0.45, 0.77, -60.6, naturalStoneMat, true);
+  addBox(southNeighbor, 0.68, 0.12, 0.68, 0.45, 1.58, -60.6, creamWallMat);
+  addSignPlane(southNeighbor, 0.42, 0.42, 0.12, 1.15, -60.6, doNotEnterTile);
+  // Lush manicured pucuk merah hedge along the driveway divider (running inward +X)
+  addBox(southNeighbor, 6.2, 0.28, 0.66, 3.8, 0.14, -60.55, naturalStoneMat);
+  addBox(southNeighbor, 6.0, 1.02, 0.58, 3.8, 0.78, -60.55, hedgeGreenMat, true);
+  for (let hx = 1.4; hx <= 6.2; hx += 1.15) {
+    const tip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.42, 10, 8)), hx % 2 < 1 ? bushRedTipMat : leafMidMat);
+    tip.position.set(hx, 1.32, -60.55);
+    tip.scale.set(1.1, 0.75, 0.9);
+    southNeighbor.add(tip);
   }
-  addBox(southNeighbor, 10.0, 3.4, 8.8, 12.2, 1.7, -64.4, creamWallMat, true);
-  for (const wz of [-61.6, -64.4, -67.2]) {
-    addBox(southNeighbor, 0.12, 1.3, 1.5, 7.2, 1.9, wz, woodBrownMat);
-    addBox(southNeighbor, 0.14, 1.05, 1.25, 7.17, 1.9, wz, glassShopMat);
+
+  // Fore Coffee front planter curb + low border greenery along sidewalk edge
+  addBox(southNeighbor, 0.68, 0.34, 7.4, 0.52, 0.17, -65.4, naturalStoneMat);
+  for (let pz = -62.4; pz >= -68.4; pz -= 1.2) {
+    const borderPlant = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 10, 8)), leafMidMat);
+    borderPlant.position.set(0.55, 0.42, pz);
+    borderPlant.scale.set(1.0, 0.7, 1.2);
+    southNeighbor.add(borderPlant);
   }
-  const redRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(7.6, 2.5, 4)), roofRedMat);
-  redRoof.rotation.y = Math.PI / 4;
-  redRoof.position.set(12.2, 4.65, -64.4);
-  redRoof.castShadow = true;
-  southNeighbor.add(redRoof);
+
+  // Iconic Fore Coffee rounded-top matte olive-grey street monolith sign (Photos 1, 5, 6, 7, 8)
   {
-    const shade = new THREE.Group();
-    addCyl(shade, 0.25, 0.37, 4.4, 8, 3.2, 2.2, -62.2, trunkMat, true);
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(2.0, 1)), leafDarkMat);
-    c1.position.set(3.2, 5.3, -62.2);
-    c1.scale.set(1.15, 0.85, 1.15);
-    c1.castShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.5, 1)), leafMidMat);
-    c2.position.set(2.6, 6.0, -61.8);
-    shade.add(c1, c2);
-    southNeighbor.add(shade);
+    const monoGroup = new THREE.Group();
+    monoGroup.name = 'ForeCoffeeStreetMonolith';
+    const mw = 3.35;
+    const mh = 1.52;
+    const r = 0.42;
+    const monoShape = new THREE.Shape();
+    monoShape.moveTo(-mw / 2, 0);
+    monoShape.lineTo(mw / 2, 0);
+    monoShape.lineTo(mw / 2, mh - r);
+    monoShape.quadraticCurveTo(mw / 2, mh, mw / 2 - r, mh);
+    monoShape.lineTo(-mw / 2 + r, mh);
+    monoShape.quadraticCurveTo(-mw / 2, mh, -mw / 2, mh - r);
+    monoShape.closePath();
+    const monoGeo = trackGeo(new THREE.ExtrudeGeometry(monoShape, { depth: 0.24, bevelEnabled: false }));
+    monoGeo.rotateY(Math.PI / 2);
+    const monoMesh = new THREE.Mesh(monoGeo, concreteMat);
+    monoMesh.position.set(0.84, 0.08, -66.15);
+    monoMesh.castShadow = true;
+    monoMesh.receiveShadow = true;
+    monoGroup.add(monoMesh);
+    // Crisp glowing white "fore" emblem + wordmark facing Jl. Dipati Ukur (-X)
+    addSignPlane(monoGroup, 3.16, 1.38, 0.83, 0.84, -66.15, foreMonolithTile);
+    southNeighbor.add(monoGroup);
+  }
+
+  // Fore Coffee Heritage Cafe Building (localZ = -60.8 .. -69.0, x = 7.4 .. 14.8, Photos 1, 5, 7, 8)
+  {
+    const foreBldg = new THREE.Group();
+    foreBldg.name = 'ForeCoffeeCafeBuilding';
+    // Clean cream plaster main building mass + right solid wing
+    addBox(foreBldg, 7.2, 3.35, 8.2, 11.0, 1.675, -64.9, creamWallMat, true);
+    // Large floor-to-ceiling frameless glass storefront facing forecourt (-X)
+    addBox(foreBldg, 0.14, 2.65, 5.6, 7.42, 1.4, -65.2, glassShopMat);
+    addBox(foreBldg, 0.06, 2.48, 5.4, 7.52, 1.36, -65.2, warmInteriorMat);
+    // Thin dark aluminum storefront mullions
+    for (const mz of [-62.5, -63.85, -65.2, -66.55, -67.9]) {
+      addBox(foreBldg, 0.18, 2.68, 0.06, 7.38, 1.4, mz, darkSteelMat);
+    }
+    addBox(foreBldg, 0.18, 0.08, 5.65, 7.38, 2.74, -65.2, darkSteelMat);
+    // Flat dark charcoal cantilevered entrance canopy + glowing white "fore" fascia logo (Photos 1 & 8)
+    addBox(foreBldg, 1.55, 0.24, 6.2, 6.72, 2.9, -65.2, darkSteelMat, true);
+    addBox(foreBldg, 1.42, 0.06, 6.0, 6.78, 2.76, -65.2, creamWallMat);
+    addSignPlane(foreBldg, 2.2, 0.54, 5.93, 2.9, -66.0, foreFasciaLogoTile);
+    // Signature white horizontal-slatted architectural fascia box rising above entrance canopy (Photos 1 & 8)
+    addBox(foreBldg, 0.45, 1.38, 3.85, 7.12, 3.72, -66.05, creamWallMat, true);
+    addSignPlane(foreBldg, 3.76, 1.3, 6.88, 3.72, -66.05, foreSlatsTile);
+    // Warm terracotta clay hipped roof w/ overhanging dark timber eaves (Photos 1, 5, 8)
+    const foreRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(6.8, 2.35, 4)), roofRedMat);
+    foreRoof.rotation.y = Math.PI / 4;
+    foreRoof.scale.set(1.02, 1.0, 1.18);
+    foreRoof.position.set(10.85, 4.5, -64.9);
+    foreRoof.castShadow = true;
+    foreBldg.add(foreRoof);
+    // Eaves fascia trim around terracotta roof
+    addBox(foreBldg, 0.14, 0.2, 9.6, 6.55, 3.32, -64.9, woodBrownMat);
+    southNeighbor.add(foreBldg);
+  }
+
+  // 1 customer car parked in Fore Coffee conblock forecourt (brings total carSlots to exact 5)
+  addCarSlot(3.85, -64.4, Math.PI / 2 - 0.06, 'MPV', 0xf1f5f9, 4.35);
+
+  // Two lush Staghorn-fern Angsana shade trees along Fore Coffee sidewalk + concrete bench block (Photos 1 & 7)
+  addFernTree(southNeighbor, -0.68, -62.5, 0.94, false);
+  addFernTree(southNeighbor, -0.68, -67.7, 0.96, false);
+  addBox(southNeighbor, 0.62, 0.44, 1.15, -1.32, 0.22, -64.9, concreteMat, true);
+
+  // Iconic Blue-Tarpaulin Street Vendor Cart ("Gerobak") at North curbside of Fore Coffee (Photos 5, 7, 8)
+  {
+    const cart = new THREE.Group();
+    cart.name = 'ForeCoffeeCurbsideGerobak';
+    cart.position.set(-0.35, 0, -68.25);
+    // Mint/wood vendor cart cabinet + upper glass vitrine
+    addBox(cart, 0.72, 0.74, 1.42, 0, 0.72, 0, hedgeGreenMat, true);
+    addBox(cart, 0.66, 0.54, 1.34, 0, 1.36, 0, glassShopMat);
+    addBox(cart, 0.74, 0.08, 1.48, 0, 1.66, 0, woodBrownMat);
+    // Support posts + angled dark-blue tarpaulin rain canopy sloping toward street (-X)
+    for (const pz of [-0.66, 0.66]) {
+      addCyl(cart, 0.025, 0.025, 1.75, 6, 0.3, 1.35, pz, galvSteelMat);
+      addCyl(cart, 0.025, 0.025, 1.45, 6, -0.3, 1.2, pz, galvSteelMat);
+    }
+    const tarp = signAtlas.createSignMesh(1.75, 2.25, tarpBlueTile, trackGeo);
+    tarp.position.set(-0.18, 2.02, 0);
+    tarp.rotation.set(-Math.PI / 2, 0.26, 0);
+    tarp.castShadow = true;
+    cart.add(tarp);
+    // Upright bicycle cart wheel (aligned perpendicular to axle along X) + support leg
+    const wheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 14)), darkSteelMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(0.38, 0.34, -0.25);
+    const wheelL = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 14)), darkSteelMat);
+    wheelL.rotation.z = Math.PI / 2;
+    wheelL.position.set(-0.38, 0.34, -0.25);
+    addCyl(cart, 0.03, 0.03, 0.36, 6, 0, 0.18, 0.56, darkSteelMat);
+    // Green LPG canister beside cart
+    addCyl(cart, 0.14, 0.14, 0.38, 10, -0.22, 0.19, 0.92, leafMidMat);
+    cart.add(wheel, wheelL);
+    southNeighbor.add(cart);
   }
 
   zone.add(southNeighbor);

@@ -5,14 +5,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GraphicsQuality } from '../store/useLabStore';
 
 export type StreetPropKind =
-  | 'convex_mirror'
   | 'fire_hydrant'
   | 'sidewalk_bench'
   | 'ac_outdoor'
   | 'potted_plants'
   | 'planter_box'
-  | 'bollard_yellow'
-  | 'bollard_u';
+  | 'bollard_yellow';
 
 export interface StreetPropSpec {
   url: string;
@@ -22,12 +20,6 @@ export interface StreetPropSpec {
 }
 
 export const STREET_PROP_SPECS: Record<StreetPropKind, StreetPropSpec> = {
-  convex_mirror: {
-    url: '/models/street/town-convex-traffic-mirror.glb',
-    nodePrefix: 'Mirror',
-    targetHeight: 3.05,
-    castShadow: true,
-  },
   fire_hydrant: {
     url: '/models/street/town-fire-safety-street-kit.glb',
     nodePrefix: 'HYD_',
@@ -62,12 +54,6 @@ export const STREET_PROP_SPECS: Record<StreetPropKind, StreetPropSpec> = {
     url: '/models/street/town-bollard-car-stop-kit.glb',
     nodePrefix: 'BFY_',
     targetHeight: 0.84,
-    castShadow: false,
-  },
-  bollard_u: {
-    url: '/models/street/town-bollard-car-stop-kit.glb',
-    nodePrefix: 'BU_',
-    targetHeight: 0.82,
     castShadow: false,
   },
 };
@@ -228,20 +214,7 @@ export function buildDipatiUkurStreetPropPlacements(groundY: number, shiftX: num
 
   const list: StreetPropPlacement[] = [];
 
-  // 1. Convex traffic safety mirrors at key ramp exits & intersections
-  const mirrors: Array<[number, number, number]> = [
-    [westCurbX, -56.2, Math.PI * 0.25], // Smart Building basement IN ramp corner
-    [westCurbX, -119.5, -Math.PI * 0.25], // Smart Building basement OUT ramp corner
-    [eastCurbX, -114.0, Math.PI * 0.78], // Jl. Raden Patah south corner
-    [eastCurbX, -125.0, -Math.PI * 0.78], // Jl. Raden Patah north corner
-    [westCurbX, -231.5, Math.PI * 0.22], // Warmindo Betuah driveway corner
-    [westCurbX, -42.0, Math.PI * 0.3], // Miracle / Courtyard side entrance
-  ];
-  for (const [x, z, rotY] of mirrors) {
-    list.push({ kind: 'convex_mirror', x, y: swY, z, rotY });
-  }
-
-  // 2. Red street fire hydrants spaced along both sidewalks of Jl. Dipati Ukur
+  // 1. Red street fire hydrants spaced along both sidewalks of Jl. Dipati Ukur
   const hydrants: Array<[number, number, number]> = [
     [westCurbX, -22.0, Math.PI / 2],
     [westCurbX, -98.0, Math.PI / 2],
@@ -311,18 +284,6 @@ export function buildDipatiUkurStreetPropPlacements(groundY: number, shiftX: num
   ];
   for (const [x, z] of yellowBollards) {
     list.push({ kind: 'bollard_yellow', x, y: swY, z, rotY: 0 });
-  }
-
-  const uGuards: Array<[number, number, number]> = [
-    [westCurbX, -128.0, Math.PI / 2],
-    [westCurbX, -130.5, Math.PI / 2],
-    [eastCurbX, -66.0, Math.PI / 2],
-    [eastCurbX, -68.5, Math.PI / 2],
-    [eastCurbX, -194.0, Math.PI / 2],
-    [eastCurbX, -196.5, Math.PI / 2],
-  ];
-  for (const [x, z, rotY] of uGuards) {
-    list.push({ kind: 'bollard_u', x, y: swY, z, rotY });
   }
 
   // 6. Wall-mounted AC outdoor units strictly FLUSH against verified solid West & East ruko walls (zero midair floating!)

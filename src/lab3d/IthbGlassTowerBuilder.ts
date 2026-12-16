@@ -490,52 +490,68 @@ export function buildIthbGreenGlassTower(renderer?: THREE.WebGLRenderer): IthbGl
     ctx.fillText('KAMPUS HARAPAN BANGSA', w / 2 - 0.5, h / 2 + 0.2);
   });
 
-  // 2B. 4 Tilted Navy-Blue Monolith Pylons (drawn horizontally at native 384x128 for 2x crispness!)
+  // 2B. 4 Upright Royal-Blue & Charcoal-Wedge Monolith Pylons (drawn horizontally at native 384x128 for 2x crispness!)
+  // Matches Street View 1:1: 100% vertical monolith, diagonal-cut dark charcoal granite lower wedge w/ silver ITHB shield,
+  // clean royal-blue upper monolith w/ crisp bold white vertical lettering (INSTITUT, TEKNOLOGI, HARAPAN, BANGSA).
   const pylonWords = ['INSTITUT', 'TEKNOLOGI', 'HARAPAN', 'BANGSA'] as const;
   const pylonTiles: SignAtlasTile[] = pylonWords.map((word) =>
     signAtlas.addTile(384, 128, (ctx, w, h) => {
-      // Rich deep ITHB navy gradient
+      // Rich smooth royal-blue upper monolith gradient (matching Street View)
       const bg = ctx.createLinearGradient(0, 0, w, 0);
-      bg.addColorStop(0, '#102454');
-      bg.addColorStop(0.42, '#183478');
-      bg.addColorStop(1, '#1e3f8f');
+      bg.addColorStop(0, '#163274');
+      bg.addColorStop(0.45, '#1e4296');
+      bg.addColorStop(1, '#2249a3');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle geometric faceted navy polygon mesh on lower half (left side of horizontal canvas)
-      ctx.save();
-      ctx.strokeStyle = 'rgba(96, 165, 250, 0.16)';
-      ctx.lineWidth = 1.5;
-      for (let gx = 10; gx < 180; gx += 28) {
-        for (let gy = 0; gy < h; gy += 28) {
-          ctx.beginPath();
-          ctx.moveTo(gx, gy);
-          ctx.lineTo(gx + 28, gy + 14);
-          ctx.lineTo(gx + 10, gy + 28);
-          ctx.closePath();
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+      // Subtle architectural vertical sheen along royal-blue panel
+      const sheen = ctx.createLinearGradient(0, 0, 0, h);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.09)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0.0)');
+      sheen.addColorStop(1, 'rgba(0,0,0,0.12)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, w, h);
 
-      // White/silver ITHB lighthouse shield emblem near bottom (left of horizontal canvas, rotated -90deg so it stands upright when pylon is rotated +90deg)
+      // Sculptural diagonal-cut dark charcoal granite lower wedge (left side of horizontal canvas = bottom of upright pylon)
+      const wedgeGrad = ctx.createLinearGradient(0, 0, 128, h);
+      wedgeGrad.addColorStop(0, '#2c3138');
+      wedgeGrad.addColorStop(0.55, '#3b414a');
+      wedgeGrad.addColorStop(1, '#252a30');
+      ctx.fillStyle = wedgeGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(132, 0);
+      ctx.lineTo(90, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Thin metallic silver bevel along the diagonal seam
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(132, 0);
+      ctx.lineTo(90, h);
+      ctx.stroke();
+
+      // Brushed silver ITHB lighthouse shield emblem centered on the dark charcoal lower wedge
       ctx.save();
-      ctx.translate(46, h / 2);
+      ctx.translate(48, h / 2);
       ctx.rotate(-Math.PI / 2);
-      drawIthbShield(ctx, 0, 0, 56, true);
+      drawIthbShield(ctx, 0, 0, 52, true);
       ctx.restore();
 
-      // Crisp bold white lettering reading upward along pylon
+      // Crisp bold white sans-serif lettering reading upward along upper royal-blue section
       ctx.fillStyle = '#f8fafc';
       ctx.font = '800 44px Arial, Helvetica, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(word, 240, h / 2 + 2);
+      ctx.fillText(word, 250, h / 2 + 1);
 
-      // Crisp silver border inset
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(2, 2, w - 4, h - 4);
+      // Clean thin silver architectural side borders (top/bottom of horizontal canvas = left/right vertical edges)
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+      ctx.fillRect(0, 0, w, 4);
+      ctx.fillRect(0, h - 4, w, 4);
     })
   );
 
@@ -752,39 +768,34 @@ export function buildIthbGreenGlassTower(renderer?: THREE.WebGLRenderer): IthbGl
   }
 
   // =========================================================================
-  // 7. 4 ICONIC TILTED NAVY-BLUE MONOLITH PYLONS (INSTITUT / TEKNOLOGI / HARAPAN / BANGSA)
+  // 7. 4 ICONIC UPRIGHT ROYAL-BLUE MONOLITH PYLONS (INSTITUT / TEKNOLOGI / HARAPAN / BANGSA)
+  //    100% vertical, perpendicular to Jl. Dipati Ukur, with sleek dark granite plinths
   // =========================================================================
   const pylonZs = [-52.5, -62.5, -73.0, -81.5];
   pylonZs.forEach((pz, idx) => {
     const pylonGroup = new THREE.Group();
     pylonGroup.name = `IthbPylon_${pylonWords[idx]}`;
-    pylonGroup.position.set(-0.75, 0, pz);
-    // Subtle street-facing yaw so oncoming traffic & front viewers read the lettering cleanly
-    pylonGroup.rotation.y = 0.2;
+    pylonGroup.position.set(-0.78, 0, pz);
+    // Strictly perpendicular to Jl. Dipati Ukur (facing North +Z & South -Z traffic cleanly)
+    pylonGroup.rotation.y = 0;
 
-    // Dark charcoal architectural plinth base
-    addBox(pylonGroup, 0.96, 0.28, 0.4, 0, 0.14, 0, darkCharcoalMat, true);
+    // Sleek dark granite concrete base curb
+    addBox(pylonGroup, 0.92, 0.16, 0.34, 0, 0.08, 0, darkCharcoalMat, true);
 
-    // Tilted monolith slab leaning gently toward the building (-X)
-    const tiltPivot = new THREE.Group();
-    tiltPivot.position.set(0, 0.22, 0);
-    tiltPivot.rotation.z = 0.13;
-    pylonGroup.add(tiltPivot);
+    // 100% upright brushed metallic silver monolith frame
+    addBox(pylonGroup, 0.78, 3.46, 0.18, 0, 0.16 + 1.73, 0, silverTrimMat, true);
 
-    // Brushed metallic silver edge body
-    addBox(tiltPivot, 0.84, 4.06, 0.22, 0, 2.03, 0, silverTrimMat, true);
-
-    // North-facing (+Z) navy sign panel (rotated +90deg Z so shield is at bottom & text reads upward)
-    const frontFace = signAtlas.createSignMesh(3.96, 0.78, pylonTiles[idx], trackGeo);
-    frontFace.position.set(0, 2.03, 0.116);
+    // North-facing (+Z) sign panel (rotated +90deg Z so charcoal wedge & shield are at bottom & text reads upward)
+    const frontFace = signAtlas.createSignMesh(3.4, 0.74, pylonTiles[idx], trackGeo);
+    frontFace.position.set(0, 0.16 + 1.73, 0.095);
     frontFace.rotation.z = Math.PI / 2;
-    tiltPivot.add(frontFace);
+    pylonGroup.add(frontFace);
 
-    // South-facing (-Z) navy sign panel
-    const backFace = signAtlas.createSignMesh(3.96, 0.78, pylonTiles[idx], trackGeo);
-    backFace.position.set(0, 2.03, -0.116);
+    // South-facing (-Z) sign panel
+    const backFace = signAtlas.createSignMesh(3.4, 0.74, pylonTiles[idx], trackGeo);
+    backFace.position.set(0, 0.16 + 1.73, -0.095);
     backFace.rotation.set(0, Math.PI, Math.PI / 2);
-    tiltPivot.add(backFace);
+    pylonGroup.add(backFace);
 
     group.add(pylonGroup);
   });
@@ -818,21 +829,23 @@ export function buildIthbGreenGlassTower(renderer?: THREE.WebGLRenderer): IthbGl
   const addCourtyardPlanterTree = (px: number, pz: number, scale: number) => {
     addBox(group, 1.9, 0.5, 3.2, px, 0.25, pz, stoneWallMat);
     addBox(group, 1.68, 0.08, 2.98, px, 0.52, pz, darkCharcoalMat);
-    // Ornamental multi-stem trunk (warmWoodMat)
-    addCyl(group, 0.08 * scale, 0.13 * scale, 2.35 * scale, 6, px, 0.5 + 1.15 * scale, pz, warmWoodMat);
-    const branch = addCyl(group, 0.05 * scale, 0.08 * scale, 1.3 * scale, 5, px + 0.28, 0.5 + 1.8 * scale, pz + 0.22, warmWoodMat);
+    // Ornamental smooth multi-stem trunk (warmWoodMat)
+    addCyl(group, 0.08 * scale, 0.13 * scale, 2.35 * scale, 10, px, 0.5 + 1.15 * scale, pz, warmWoodMat);
+    const branch = addCyl(group, 0.05 * scale, 0.08 * scale, 1.3 * scale, 8, px + 0.28, 0.5 + 1.8 * scale, pz + 0.22, warmWoodMat);
     branch.rotation.z = -0.42;
-    // Layered airy green canopy clusters
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.18 * scale, 1)), foliageMat);
-    c1.position.set(px + 0.12, 0.5 + 2.55 * scale, pz);
-    c1.scale.set(1.25, 0.72, 1.32);
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.88 * scale, 1)), foliageMat);
-    c2.position.set(px + 0.45, 0.5 + 2.95 * scale, pz - 0.52);
-    c2.scale.set(1.15, 0.7, 1.15);
-    const c3 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.82 * scale, 1)), foliageMat);
-    c3.position.set(px - 0.28, 0.5 + 2.85 * scale, pz + 0.58);
-    c3.scale.set(1.1, 0.68, 1.15);
-    group.add(c1, c2, c3);
+    // Smooth organic multi-lobe tropical green canopy (no choppy low-poly facets)
+    const canopyClusters: Array<[number, number, number, number, number, number, number]> = [
+      [px + 0.12, 0.5 + 2.55 * scale, pz, 1.18 * scale, 1.25, 0.72, 1.32],
+      [px + 0.48, 0.5 + 2.92 * scale, pz - 0.52, 0.9 * scale, 1.15, 0.72, 1.15],
+      [px - 0.3, 0.5 + 2.82 * scale, pz + 0.58, 0.86 * scale, 1.12, 0.7, 1.18],
+      [px + 0.08, 0.5 + 3.22 * scale, pz + 0.08, 0.78 * scale, 1.15, 0.65, 1.15],
+    ];
+    for (const [cx, cy, cz, rad, sx, sy, sz] of canopyClusters) {
+      const crown = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(rad, 14, 10)), foliageMat);
+      crown.position.set(cx, cy, cz);
+      crown.scale.set(sx, sy, sz);
+      group.add(crown);
+    }
   };
 
   addCourtyardPlanterTree(-6.2, -70.5, 0.92);

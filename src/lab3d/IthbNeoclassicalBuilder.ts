@@ -242,37 +242,37 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // SHARED ARCHITECTURAL & PROCEDURAL MATERIALS (<= 20 TOTAL)
   // =========================================================================
 
-  // 1. 512x512 Diamond-grid white concrete bands + irregular dark natural flagstone mosaic
+  // 1. 512x512 Clean Bandung architectural diamond-grid paving: soft medium-grey natural flagstone + crisp off-white bands
   const diamondPavingMat = makePatternMat(
     512,
     512,
     (ctx, w, h) => {
-      // Grout base
-      ctx.fillStyle = '#c4c2bc';
+      // Soft light-grey mortar base
+      ctx.fillStyle = '#aeb0b2';
       ctx.fillRect(0, 0, w, h);
 
-      // Irregular dark natural flagstone mosaic cells across the entire tile
-      const stoneShades = ['#4d4b48', '#5c5954', '#43413e', '#68645e', '#524f4b', '#3d3b39', '#615d57'];
-      const cols = 10;
-      const rows = 10;
+      // Subtle medium-grey natural river-stone flagstone pavers (low-contrast realistic stone, zero polka-dot noise)
+      const stoneShades = ['#828588', '#8b8e91', '#797c7f', '#929597', '#86898c', '#7e8184', '#8f9294'];
+      const cols = 12;
+      const rows = 12;
       const cw = w / cols;
       const ch = h / rows;
       for (let r = -1; r <= rows; r++) {
         for (let c = -1; c <= cols; c++) {
-          const seed = ((r + 5) * 37 + (c + 5) * 73) & 255;
-          const ox = ((seed % 11) - 5) * 2.2;
-          const oy = (((seed * 3) % 11) - 5) * 2.2;
+          const seed = ((r + 7) * 37 + (c + 7) * 73) & 255;
+          const ox = ((seed % 7) - 3) * 1.4;
+          const oy = (((seed * 3) % 7) - 3) * 1.4;
           const cx = (c + 0.5) * cw + ox;
           const cy = (r + 0.5) * ch + oy;
-          const radX = cw * (0.42 + ((seed % 7) * 0.02));
-          const radY = ch * (0.42 + (((seed * 5) % 7) * 0.02));
+          const radX = cw * (0.46 + (seed % 5) * 0.014);
+          const radY = ch * (0.46 + ((seed * 5) % 5) * 0.014);
 
           ctx.fillStyle = stoneShades[seed % stoneShades.length];
           ctx.beginPath();
           const sides = 5 + (seed % 3);
           for (let i = 0; i < sides; i++) {
-            const ang = (i / sides) * Math.PI * 2 + (seed % 5) * 0.14;
-            const jitter = 0.78 + (((seed + i * 19) % 9) * 0.035);
+            const ang = (i / sides) * Math.PI * 2 + (seed % 5) * 0.12;
+            const jitter = 0.86 + (((seed + i * 19) % 7) * 0.022);
             const px = cx + Math.cos(ang) * radX * jitter;
             const py = cy + Math.sin(ang) * radY * jitter;
             if (i === 0) ctx.moveTo(px, py);
@@ -280,15 +280,15 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
           }
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = '#d4d2cc';
-          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = 'rgba(202, 204, 202, 0.55)';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
         }
       }
 
-      // Crisp diagonal white-concrete diamond grid bands (wrapping seamlessly across 512x512)
-      ctx.strokeStyle = '#e7e8e5';
-      ctx.lineWidth = 34;
+      // Crisp off-white concrete diagonal diamond grid bands (wrapping seamlessly across 512x512)
+      ctx.strokeStyle = '#e0e1dd';
+      ctx.lineWidth = 30;
       const drawDiag = (x0: number, y0: number, x1: number, y1: number) => {
         ctx.beginPath();
         ctx.moveTo(x0, y0);
@@ -301,18 +301,18 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
         drawDiag(off, 0, off + 512, 512);
         drawDiag(off + 512, 0, off, 512);
       }
-      // Subtle concrete edge shadow along the diagonal bands
-      ctx.strokeStyle = 'rgba(40,42,46,0.22)';
-      ctx.lineWidth = 2;
+      // Subtle concrete groove shadow along the diagonal bands
+      ctx.strokeStyle = 'rgba(72,76,82,0.18)';
+      ctx.lineWidth = 1.5;
       for (let k = -2; k <= 2; k++) {
         const off = k * 256;
-        drawDiag(off + 17, 0, off + 529, 512);
-        drawDiag(off - 17, 0, off + 495, 512);
-        drawDiag(off + 529, 0, off + 17, 512);
-        drawDiag(off + 495, 0, off - 17, 512);
+        drawDiag(off + 15, 0, off + 527, 512);
+        drawDiag(off - 15, 0, off + 497, 512);
+        drawDiag(off + 527, 0, off + 15, 512);
+        drawDiag(off + 497, 0, off - 15, 512);
       }
     },
-    { repeatX: 3.5, repeatY: 21, roughness: 0.86, metalness: 0.04 }
+    { repeatX: 3.5, repeatY: 21, roughness: 0.88, metalness: 0.03 }
   );
 
   // 2. 512x512 Warm taupe-grey neoclassical plaster with subtle horizontal reveal lines
@@ -743,7 +743,7 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     [-4.8, 7.2, -39.6, 1.8, false],
   ];
   for (const [cx, cy, cz, rad, cast] of canopyOffsets) {
-    const crown = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(rad, 1)), foliageMat);
+    const crown = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(rad, 14, 10)), foliageMat);
     crown.position.set(cx, cy, cz);
     crown.scale.set(1.15, 0.78, 1.15);
     crown.castShadow = cast;
