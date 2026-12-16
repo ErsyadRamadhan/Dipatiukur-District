@@ -1520,50 +1520,50 @@ export function buildIndomaretDipatiUkur80(
 
   // =========================================================================
   // 5. SECTION C: ROADSIDE DOUBLE-TIER INDOMARET POLE SIGN & COFFEE GOLD DISC
-  //    (localZ = -22.1, localX = -0.85)
+  //    (localZ = -22.1, localX = -0.68 — sleek white pole + rounded lightboxes, Photos 2, 8, 9, 11)
   // =========================================================================
   const poleSign = new THREE.Group();
   poleSign.name = 'IndomaretRoadsidePoleSign';
 
-  const POLE_X = -0.85;
+  const POLE_X = -0.68;
   const POLE_Z = -22.1;
 
-  // Tall cream steel pole + concrete base collar
-  addCyl(poleSign, 0.16, 0.19, 0.35, 10, POLE_X, 0.175, POLE_Z, tuscanCreamMat);
-  addCyl(poleSign, 0.095, 0.11, 5.45, 12, POLE_X, 2.725, POLE_Z, tuscanCreamMat, true);
-  // Top cantilever arm & side mounting struts extending East (+X)
-  const topArm = addCyl(poleSign, 0.048, 0.048, 2.45, 10, POLE_X + 1.18, 5.38, POLE_Z, tuscanCreamMat);
+  // Tall white/cream cylindrical steel pole + concrete base collar
+  addCyl(poleSign, 0.14, 0.17, 0.34, 14, POLE_X, 0.17, POLE_Z, tuscanCreamMat);
+  addCyl(poleSign, 0.085, 0.1, 4.95, 14, POLE_X, 2.48, POLE_Z, tuscanCreamMat, true);
+  // Top horizontal white crossbar & side mounting brackets extending East (+X)
+  const topArm = addCyl(poleSign, 0.048, 0.048, 2.48, 12, POLE_X + 1.2, 4.86, POLE_Z, tuscanCreamMat);
   topArm.rotation.z = Math.PI / 2;
-  addBox(poleSign, 0.16, 0.06, 0.08, POLE_X + 0.14, 4.72, POLE_Z, stainlessMat);
-  addBox(poleSign, 0.16, 0.06, 0.08, POLE_X + 0.14, 3.88, POLE_Z, stainlessMat);
+  addBox(poleSign, 0.18, 0.06, 0.08, POLE_X + 0.14, 4.24, POLE_Z, stainlessMat);
+  addBox(poleSign, 0.18, 0.06, 0.08, POLE_X + 0.14, 3.4, POLE_Z, stainlessMat);
 
-  // Upper double-sided backlit Indomaret lightbox
-  const BOX_X = POLE_X + 1.24; // +0.39 (projects over curb for visibility along Jl. Dipati Ukur)
-  addBox(poleSign, 2.28, 0.96, 0.24, BOX_X, 4.72, POLE_Z, stainlessMat, true);
-  placeSign(poleSign, 2.16, 0.86, BOX_X, 4.72, POLE_Z + 0.125, poleIndoTile, 0);
-  placeSign(poleSign, 2.16, 0.86, BOX_X, 4.72, POLE_Z - 0.125, poleIndoTile, Math.PI);
+  // Upper double-sided backlit Indomaret lightbox (prominent street-eye height)
+  const BOX_X = POLE_X + 1.26;
+  addBox(poleSign, 2.34, 0.96, 0.24, BOX_X, 4.24, POLE_Z, stainlessMat, true);
+  placeSign(poleSign, 2.22, 0.86, BOX_X, 4.24, POLE_Z + 0.125, poleIndoTile, 0);
+  placeSign(poleSign, 2.22, 0.86, BOX_X, 4.24, POLE_Z - 0.125, poleIndoTile, Math.PI);
 
   // Lower blue amenities lightbox (Restroom / pulsa / DEBIT / PAKET)
-  addBox(poleSign, 2.28, 0.56, 0.2, BOX_X, 3.88, POLE_Z, stainlessMat, true);
-  placeSign(poleSign, 2.16, 0.48, BOX_X, 3.88, POLE_Z + 0.105, poleAmenitiesTile, 0);
-  placeSign(poleSign, 2.16, 0.48, BOX_X, 3.88, POLE_Z - 0.105, poleAmenitiesTile, Math.PI);
+  addBox(poleSign, 2.34, 0.56, 0.2, BOX_X, 3.4, POLE_Z, stainlessMat, true);
+  placeSign(poleSign, 2.22, 0.48, BOX_X, 3.4, POLE_Z + 0.105, poleAmenitiesTile, 0);
+  placeSign(poleSign, 2.22, 0.48, BOX_X, 3.4, POLE_Z - 0.105, poleAmenitiesTile, Math.PI);
 
   // Round gold COFFEE GOLD disc below blue lightbox
-  const DISC_X = POLE_X + 0.48;
-  const discBody = addCyl(poleSign, 0.34, 0.34, 0.14, 16, DISC_X, 3.22, POLE_Z, tuscanCreamMat);
+  const DISC_X = POLE_X + 0.5;
+  const discBody = addCyl(poleSign, 0.34, 0.34, 0.14, 18, DISC_X, 2.76, POLE_Z, tuscanCreamMat);
   discBody.rotation.x = Math.PI / 2;
-  placeSign(poleSign, 0.46, 0.46, DISC_X, 3.22, POLE_Z + 0.075, coffeeGoldTile, 0);
-  placeSign(poleSign, 0.46, 0.46, DISC_X, 3.22, POLE_Z - 0.075, coffeeGoldTile, Math.PI);
+  placeSign(poleSign, 0.48, 0.48, DISC_X, 2.76, POLE_Z + 0.075, coffeeGoldTile, 0);
+  placeSign(poleSign, 0.48, 0.48, DISC_X, 2.76, POLE_Z - 0.075, coffeeGoldTile, Math.PI);
 
   // Orange traffic cone by curb
   addBox(poleSign, 0.32, 0.04, 0.32, -0.45, 0.02, -22.28, darkSteelMat);
-  addCyl(poleSign, 0.04, 0.14, 0.54, 8, -0.45, 0.3, -22.28, redAccentMat);
+  addCyl(poleSign, 0.04, 0.14, 0.54, 10, -0.45, 0.3, -22.28, redAccentMat);
 
   group.add(poleSign);
 
   // =========================================================================
   // 6. SECTION D: JL. DIPATI UKUR OVERHEAD STEEL GANTRY BILLBOARD
-  //    (localZ = -22.2, clearance >= 6.4m so traffic passes cleanly underneath)
+  //    (localZ = -22.48, cylindrical black steel columns, galvanized side wings & 3 top floodlights, Photos 1, 8, 9, 10)
   // =========================================================================
   const gantry = new THREE.Group();
   gantry.name = 'DipatiUkurOverheadGantryBillboard';
@@ -1573,14 +1573,19 @@ export function buildIndomaretDipatiUkur80(
   const EAST_COL_X = 16.05;
   const SPAN_W = EAST_COL_X - WEST_COL_X; // 15.7m across Jl. Dipati Ukur
   const SPAN_CX = (WEST_COL_X + EAST_COL_X) * 0.5; // +8.2
-  const CHORD_BOT_Y = 6.65; // >= 6.4m traffic clearance!
-  const CHORD_TOP_Y = 8.32;
+  const CHORD_BOT_Y = 5.95; // realistic street clearance (~5.8m clear under billboard, Photo 8)
+  const CHORD_TOP_Y = 7.75;
 
-  // West & East heavy black steel gantry columns
+  // West & East heavy cylindrical black steel gantry columns w/ bolted flange baseplates (Photos 8 & 10)
   for (const cx of [WEST_COL_X, EAST_COL_X]) {
-    addBox(gantry, 0.56, 0.16, 0.56, cx, 0.08, GANTRY_Z, darkSteelMat);
-    addBox(gantry, 0.34, 8.45, 0.34, cx, 4.28, GANTRY_Z, darkSteelMat, true);
+    addBox(gantry, 0.62, 0.14, 0.62, cx, 0.07, GANTRY_Z, darkSteelMat);
+    addCyl(gantry, 0.21, 0.24, 7.85, 16, cx, 3.98, GANTRY_Z, darkSteelMat, true);
   }
+  // Stone sphere bollards framing East gantry corner beside Jl. Multatuli entrance (Photo 8 & 10)
+  const eastSphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 14, 10)), conblockMat);
+  eastSphere.position.set(EAST_COL_X - 1.35, 0.28, GANTRY_Z + 0.1);
+  eastSphere.castShadow = true;
+  gantry.add(eastSphere);
 
   // Front & back horizontal truss chords (top & bottom)
   for (const dz of [-0.18, 0.18]) {
@@ -1589,21 +1594,35 @@ export function buildIndomaretDipatiUkur80(
   }
 
   // Exposed steel lattice web struts on West (left) and East (right) bays outside billboard
-  const strutXs = [1.15, 2.1, 3.05, 3.9, 12.5, 13.4, 14.35, 15.25];
+  const strutXs = [1.05, 1.9, 2.75, 13.65, 14.5, 15.35];
   for (const sx of strutXs) {
     addBox(gantry, 0.08, CHORD_TOP_Y - CHORD_BOT_Y, 0.44, sx, (CHORD_BOT_Y + CHORD_TOP_Y) * 0.5, GANTRY_Z, darkSteelMat);
   }
   // Mid-height horizontal tie rail across exposed bays
-  addBox(gantry, 3.6, 0.07, 0.42, 2.15, (CHORD_BOT_Y + CHORD_TOP_Y) * 0.5, GANTRY_Z, darkSteelMat);
-  addBox(gantry, 3.6, 0.07, 0.42, 14.25, (CHORD_BOT_Y + CHORD_TOP_Y) * 0.5, GANTRY_Z, darkSteelMat);
+  addBox(gantry, 2.6, 0.07, 0.42, 1.65, (CHORD_BOT_Y + CHORD_TOP_Y) * 0.5, GANTRY_Z, darkSteelMat);
+  addBox(gantry, 2.6, 0.07, 0.42, 14.75, (CHORD_BOT_Y + CHORD_TOP_Y) * 0.5, GANTRY_Z, darkSteelMat);
 
-  // Overhead Unpad Reuni Akbar / Bandung Billboard (bottom edge y = 6.55m >= 6.4m!)
-  const BB_W = 8.6;
-  const BB_H = 3.15;
-  const BB_Y = 8.15;
-  addBox(gantry, BB_W + 0.36, BB_H + 0.14, 0.34, SPAN_CX, BB_Y, GANTRY_Z, stainlessMat, true);
-  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z + 0.18, gantryBillboardTile, 0);
-  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z - 0.18, gantryBillboardTile, Math.PI);
+  // Wide Overhead Unpad Reuni Akbar Billboard w/ galvanized silver side wing panels (Photos 1 & 8)
+  const BB_W = 9.1;
+  const BB_H = 3.45;
+  const BB_Y = 7.55;
+  // Galvanized silver side wing panels flanking the billboard (Photo 8)
+  addBox(gantry, 0.92, BB_H + 0.12, 0.28, SPAN_CX - BB_W * 0.5 - 0.48, BB_Y, GANTRY_Z, stainlessMat, true);
+  addBox(gantry, 0.92, BB_H + 0.12, 0.28, SPAN_CX + BB_W * 0.5 + 0.48, BB_Y, GANTRY_Z, stainlessMat, true);
+  // Main billboard backing & double-sided artwork
+  addBox(gantry, BB_W + 0.16, BB_H + 0.12, 0.32, SPAN_CX, BB_Y, GANTRY_Z, stainlessMat, true);
+  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z + 0.17, gantryBillboardTile, 0);
+  placeSign(gantry, BB_W, BB_H, SPAN_CX, BB_Y, GANTRY_Z - 0.17, gantryBillboardTile, Math.PI);
+
+  // 3 angled overhead floodlight arms rising above the billboard (Photo 8)
+  for (const lx of [SPAN_CX - 2.6, SPAN_CX, SPAN_CX + 2.6]) {
+    const armF = addCyl(gantry, 0.03, 0.03, 1.45, 8, lx, BB_Y + BB_H * 0.5 + 0.62, GANTRY_Z + 0.35, darkSteelMat);
+    armF.rotation.x = 0.42;
+    addBox(gantry, 0.28, 0.1, 0.2, lx, BB_Y + BB_H * 0.5 + 1.28, GANTRY_Z + 0.65, darkSteelMat);
+    const armB = addCyl(gantry, 0.03, 0.03, 1.45, 8, lx, BB_Y + BB_H * 0.5 + 0.62, GANTRY_Z - 0.35, darkSteelMat);
+    armB.rotation.x = -0.42;
+    addBox(gantry, 0.28, 0.1, 0.2, lx, BB_Y + BB_H * 0.5 + 1.28, GANTRY_Z - 0.65, darkSteelMat);
+  }
 
   group.add(gantry);
 

@@ -112,6 +112,7 @@ export type BandungNodeId =
   | 'SIMPANG_DU_SEL'
   | 'JUANDA_SOUTH_END'
   | 'DU_MULTATULI'
+  | 'DU_MULTATULI_JUNCTION'
   | 'DU_SEKELOA'
   | 'SEKELOA_END'
   | 'DU_MID_CURVE'
@@ -189,6 +190,8 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
 
   // East Artery: Jl. Dipati Ukur South -> UNPAD East curve -> SW return to Juanda
   DU_MULTATULI: makeNode('DU_MULTATULI', pxToGame(214, 285)),
+  // Collinear T-junction node 29.5m South of DU_MULTATULI (strictly AFTER Indomaret 80A & Overhead Gantry per Street View!)
+  DU_MULTATULI_JUNCTION: makeNode('DU_MULTATULI_JUNCTION', { x: -41.37, z: -404.32 }),
   DU_SEKELOA: makeNode('DU_SEKELOA', { x: -71.74, z: -524.74 }),
   SEKELOA_END: makeNode('SEKELOA_END', { x: -155.25, z: -488.34 }),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
@@ -291,6 +294,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     nodeIds: [
       'DU_BETUAH_S',
       'DU_MULTATULI',
+      'DU_MULTATULI_JUNCTION',
       'DU_SEKELOA',
       'DU_MID_CURVE',
       'DU_BEBEK_ALI',
@@ -387,7 +391,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.6,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['JUANDA_MULTATULI', 'RP_MULTATULI', 'MULTATULI_ANGKASA', 'DU_MULTATULI'],
+    nodeIds: ['JUANDA_MULTATULI', 'RP_MULTATULI', 'MULTATULI_ANGKASA', 'DU_MULTATULI_JUNCTION'],
   },
   {
     id: 'tengku-angkasa',

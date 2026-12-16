@@ -1574,7 +1574,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     { nodeId: 'JUANDA_TU', title: 'JL. IR. H. JUANDA', offsetSign: -1 },
     { nodeId: 'JUANDA_HASANUDIN', title: 'JL. HASANUDIN', offsetSign: -1 },
     { nodeId: 'SIMPANG_DU_SEL', title: 'JL. DIPATI UKUR', offsetSign: 1 },
-    { nodeId: 'DU_MULTATULI', title: 'JL. MULTATULI', offsetSign: 1 },
+    { nodeId: 'DU_MULTATULI_JUNCTION', title: 'JL. MULTATULI', offsetSign: 1 },
     { nodeId: 'DU_SEKELOA', title: 'JL. SEKELOA', offsetSign: -1 },
     { nodeId: 'DU_BEBEK_ALI', title: 'JL. TEUKU UMAR', offsetSign: 1 },
     { nodeId: 'DU_HASANUDIN', title: 'JL. HASANUDIN', offsetSign: 1 },
