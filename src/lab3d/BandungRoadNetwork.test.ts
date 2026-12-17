@@ -62,6 +62,11 @@ import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
 import { buildUnpadDipatiUkurFront, UNPAD_FRONT_LAYOUT } from './UnpadDipatiUkurFrontBuilder';
 import { createSignAtlas } from './signAtlas';
+import {
+  getBandungElevationAsl,
+  getBandungElevationDeltaY,
+  getBandungRoadGradientPct,
+} from './bandungElevationProfile';
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
 describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
@@ -197,8 +202,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
   });
 
-  it('provides continuous road ground height (1.18m), unobstructed driving on all streets, and solid outer map roadblocks', () => {
-    // 1. Sample every 6m along every non-stub new road: groundY === COURTYARD_UPPER_Y & unobstructed movement
+  it('provides continuous real-world sloped road ground height, unobstructed driving on all streets, and solid outer map roadblocks', () => {
+    // 1. Sample every 6m along every non-stub new road: groundY === COURTYARD_UPPER_Y + elevationDelta & unobstructed movement
     for (const seg of BANDUNG_ROAD_SEGMENTS) {
       if (seg.isExistingDetailed || seg.category === 'STUB') continue;
       const steps = Math.max(2, Math.ceil(seg.length / 6));
@@ -206,11 +211,14 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         const t = i / steps;
         const px = seg.ax + (seg.bx - seg.ax) * t;
         const pz = seg.az + (seg.bz - seg.az) * t;
-        const gy = getCourtyardGroundY(px, pz, COURTYARD_UPPER_Y);
+        const expectedY = COURTYARD_UPPER_Y + getBandungElevationDeltaY(px, pz);
+        const gy = getCourtyardGroundY(px, pz, expectedY);
         expect(gy, `Ground Y on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeCloseTo(
-          COURTYARD_UPPER_Y,
+          expectedY,
           3
         );
+        const gradPct = Math.abs(getBandungRoadGradientPct(px, pz, seg.dirX, seg.dirZ));
+        expect(gradPct, `Gradient on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeLessThanOrEqual(5.6);
         const stepFwd = resolvePlayerMovement(
           px,
           pz,
@@ -220,14 +228,26 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
           undefined,
           false,
           [false, false, false, false],
-          COURTYARD_UPPER_Y
+          expectedY
         );
         const moved = Math.hypot(stepFwd.x - px, stepFwd.z - pz);
         expect(moved, `Movement blocked on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeGreaterThan(1.0);
       }
     }
 
-    // 2. Seamless 1.18m ground height & unobstructed driving across all 3 corridor portals
+    // 1B. Verify real-world UNPAD Dipatiukur -> Simpang Dago uphill & Simpang Dago -> Pasupati downhill
+    const unpadAsl = getBandungElevationAsl(-104.0, -874.6);
+    const sekeloaAsl = getBandungElevationAsl(BANDUNG_NODES.DU_SEKELOA.x, BANDUNG_NODES.DU_SEKELOA.z);
+    const unikomAsl = getBandungElevationAsl(-41.5, -85.0);
+    const simpangDagoAsl = getBandungElevationAsl(BANDUNG_NODES.SIMPANG_DAGO.x, BANDUNG_NODES.SIMPANG_DAGO.z);
+    const pasupatiAsl = getBandungElevationAsl(BANDUNG_NODES.SIMPANG_DU_SEL.x, BANDUNG_NODES.SIMPANG_DU_SEL.z);
+    expect(unpadAsl).toBeCloseTo(761.0, 1);
+    expect(sekeloaAsl).toBeGreaterThan(unpadAsl + 5.0);
+    expect(unikomAsl).toBeGreaterThan(sekeloaAsl + 5.0);
+    expect(simpangDagoAsl).toBeGreaterThan(unikomAsl + 1.5);
+    expect(pasupatiAsl).toBeLessThan(unpadAsl - 5.0);
+
+    // 2. Seamless C1-continuous ground height & unobstructed driving across all 3 corridor portals
     const corridorPortals: Array<{ name: string; x: number; z: number; dx: number; dz: number }> = [
       { name: 'DU_BETUAH_S', x: BANDUNG_NODES.DU_BETUAH_S.x, z: BANDUNG_NODES.DU_BETUAH_S.z, dx: 0, dz: -1 },
       { name: 'DU_KAMPUS_N', x: BANDUNG_NODES.DU_KAMPUS_N.x, z: BANDUNG_NODES.DU_KAMPUS_N.z, dx: 0, dz: 1 },
@@ -237,10 +257,11 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       for (const offset of [-3, -1, 0, 1, 3]) {
         const px = portal.x + portal.dx * offset;
         const pz = portal.z + portal.dz * offset;
+        const expectedPortalY = COURTYARD_UPPER_Y + getBandungElevationDeltaY(px, pz);
         expect(
-          getCourtyardGroundY(px, pz, COURTYARD_UPPER_Y),
+          getCourtyardGroundY(px, pz, expectedPortalY),
           `Portal ${portal.name} groundY at offset ${offset}`
-        ).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+        ).toBeCloseTo(expectedPortalY, 3);
       }
       let curX = portal.x - portal.dx * 3;
       let curZ = portal.z - portal.dz * 3;

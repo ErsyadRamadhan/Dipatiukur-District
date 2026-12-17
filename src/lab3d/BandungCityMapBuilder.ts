@@ -48,6 +48,7 @@ import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
 import { buildJuandaDagoBoulevard } from './JuandaDagoBoulevardBuilder';
 import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
 
 export interface BandungCityMapHandle {
   group: THREE.Group;
@@ -428,67 +429,56 @@ function buildSegmentRibbonGeo(
   const len = Math.hypot(bx - ax, bz - az);
   const vMax = len / Math.max(0.5, uvLengthScale);
   const uMax = uWidthScale ? Math.abs(latMax - latMin) / Math.max(0.25, uWidthScale) : 1;
+  // Subdivide long road/sidewalk ribbons every <= 8m so they bend smoothly over real-world elevation grades
+  const segs = Math.max(1, Math.ceil(len / 8));
 
-  const p0x = ax + normX * latMin;
-  const p0z = az + normZ * latMin;
-  const p1x = ax + normX * latMax;
-  const p1z = az + normZ * latMax;
-  const p2x = bx + normX * latMax;
-  const p2z = bz + normZ * latMax;
-  const p3x = bx + normX * latMin;
-  const p3z = bz + normZ * latMin;
-
-  // Auto-verify geometric cross product so EVERY triangle is strictly CCW facing +Y (never backface-culled!)
-  const e1x = p1x - p0x;
-  const e1z = p1z - p0z;
-  const e2x = p2x - p0x;
-  const e2z = p2z - p0z;
+  const p0x0 = ax + normX * latMin;
+  const p0z0 = az + normZ * latMin;
+  const p1x0 = ax + normX * latMax;
+  const p1z0 = az + normZ * latMax;
+  const p2x0 = bx + normX * latMax;
+  const p2z0 = bz + normZ * latMax;
+  const e1x = p1x0 - p0x0;
+  const e1z = p1z0 - p0z0;
+  const e2x = p2x0 - p0x0;
+  const e2z = p2z0 - p0z0;
   const ny = e1z * e2x - e1x * e2z;
 
-  const positions =
-    ny >= 0
-      ? new Float32Array([
-          p0x, y, p0z,
-          p1x, y, p1z,
-          p2x, y, p2z,
-          p0x, y, p0z,
-          p2x, y, p2z,
-          p3x, y, p3z,
-        ])
-      : new Float32Array([
-          p0x, y, p0z,
-          p2x, y, p2z,
-          p1x, y, p1z,
-          p0x, y, p0z,
-          p3x, y, p3z,
-          p2x, y, p2z,
-        ]);
-  const normals = new Float32Array([
-    0, 1, 0,
-    0, 1, 0,
-    0, 1, 0,
-    0, 1, 0,
-    0, 1, 0,
-    0, 1, 0,
-  ]);
-  const uvs =
-    ny >= 0
-      ? new Float32Array([
-          0, 0,
-          uMax, 0,
-          uMax, vMax,
-          0, 0,
-          uMax, vMax,
-          0, vMax,
-        ])
-      : new Float32Array([
-          0, 0,
-          uMax, vMax,
-          uMax, 0,
-          0, 0,
-          0, vMax,
-          uMax, vMax,
-        ]);
+  const positions = new Float32Array(segs * 18);
+  const normals = new Float32Array(segs * 18);
+  const uvs = new Float32Array(segs * 12);
+
+  for (let s = 0; s < segs; s += 1) {
+    const t0 = s / segs;
+    const t1 = (s + 1) / segs;
+    const sx0 = ax + (bx - ax) * t0;
+    const sz0 = az + (bz - az) * t0;
+    const sx1 = ax + (bx - ax) * t1;
+    const sz1 = az + (bz - az) * t1;
+
+    const p0x = sx0 + normX * latMin;
+    const p0z = sz0 + normZ * latMin;
+    const p1x = sx0 + normX * latMax;
+    const p1z = sz0 + normZ * latMax;
+    const p2x = sx1 + normX * latMax;
+    const p2z = sz1 + normZ * latMax;
+    const p3x = sx1 + normX * latMin;
+    const p3z = sz1 + normZ * latMin;
+
+    const v0 = vMax * t0;
+    const v1 = vMax * t1;
+    const pi = s * 18;
+    const ui = s * 12;
+
+    if (ny >= 0) {
+      positions.set([p0x, y, p0z, p1x, y, p1z, p2x, y, p2z, p0x, y, p0z, p2x, y, p2z, p3x, y, p3z], pi);
+      uvs.set([0, v0, uMax, v0, uMax, v1, 0, v0, uMax, v1, 0, v1], ui);
+    } else {
+      positions.set([p0x, y, p0z, p2x, y, p2z, p1x, y, p1z, p0x, y, p0z, p3x, y, p3z, p2x, y, p2z], pi);
+      uvs.set([0, v0, uMax, v1, uMax, v0, 0, v0, 0, v1, uMax, v1], ui);
+    }
+    normals.set([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], pi);
+  }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -538,34 +528,32 @@ function buildSidewalkTopAndCurbGeo(
   const cnz = ce1x * ce2y - ce1y * ce2x;
   const curbForward = cnx * nx + cnz * nz >= 0;
 
-  const sidePositions = curbForward
-    ? new Float32Array([
-        c0x, bottomY, c0z,
-        c1x, bottomY, c1z,
-        c1x, topY, c1z,
-        c0x, bottomY, c0z,
-        c1x, topY, c1z,
-        c0x, topY, c0z,
-      ])
-    : new Float32Array([
-        c0x, bottomY, c0z,
-        c1x, topY, c1z,
-        c1x, bottomY, c1z,
-        c0x, bottomY, c0z,
-        c0x, topY, c0z,
-        c1x, topY, c1z,
-      ]);
-  const sideNormals = new Float32Array([
-    nx, 0, nz,
-    nx, 0, nz,
-    nx, 0, nz,
-    nx, 0, nz,
-    nx, 0, nz,
-    nx, 0, nz,
-  ]);
-  const sideUvs = curbForward
-    ? new Float32Array([0, 0, uCurb, 0, uCurb, 1, 0, 0, uCurb, 1, 0, 1])
-    : new Float32Array([0, 0, uCurb, 1, uCurb, 0, 0, 0, 0, 1, uCurb, 1]);
+  const sideSegs = Math.max(1, Math.ceil(len / 8));
+  const sidePositions = new Float32Array(sideSegs * 18);
+  const sideNormals = new Float32Array(sideSegs * 18);
+  const sideUvs = new Float32Array(sideSegs * 12);
+
+  for (let s = 0; s < sideSegs; s += 1) {
+    const t0 = s / sideSegs;
+    const t1 = (s + 1) / sideSegs;
+    const sx0 = c0x + (c1x - c0x) * t0;
+    const sz0 = c0z + (c1z - c0z) * t0;
+    const sx1 = c0x + (c1x - c0x) * t1;
+    const sz1 = c0z + (c1z - c0z) * t1;
+    const u0 = uCurb * t0;
+    const u1 = uCurb * t1;
+    const pi = s * 18;
+    const ui = s * 12;
+
+    if (curbForward) {
+      sidePositions.set([sx0, bottomY, sz0, sx1, bottomY, sz1, sx1, topY, sz1, sx0, bottomY, sz0, sx1, topY, sz1, sx0, topY, sz0], pi);
+      sideUvs.set([u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1], ui);
+    } else {
+      sidePositions.set([sx0, bottomY, sz0, sx1, topY, sz1, sx1, bottomY, sz1, sx0, bottomY, sz0, sx0, topY, sz0, sx1, topY, sz1], pi);
+      sideUvs.set([u0, 0, u1, 1, u1, 0, u0, 0, u0, 1, u1, 1], ui);
+    }
+    sideNormals.set([nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz], pi);
+  }
 
   const curb = new THREE.BufferGeometry();
   curb.setAttribute('position', new THREE.BufferAttribute(sidePositions, 3));
@@ -671,7 +659,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   for (const [x0, x1, z0, z1] of groundSlabs) {
     const w = x1 - x0;
     const d = z1 - z0;
-    const raw = new THREE.PlaneGeometry(w, d);
+    const segsX = Math.max(4, Math.ceil(w / 48));
+    const segsZ = Math.max(4, Math.ceil(d / 20));
+    const raw = new THREE.PlaneGeometry(w, d, segsX, segsZ);
     raw.rotateX(-Math.PI / 2);
     raw.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
     const nonIdx = raw.toNonIndexed();
@@ -1957,6 +1947,10 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     treePlanterInst = planterInst;
     group.add(planterInst, trunkInst, crownInst);
   }
+
+  // Conform all Bandung city roads, sidewalks, curbs, terrain, buildings, landmarks, lamps & trees
+  // seamlessly to the real-world Dipatiukur–Simpang Dago–Juanda elevation profile!
+  applyBandungElevationToObject(group);
 
   freezeStaticTransforms(group);
 

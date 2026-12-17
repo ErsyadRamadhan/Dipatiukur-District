@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import {
+  applyBandungElevationToObject,
+  getBandungElevationDeltaY,
+} from './bandungElevationProfile';
+import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
   createReflectiveWindowTexture,
@@ -6019,11 +6023,39 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
-  // Pre-compute world Z for zone-hosted parked cars so they distance-cull independently of large building blocks
+  // Conform all 1:1 Dipatiukur & Simpang Dago street rows outside the flat UNIKOM core (z in [-282, +86])
+  // seamlessly to the real-world Dipatiukur–Simpang Dago elevation profile!
+  applyBandungElevationToObject(staticGroup);
+
+  // Seat parked car & motorcycle slot roots flush on sloped street forecourts
   staticGroup.updateMatrixWorld(true);
   const tmpCarWorldPos = new THREE.Vector3();
+  const seatSlotOnElevation = (root: THREE.Object3D) => {
+    root.getWorldPosition(tmpCarWorldPos);
+    const dy = getBandungElevationDeltaY(tmpCarWorldPos.x, tmpCarWorldPos.z);
+    if (Math.abs(dy) > 1e-5) {
+      root.position.y += dy;
+    }
+  };
+  for (const row of [
+    akhbarToIthbRow,
+    yamahaSentraRow,
+    ithbToMakaroniRow,
+    neoHotel,
+    neoToSekeloaRow,
+    sekeloaToRizkiEyeRow,
+    almazDayTransRow,
+    circleKLintasRow,
+    simpangWestNorthRow,
+    simpangWestSouthRow,
+  ]) {
+    for (const bs of row.bikeSlots) {
+      seatSlotOnElevation(bs.bikeRoot);
+    }
+  }
   const zoneParkedCarRefs: Array<{ root: THREE.Object3D; worldZ: number }> = zoneParkedCarRoots.map(
     (root) => {
+      seatSlotOnElevation(root);
       root.getWorldPosition(tmpCarWorldPos);
       return { root, worldZ: tmpCarWorldPos.z };
     }
