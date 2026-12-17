@@ -1159,10 +1159,11 @@ export function isPointInsideYamahaOppositeStrip(x: number, z: number): boolean 
 
 /**
  * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur continuation
- * from ITHB South End / Warmindo Gede MiMilik / Indomaret 80A through Vilour 76A and Makaroni Ngehe 76.
+ * from ITHB South End / Warmindo Gede MiMilik / Indomaret 80A through Vilour 76A, Makaroni Ngehe 76,
+ * AND the opposite East corners of Jl. Multatuli (North hedge, Sambal Ndower, coffee bawa).
  */
 export function isPointInsideIthbToMakaroniStrip(x: number, z: number): boolean {
-  if (z > -367.5 || z < -436.0) return false;
+  if (z > -367.5 || z < -438.0) return false;
   const a = BANDUNG_NODES.DU_MULTATULI;
   const b = BANDUNG_NODES.DU_SEKELOA;
   const dx = b.x - a.x;
@@ -1174,7 +1175,9 @@ export function isPointInsideIthbToMakaroniStrip(x: number, z: number): boolean 
   const leftZ = -dirX;
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
-  return along >= -4.5 && along <= 58.0 && lat >= 6.0 && lat <= 28.5;
+  const onWestRow = along >= -4.5 && along <= 58.0 && lat >= 6.0 && lat <= 28.5;
+  const onEastMultatuliRow = along >= 20.0 && along <= 58.5 && lat >= -28.5 && lat <= -6.5;
+  return onWestRow || onEastMultatuliRow;
 }
 
 /**
@@ -1456,6 +1459,57 @@ function isPointInsideExistingDetailedZone(x: number, z: number): boolean {
 }
 
 /** True when `(x, z)` lies inside any 1:1 detailed strip or satellite compound where dummy blocks must not intrude. */
+/**
+ * True when `(x, z)` lies inside any 1:1 reconstructed Jl. Ir. H. Juanda (Jl. Dago) landmark footprint
+ * (Indomaret Fresh before Gapura, SPBU Pertamina Dago, Wijaya Toyota Dago Showroom, Flyover Pasupati piers)
+ * so procedural dummy buildings never intersect these custom 1:1 structures.
+ */
+export function isPointInsideJuandaBoulevardLandmarks(x: number, z: number): boolean {
+  const checkSegBox = (
+    idA: BandungNodeId,
+    idB: BandungNodeId,
+    sMin: number,
+    sMax: number,
+    wMin: number,
+    wMax: number
+  ): boolean => {
+    const a = BANDUNG_NODES[idA];
+    const b = BANDUNG_NODES[idB];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const tx = dx / len;
+    const tz = dz / len;
+    const wx = tz;
+    const wz = -tx;
+    const s = (x - a.x) * tx + (z - a.z) * tz;
+    const w = (x - a.x) * wx + (z - a.z) * wz;
+    return s >= sMin && s <= sMax && w >= wMin && w <= wMax;
+  };
+  // Indomaret Fresh before Gapura (Seg 0 West)
+  if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 38.0, 56.0, 8.0, 26.0)) return true;
+  // SPBU Pertamina Dago (Seg 2 West)
+  {
+    const a = BANDUNG_NODES.JUANDA_RP;
+    const b = BANDUNG_NODES.JUANDA_MULTATULI;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const spbuS = len * 0.55;
+    if (checkSegBox('JUANDA_RP', 'JUANDA_MULTATULI', spbuS - 13.0, spbuS + 13.0, 7.5, 27.0)) return true;
+  }
+  // Wijaya Toyota Dago Showroom (Seg 3 West)
+  {
+    const a = BANDUNG_NODES.JUANDA_MULTATULI;
+    const b = BANDUNG_NODES.JUANDA_TU;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const toyS = len * 0.48;
+    if (checkSegBox('JUANDA_MULTATULI', 'JUANDA_TU', toyS - 14.0, toyS + 14.0, 7.5, 29.0)) return true;
+  }
+  // Flyover Pasupati bridge deck & pier clearance zone over SIMPANG_DU_SEL
+  const sdSel = BANDUNG_NODES.SIMPANG_DU_SEL;
+  if (Math.abs(z - sdSel.z) <= 13.0 && Math.abs(x - sdSel.x) <= 68.0) return true;
+  return false;
+}
+
 function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
   return (
     isPointInsideExistingDetailedZone(x, z) ||
@@ -1471,7 +1525,8 @@ function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
     isPointInsideSekeloaToRizkiEyeStrip(x, z) ||
     isPointInsideSimpangDagoEastStrip(x, z) ||
     isPointInsideSimpangDagoWestStrip(x, z) ||
-    isPointInsideSimpangDagoHub(x, z)
+    isPointInsideSimpangDagoHub(x, z) ||
+    isPointInsideJuandaBoulevardLandmarks(x, z)
   );
 }
 

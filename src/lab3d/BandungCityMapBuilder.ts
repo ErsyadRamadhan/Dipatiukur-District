@@ -12,6 +12,10 @@ import {
   MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
+  isPointInsideIthbToMakaroniStrip,
+  isPointInsideSimpangDagoEastStrip,
+  isPointInsideSimpangDagoHub,
+  isPointInsideSimpangDagoWestStrip,
   isPointInsideYamahaOppositeStrip,
   pxToGame,
   type BandungDummyBuilding,
@@ -1654,6 +1658,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
   for (const seg of BANDUNG_ROAD_SEGMENTS) {
     if (seg.isExistingDetailed || seg.category === 'STUB') continue;
+    // Jl. Ir. H. Juanda has its own 1:1 ornate double-scroll heritage lamps & columnar Cemara trees
+    if (seg.roadId === 'ir-h-juanda') continue;
     const lampSpacing = seg.category === 'ARTERIAL' ? 38 : 52;
     const treeSpacing = seg.category === 'ARTERIAL' ? 28 : 38;
     const startTrim = (nodeMaxHalfWidth.get(seg.fromNodeId) ?? seg.halfWidth) + 5.0;
@@ -1678,6 +1684,10 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         if (
           (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) ||
           isPointInsideYamahaOppositeStrip(tx, tz) ||
+          isPointInsideIthbToMakaroniStrip(tx, tz) ||
+          isPointInsideSimpangDagoHub(tx, tz) ||
+          isPointInsideSimpangDagoEastStrip(tx, tz) ||
+          isPointInsideSimpangDagoWestStrip(tx, tz) ||
           (seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE' && (side === -1 || side === 1))
         ) {
           continue;

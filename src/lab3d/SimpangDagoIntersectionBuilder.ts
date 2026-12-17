@@ -1625,13 +1625,13 @@ export function buildSimpangDagoIntersection(
   );
   medianGroup.rotation.y = juandaSouth.rotY;
   hwGroup.add(medianGroup);
-  // Continuous grey paver median deck (width 0.72m, height 0.18m, length 39m)
-  addBox(medianGroup, 0.72, 0.18, 39.0, 0, 0.09, 0, weatheredConcreteMat);
-  // Alternating crisp white & dark-charcoal curb blocks along median edges (Photos 2 & 3)
-  for (let i = 0; i < 24; i += 1) {
-    const mz = -18.7 + i * 1.62;
+  // Continuous grey paver median deck (0.64m wide) flanked by twin black-and-white curbstones (zero z-fighting!)
+  addBox(medianGroup, 0.64, 0.18, 39.0, 0, 0.09, 0, weatheredConcreteMat);
+  for (let i = 0; i < 16; i += 1) {
+    const mz = -18.2 + i * 2.42;
     const mat = i % 2 === 0 ? weatheredWhiteMat : darkCharcoalMat;
-    addBox(medianGroup, 0.82, 0.19, 0.82, 0, 0.095, mz, mat);
+    addBox(medianGroup, 0.12, 0.19, 2.34, -0.38, 0.095, mz, mat);
+    addBox(medianGroup, 0.12, 0.19, 2.34, 0.38, 0.095, mz, mat);
   }
 
   // --- 6B. Iconic White Classical Twin-Arch Gate (`Gapura Jl. Dago`) at s = 56.0m (Photos 2, 3, 4, 7!) ---

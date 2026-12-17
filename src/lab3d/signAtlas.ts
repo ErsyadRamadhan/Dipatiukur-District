@@ -77,11 +77,14 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
   let doubleMat: THREE.MeshStandardMaterial | null = null;
 
   const getMaterial = (doubleSide: boolean): THREE.MeshStandardMaterial => {
+    const texParams = atlasTex
+      ? { map: atlasTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }
+      : {};
     if (doubleSide) {
       if (!doubleMat) {
         doubleMat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
-          ...(atlasTex ? { map: atlasTex } : {}),
+          ...texParams,
           roughness: 0.48,
           metalness: 0.05,
           side: THREE.DoubleSide,
@@ -92,7 +95,7 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
     if (!frontMat) {
       frontMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        ...(atlasTex ? { map: atlasTex } : {}),
+        ...texParams,
         roughness: 0.48,
         metalness: 0.05,
       });
@@ -130,7 +133,27 @@ export function createSignAtlas(atlasW = 2048, atlasH = 2048, pad = 6): SignAtla
       if (tmpCanvas.height !== srcH) tmpCanvas.height = srcH;
       tmpCtx.setTransform(1, 0, 0, 1, 0, 0);
       tmpCtx.clearRect(0, 0, srcW, srcH);
-      draw(tmpCtx, srcW, srcH);
+      // Auto-guard unbounded fillText/strokeText calls so sign typography never clips past tile edges
+      const rawFillText = tmpCtx.fillText.bind(tmpCtx);
+      const rawStrokeText = tmpCtx.strokeText.bind(tmpCtx);
+      const computeSafeMaxW = (x: number): number => {
+        const align = tmpCtx!.textAlign;
+        if (align === 'center') return Math.max(24, Math.min(x, srcW - x) * 2 - 8);
+        if (align === 'right' || align === 'end') return Math.max(24, x - 6);
+        return Math.max(24, srcW - x - 6);
+      };
+      tmpCtx.fillText = (text: string, x: number, y: number, maxWidth?: number) => {
+        rawFillText(text, x, y, maxWidth !== undefined ? maxWidth : computeSafeMaxW(x));
+      };
+      tmpCtx.strokeText = (text: string, x: number, y: number, maxWidth?: number) => {
+        rawStrokeText(text, x, y, maxWidth !== undefined ? maxWidth : computeSafeMaxW(x));
+      };
+      try {
+        draw(tmpCtx, srcW, srcH);
+      } finally {
+        tmpCtx.fillText = rawFillText;
+        tmpCtx.strokeText = rawStrokeText;
+      }
       atlasCtx.drawImage(tmpCanvas, 0, 0, srcW, srcH, drawX, drawY, cellW, cellH);
     }
 

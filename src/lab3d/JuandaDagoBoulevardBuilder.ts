@@ -462,16 +462,17 @@ export function buildJuandaDagoBoulevard(
     segGroup.rotation.y = basis.rotY;
     targetZone.add(segGroup);
 
-    // Warm terracotta paver median core (0.76m wide x 0.18m high)
-    addBox(segGroup, 0.76, 0.18, spanLen, 0, 0.09, 0, terracottaPaverMat);
-    // Crisp alternating black-and-white curbstone strips along median flanks
-    const curbSegLen = 2.4;
+    // Warm terracotta paver median core (0.68m wide x 0.18m high, flush between twin curbstones — zero z-fighting!)
+    addBox(segGroup, 0.68, 0.18, spanLen, 0, 0.09, 0, terracottaPaverMat);
+    // Crisp alternating black-and-white twin curbstone strips flanking left & right edges (x = ±0.40m)
+    const curbSegLen = 3.2;
     const curbCount = Math.max(2, Math.floor(spanLen / curbSegLen));
     const actualStep = spanLen / curbCount;
     for (let c = 0; c < curbCount; c += 1) {
       const cz = -spanLen * 0.5 + (c + 0.5) * actualStep;
       const mat = c % 2 === 0 ? crispWhiteMat : darkCharcoalMat;
-      addBox(segGroup, 0.84, 0.19, actualStep * 0.96, 0, 0.095, cz, mat);
+      addBox(segGroup, 0.12, 0.19, actualStep * 0.96, -0.4, 0.095, cz, mat);
+      addBox(segGroup, 0.12, 0.19, actualStep * 0.96, 0.4, 0.095, cz, mat);
     }
 
     // Green painted bicycle lanes (`jalur sepeda`) flush along both outer lanes (x = ±6.15m)
@@ -487,16 +488,22 @@ export function buildJuandaDagoBoulevard(
       }
     }
 
-    // Tall columnar Cemara / Cypress trees along both sidewalks (offset ±10.5m, every ~24m)
+    // Tall columnar Cemara / Cypress trees along both sidewalks (offset ±10.6m, every ~24m)
+    // Skip West-side trees directly inside SPBU Pertamina (seg 2) & Wijaya Toyota (seg 3) forecourts!
     for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
       const hW = 13.5 + ((segIdx * 7 + Math.floor(s)) % 4) * 1.1;
       const hE = 14.0 + ((segIdx * 5 + Math.floor(s)) % 4) * 1.0;
-      addCemaraTree(
-        targetZone,
-        basis.ax + basis.tx * s + basis.rx * 10.6,
-        basis.az + basis.tz * s + basis.rz * 10.6,
-        hW
-      );
+      const skipWest =
+        (segIdx === 2 && Math.abs(s - basis.length * 0.55) < 12.0) ||
+        (segIdx === 3 && Math.abs(s - basis.length * 0.48) < 13.0);
+      if (!skipWest) {
+        addCemaraTree(
+          targetZone,
+          basis.ax + basis.tx * s + basis.rx * 10.6,
+          basis.az + basis.tz * s + basis.rz * 10.6,
+          hW
+        );
+      }
       addCemaraTree(
         targetZone,
         basis.ax + basis.tx * s - basis.rx * 10.6,
