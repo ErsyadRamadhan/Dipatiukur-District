@@ -48,6 +48,10 @@ import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
 import { buildJuandaDagoBoulevard } from './JuandaDagoBoulevardBuilder';
 import { buildUnpadMonjuBoulevard } from './UnpadMonjuBoulevardBuilder';
+import {
+  buildDipatiUkurSidewalkDetails,
+  getDipatiUkurSidewalkSpans,
+} from './dipatiUkurSidewalkProfile';
 import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
@@ -826,32 +830,62 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const sbz = nB.z - dirZ * trimB;
         const sw = road.sidewalkWidth;
 
-        const leftSw = buildSidewalkTopAndCurbGeo(
-          sax,
-          saz,
-          sbx,
-          sbz,
-          normX,
-          normZ,
-          hw,
-          hw + sw,
-          ROAD_Y - 0.04,
-          SIDEWALK_Y
+        // Per-segment, side-independent sidewalk widths, curb heights & real driveway interruptions
+        const posSideLabel = normX >= 0 ? 'EAST' : 'WEST';
+        const negSideLabel = normX >= 0 ? 'WEST' : 'EAST';
+        const posSwRes = getDipatiUkurSidewalkSpans(
+          nA.id,
+          nB.id,
+          posSideLabel,
+          trimA,
+          trimB,
+          len,
+          sw,
+          SIDEWALK_Y - ROAD_Y
         );
-        const rightSw = buildSidewalkTopAndCurbGeo(
-          sax,
-          saz,
-          sbx,
-          sbz,
-          normX,
-          normZ,
-          -(hw + sw),
-          -hw,
-          ROAD_Y - 0.04,
-          SIDEWALK_Y
+        const negSwRes = getDipatiUkurSidewalkSpans(
+          nA.id,
+          nB.id,
+          negSideLabel,
+          trimA,
+          trimB,
+          len,
+          sw,
+          SIDEWALK_Y - ROAD_Y
         );
-        sidewalkTopParts.push(leftSw.top, rightSw.top);
-        sidewalkCurbParts.push(leftSw.curb, rightSw.curb);
+
+        for (const sp of posSwRes.spans) {
+          const leftSw = buildSidewalkTopAndCurbGeo(
+            nA.x + dirX * sp.startM,
+            nA.z + dirZ * sp.startM,
+            nA.x + dirX * sp.endM,
+            nA.z + dirZ * sp.endM,
+            normX,
+            normZ,
+            hw,
+            hw + sp.widthM,
+            ROAD_Y - 0.04,
+            ROAD_Y + sp.curbHeightM
+          );
+          sidewalkTopParts.push(leftSw.top);
+          sidewalkCurbParts.push(leftSw.curb);
+        }
+        for (const sp of negSwRes.spans) {
+          const rightSw = buildSidewalkTopAndCurbGeo(
+            nA.x + dirX * sp.startM,
+            nA.z + dirZ * sp.startM,
+            nA.x + dirX * sp.endM,
+            nA.z + dirZ * sp.endM,
+            normX,
+            normZ,
+            -(hw + sp.widthM),
+            -hw,
+            ROAD_Y - 0.04,
+            ROAD_Y + sp.curbHeightM
+          );
+          sidewalkTopParts.push(rightSw.top);
+          sidewalkCurbParts.push(rightSw.curb);
+        }
 
         // Lane markings along trimmed segment (crisp multi-lane Bandung asphalt markings)
         // Skip painted DOUBLE_YELLOW centerline on DU_UNPAD_NE -> DU_UNPAD_SE (replaced by physical landscaped median!)
@@ -1250,7 +1284,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     boulevardsGroup.name = 'BandungDividedBoulevards';
     const juandaBoulevard = buildJuandaDagoBoulevard({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
     const unpadMonjuBoulevard = buildUnpadMonjuBoulevard({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
-    boulevardsGroup.add(juandaBoulevard.group, unpadMonjuBoulevard.group);
+    const duSidewalkDetails = buildDipatiUkurSidewalkDetails(ROAD_Y);
+    boulevardsGroup.add(juandaBoulevard.group, unpadMonjuBoulevard.group, duSidewalkDetails.group);
     const boulevardBatch = batchStaticMeshes(boulevardsGroup, {
       batchNamePrefix: 'BandungJuandaBoulevard',
       includeNamedMeshes: true,
@@ -1264,7 +1299,12 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     }
     group.add(boulevardsGroup);
     boulevardBatch.sealColorBatches();
-    extraDisposers.push(boulevardBatch.dispose, juandaBoulevard.dispose, unpadMonjuBoulevard.dispose);
+    extraDisposers.push(
+      boulevardBatch.dispose,
+      juandaBoulevard.dispose,
+      unpadMonjuBoulevard.dispose,
+      duSidewalkDetails.dispose
+    );
   }
 
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
