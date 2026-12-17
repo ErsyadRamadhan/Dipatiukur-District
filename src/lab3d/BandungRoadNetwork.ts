@@ -2086,6 +2086,12 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = a.z + dirZ * along + leftZ * lat;
       pushSafeAabb(`col-akhbar-ithb-campus-${i}`, cx - 4.4, cx + 4.4, cz - 4.2, cz + 4.2);
     }
+    // ITHB Pos Security guard booth (strictly North of basement semicircular arch at along = 66.95)
+    {
+      const cx = a.x + dirX * 62.45 + leftX * 10.6;
+      const cz = a.z + dirZ * 62.45 + leftZ * 10.6;
+      pushSafeAabb('col-ithb-pos-security', cx - 1.15, cx + 1.15, cz - 1.15, cz + 1.15);
+    }
 
     // 4B. East-side Yamaha Sentra Anugrah Motor, Classic White Villa & Pos Satpam directly across from Martabak Mertua
     //     (-left = East; leaves conblock forecourt apron lat in [-8.6, -14.2] & Red Car driveway walkable/drivable!)
@@ -2131,6 +2137,17 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = a.z + dirZ * 64.2 - leftZ * 20.2;
       pushSafeAabb('col-brother-chang-south-house', cx - 4.8, cx + 4.8, cz - 4.2, cz + 4.2);
     }
+    // Fore Coffee Dipati Ukur street monolith sign & Brother Chang exit divider stone pillar/hedge
+    {
+      const cx = a.x + dirX * 66.15 - leftX * 9.8;
+      const cz = a.z + dirZ * 66.15 - leftZ * 9.8;
+      pushSafeAabb('col-fore-coffee-monolith', cx - 0.38, cx + 0.38, cz - 1.5, cz + 1.5);
+    }
+    for (const [idx, eastDist] of [10.4, 12.6, 14.8].entries()) {
+      const cx = a.x + dirX * 60.55 - leftX * eastDist;
+      const cz = a.z + dirZ * 60.55 - leftZ * eastDist;
+      pushSafeAabb(`col-fore-coffee-divider-${idx}`, cx - 0.9, cx + 0.9, cz - 0.45, cz + 0.45);
+    }
 
     // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
     const m = BANDUNG_NODES.DU_MULTATULI;
@@ -2148,6 +2165,52 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cx = m.x + mDirX * along + mLeftX * lat;
       const cz = m.z + mDirZ * along + mLeftZ * lat;
       pushSafeAabb(`col-ithb-makaroni-${i}`, cx - 4.4, cx + 4.4, cz - 4.4, cz + 4.4);
+    }
+
+    // 5B. Indomaret 80A Roadside Pole Sign & Overhead Gantry Columns + Jl. Multatuli East Corners
+    //     (North hedge, Elif billboard, 1:1 Sambal Ndower, 1:1 coffee bawa, Susu Murni pickup, Tambal Ban cart)
+    {
+      const pushMultatuliLocal = (id: string, localX: number, localZ: number, halfSize: number) => {
+        const along = -localZ;
+        const lat = 8.6 - localX; // +lat = West, -lat = East
+        const cx = m.x + mDirX * along + mLeftX * lat;
+        const cz = m.z + mDirZ * along + mLeftZ * lat;
+        pushSafeAabb(id, cx - halfSize, cx + halfSize, cz - halfSize, cz + halfSize);
+      };
+
+      // Indomaret 80A roadside pole sign & West/East steel gantry columns (strictly on sidewalk curb, clear of road asphalt)
+      const pushCurbPillar = (id: string, localX: number, localZ: number, halfSize: number) => {
+        const along = -localZ;
+        const lat = 8.6 - localX;
+        const cx = m.x + mDirX * along + mLeftX * lat;
+        const cz = m.z + mDirZ * along + mLeftZ * lat;
+        cols.push({ id, minX: cx - halfSize, maxX: cx + halfSize, minZ: cz - halfSize, maxZ: cz + halfSize });
+      };
+      pushMultatuliLocal('col-indomaret80-pole-sign', -1.6, -22.1, 0.35);
+      pushCurbPillar('col-indomaret80-gantry-west', 0.35, -22.48, 0.28);
+      pushCurbPillar('col-indomaret80-gantry-east', 16.05, -22.48, 0.28);
+
+      // Jl. Multatuli North-East corner stone wall & manicured tall green hedge
+      for (const [idx, lx] of [17.8, 20.4, 23.0].entries()) {
+        pushMultatuliLocal(`col-multatuli-north-hedge-${idx}`, lx, -25.1, 1.15);
+      }
+
+      // Jl. Multatuli South-East corner: Elif AIR MINUM billboard posts
+      pushMultatuliLocal('col-multatuli-elif-billboard', 17.15, -37.0, 0.75);
+
+      // 1:1 Sambal Ndower Crimson-Red Restaurant (strictly South of Jl. Multatuli junction, localZ = -36.2..-46.3)
+      for (const [idx, lz] of [-39.0, -42.0, -44.8].entries()) {
+        pushMultatuliLocal(`col-sambal-ndower-${idx}`, 22.8, lz, 2.5);
+      }
+
+      // 1:1 coffee bawa Minimalist White Cafe immediately South of Sambal Ndower (localX = 19.9..26.8, localZ = -46.4..-54.8)
+      for (const [idx, lz] of [-48.6, -52.6].entries()) {
+        pushMultatuliLocal(`col-coffee-bawa-${idx}`, 23.4, lz, 3.2);
+      }
+
+      // Roadside SUSU MURNI parked box-pickup & SERPIS RADIATOR / TAMBAL BAN cart
+      pushMultatuliLocal('col-multatuli-susu-murni', 16.25, -42.1, 1.05);
+      pushMultatuliLocal('col-multatuli-tambal-ban', 16.45, -46.8, 0.65);
     }
 
     // 6. Hotel NEO Dipatiukur (by ASTON) solid building colliders behind parking forecourt (along = 60..101m)
@@ -2539,6 +2602,111 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
           cz - halfSize,
           cz + halfSize
         );
+      }
+    }
+
+    // 14. Jl. Ir. H. Juanda (Jl. Dago) Boulevard & Iconic Landmarks
+    //     (`SimpangDagoIntersectionBuilder.ts` Gapura/Indomaret Fresh/SW Angkot Pool +
+    //      `JuandaDagoBoulevardBuilder.ts` SPBU Pertamina, Wijaya Toyota, RS Borromeus Wall,
+    //      SMA Negeri 1 Bandung & Flyover Pasupati Viaduct piers)
+    {
+      const makeJuandaBasis = (idA: BandungNodeId, idB: BandungNodeId) => {
+        const aNode = BANDUNG_NODES[idA];
+        const bNode = BANDUNG_NODES[idB];
+        const jdx = bNode.x - aNode.x;
+        const jdz = bNode.z - aNode.z;
+        const jlen = Math.hypot(jdx, jdz) || 1;
+        const tx = jdx / jlen;
+        const tz = jdz / jlen;
+        // Right-hand normal (+tz, -tx) points West when heading South along Jl. Ir. H. Juanda
+        return { ax: aNode.x, az: aNode.z, tx, tz, wx: tz, wz: -tx, len: jlen };
+      };
+
+      const pushJuandaLocal = (
+        basis: ReturnType<typeof makeJuandaBasis>,
+        id: string,
+        sAlong: number,
+        westOff: number,
+        halfSize: number,
+        allowMedian = false
+      ) => {
+        const cx = basis.ax + basis.tx * sAlong + basis.wx * westOff;
+        const cz = basis.az + basis.tz * sAlong + basis.wz * westOff;
+        if (allowMedian) {
+          cols.push({ id, minX: cx - halfSize, maxX: cx + halfSize, minZ: cz - halfSize, maxZ: cz + halfSize });
+        } else {
+          pushSafeAabb(id, cx - halfSize, cx + halfSize, cz - halfSize, cz + halfSize);
+        }
+      };
+
+      // 14A. Seg 0 (`SIMPANG_DAGO -> JUANDA_KAMPUS`): Gapura Jl. Dago piers, Indomaret Fresh & SW Angkot Pool
+      const seg0 = makeJuandaBasis('SIMPANG_DAGO', 'JUANDA_KAMPUS');
+      // Gapura Jl. Dago 4 outer piers at s = 56.0m (keeps road centerline & both vehicle lanes 100% unobstructed!)
+      pushJuandaLocal(seg0, 'col-juanda-gapura-west-pier', 56.0, 7.65, 0.62, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-east-pier', 56.0, -7.65, 0.62, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-west-ped-pier', 56.0, 10.15, 0.45);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-east-ped-pier', 56.0, -10.15, 0.45);
+      // Indomaret Fresh before Gapura (s = 47.5, west = 13.6)
+      pushJuandaLocal(seg0, 'col-juanda-indomaret-fresh-0', 45.4, 15.0, 2.4);
+      pushJuandaLocal(seg0, 'col-juanda-indomaret-fresh-1', 49.6, 15.0, 2.4);
+      pushJuandaLocal(seg0, 'col-juanda-indomaret-fresh-pylon', 49.3, 11.0, 0.42);
+      // SW Angkot Pool retaining wall, food stall & parked Angkots (s = 17..32, west = 10.6)
+      for (const [idx, sPos] of [18.5, 22.5, 26.5, 30.5].entries()) {
+        pushJuandaLocal(seg0, `col-juanda-sw-angkot-${idx}`, sPos, 10.4, 1.35);
+      }
+
+      // 14B. Seg 2 (`JUANDA_RP -> JUANDA_MULTATULI`): SPBU Pertamina Dago columns, pumps & totem
+      const seg2 = makeJuandaBasis('JUANDA_RP', 'JUANDA_MULTATULI');
+      const spbuS = seg2.len * 0.55;
+      for (const [idx, [ds, dw]] of [
+        [-3.8, -1.8],
+        [3.8, -1.8],
+        [-3.8, 2.2],
+        [3.8, 2.2],
+      ].entries()) {
+        pushJuandaLocal(seg2, `col-juanda-spbu-col-${idx}`, spbuS + ds, 14.5 + dw, 0.45);
+      }
+      pushJuandaLocal(seg2, 'col-juanda-spbu-pump-0', spbuS - 2.4, 14.5 - 1.8, 0.55);
+      pushJuandaLocal(seg2, 'col-juanda-spbu-pump-1', spbuS + 2.4, 14.5 - 1.8, 0.55);
+      pushJuandaLocal(seg2, 'col-juanda-spbu-totem', spbuS - 6.4, 14.5 - 5.2, 0.65);
+
+      // 14C. Seg 3 (`JUANDA_MULTATULI -> JUANDA_TU`): Wijaya Toyota Dago Showroom & tall pylon
+      const seg3 = makeJuandaBasis('JUANDA_MULTATULI', 'JUANDA_TU');
+      const toyS = seg3.len * 0.48;
+      for (const [idx, ds] of [-5.8, 0.0, 5.8].entries()) {
+        pushJuandaLocal(seg3, `col-juanda-toyota-main-${idx}`, toyS + ds, 16.4, 3.6);
+      }
+      pushJuandaLocal(seg3, 'col-juanda-toyota-pylon', toyS - 5.8, 10.0, 0.95);
+      pushJuandaLocal(seg3, 'col-juanda-toyota-dago-wall', toyS + 3.2, 9.8, 0.85);
+
+      // 14D. Seg 4 (`JUANDA_TU -> JUANDA_BORROMEUS`): RS Santo Borromeus Front Granite Monument Wall
+      const seg4 = makeJuandaBasis('JUANDA_TU', 'JUANDA_BORROMEUS');
+      const bormeS = seg4.len - 26.0;
+      for (const [idx, ds] of [-3.8, 0.0, 3.8].entries()) {
+        pushJuandaLocal(seg4, `col-juanda-borromeus-wall-${idx}`, bormeS + ds, -11.0, 0.55);
+      }
+      pushJuandaLocal(seg4, 'col-juanda-borromeus-gantry-pole', bormeS + 6.2, -12.2, 0.35);
+
+      // 14E. Seg 5 (`JUANDA_BORROMEUS -> JUANDA_HASANUDIN`): SMA Negeri 1 Bandung fence & zinc fence
+      const seg5 = makeJuandaBasis('JUANDA_BORROMEUS', 'JUANDA_HASANUDIN');
+      const smanS = seg5.len * 0.55;
+      pushJuandaLocal(seg5, 'col-juanda-sman1-sign', smanS - 2.5, 8.8, 0.32);
+      for (let idx = 0; idx < 6; idx += 1) {
+        pushJuandaLocal(seg5, `col-juanda-sman1-fence-${idx}`, smanS - 17.5 + idx * 3.8, 10.8, 0.65);
+      }
+      for (let idx = 0; idx < 9; idx += 1) {
+        pushJuandaLocal(seg5, `col-juanda-sman1-zinc-${idx}`, smanS + 6.0 + idx * 4.0, 10.8, 0.65);
+      }
+
+      // 14F. Flyover Pasupati Viaduct (`SIMPANG_DU_SEL`): 12 massive concrete bridge piers outside road lanes
+      const segLast = makeJuandaBasis('JUANDA_SEL_MID', 'SIMPANG_DU_SEL');
+      const sdSel = BANDUNG_NODES.SIMPANG_DU_SEL;
+      const pasupatiBasis = { ...segLast, ax: sdSel.x, az: sdSel.z };
+      let pierIdx = 0;
+      for (const px of [-60.0, -38.0, -14.8, 14.8, 38.0, 60.0]) {
+        for (const pz of [-4.2, 4.2]) {
+          pushJuandaLocal(pasupatiBasis, `col-juanda-pasupati-pier-${pierIdx++}`, pz, px, 1.2);
+        }
       }
     }
   }

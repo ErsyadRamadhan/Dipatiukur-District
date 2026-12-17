@@ -1694,9 +1694,15 @@ function getActiveCollidersForGround(
       : currentGroundY >= swY + 4.2 && currentGroundY < swY + 6.2
         ? KOST_NSP_L2_COLLIDERS
         : KOST_NSP_STAIR_COLLIDERS
-    : // (The lab's upper-floor collider set only applies near the lab: the raised Monumen Perjuangan plaza is
-      //  also above 3m but must keep its own city colliders.)
-      colliders === LAB_COLLIDERS && currentGroundY >= 3.0 && !isOnMonjuMound(currentX, currentZ)
+    : // The lab's upper-floor collider set ONLY applies inside Kampus Dago L2 skybridge bounds;
+      // raised terrain/platforms anywhere else in Bandung (e.g., Monju mound, car roofs) keep full city colliders.
+      colliders === LAB_COLLIDERS &&
+        currentGroundY >= 3.0 &&
+        currentX >= -18.0 &&
+        currentX <= 56.0 &&
+        currentZ >= 12.0 &&
+        currentZ <= 78.0 &&
+        !isOnMonjuMound(currentX, currentZ)
       ? LAB_COURTYARD_L2_COLLIDERS
       : colliders === LAB_COLLIDERS && inUnikomBasement
         ? LAB_BASEMENT_COLLIDERS

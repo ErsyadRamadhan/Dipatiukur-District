@@ -21,7 +21,12 @@ import {
   resolveCarObbAgainstWorldParkedCars,
 } from './OpenSourceCarLoader';
 import { computeBoundedPropScale } from './UnikommartInteriorAssets';
-import { resolveCarObbVsObb } from './DrivableCarController';
+import {
+  resolveCarMovement3Circle,
+  resolveCarObbVsObb,
+  resolveMotorcycleMovementObb,
+} from './DrivableCarController';
+import { BANDUNG_CITY_COLLIDERS } from './BandungRoadNetwork';
 
 const CELL = 0.25;
 function cellKey(cx: number, cz: number): number {
@@ -386,5 +391,97 @@ describe('Zero-Invisible-Collider World Audit', () => {
       { targetHeight: 0.14 }
     );
     expect(11.05 * defaultBreadScale).toBeLessThanOrEqual(0.3 + 1e-4);
+  });
+
+  it('blocks player and vehicles on all newly audited DU District landmarks and prevents high-speed thin-wall tunneling', () => {
+    const requiredPrefixes = [
+      'col-ithb-pos-security',
+      'col-fore-coffee-monolith',
+      'col-indomaret80-gantry-west',
+      'col-indomaret80-gantry-east',
+      'col-sambal-ndower-0',
+      'col-coffee-bawa-0',
+      'col-juanda-gapura-west-pier',
+      'col-juanda-gapura-east-pier',
+      'col-juanda-indomaret-fresh-0',
+      'col-juanda-spbu-col-0',
+      'col-juanda-toyota-main-0',
+      'col-juanda-borromeus-wall-0',
+      'col-juanda-sman1-fence-0',
+      'col-juanda-pasupati-pier-0',
+    ];
+
+    for (const id of requiredPrefixes) {
+      const col = BANDUNG_CITY_COLLIDERS.find((c) => c.id === id);
+      expect(col, `Missing collider ${id}`).toBeDefined();
+      if (!col) continue;
+
+      const cx = (col.minX + col.maxX) * 0.5;
+      const cz = (col.minZ + col.maxZ) * 0.5;
+      // Approach from 2.2m outside the minX edge toward the center of the solid collider
+      const startX = col.minX - 2.2;
+      const playerRes = resolvePlayerMovement(
+        startX,
+        cz,
+        cx,
+        cz,
+        0.3,
+        undefined,
+        true,
+        [false, false, false, false],
+        COURTYARD_UPPER_Y + 0.08
+      );
+      expect(playerRes.x, `Player walked through ${id}`).toBeLessThan(col.minX);
+    }
+
+    // Elevated groundY outside Kampus Dago must NOT drop city colliders (L2 switch is strictly bounded to Kampus Dago)
+    const sambal = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-sambal-ndower-0')!;
+    const scx = (sambal.minX + sambal.maxX) * 0.5;
+    const scz = (sambal.minZ + sambal.maxZ) * 0.5;
+    const elevatedRes = resolvePlayerMovement(
+      sambal.minX - 2.0,
+      scz,
+      scx,
+      scz,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      3.6
+    );
+    expect(elevatedRes.x).toBeLessThan(sambal.minX);
+
+    // High-speed anti-tunneling check: car & motorcycle leaping 2.8m in a single frame across a thin SMAN 1 fence
+    const fence = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-juanda-sman1-fence-0')!;
+    const fz = (fence.minZ + fence.maxZ) * 0.5;
+    const startApproachX = fence.minX - 1.4;
+    const farSideTargetX = fence.maxX + 1.4;
+
+    const carRes = resolveCarMovement3Circle(
+      startApproachX,
+      fz,
+      farSideTargetX,
+      fz,
+      -Math.PI / 2,
+      'SEDAN',
+      COURTYARD_UPPER_Y + 0.08,
+      true,
+      [false, false, false, false]
+    );
+    expect(carRes.blocked).toBe(true);
+    expect(carRes.x).toBeLessThan(fence.minX);
+
+    const bikeRes = resolveMotorcycleMovementObb(
+      startApproachX,
+      fz,
+      farSideTargetX,
+      fz,
+      -Math.PI / 2,
+      COURTYARD_UPPER_Y + 0.08,
+      true,
+      [false, false, false, false]
+    );
+    expect(bikeRes.blocked).toBe(true);
+    expect(bikeRes.x).toBeLessThan(fence.minX);
   });
 });

@@ -641,8 +641,12 @@ export function resolveCarMovement3Circle(
   const halfLength = obb.halfLength;
   const boundR = Math.hypot(halfWidth, halfLength);
 
-  let curX = candX;
-  let curZ = candZ;
+  // Continuous swept substepping prevents high-speed cars from tunneling through thin fences/walls
+  // or being pushed out the far side of a 0.4m wall during a frame hitch.
+  const moveDist = Math.hypot(candX - prevX, candZ - prevZ);
+  const substeps = Math.min(8, Math.max(1, Math.ceil(moveDist / 0.35)));
+  let curX = prevX;
+  let curZ = prevZ;
   let blocked = false;
 
   const activeColliders = getActiveLabColliders(
@@ -650,39 +654,61 @@ export function resolveCarMovement3Circle(
     wcDoorsOpen,
     groundY,
     skipColliderIds,
-    curX,
-    curZ
+    (prevX + candX) * 0.5,
+    (prevZ + candZ) * 0.5
   );
 
-  for (let pass = 0; pass < 3; pass += 1) {
-    let anyPush = false;
-    for (let j = 0; j < activeColliders.length; j += 1) {
-      const c = activeColliders[j];
-      const boxX = curX + offsetX;
-      const boxZ = curZ + offsetZ;
-      if (
-        boxX + boundR <= c.minX ||
-        boxX - boundR >= c.maxX ||
-        boxZ + boundR <= c.minZ ||
-        boxZ - boundR >= c.maxZ
-      ) {
-        continue;
+  for (let step = 1; step <= substeps; step += 1) {
+    const frac = step / substeps;
+    const prevStepX = curX;
+    const prevStepZ = curZ;
+    curX = prevX + (candX - prevX) * frac;
+    curZ = prevZ + (candZ - prevZ) * frac;
+
+    let stepBlocked = false;
+    for (let pass = 0; pass < 3; pass += 1) {
+      let anyPush = false;
+      for (let j = 0; j < activeColliders.length; j += 1) {
+        const c = activeColliders[j];
+        const boxX = curX + offsetX;
+        const boxZ = curZ + offsetZ;
+        if (
+          boxX + boundR <= c.minX ||
+          boxX - boundR >= c.maxX ||
+          boxZ + boundR <= c.minZ ||
+          boxZ - boundR >= c.maxZ
+        ) {
+          continue;
+        }
+        const res = resolveCarObbVsAabb(
+          { x: boxX, z: boxZ, yaw, halfWidth, halfLength },
+          c.minX,
+          c.maxX,
+          c.minZ,
+          c.maxZ
+        );
+        if (res.hit) {
+          blocked = true;
+          stepBlocked = true;
+          anyPush = true;
+          curX += res.pushX;
+          curZ += res.pushZ;
+        }
       }
-      const res = resolveCarObbVsAabb(
-        { x: boxX, z: boxZ, yaw, halfWidth, halfLength },
-        c.minX,
-        c.maxX,
-        c.minZ,
-        c.maxZ
-      );
-      if (res.hit) {
-        blocked = true;
-        anyPush = true;
-        curX += res.pushX;
-        curZ += res.pushZ;
-      }
+      if (!anyPush) break;
     }
-    if (!anyPush) break;
+
+    if (stepBlocked && substeps > 1) {
+      // Slide remainder along wall instead of re-teleporting into the same collider
+      const remX = candX - (prevX + (candX - prevX) * frac);
+      const remZ = candZ - (prevZ + (candZ - prevZ) * frac);
+      const dxActual = curX - prevStepX;
+      const dzActual = curZ - prevStepZ;
+      const actualLen = Math.hypot(dxActual, dzActual);
+      if (actualLen < 1e-4) break;
+      const slideDot = (remX * dxActual + remZ * dzActual) / actualLen;
+      if (slideDot <= 0) break;
+    }
   }
 
   const indoorCheckOff = halfLength * 0.85;
@@ -719,8 +745,11 @@ export function resolveMotorcycleMovementObb(
   const halfLength = MOTORCYCLE_OBB_HALF_LENGTH;
   const boundR = Math.hypot(halfWidth, halfLength);
 
-  let curX = candX;
-  let curZ = candZ;
+  // Continuous swept substepping prevents fast motorcycles from tunneling through thin fences/walls
+  const moveDist = Math.hypot(candX - prevX, candZ - prevZ);
+  const substeps = Math.min(8, Math.max(1, Math.ceil(moveDist / 0.3)));
+  let curX = prevX;
+  let curZ = prevZ;
   let blocked = false;
 
   const activeColliders = getActiveLabColliders(
@@ -728,37 +757,53 @@ export function resolveMotorcycleMovementObb(
     wcDoorsOpen,
     groundY,
     skipColliderIds,
-    curX,
-    curZ
+    (prevX + candX) * 0.5,
+    (prevZ + candZ) * 0.5
   );
 
-  for (let pass = 0; pass < 3; pass += 1) {
-    let anyPush = false;
-    for (let j = 0; j < activeColliders.length; j += 1) {
-      const c = activeColliders[j];
-      if (
-        curX + boundR <= c.minX ||
-        curX - boundR >= c.maxX ||
-        curZ + boundR <= c.minZ ||
-        curZ - boundR >= c.maxZ
-      ) {
-        continue;
+  for (let step = 1; step <= substeps; step += 1) {
+    const frac = step / substeps;
+    const prevStepX = curX;
+    const prevStepZ = curZ;
+    curX = prevX + (candX - prevX) * frac;
+    curZ = prevZ + (candZ - prevZ) * frac;
+
+    let stepBlocked = false;
+    for (let pass = 0; pass < 3; pass += 1) {
+      let anyPush = false;
+      for (let j = 0; j < activeColliders.length; j += 1) {
+        const c = activeColliders[j];
+        if (
+          curX + boundR <= c.minX ||
+          curX - boundR >= c.maxX ||
+          curZ + boundR <= c.minZ ||
+          curZ - boundR >= c.maxZ
+        ) {
+          continue;
+        }
+        const res = resolveCarObbVsAabb(
+          { x: curX, z: curZ, yaw, halfWidth, halfLength },
+          c.minX,
+          c.maxX,
+          c.minZ,
+          c.maxZ
+        );
+        if (res.hit) {
+          blocked = true;
+          stepBlocked = true;
+          anyPush = true;
+          curX += res.pushX;
+          curZ += res.pushZ;
+        }
       }
-      const res = resolveCarObbVsAabb(
-        { x: curX, z: curZ, yaw, halfWidth, halfLength },
-        c.minX,
-        c.maxX,
-        c.minZ,
-        c.maxZ
-      );
-      if (res.hit) {
-        blocked = true;
-        anyPush = true;
-        curX += res.pushX;
-        curZ += res.pushZ;
-      }
+      if (!anyPush) break;
     }
-    if (!anyPush) break;
+
+    if (stepBlocked && substeps > 1) {
+      const dxActual = curX - prevStepX;
+      const dzActual = curZ - prevStepZ;
+      if (Math.hypot(dxActual, dzActual) < 1e-4) break;
+    }
   }
 
   const fwdX = -Math.sin(yaw);
