@@ -42,6 +42,7 @@ import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
 import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
+import { buildJuandaDagoBoulevard } from './JuandaDagoBoulevardBuilder';
 import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
 
 export interface BandungCityMapHandle {
@@ -1242,6 +1243,25 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     simpangDagoHubBatch.sealColorBatches();
     culledLandmarkObjects.push(simpangDagoHub.group);
     extraDisposers.push(simpangDagoHubBatch.dispose, simpangDagoHub.dispose);
+  }
+
+  // 1:1 Jl. Ir. H. Juanda (Jl. Dago) Boulevard from Simpang Dago -> Flyover Pasupati (~6 merged GPU draw calls!)
+  {
+    const juandaBoulevard = buildJuandaDagoBoulevard({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
+    const juandaBatch = batchStaticMeshes(juandaBoulevard.group, {
+      batchNamePrefix: 'BandungJuandaBoulevard',
+      includeNamedMeshes: true,
+      mergeByColor: true,
+    });
+    for (const bm of juandaBatch.mergedMeshes) {
+      const posAttr = bm.geometry.getAttribute('position');
+      if (posAttr && !bm.geometry.getAttribute('uv')) {
+        bm.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
+      }
+    }
+    group.add(juandaBoulevard.group);
+    juandaBatch.sealColorBatches();
+    extraDisposers.push(juandaBatch.dispose, juandaBoulevard.dispose);
   }
 
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
