@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
 import { MONJU_PLAN as P, monjuLocalGroundOffset, monjuWingHeight } from './monjuLayout';
 
 export interface MonjuMonumentHandle {
@@ -827,10 +828,13 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
         }));
         const emblem = new THREE.Mesh(geometry, material);
         emblem.name = 'BandungMonjuGarudaArtwork';
-        // The plane and relief share the south-facing mount. Offset by less
-        // than half a metre from the stone to prevent clipping the ribbing.
-        emblem.position.set(0, HP + P.wall.garudaCenterH + 0.20, P.wall.pierFrontS + 0.40);
+        // Place the artwork just in front of the same pier face as the relief.
+        emblem.position.set(0, HP + P.wall.garudaCenterH, P.wall.pierFrontS + 0.02);
         group.add(emblem);
+        // This texture callback runs after the city's one-time terrain pass.
+        // Grade the new mesh once in the mounted world frame, as the wall was.
+        emblem.updateWorldMatrix(true, false);
+        applyBandungElevationToObject(emblem);
         garudaRelief.visible = false;
       },
     ));
