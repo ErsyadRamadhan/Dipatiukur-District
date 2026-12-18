@@ -367,6 +367,27 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
   addAnnulusTop(stone, P.ringOuterR, P.apronR, 0.012, A, 360 - A, 40, [0.44, 0.44, 0.45]);
 
   // ===========================================================================================
+  // Freestanding flagpole in front of the Garuda. Merged into the existing
+  // stonework batch so the silhouette adds no material or draw call. The
+  // reference shows the bare mast; a raised flag isn't assumed.
+  {
+    const pole = P.flagpole;
+    const addTier = (bottom: number, top: number, rBottom: number, rTop: number, rgb: Rgb) => {
+      const geo = new THREE.CylinderGeometry(rTop, rBottom, top-bottom, 12);
+      geo.translate(pole.e, HP + (bottom+top)/2, pole.s);
+      stone.append(geo,rgb);
+    };
+    addTier(0,0.16,pole.baseR,pole.baseR,[0.33,0.34,0.34]);
+    addTier(0.16,0.32,0.30,0.26,[0.54,0.55,0.54]);
+    addTier(0.32,0.48,0.15,0.12,[0.41,0.43,0.43]);
+    addTier(0.48,pole.height,0.085,0.040,[0.79,0.80,0.79]);
+    addTier(pole.height-0.08,pole.height,0.065,0.065,[0.57,0.59,0.59]);
+    const finial = new THREE.SphereGeometry(0.078,8,6);
+    finial.translate(pole.e, HP + pole.height + 0.06, pole.s);
+    stone.append(finial,[0.77,0.72,0.57]);
+  }
+
+  // ===========================================================================================
   // 2. MUSEUM RING behind the plaza (stepped roof tiers), red parapet on the plaza edge, stair cheeks
   // ===========================================================================================
   const RING_SEG = 40;
@@ -518,63 +539,148 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
   }
 
   // ===========================================================================================
-  // 6. GARUDA PANCASILA emblem (simplified relief) + its steel stay and floor stand
+  // 6. GARUDA PANCASILA fallback relief + its steel stay and floor stand
   // ===========================================================================================
   {
-    const GOLD: Rgb = [0.78, 0.56, 0.2];
-    const GOLD_DARK: Rgb = [0.55, 0.36, 0.12];
-    const scale = P.wall.garudaSpan / 4.7;
-    const gz = W.pierFrontS + 0.16;
+    // Model-space x/y face the viewer from the south. Keep one vertex-coloured
+    // mesh for the entire fallback relief.
+    type XY = readonly [number, number];
+    const GOLD: Rgb = [0.80, 0.49, 0.105];
+    const LIGHT: Rgb = [0.98, 0.72, 0.24];
+    const AMBER: Rgb = [0.62, 0.34, 0.07];
+    const BRONZE: Rgb = [0.38, 0.19, 0.045];
+    const scale = W.garudaSpan / 4.7;
+    const gz = W.pierFrontS + 0.12;
     const gy = HP + W.garudaCenterH;
-    const part = (w: number, h: number, t: number, x: number, y: number, rotDeg: number, rgb: Rgb, zOff = 0) => {
-      const geo = new THREE.BoxGeometry(w * scale, h * scale, t);
-      geo.rotateZ(rotDeg * DEG);
-      geo.translate(x * scale, gy + y * scale, gz + zOff);
+
+    // Silhouette layers are shallow, closed plates, not independent cuboids.
+    const relief = (points: readonly XY[], back: number, depth: number, rgb: Rgb) => {
+      const outline = new THREE.Shape();
+      points.forEach(([x, y], i) => {
+        if (i === 0) outline.moveTo(x * scale, y * scale);
+        else outline.lineTo(x * scale, y * scale);
+      });
+      outline.closePath();
+      const geo = new THREE.ExtrudeGeometry(outline, { depth, bevelEnabled: false, steps: 1 });
+      geo.translate(0, gy, gz + back);
       gold.append(geo, rgb);
     };
-    // Body, neck, head turned to its right (viewer's left), beak
-    part(0.9, 1.5, 0.22, 0, 0, 0, GOLD);
-    part(0.34, 0.62, 0.2, -0.06, 0.98, 12, GOLD);
-    part(0.36, 0.3, 0.2, -0.22, 1.36, 0, GOLD);
-    part(0.3, 0.11, 0.16, -0.5, 1.33, -8, GOLD_DARK);
-    // Shield: gold rim, red / white quarters, dark centre
-    part(0.86, 1.06, 0.06, 0, -0.08, 0, GOLD_DARK, 0.13);
-    for (const [qx, qy, rgb] of [
-      [-0.19, 0.16, [0.72, 0.1, 0.09]],
-      [0.19, 0.16, [0.93, 0.93, 0.92]],
-      [-0.19, -0.32, [0.93, 0.93, 0.92]],
-      [0.19, -0.32, [0.72, 0.1, 0.09]],
-    ] as const) {
-      part(0.36, 0.46, 0.04, qx, qy, 0, rgb, 0.17);
-    }
-    part(0.26, 0.32, 0.03, 0, -0.08, 0, [0.1, 0.1, 0.11], 0.2);
-    // Wings: nine long flight feathers plus five shorter coverts per side
-    for (const side of [1, -1]) {
-      for (let i = 0; i < 10; i += 1) {
-        const ang = 76 - i * 10;
-        const len = 1.95 - i * 0.03;
-        const a = ang * DEG;
-        part(len, 0.21, 0.1, side * (0.4 + Math.cos(a) * (0.35 + len / 2)), 0.55 + Math.sin(a) * (0.35 + len / 2), side * ang, i % 2 === 0 ? GOLD : GOLD_DARK);
+    const mirror = (points: readonly XY[], sign: number): XY[] => points.map(([x, y]) => [sign * x, y]);
+    // Each vane has a raised shaft and two sloping faces; the light catches
+    // the fold when the player moves rather than relying on painted stripes.
+    const feather = (root: XY, tip: XY, half: number, z: number, bright: Rgb, shade: Rgb) => {
+      const dx = tip[0] - root[0], dy = tip[1] - root[1];
+      const length = Math.hypot(dx, dy);
+      const nx = -dy / length, ny = dx / length;
+      const p = (t: number, across: number, lift = 0): V3 => [
+        (root[0] + dx * t + nx * across) * scale,
+        gy + (root[1] + dy * t + ny * across) * scale,
+        gz + z + lift,
+      ];
+      const a = p(0, 0), b = p(0.40, half), c = p(0.68, half * 0.70);
+      const d = p(1, 0), e = p(0.60, -half * 0.72), f = p(0.29, -half);
+      const ridge = p(0.48, 0, half * 0.34);
+      const edges = [a, b, c, d, e, f];
+      // Emit outward faces only: all vanes are backed by the bronze wing
+      // silhouette or the wall. Check winding for left/right handed feathers.
+      for (let i = 0; i < edges.length; i++) {
+        const v = edges[i], w = edges[(i + 1) % edges.length];
+        const u = new THREE.Vector3(v[0] - ridge[0], v[1] - ridge[1], v[2] - ridge[2]);
+        const t = new THREE.Vector3(w[0] - ridge[0], w[1] - ridge[1], w[2] - ridge[2]);
+        const n = u.cross(t).normalize();
+        const front = n.z >= 0;
+        if (!front) n.negate();
+        const rgb = i < 3 ? bright : shade;
+        for (const pt of (front ? [ridge, v, w] : [ridge, w, v])) {
+          gold.pos.push(...pt); gold.nor.push(n.x, n.y, n.z);
+          gold.uv.push(0, 0); gold.col.push(...rgb);
+        }
       }
-      for (let i = 0; i < 5; i += 1) {
-        const ang = 66 - i * 17;
-        const a = ang * DEG;
-        part(0.95, 0.24, 0.1, side * (0.38 + Math.cos(a) * 0.62), 0.5 + Math.sin(a) * 0.62, side * ang, GOLD_DARK, 0.06);
+    };
+
+    for (const side of [-1, 1]) {
+      // Broad shoulder and rounded inner web taper into the original wingtips.
+      relief(mirror([[0.10,0.12],[0.22,0.61],[0.45,0.96],[0.87,1.15],[1.50,1.58],
+        [2.05,1.98],[1.87,1.20],[1.55,0.59],[1.27,0.24],[0.95,-0.04],
+        [0.64,-0.28],[0.34,-0.31]], side), 0.00, 0.078, AMBER);
+      // 10 long primaries + 7 overlapping coverts per spread wing. The tips
+      // follow an ascending open fan, leaving notches against the stone.
+      for (let i = 0; i < 10; i++) {
+        const t = i / 9;
+        feather([side * (0.43 + 0.85*t), -0.14 + 1.12*t],
+          [side * (1.46 + 0.89*Math.sin(t*Math.PI/2)), -0.04 + 2.26*t],
+          0.183 - 0.073*t, 0.078 + 0.0015*i, i % 3 === 0 ? LIGHT : GOLD, AMBER);
       }
-      // Legs gripping the banner
-      part(0.14, 0.55, 0.12, side * 0.3, -1.02, side * -14, GOLD_DARK);
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        feather([side * (0.26 + 0.56*t), -0.10 + 0.76*t],
+          [side * (1.06 + 0.59*t), -0.12 + 1.45*t], 0.186 - 0.056*t,
+          0.118 + i*0.0025, LIGHT, i % 2 ? AMBER : GOLD);
+      }
     }
-    // Tail fan
-    for (let i = 0; i < 7; i += 1) {
-      const ang = -60 - i * 10;
-      const a = ang * DEG;
-      part(1.0, 0.17, 0.08, Math.cos(a) * 0.55, -0.72 + Math.sin(a) * 0.55, ang, i % 2 === 0 ? GOLD : GOLD_DARK, -0.03);
+
+    // Tail fan and three-toed feet behind the shield and over the scroll.
+    for (let i = 0; i < 8; i++) {
+      const t = (i - 3.5) / 3.5;
+      feather([0.13*t,-0.43], [0.78*t,-1.60 + 0.39*t*t], 0.11, 0.072, GOLD, AMBER);
     }
-    // White banner held in the claws
-    const BANNER: Rgb = [0.92, 0.91, 0.88];
-    part(1.7, 0.34, 0.08, 0, -1.5, 0, BANNER, 0.05);
-    part(0.95, 0.34, 0.08, -1.27, -1.38, -15, BANNER, 0.05);
-    part(0.95, 0.34, 0.08, 1.27, -1.38, 15, BANNER, 0.05);
+    relief([[-0.72,0.60],[-0.53,0.83],[-0.27,1.04],[-0.28,1.35],[0.11,1.38],[0.29,1.03],
+      [0.60,0.79],[0.76,0.51],[0.74,0.06],[0.64,-0.34],[0.39,-0.65],
+      [0.24,-0.75],[0,-0.93],[-0.35,-0.62],[-0.61,-0.35],[-0.73,0.06]], 0.061, 0.116, GOLD);
+    // Single legible profile: backswept crest, brow, hooked tip, throat.
+    relief([[0.27,0.67],[0.22,1.06],[0.35,1.33],[0.20,1.32],[0.27,1.51],
+      [0.10,1.47],[0.15,1.60],[-0.07,1.63],[-0.30,1.58],[-0.41,1.47],
+      [-0.60,1.43],[-0.73,1.33],[-0.75,1.18],[-0.68,1.07],[-0.64,1.19],
+      [-0.53,1.26],[-0.34,1.26],[-0.20,1.14],[-0.13,0.89],[-0.19,0.64]],
+      0.116, 0.105, GOLD);
+    relief([[-0.64,1.37],[-0.46,1.46],[-0.34,1.46],[-0.45,1.37],[-0.63,1.31],[-0.71,1.19]],
+      0.219, 0.012, LIGHT);
+    relief([[-0.42,1.45],[-0.31,1.48],[-0.27,1.45],[-0.35,1.40]], 0.224, 0.018, BRONZE);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const x = 0.16 + i * 0.13;
+        feather([side*x,0.92-i*0.07],[side*(x+0.16),0.44-i*0.13],
+          0.10,0.179+i*0.005,LIGHT,GOLD);
+      }
+    }
+
+    // Pointed shield with a raised rim, quartered enamel and a central star.
+    const shield: XY[] = [[-0.49,0.40],[0.49,0.40],[0.46,-0.18],[0.33,-0.43],
+      [0,-0.67],[-0.33,-0.43],[-0.46,-0.18]];
+    relief(shield, 0.159, 0.075, LIGHT);
+    relief(shield.map(([x,y]): XY => [x*0.9,y*0.91]), 0.231, 0.018, BRONZE);
+    const red: Rgb = [0.53,0.07,0.045], ivory: Rgb = [0.85,0.80,0.65];
+    for (const side of [-1, 1]) {
+      relief(mirror([[0.015,0.32],[0.404,0.32],[0.39,-0.025],[0.015,-0.025]],side),
+        0.248,0.012,side < 0 ? red : ivory);
+      relief(mirror([[0.015,-0.065],[0.384,-0.065],[0.37,-0.17],[0.27,-0.36],[0.015,-0.545]],side),
+        0.248,0.012,side < 0 ? ivory : red);
+    }
+    relief([[-0.15,0.11],[0.15,0.11],[0.14,-0.10],[0,-0.22],[-0.14,-0.10]],0.259,0.016,[0.07,0.055,0.035]);
+    const star: XY[] = Array.from({length:10},(_,i): XY => {
+      const a = Math.PI/2 + i*Math.PI/5, r = i%2 ? 0.043 : 0.098;
+      return [Math.cos(a)*r, -0.037+Math.sin(a)*r];
+    });
+    relief(star,0.274,0.014,LIGHT);
+
+    // Curved folded ribbon. Claws wrap in front rather than ending behind it.
+    const BANNER: Rgb = [0.86,0.83,0.71];
+    for (const side of [-1, 1]) {
+      relief(mirror([[0.79,-1.25],[1.13,-1.13],[1.58,-1.05],[1.43,-1.24],
+        [1.61,-1.34],[1.11,-1.42],[0.85,-1.52]],side), 0.091,0.044,BANNER);
+      relief(mirror([[0.83,-1.23],[1.09,-1.31],[0.88,-1.49]],side),0.137,0.025,AMBER);
+    }
+    relief([[-1.02,-1.20],[-0.61,-1.30],[0,-1.35],[0.61,-1.30],[1.02,-1.20],
+      [0.94,-1.49],[0.58,-1.58],[0,-1.63],[-0.58,-1.58],[-0.94,-1.49]],0.155,0.05,BANNER);
+    for (const side of [-1, 1]) {
+      relief(mirror([[0.18,-0.56],[0.32,-0.52],[0.42,-0.89],[0.55,-1.08],
+        [0.47,-1.17],[0.34,-1.00],[0.26,-0.84]],side),0.169,0.043,AMBER);
+      for (let i=0; i<3; i++) {
+        const x=0.42+i*0.085;
+        relief(mirror([[x,-1.04],[x+0.08,-1.08],[x+0.11,-1.21],[x+0.07,-1.30],
+          [x+0.055,-1.20],[x+0.005,-1.16]],side),0.207,0.031,LIGHT);
+      }
+    }
 
     // Steel stay from the floor stand up to the emblem
     const STEEL: Rgb = [0.62, 0.64, 0.66];
@@ -584,20 +690,21 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
     const stay = new THREE.CylinderGeometry(0.035, 0.035, dir.length(), 6);
     stay.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()));
     stay.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
-    gold.append(stay, STEEL);
+    // Keep the support even when the image replaces the fallback relief.
+    stone.append(stay, STEEL);
     for (const [lx, lz] of [
       [-0.45, -0.45],
       [0.45, -0.45],
       [-0.45, 0.45],
       [0.45, 0.45],
     ] as const) {
-      addBox(gold, 0.05, 0.95, 0.05, 0.35 + lx, HP, -12.4 + lz, 0, STEEL);
+      addBox(stone, 0.05, 0.95, 0.05, 0.35 + lx, HP, -12.4 + lz, 0, STEEL);
     }
     for (const y of [0.3, 0.92]) {
-      addBox(gold, 0.95, 0.05, 0.05, 0.35, HP + y, -12.85, 0, STEEL);
-      addBox(gold, 0.95, 0.05, 0.05, 0.35, HP + y, -11.95, 0, STEEL);
-      addBox(gold, 0.05, 0.05, 0.95, -0.1, HP + y, -12.4, 0, STEEL);
-      addBox(gold, 0.05, 0.05, 0.95, 0.8, HP + y, -12.4, 0, STEEL);
+      addBox(stone, 0.95, 0.05, 0.05, 0.35, HP + y, -12.85, 0, STEEL);
+      addBox(stone, 0.95, 0.05, 0.05, 0.35, HP + y, -11.95, 0, STEEL);
+      addBox(stone, 0.05, 0.05, 0.95, -0.1, HP + y, -12.4, 0, STEEL);
+      addBox(stone, 0.05, 0.05, 0.95, 0.8, HP + y, -12.4, 0, STEEL);
     }
   }
 
@@ -694,15 +801,46 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
     group.add(mesh);
+    return mesh;
   };
   addMesh(flute, fluteMat, 'BandungMonjuMonument', true);
   addMesh(stone, stoneMat, 'BandungMonjuStonework', false);
   addMesh(granite, graniteMat, 'BandungMonjuPlazaGranite', false);
-  addMesh(gold, goldMat, 'BandungMonjuGaruda', false);
+  const garudaRelief = addMesh(gold, goldMat, 'BandungMonjuGaruda', false);
+  let disposed = false;
+  // Load the bundled transparent emblem only in the browser. Until it has
+  // loaded (or if it cannot load), the sculpted relief remains in place.
+  if (garudaRelief && typeof window !== 'undefined' && typeof Image !== 'undefined') {
+    const texture = track(new THREE.TextureLoader().load(
+      `${import.meta.env.BASE_URL}images/monju-garuda-pancasila.png`,
+      (loaded) => {
+        if (disposed) return;
+        const image = loaded.image as HTMLImageElement;
+        if (!image.naturalWidth || !image.naturalHeight) return;
+        const aspect = image.naturalWidth / image.naturalHeight;
+        const width = Math.min(P.wall.garudaSpan, 4.7 * aspect);
+        const geometry = track(new THREE.PlaneGeometry(width, width / aspect));
+        const material = track(new THREE.MeshBasicMaterial({
+          map: loaded,
+          alphaTest: 0.35,
+          toneMapped: false,
+        }));
+        const emblem = new THREE.Mesh(geometry, material);
+        emblem.name = 'BandungMonjuGarudaArtwork';
+        // The plane and relief share the south-facing mount. Offset by less
+        // than half a metre from the stone to prevent clipping the ribbing.
+        emblem.position.set(0, HP + P.wall.garudaCenterH + 0.20, P.wall.pierFrontS + 0.40);
+        group.add(emblem);
+        garudaRelief.visible = false;
+      },
+    ));
+    texture.colorSpace = THREE.SRGBColorSpace;
+  }
 
   return {
     group,
     dispose: () => {
+      disposed = true;
       for (const d of disposables) d.dispose();
     },
   };

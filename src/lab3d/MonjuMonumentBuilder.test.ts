@@ -149,7 +149,11 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
     // Stairs wrap around to the sides, the museum ring takes over behind
     expect(at(30, 0)).toBeCloseTo(monjuLocalGroundOffset(30, 0), 5);
     expect(at(30, 0)).toBeGreaterThan(P.terraceH);
-    expect(at(0, -28)).toBeCloseTo(P.ringTiers[1].h, 5);
+    // None of the northern museum roof tiers may lift a passing player.
+    for (const tier of P.ringTiers) {
+      const middle = (tier.r0 + tier.r1) / 2;
+      expect(at(0, -middle)).toBeCloseTo(0, 5);
+    }
     expect(getMonjuGroundOffset(MONJU_FRAME.cx, MONJU_FRAME.cz)).toBe(P.plazaH);
     expect(isOnMonjuMound(MONJU_FRAME.cx + 60, MONJU_FRAME.cz)).toBe(false);
 
@@ -187,6 +191,8 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
     const climb = walk([
       [0, 43],
       [0, 20],
+      [1.5, 2], // go around the ceremonial mast, not through its plinth
+      [1.5, -2],
       [0, -8],
       [-3, -13.5],
     ]);
@@ -210,6 +216,9 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
 
   it('keeps wings, blades, Garuda wall and the back edge of the plaza solid', () => {
     const blocked = (from: readonly [number, number], to: readonly [number, number]) => walk([from, to]);
+    // The new axial mast occupies a small part of the plaza, not the stairs.
+    const mast = blocked([P.flagpole.e, P.flagpole.s + 2], [P.flagpole.e, P.flagpole.s]);
+    expect(mast.reached).toBe(false);
     // Through a wing wall from the plaza
     const wing = blocked([8, 6], [22, 12.7]);
     expect(wing.reached).toBe(false);

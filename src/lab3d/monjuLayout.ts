@@ -15,6 +15,9 @@
 export const MONJU_PLAN = {
   plazaR: 23.5,
   plazaH: 6.0,
+  // Axial ceremonial mast in the foreground of the frontal reference. Its
+  // height and plinth size are visual estimates, not survey measurements.
+  flagpole: { e: 0, s: 0, height: 13.2, baseR: 0.44 },
   /** Stairs fan around the South side up to this half-angle (degrees from South). */
   stairHalfAngleDeg: 100,
   upperStairR: 31.5,
@@ -88,12 +91,11 @@ export function monjuLocalGroundOffset(e: number, s: number): number {
   if (r >= P.lowerStairR) return 0;
   if (r <= P.plazaR) return P.plazaH;
   const phi = Math.abs(Math.atan2(e, s)) / DEG;
-  if (phi > P.stairHalfAngleDeg) {
-    for (const tier of P.ringTiers) {
-      if (r <= tier.r1) return tier.h;
-    }
-    return 0;
-  }
+  // The northern museum ring is a blocking structure, not a floor.
+  // Using its visual roof tiers as ground creates abrupt multi-metre climbs
+  // when a player brushes the ring. Keep the surrounding ground level;
+  // the existing ring colliders stop the player horizontally.
+  if (phi > P.stairHalfAngleDeg) return 0;
   if (r <= P.upperStairR) {
     return P.plazaH + ((P.terraceH - P.plazaH) * (r - P.plazaR)) / (P.upperStairR - P.plazaR);
   }
@@ -162,6 +164,8 @@ export const MONJU_COLLIDER_SQUARES: readonly MonjuColliderSquare[] = (() => {
   for (let i = -3; i <= 3; i += 1) {
     out.push({ id: `garuda-wall-${i + 3}`, e: i * 2.3, s: (P.wall.pierFrontS + P.wall.backS) / 2, half: 2.15 });
   }
+  // Footprint of the freestanding flagpole at the centre of the level plaza.
+  out.push({ id: 'flagpole-plinth', e: P.flagpole.e, s: P.flagpole.s, half: P.flagpole.baseR });
   // Stand of the steel stay in front of the emblem
   out.push({ id: 'garuda-stay-stand', e: 0.35, s: -12.4, half: 0.5 });
 
