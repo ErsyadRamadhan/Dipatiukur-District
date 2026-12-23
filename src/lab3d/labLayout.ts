@@ -1084,6 +1084,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-spg-lot-guard-booth', minX: -65.65 + DIPATI_UKUR_SHIFT_X, maxX: -63.35 + DIPATI_UKUR_SHIFT_X, minZ: -10.85, maxZ: -8.15 },
   { id: 'unikom-spg-lot-dark-garage', minX: -67.25 + DIPATI_UKUR_SHIFT_X, maxX: -63.45 + DIPATI_UKUR_SHIFT_X, minZ: -17.35, maxZ: -13.25 },
   { id: 'dipati-west-south-ruko', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 2.0, maxZ: 82.0 },
+  // Solid core behind Masjid Baiturrahman & South/Opposite kiosks behind x=-49+shift frontage
+  { id: 'dipati-west-south-ruko-core', minX: -64.5 + DIPATI_UKUR_SHIFT_X, maxX: -49.0 + DIPATI_UKUR_SHIFT_X, minZ: 2.0, maxZ: 82.0 },
   { id: 'dipati-gerobak-batagor-du-papi', minX: -47.2 + DIPATI_UKUR_SHIFT_X, maxX: -45.95 + DIPATI_UKUR_SHIFT_X, minZ: 10.45, maxZ: 11.85 },
   { id: 'dipati-gerobak-tahu-bulat-basmut', minX: -47.2 + DIPATI_UKUR_SHIFT_X, maxX: -45.95 + DIPATI_UKUR_SHIFT_X, minZ: 21.4, maxZ: 22.85 },
   // Walk-in 3-story Warung Nasi SPG flush against Gedung Miracle (-23.30): open sliding glass doorway z = -20.41 .. -19.33!
@@ -1115,10 +1117,17 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   })),
   { id: 'warung-spg-kasir', minX: -61.95 + DIPATI_UKUR_SHIFT_X, maxX: -60.75 + DIPATI_UKUR_SHIFT_X, minZ: -22.86, maxZ: -22.14 },
   { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -115.6, maxZ: -66.45 },
+  // Ground-level solid mass behind UNIKOM Smart Building East facade (underground B1 swaps to LAB_BASEMENT_COLLIDERS; ramps at z=-122..-115.8 & -66.2..-61.8 stay open!)
+  { id: 'unikom-smart-building-core', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -58.6 + DIPATI_UKUR_SHIFT_X, minZ: -115.4, maxZ: -66.6 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -77.4, maxZ: -66.55 },
   { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -115.6, maxZ: -105.8 },
   { id: 'unikom-miracle-building-front', minX: -59.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.4 + DIPATI_UKUR_SHIFT_X, minZ: -56.0, maxZ: -23.2 },
+  // Solid ground-level wings behind Gedung Miracle front facade (leaves basement underpass & ramps unobstructed!)
+  { id: 'unikom-miracle-building-core', minX: -74.0 + DIPATI_UKUR_SHIFT_X, maxX: -59.4 + DIPATI_UKUR_SHIFT_X, minZ: -56.0, maxZ: -23.2 },
   { id: 'unikom-miracle-bni-atm-kiosk', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -52.2 + DIPATI_UKUR_SHIFT_X, minZ: -27.3, maxZ: -23.35 },
+  { id: 'unikom-miracle-bni-branch-front', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -52.2 + DIPATI_UKUR_SHIFT_X, minZ: -32.2, maxZ: -27.3 },
+  { id: 'unikom-miracle-bni-pylon', minX: -48.7 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -24.15, maxZ: -23.35 },
+  { id: 'unikom-miracle-col-n-outer', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -52.2, maxZ: -51.4 },
   // North of UNIKOM Smart Building (shifted -1.4m North): walkable Gang Kecil (z = -126.5..-124.5), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
   { id: 'unikom-north-alley-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.5 + DIPATI_UKUR_SHIFT_X, minZ: -127.6, maxZ: -124.2 },
   { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -136.6, maxZ: -127.4 },
@@ -1129,7 +1138,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-miracle-green-wall', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.05, maxZ: -55.45 },
   { id: 'unikom-miracle-basement-gate', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -58.75, maxZ: -56.0 },
   { id: 'unikom-basement-planter-divider-mid', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -60.75, maxZ: -60.25 },
-  { id: 'unikom-basement-planter-divider', minX: -59.8 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -61.55, maxZ: -61.05 },
+  { id: 'unikom-basement-planter-divider', minX: -62.8 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -61.55, maxZ: -60.25 },
+  { id: 'unikom-west-sidewalk-bollard-s', minX: -45.35 + DIPATI_UKUR_SHIFT_X, maxX: -44.95 + DIPATI_UKUR_SHIFT_X, minZ: -60.7, maxZ: -60.3 },
+  { id: 'unikom-west-sidewalk-bollard-n', minX: -45.35 + DIPATI_UKUR_SHIFT_X, maxX: -44.95 + DIPATI_UKUR_SHIFT_X, minZ: -63.7, maxZ: -63.3 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.55, maxZ: -66.2 },
   { id: 'unikom-basement-tunnel-end', minX: -75.6 + DIPATI_UKUR_SHIFT_X, maxX: -74.8 + DIPATI_UKUR_SHIFT_X, minZ: -65.6, maxZ: -62.0 },
   { id: 'unikom-north-exit-tunnel-end', minX: -68.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.7 + DIPATI_UKUR_SHIFT_X, minZ: -122.2, maxZ: -118.6 },
@@ -1137,6 +1148,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-north-out-totem', minX: -48.25 + DIPATI_UKUR_SHIFT_X, maxX: -47.25 + DIPATI_UKUR_SHIFT_X, minZ: -124.85, maxZ: -122.9 },
   { id: 'unikom-pos-satpam', minX: -51.1 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-far', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -113.2, maxZ: -103.0 },
+  // Smart Building front lawn island + 11 Cloud-Pruned Bonsais (sx = -51.4..-48.0, strictly East of curved lobby driveway!)
+  { id: 'unikom-smart-bonsai-lawn-island', minX: -51.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -111.2, maxZ: -70.6 },
   // 5 Carved Dark-Stone Sidewalk Lion-Base Urns positioned forward on sidewalk edge aligned with chain fence (URN_X = -47.02)
   { id: 'unikom-smart-sidewalk-urn-1', minX: -47.63 + DIPATI_UKUR_SHIFT_X, maxX: -46.41 + DIPATI_UKUR_SHIFT_X, minZ: -73.4, maxZ: -72.2 },
   { id: 'unikom-smart-sidewalk-urn-2', minX: -47.63 + DIPATI_UKUR_SHIFT_X, maxX: -46.41 + DIPATI_UKUR_SHIFT_X, minZ: -82.6, maxZ: -81.4 },
@@ -1156,7 +1169,18 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-forklik-coffee-trike', minX: -33.05 + DIPATI_UKUR_SHIFT_X, maxX: -32.05 + DIPATI_UKUR_SHIFT_X, minZ: -75.15, maxZ: -72.85 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
+  // Solid building mass behind Heritage Houses & SPPG Lebak Gede front fences (x = -28.2..-11.0 in local East frame)
+  { id: 'dipati-east-heritage-sppg-core', minX: -28.2 + DIPATI_UKUR_SHIFT_X, maxX: -11.0 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
+  // Rear Bandung terracotta-roofed houses strictly North of Lab (z = -66, -50, -34, -18)
+  ...([-66, -50, -34, -18] as const).map((hz, idx) => ({
+    id: `dipati-east-rear-house-${idx}`,
+    minX: -8.5 + DIPATI_UKUR_SHIFT_X,
+    maxX: 3.5 + DIPATI_UKUR_SHIFT_X,
+    minZ: hz - 6.0,
+    maxZ: hz + 6.0,
+  })),
   // Narrowed Forklik side alley (z = -63.8 .. -59.0): walls, kupat tahu cart, orange stall, parked white hatchback, dead-end wall
+  { id: 'forklik-alley-poster-pillar', minX: -29.45 + DIPATI_UKUR_SHIFT_X, maxX: -28.35 + DIPATI_UKUR_SHIFT_X, minZ: -63.88, maxZ: -63.08 },
   { id: 'forklik-alley-north-wall', minX: -29.5 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -64.0, maxZ: -63.6 },
   { id: 'forklik-alley-south-wall', minX: -29.5 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -59.2, maxZ: -58.8 },
   { id: 'forklik-alley-east-wall', minX: -14.4 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -64.0, maxZ: -58.8 },
@@ -1169,7 +1193,30 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
+  // Jackal Holidays building mass + Circle K shell + Forklik rear/north shear walls & undercroft columns (driveway -71.8..-65.4 open!)
+  { id: 'jackal-holidays-main-core', minX: -21.8 + DIPATI_UKUR_SHIFT_X, maxX: -8.6 + DIPATI_UKUR_SHIFT_X, minZ: -112.0, maxZ: -86.6 },
+  { id: 'jackal-holidays-front-wall-w', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: -27.5 + DIPATI_UKUR_SHIFT_X, minZ: -111.5, maxZ: -96.2 },
+  { id: 'jackal-holidays-north-wall', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: -10.4 + DIPATI_UKUR_SHIFT_X, minZ: -111.6, maxZ: -111.0 },
+  { id: 'circlek-east-rear-wall', minX: -21.5 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -89.8 },
+  { id: 'circlek-south-wall', minX: -27.2 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -90.2, maxZ: -89.7 },
+  { id: 'circlek-west-facade', minX: -27.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.5 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -89.8 },
+  { id: 'circlek-north-pier-w', minX: -27.2 + DIPATI_UKUR_SHIFT_X, maxX: -25.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.78, maxZ: -94.8 },
+  { id: 'circlek-north-pier-e', minX: -22.3 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.78, maxZ: -95.54 },
+  { id: 'forklik-rear-shear-wall', minX: -8.9 + DIPATI_UKUR_SHIFT_X, maxX: -8.2 + DIPATI_UKUR_SHIFT_X, minZ: -85.3, maxZ: -71.3 },
+  { id: 'forklik-north-shear-wall', minX: -22.9 + DIPATI_UKUR_SHIFT_X, maxX: -8.3 + DIPATI_UKUR_SHIFT_X, minZ: -85.35, maxZ: -84.9 },
+  { id: 'forklik-lobby-reception-core', minX: -17.1 + DIPATI_UKUR_SHIFT_X, maxX: -16.5 + DIPATI_UKUR_SHIFT_X, minZ: -81.6, maxZ: -75.2 },
+  ...([-22.6, -19.2, -15.8, -12.4, -9.0] as const).flatMap((px) =>
+    ([-84.8, -78.4, -72.05] as const).map((pz) => ({
+      id: `forklik-col-${px}-${pz}`,
+      minX: px - 0.28 + DIPATI_UKUR_SHIFT_X,
+      maxX: px + 0.28 + DIPATI_UKUR_SHIFT_X,
+      minZ: pz - 0.28,
+      maxZ: pz + 0.28,
+    }))
+  ),
   { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -161.2 },
+  // Solid interior building masses behind Toko Buku / Tomoro Coffee / RaraySae / Betuah Opposite Estate
+  { id: 'dipati-east-tomoro-to-betuah-core', minX: -28.2 + DIPATI_UKUR_SHIFT_X, maxX: -14.0 + DIPATI_UKUR_SHIFT_X, minZ: -276.0, maxZ: -161.2 },
   // Walkable spacious Richeese Factory paving forecourt & open South driveway (world z = -145.2 .. -125.2)
   { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
   { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
@@ -1397,7 +1444,61 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
   { id: 'unikommart-parked-whitesuv', minX: -30.4, maxX: -26.2, minZ: -4.0, maxZ: -2.1 },
   { id: 'unikommart-parked-scooters', minX: -29.1, maxX: -26.5, minZ: -10.9, maxZ: -8.7 },
+  // Dipati Ukur East, West & Jl. Raden Patah Angsana street tree trunks (matches DagoToUnikomStreetBuilder exact stops)
+  ...([
+    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
+    -113.4, -125.0, -143.6, -158, -175.8, -218, -268,
+  ] as const).map((tz, idx) => ({
+    id: `dipati-east-corridor-tree-${idx}`,
+    minX: -30.51 + DIPATI_UKUR_SHIFT_X,
+    maxX: -29.99 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.26,
+    maxZ: tz + 0.26,
+  })),
+  ...([70, -172, -213.5, -221.5, -226.5] as const).map((tz, idx) => ({
+    id: `dipati-west-corridor-tree-${idx}`,
+    minX: -46.91 + DIPATI_UKUR_SHIFT_X,
+    maxX: -46.39 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.26,
+    maxZ: tz + 0.26,
+  })),
+  ...([-22, -12, -2, 8, 18] as const).flatMap((tx, idx) => [
+    {
+      id: `raden-patah-tree-n-${idx}`,
+      minX: tx - 0.26 + DIPATI_UKUR_SHIFT_X,
+      maxX: tx + 0.26 + DIPATI_UKUR_SHIFT_X,
+      minZ: -125.46,
+      maxZ: -124.94,
+    },
+    {
+      id: `raden-patah-tree-s-${idx}`,
+      minX: tx - 0.26 + DIPATI_UKUR_SHIFT_X,
+      maxX: tx + 0.26 + DIPATI_UKUR_SHIFT_X,
+      minZ: -113.46,
+      maxZ: -112.94,
+    },
+  ]),
   { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  // Colonial South Villa main masonry body behind East front fence (x = -21.8..-11.6, z = 63.7+KZ..77.5+KZ; keeps z < 63.7+KZ courtyard parking clear!)
+  { id: 'dipati-east-south-villa-core', minX: -21.8, maxX: -11.6, minZ: 63.7 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 77.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  // Pasca Sarjana L1 Atrium mossy planter box & trunk + East breezeway garden wall
+  { id: 'pasca-l1-atrium-planter', minX: 30.5 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 33.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 27.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'pasca-l1-atrium-east-wall', minX: 42.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 42.7 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 22.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 29.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // East sidewalk PJU streetlamps & utility pole trunks along Straight Dipati Ukur corridor (x=-31.82 / -30.55 + DIPATI_UKUR_SHIFT_X)
+  ...([-270.0, -246.0, -222.0, -174.0, -162.5, -124.4, -113.4, -89.5, -60.0, -32.0, -18.0, -8.5, 22.0, 54.0, 82.0] as const).map((pz, idx) => ({
+    id: `dipati-east-util-pole-${idx}`,
+    minX: -30.75 + DIPATI_UKUR_SHIFT_X,
+    maxX: -30.35 + DIPATI_UKUR_SHIFT_X,
+    minZ: pz - 0.2,
+    maxZ: pz + 0.2,
+  })),
+  ...([-264, -244.6, -218, -192.5, -174, -152, -127.0, -113.5, -108, -86, -64, -42, -16.5, 2, 24, 68] as const).map((lz, idx) => ({
+    id: `dipati-east-pju-lamp-${idx}`,
+    minX: -32.02 + DIPATI_UKUR_SHIFT_X,
+    maxX: -31.62 + DIPATI_UKUR_SHIFT_X,
+    minZ: lz - 0.2,
+    maxZ: lz + 0.2,
+  })),
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
@@ -1971,14 +2072,38 @@ export function resolvePlayerMovement(
           return topY === undefined || playerFeetY < topY - 0.3;
         })
       : rawActiveColliders;
+  const totalDx = targetX - currentX;
+  const totalDz = targetZ - currentZ;
+  const totalDist = Math.hypot(totalDx, totalDz);
+  if (totalDist < 1e-6) {
+    return { x: currentX, z: currentZ };
+  }
+
+  // Swept substepping (<= 0.18m per substep) prevents sprinting, knockback,
+  // or traffic/car pushout from tunneling across thin fences or walls.
+  const steps = Math.max(1, Math.min(16, Math.ceil(totalDist / 0.18)));
+  const stepDx = totalDx / steps;
+  const stepDz = totalDz / steps;
+
   let nextX = currentX;
   let nextZ = currentZ;
 
-  if (canMoveWithOverlapEscape(nextX, nextZ, targetX, nextZ, radius, activeColliders)) {
-    nextX = targetX;
-  }
-  if (canMoveWithOverlapEscape(nextX, nextZ, nextX, targetZ, radius, activeColliders)) {
-    nextZ = targetZ;
+  for (let i = 0; i < steps; i += 1) {
+    const prevStepX = nextX;
+    const prevStepZ = nextZ;
+    const candX = nextX + stepDx;
+    const candZ = nextZ + stepDz;
+
+    if (canMoveWithOverlapEscape(nextX, nextZ, candX, nextZ, radius, activeColliders)) {
+      nextX = candX;
+    }
+    if (canMoveWithOverlapEscape(nextX, nextZ, nextX, candZ, radius, activeColliders)) {
+      nextZ = candZ;
+    }
+
+    if (Math.abs(nextX - prevStepX) < 1e-6 && Math.abs(nextZ - prevStepZ) < 1e-6) {
+      break;
+    }
   }
 
   return { x: nextX, z: nextZ };

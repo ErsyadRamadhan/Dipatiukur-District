@@ -321,9 +321,10 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     512,
     (ctx, w, h) => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#c7c5bd');
-      grad.addColorStop(0.5, '#bfbdb5');
-      grad.addColorStop(1, '#b4b2aa');
+      // Sunlit warm gray with cream highlights; keep the slate base distinct.
+      grad.addColorStop(0, '#e1ded4');
+      grad.addColorStop(0.5, '#d5d1c6');
+      grad.addColorStop(1, '#c8c4b9');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
@@ -458,11 +459,12 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     { roughness: 0.24, metalness: 0.34 }
   );
 
-  // 6-17: Shared solid architectural PBR materials
+  // Shared solid architectural PBR materials
   const whiteTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.48, metalness: 0.08 }));
-  const columnTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.54, metalness: 0.06 }));
+  const columnTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xded8c7, roughness: 0.63, metalness: 0.06 }));
   const blackGraniteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.22, metalness: 0.26 }));
   const timberDoorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6f3e1c, roughness: 0.58, metalness: 0.06 }));
+  const atmDoorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb16a3e, roughness: 0.60, metalness: 0.04 }));
   const darkMetalMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.46, metalness: 0.52 }));
   const concretePoleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xa7aba8, roughness: 0.82, metalness: 0.08 }));
   const plnGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2f7d52, roughness: 0.52, metalness: 0.2 }));
@@ -487,7 +489,7 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   const orangeBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.06 }));
   const blueBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.08 }));
 
-  // 18 & 19: Image-backed brand billboards (with crisp procedural canvas fallbacks)
+  // The freestanding scholarship board and the annex banner are distinct from ATM BCA.
   const beasiswaMat = makeImgBannerMat(BRAND_URLS.ithbBeasiswa, 512, 288, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#162454');
@@ -558,12 +560,12 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // SIGN ATLAS TILES (ALL PROCEDURAL SIGNS & BANNERS IN ONE 2048x2048 ATLAS)
   // =========================================================================
   const entablatureTile = signAtlas.addTile(768, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#c8c6be';
+    ctx.fillStyle = '#e4dfd1';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(0,0,0,0.12)';
     ctx.fillRect(0, 0, w, 5);
     ctx.fillRect(0, h - 5, w, 5);
-    ctx.font = '800 30px Georgia, "Times New Roman", serif';
+    ctx.font = 'bold 37px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Subtle 3D relief drop shadow (maxWidth guarantees full text never clips first 'I' or last 'A')
@@ -715,10 +717,34 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // =========================================================================
   // 1. DIAMOND-GRID STONE PAVING FORECOURT (ENTIRE ITHB FRONTAGE -36 .. -88)
   // =========================================================================
-  addBox(group, 8.6, 0.12, 52.0, -4.3, -0.04, -62.0, diamondPavingMat);
+  // Cut the opening out of the apron itself. Otherwise the horizontal paving
+  // hides the descending driveway, even though a ramp mesh exists underneath.
+  const basement = {
+    z: -66.72, halfWidth: 1.31, streetX: -2.8, backX: -12.5,
+    streetY: 0.02, bottomY: -1.06,
+  } as const;
+  const rampNorth = basement.z + basement.halfWidth;
+  const rampSouth = basement.z - basement.halfWidth;
+  const addApron = (x0: number, x1: number, z0: number, z1: number) => {
+    const x = (x0 + x1) / 2;
+    const z = (z0 + z1) / 2;
+    const paving = addBox(group, x1 - x0, 0.12, z1 - z0, x, -0.04, z, diamondPavingMat);
+    // Keep the diagonal pattern in the same phase across the three slabs.
+    const points = paving.geometry.getAttribute('position');
+    const normals = paving.geometry.getAttribute('normal');
+    const uv = paving.geometry.getAttribute('uv');
+    for (let i = 0; i < points.count; i += 1) {
+      if (normals.getY(i) > 0.99) {
+        uv.setXY(i, (x + points.getX(i) + 8.6) / 8.6, (-36 - z - points.getZ(i)) / 52);
+      }
+    }
+  };
+  addApron(-8.6, 0, rampNorth, -36);
+  addApron(-8.6, 0, -88, rampSouth);
+  addApron(basement.streetX, 0, rampSouth, rampNorth);
 
   // =========================================================================
-  // 2. LEFT STONE BOUNDARY WALL + LARGE SHADE TREE + BEASISWA BILLBOARD
+  // 2. LEFT STONE BOUNDARY WALL + BLACK GATE + SHADE TREE + SCHOLARSHIP BOARD
   // =========================================================================
   // North boundary stone wall + white concrete coping cap
   addBox(group, 5.6, 2.7, 0.38, -4.6, 1.35, -36.2, stoneMasonryMat, true);
@@ -726,7 +752,18 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // West stone wall behind left parking bays + recessed dark metal vent gate
   addBox(group, 0.42, 2.7, 6.2, -7.2, 1.35, -39.1, stoneMasonryMat, true);
   addBox(group, 0.52, 0.14, 6.3, -7.2, 2.75, -39.1, whiteTrimMat);
-  addBox(group, 0.12, 1.5, 1.45, -6.95, 1.15, -37.7, darkMetalMat);
+  // Recessed black gate set against the stone return under the road-side sign.
+  // Keep its footprint; the frame and narrow pickets are façade detailing.
+  addBox(group, 0.12, 1.50, 1.45, -6.95, 1.15, -37.70, darkMetalMat);
+  for (const z of [-38.36, -37.04]) {
+    addBox(group, 0.05, 1.55, 0.075, -6.873, 1.15, z, darkMetalMat);
+  }
+  for (const y of [0.44, 1.06, 1.86]) {
+    addBox(group, 0.05, 0.06, 1.37, -6.862, y, -37.70, darkMetalMat);
+  }
+  for (let i = 0; i < 9; i += 1) {
+    addBox(group, 0.035, 1.39, 0.035, -6.87, 1.15, -38.30 + i * 0.15, darkMetalMat);
+  }
 
   // Large roadside shade tree at North-East corner (localZ = -36.6)
   addCyl(group, 0.22, 0.34, 4.8, 10, -1.7, 2.4, -36.6, timberDoorMat, true);
@@ -751,42 +788,59 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     group.add(crown);
   }
 
-  // Navy "Beasiswa Rp. 20 juta + Free Study Tour Singapore" billboard mounted on North stone wall
-  // FACING NORTH (+Z, perpendicular to Jl. Dipati Ukur, strictly matching Photo 10 beside Martabak Pecenongan 78!)
+  // Freestanding scholarship board beneath the roadside tree, between
+  // Martabak and the attached ATM pavilion as seen from across the street.
   addCyl(group, 0.09, 0.11, 5.5, 8, -2.55, 2.75, -36.25, darkMetalMat);
   addCyl(group, 0.09, 0.11, 5.5, 8, -6.25, 2.75, -36.25, darkMetalMat);
-  addBox(group, 5.75, 2.95, 0.22, -4.4, 4.32, -36.2, darkMetalMat, true);
-  addSignPlane(group, 5.6, 2.82, -4.4, 4.32, -36.07, beasiswaMat, 0);
-  addSignPlane(group, 5.6, 2.82, -4.4, 4.32, -36.33, beasiswaMat, Math.PI);
+  // A broad, freestanding navy panel under the roadside canopy dominates
+  // the oblique approach; keep its feet in the existing boundary strip.
+  addBox(group, 6.72, 3.72, 0.22, -4.4, 4.46, -36.2, darkMetalMat, true);
+  addSignPlane(group, 6.56, 3.56, -4.4, 4.46, -36.07, beasiswaMat, 0);
+  addSignPlane(group, 6.56, 3.56, -4.4, 4.46, -36.33, beasiswaMat, Math.PI);
 
   // =========================================================================
-  // 3. ATM BCA FLAT-ROOF PAVILION + SATELLITE DISH + PRODI SARJANA BANNER
+  // 3. BCA ANNEX: the low, attached canopy directly left of the portico
   // =========================================================================
-  // Pavilion recessed body & overhanging flat fascia roof
-  addBox(group, 3.0, 3.15, 6.5, -6.7, 1.575, -45.6, taupePlasterMat, true);
-  addBox(group, 3.9, 0.54, 7.2, -6.3, 3.42, -45.6, taupePlasterMat, true);
-  addBox(group, 4.08, 0.12, 7.36, -6.25, 3.74, -45.6, whiteTrimMat);
-  addBox(group, 4.02, 0.1, 7.3, -6.28, 3.12, -45.6, whiteTrimMat);
+  // Run the slate base and flat cream fascia directly into the classical
+  // building, rather than a small kiosk separated by blank paving.
+  const bcaFrontage = new THREE.Group();
+  bcaFrontage.name = 'IthbAttachedBcaAnnex';
+  group.add(bcaFrontage);
+  const bcaZ = -44.4;
+  addBox(bcaFrontage, 3.49, 3.15, 8.96, -6.75, 1.575, bcaZ, plinthRusticatedMat, true);
+  addBox(bcaFrontage, 4.22, 0.54, 9.43, -6.35, 3.42, bcaZ, taupePlasterMat, true);
+  addBox(bcaFrontage, 4.32, 0.12, 9.52, -6.32, 3.74, bcaZ, whiteTrimMat);
+  addBox(bcaFrontage, 4.29, 0.10, 9.49, -6.33, 3.12, bcaZ, whiteTrimMat);
+  // The short slate return connects the left edge to the existing stone
+  // boundary, behind the road-side parking rather than across its entrance.
+  addBox(bcaFrontage, 0.42, 2.7, 1.0, -7.20, 1.35, -39.6, stoneMasonryMat, true);
+  addBox(bcaFrontage, 0.52, 0.14, 1.0, -7.20, 2.75, -39.6, whiteTrimMat);
 
-  // Recessed glass & timber ATM BCA storefront
-  addBox(group, 0.25, 2.55, 5.7, -5.3, 1.28, -45.6, darkMetalMat);
-  addBox(group, 0.1, 2.48, 5.5, -5.16, 1.28, -45.6, shopGlassMat);
-  // Warm wooden center entrance door + frosted left door mullions
-  addBox(group, 0.12, 2.38, 0.96, -5.14, 1.22, -44.95, timberDoorMat);
-  for (const mz of [-42.9, -44.2, -45.6, -47.2, -48.3]) {
-    addBox(group, 0.14, 2.52, 0.08, -5.14, 1.28, mz, concretePoleMat);
+  addBox(bcaFrontage, 0.25, 2.55, 7.25, -4.96, 1.28, bcaZ, darkMetalMat);
+  addBox(bcaFrontage, 0.10, 2.48, 7.08, -4.81, 1.28, bcaZ, shopGlassMat);
+  // Orange-toned timber leaf and darker upright frame within the ATM glass front.
+  addBox(bcaFrontage, 0.13, 2.44, 1.06, -4.746, 1.24, -44.95, darkMetalMat);
+  addBox(bcaFrontage, 0.08, 2.26, 0.84, -4.655, 1.19, -44.95, atmDoorMat);
+  addBox(bcaFrontage, 0.035, 0.40, 0.035, -4.596, 1.15, -44.62, concretePoleMat);
+  // Horizontal transom separates the tall storefront panes from the clerestory.
+  addBox(bcaFrontage, 0.10, 0.10, 7.19, -4.737, 2.54, bcaZ, darkMetalMat);
+  for (const mz of [-41.05, -42.70, -44.40, -46.12, -47.83]) {
+    addBox(bcaFrontage, 0.10, 0.37, 0.055, -4.724, 2.86, mz, darkMetalMat);
   }
-  // Clerestory transom windows & 3 warm soffit downlights
-  for (const tz of [-43.6, -45.5, -47.4]) {
-    addBox(group, 0.1, 0.34, 1.25, -5.15, 2.86, tz, shopGlassMat);
-    addCyl(group, 0.09, 0.09, 0.05, 8, -4.72, 3.06, tz, warmGlowMat);
+  for (const mz of [-41.05, -42.70, -44.40, -46.12, -47.83]) {
+    addBox(bcaFrontage, 0.14, 2.52, 0.08, -4.75, 1.28, mz, concretePoleMat);
   }
-  // Interior backlit ATM BCA decal visible through glass
-  addSignPlane(group, 0.95, 0.64, -5.34, 1.48, -46.5, atmInteriorTile);
+  for (const tz of [-42.0, -44.4, -46.8]) {
+    addBox(bcaFrontage, 0.10, 0.34, 1.25, -4.76, 2.86, tz, shopGlassMat);
+    addCyl(bcaFrontage, 0.09, 0.09, 0.05, 8, -4.64, 3.06, tz, warmGlowMat);
+  }
+  addSignPlane(bcaFrontage, 0.95, 0.64, -4.89, 1.48, -46.5, atmInteriorTile);
 
-  // Rooftop backlit ATM BCA lightbox sign
-  addBox(group, 0.28, 1.26, 1.56, -4.85, 4.42, -44.25, blueBinMat, true);
-  addSignPlane(group, 1.48, 1.18, -4.69, 4.42, -44.25, atmBcaTile);
+  // The blue ATM BCA lightbox stays attached to its fascia and distinct
+  // from the freestanding scholarship board to the left.
+  addBox(bcaFrontage, 0.18, 0.93, 1.23, -4.42, 4.21, -43.45, blueBinMat, true);
+  addBox(bcaFrontage, 0.21, 0.05, 1.26, -4.42, 3.755, -43.45, whiteTrimMat);
+  addSignPlane(bcaFrontage, 1.19, 0.89, -4.319, 4.21, -43.45, atmBcaTile);
 
   // Rooftop white parabolic satellite dish on tripod (localZ = -46.2)
   const dishPoints = [
@@ -819,10 +873,14 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   // =========================================================================
   // 4. GRAND 4-STORY NEOCLASSICAL MAIN BUILDING (localZ = -42.2 .. -68.0)
   // =========================================================================
-  // Main 4-story taupe-grey building mass
-  addBox(group, 12.2, 11.9, 25.8, -14.3, 5.95, -55.1, taupePlasterMat, true);
-  // Dark-grey rusticated ground-floor neoclassical plinth + white stringcourse cap
-  addBox(group, 0.32, 3.6, 25.9, -8.14, 1.8, -55.1, plinthRusticatedMat);
+  // End the lower facade at the parking portal rather than bury the mouth
+  // inside an opaque building box. Upper floors bridge over the opening.
+  const mainNorth = -42.2;
+  const mainSouth = -68;
+  const fullLowerSpan = mainNorth - rampNorth;
+  addBox(group, 12.2, 11.9, fullLowerSpan, -14.3, 5.95, (mainNorth + rampNorth) / 2, taupePlasterMat, true);
+  addBox(group, 12.2, 8.3, rampNorth - mainSouth, -14.3, 7.75, (rampNorth + mainSouth) / 2, taupePlasterMat, true);
+  addBox(group, 0.32, 3.6, fullLowerSpan, -8.14, 1.8, (mainNorth + rampNorth) / 2, plinthRusticatedMat);
   addBox(group, 0.46, 0.16, 26.0, -8.08, 3.64, -55.1, whiteTrimMat);
 
   // Helper: crisp ExtrudeGeometry triangular window pediment (no ConeGeometry!)
@@ -850,6 +908,14 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     const fanMesh = new THREE.Mesh(fanGeo, isDoor ? darkMetalMat : georgianWindowMat);
     fanMesh.position.set(x + 0.01, yBase + rectH + 0.1, z);
     group.add(fanMesh);
+    // Timber fanlight muntins silhouette against the recessed, dark opening.
+    const hubY = yBase + rectH + 0.1;
+    for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2, 2 * Math.PI / 3, 5 * Math.PI / 6]) {
+      const len = halfW * 0.91;
+      const spoke = addBox(group, 0.04, len, 0.043, x + 0.045,
+        hubY + Math.sin(a) * len * 0.5, z + Math.cos(a) * len * 0.5, timberDoorMat);
+      spoke.rotation.x = Math.PI / 2 - a;
+    }
 
     const archOuter = new THREE.Shape();
     archOuter.absarc(0, 0, halfW + 0.14, 0, Math.PI, false);
@@ -940,61 +1006,71 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   addBox(group, 4.45, 0.14, 10.2, -5.98, 0.07, -54.8, blackGraniteMat);
   addBox(group, 4.15, 0.14, 9.7, -6.12, 0.21, -54.8, blackGraniteMat);
 
-  // 4 tall tapered round Corinthian columns on black granite plinths
-  for (const cz of [-50.6, -53.4, -56.2, -59.0]) {
-    // Black granite square plinth
-    addBox(group, 0.98, 0.42, 0.98, -4.35, 0.21, cz, blackGraniteMat);
-    // Molded white torus base
-    addBox(group, 0.86, 0.12, 0.86, -4.35, 0.48, cz, whiteTrimMat);
-    addCyl(group, 0.38, 0.44, 0.18, 16, -4.35, 0.62, cz, whiteTrimMat);
-    // Smooth tapered warm-taupe shaft
-    addCyl(group, 0.3, 0.36, 4.62, 18, -4.35, 3.0, cz, columnTaupeMat, true);
-    // Ornate 3-tier white Corinthian capital
-    addCyl(group, 0.36, 0.31, 0.14, 16, -4.35, 5.36, cz, whiteTrimMat);
-    addCyl(group, 0.48, 0.35, 0.32, 14, -4.35, 5.58, cz, whiteTrimMat);
-    addBox(group, 0.94, 0.18, 0.94, -4.35, 5.82, cz, whiteTrimMat);
+  // Road-facing portico: stout round shafts with a distinctly flared, scalloped
+  // capital. Reuse one relief geometry; only the silhouette needs fine detail.
+  const leafProfile = [
+    new THREE.Vector2(0.34, 0), new THREE.Vector2(0.37, 0.09),
+    new THREE.Vector2(0.47, 0.19), new THREE.Vector2(0.52, 0.34),
+    new THREE.Vector2(0.47, 0.40),
+  ];
+  const capitalGeo = trackGeo(new THREE.LatheGeometry(leafProfile, 48));
+  const points = capitalGeo.getAttribute('position');
+  for (let n = 0; n < points.count; n++) {
+    const x = points.getX(n), y = points.getY(n), z = points.getZ(n);
+    const relief = 1 + 0.085 * Math.sin(Math.PI * y / 0.4) *
+      Math.cos(12 * Math.atan2(z, x));
+    points.setXYZ(n, x * relief, y, z * relief);
+  }
+  capitalGeo.computeVertexNormals();
+
+  for (const cz of [-50.30, -53.30, -56.30, -59.30]) {
+    addBox(group, 1.04, 0.32, 1.04, -4.35, 0.16, cz, blackGraniteMat);
+    addBox(group, 1.02, 0.14, 1.02, -4.35, 0.39, cz, whiteTrimMat);
+    addCyl(group, 0.49, 0.52, 0.17, 20, -4.35, 0.545, cz, whiteTrimMat);
+    addCyl(group, 0.36, 0.46, 5.12, 22, -4.35, 3.19, cz, columnTaupeMat, true);
+    addCyl(group, 0.41, 0.38, 0.14, 20, -4.35, 5.82, cz, whiteTrimMat);
+    const capital = new THREE.Mesh(capitalGeo, columnTaupeMat);
+    capital.position.set(-4.35, 5.89, cz);
+    capital.castShadow = capital.receiveShadow = true;
+    group.add(capital);
+    addBox(group, 1.09, 0.18, 1.09, -4.35, 6.38, cz, whiteTrimMat);
   }
 
-  // Deep coffered entablature & soffit ceiling
-  addBox(group, 4.45, 0.94, 9.9, -6.0, 6.38, -54.8, taupePlasterMat, true);
-  addBox(group, 4.68, 0.16, 10.16, -5.92, 5.9, -54.8, whiteTrimMat);
-  addBox(group, 4.72, 0.18, 10.24, -5.9, 6.86, -54.8, whiteTrimMat);
-  // Recessed soffit downlights under portico ceiling
+  // A continuous light fascia reads from the far curb. Keep the letters on
+  // the +X street face ahead of the frieze, between its two cornice bands.
+  addBox(group, 4.45, 0.92, 10.95, -6.0, 6.91, -54.8, taupePlasterMat, true);
+  addBox(group, 4.68, 0.14, 11.10, -5.92, 6.46, -54.8, whiteTrimMat);
+  addBox(group, 4.72, 0.20, 11.20, -5.90, 7.40, -54.8, whiteTrimMat);
   for (const lz of [-51.8, -54.8, -57.8]) {
-    addCyl(group, 0.12, 0.12, 0.04, 8, -5.85, 5.82, lz, warmGlowMat);
+    addCyl(group, 0.12, 0.12, 0.04, 8, -5.85, 6.38, lz, warmGlowMat);
   }
+  addSignPlane(group, 10.64, 0.75, -3.75, 6.94, -54.8, entablatureTile);
 
-  // Crisp entablature lettering "INSTITUT TEKNOLOGI HARAPAN BANGSA"
-  addSignPlane(group, 9.55, 0.78, -3.75, 6.38, -54.8, entablatureTile);
-
-  // Molded triangular pediment with recessed tympanum (ExtrudeGeometry)
+  // Broad low pediment: pale moulded frame around a nearly full-width
+  // recessed tympanum, rather than a steep little triangular gable.
   const porticoPedShape = new THREE.Shape();
-  porticoPedShape.moveTo(-5.1, 0);
-  porticoPedShape.lineTo(5.1, 0);
-  porticoPedShape.lineTo(0, 2.15);
+  porticoPedShape.moveTo(-5.60, 0);
+  porticoPedShape.lineTo(5.60, 0);
+  porticoPedShape.lineTo(0, 1.75);
   porticoPedShape.closePath();
   const porticoPedGeo = trackGeo(
-    new THREE.ExtrudeGeometry(porticoPedShape, { depth: 4.4, bevelEnabled: false })
+    new THREE.ExtrudeGeometry(porticoPedShape, { depth: 4.53, bevelEnabled: false })
   );
   porticoPedGeo.rotateY(Math.PI / 2);
   const porticoPedMesh = new THREE.Mesh(porticoPedGeo, whiteTrimMat);
-  porticoPedMesh.position.set(-8.15, 6.94, -54.8);
-  porticoPedMesh.castShadow = true;
-  porticoPedMesh.receiveShadow = true;
+  porticoPedMesh.position.set(-8.15, 7.50, -54.8);
+  porticoPedMesh.castShadow = porticoPedMesh.receiveShadow = true;
   group.add(porticoPedMesh);
 
-  // Recessed dark-taupe tympanum inset on the front triangle face
   const tympShape = new THREE.Shape();
-  tympShape.moveTo(-3.85, 0);
-  tympShape.lineTo(3.85, 0);
-  tympShape.lineTo(0, 1.52);
+  tympShape.moveTo(-4.68, 0);
+  tympShape.lineTo(4.68, 0);
+  tympShape.lineTo(0, 1.36);
   tympShape.closePath();
-  const tympGeo = trackGeo(
-    new THREE.ExtrudeGeometry(tympShape, { depth: 0.08, bevelEnabled: false })
-  );
+  const tympGeo = trackGeo(new THREE.ExtrudeGeometry(tympShape, { depth: 0.06, bevelEnabled: false }));
   tympGeo.rotateY(Math.PI / 2);
   const tympMesh = new THREE.Mesh(tympGeo, taupePlasterMat);
-  tympMesh.position.set(-3.76, 7.16, -54.8);
+  tympMesh.position.set(-3.63, 7.65, -54.8);
   tympMesh.receiveShadow = true;
   group.add(tympMesh);
 
@@ -1080,14 +1156,26 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
   addBox(group, 0.44, 0.68, 0.44, -1.75, 0.34, POS_Z + 0.15, blueBinMat);
   addBox(group, 0.48, 0.2, 0.48, -1.75, 0.76, POS_Z + 0.15, blueBinMat);
 
-  // 1:1 OPEN ARCHED BASEMENT VEHICLE RAMP & LEFT EXTERIOR GLASS-CANOPY STAIRCASE (Photos 1, 3, 4)
-  // Completely unobstructed open driveway (localZ = -65.5 .. -68.4)
-  const ARCH_Z = -66.95;
-  // Deep open dark tunnel interior behind the semicircular white arch
-  addBox(group, 4.8, 3.6, 2.8, -9.8, 1.55, ARCH_Z, darkMetalMat);
-  // Sloped grey concrete vehicle ramp descending from forecourt into tunnel
-  const rampFloor = addBox(group, 6.2, 0.16, 2.65, -5.85, -0.22, ARCH_Z, concretePoleMat);
-  rampFloor.rotation.z = 0.085;
+  // Basement parking is to the right of the pediment at the join to the
+  // glass wing. Build its sloping floor and short visible throat, not a
+  // black plug or a navigable underground interior.
+  const ARCH_Z = basement.z;
+  const rampLength = basement.streetX - basement.backX;
+  const rampRise = basement.streetY - basement.bottomY;
+  const rampAngle = Math.atan2(rampRise, rampLength);
+  const rampThickness = 0.14;
+  const rampFloor = addBox(group, Math.hypot(rampLength, rampRise), rampThickness, basement.halfWidth * 2,
+    (basement.streetX + basement.backX) / 2 + Math.sin(rampAngle) * rampThickness / 2,
+    (basement.streetY + basement.bottomY) / 2 - Math.cos(rampAngle) * rampThickness / 2, ARCH_Z, concretePoleMat);
+  rampFloor.name = 'IthbBasementDescendingRamp';
+  rampFloor.rotation.z = rampAngle;
+  // Vertical retaining walls continue below the top of the apron.
+  for (const faceZ of [rampSouth - 0.10, rampNorth + 0.10]) {
+    addBox(group, rampLength, 1.20, 0.20, (basement.streetX + basement.backX) / 2, -0.58, faceZ, stoneMasonryMat);
+    addBox(group, 5.02, 2.55, 0.20, -9.74, 1.22, faceZ, darkMetalMat);
+  }
+  addBox(group, 5.02, 0.21, basement.halfWidth * 2 + 0.31, -9.74, 2.54, ARCH_Z, darkMetalMat);
+  addBox(group, 0.22, 3.61, basement.halfWidth * 2 + 0.25, basement.backX, 0.75, ARCH_Z, darkMetalMat);
   // Upper horizontal 3-pane interior window nestled inside the top semicircle of the arch (Photo 4)
   addBox(group, 0.14, 1.12, 2.05, -7.85, 2.75, ARCH_Z, whiteTrimMat);
   addBox(group, 0.18, 0.96, 1.9, -7.82, 2.75, ARCH_Z, shopGlassMat);

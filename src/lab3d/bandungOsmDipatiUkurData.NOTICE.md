@@ -27,3 +27,7 @@ looked at as visual reference; their terms do not allow extracting imagery or 3D
 
 The generator matches real junctions on Jl. Dipatiukur to the game's road nodes and writes road-relative rows, so
 buildings follow the game's own road geometry.
+
+## Jalan Sekeloa junction
+
+The two directed street connections and north/south junction ordering are based on OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright): ways [826502328](https://www.openstreetmap.org/way/826502328) and [826502327](https://www.openstreetmap.org/way/826502327). The game-space dimensions and elevation transition are visually estimated for playability, not a measured survey.

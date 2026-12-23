@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sekeloaSurface } from './sekeloaJunctionLayout';
 
 export interface ReferenceElevationSample {
   distanceKm: number;
@@ -156,7 +157,11 @@ const ELEVATION_KNOTS: readonly ElevationKnot[] = (() => {
  * `COURTYARD_UPPER_Y` (1.18 m) at any game world `(x, z)` coordinate.
  * Strictly `0.0` across the entire hand-crafted Lab / UNIKOM / Betuah core (`z ∈ [-282, +86]`).
  */
-export function getBandungElevationDeltaY(_x: number, z: number): number {
+export function getBandungElevationDeltaY(x: number, z: number): number {
+  return sekeloaSurface(longitudinalGrade, x, z, longitudinalGrade(z));
+}
+
+function longitudinalGrade(z: number): number {
   if (z >= -282.0 && z <= 88.0) return 0.0;
   const first = ELEVATION_KNOTS[0];
   const last = ELEVATION_KNOTS[ELEVATION_KNOTS.length - 1];

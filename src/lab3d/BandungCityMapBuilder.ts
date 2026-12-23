@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sekeloaPoint } from './sekeloaJunctionLayout';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BANDUNG_DIPATI_ANGLE_RAD,
@@ -7,16 +8,12 @@ import {
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
   MONJU_COMPOUND_ZONES,
   MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
-  isPointInsideIthbToMakaroniStrip,
-  isPointInsideSimpangDagoEastStrip,
-  isPointInsideSimpangDagoHub,
-  isPointInsideSimpangDagoWestStrip,
-  isPointInsideYamahaOppositeStrip,
   pxToGame,
   type BandungDummyBuilding,
   type BandungDummyBuildingKind,
@@ -655,7 +652,11 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const CUT_MAX_Z = 86;
 
   const groundSlabs: Array<[number, number, number, number]> = [
-    [MAP_MIN_X, MAP_MAX_X, MAP_MIN_Z, CUT_MIN_Z],
+    // Refine just the side-valley patch. Partition matching edge samples at the seam
+    // so the ground backing never chords across the sloping Sekeloa carriageways.
+    ...[MAP_MIN_X, -270, -49].flatMap((x, ix) =>
+      [MAP_MIN_Z, -630, -375].map((z, iz): [number, number, number, number] =>
+        [x, [-270, -49, MAP_MAX_X][ix], z, [-630, -375, CUT_MIN_Z][iz]])),
     [MAP_MIN_X, MAP_MAX_X, CUT_MAX_Z, MAP_MAX_Z],
     [MAP_MIN_X, CUT_MIN_X, CUT_MIN_Z, CUT_MAX_Z],
     [CUT_MAX_X, MAP_MAX_X, CUT_MIN_Z, CUT_MAX_Z],
@@ -664,8 +665,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   for (const [x0, x1, z0, z1] of groundSlabs) {
     const w = x1 - x0;
     const d = z1 - z0;
-    const segsX = Math.max(4, Math.ceil(w / 48));
-    const segsZ = Math.max(4, Math.ceil(d / 20));
+    const segsX = Math.max(4, Math.ceil(w / (x0 === -270 && x1 === -49 ? 6 : 48)));
+    const segsZ = Math.max(4, Math.ceil(d / (z0 === -630 && z1 === -375 ? 6 : 20)));
     const raw = new THREE.PlaneGeometry(w, d, segsX, segsZ);
     raw.rotateX(-Math.PI / 2);
     raw.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
@@ -773,6 +774,21 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       polygonOffsetFactor: -2,
     })
   );
+
+  // Low raised triangular vendor refuge between the two slip lanes, independent of traffic.
+  const islandOutline = new THREE.Shape();
+  [[8.8, 2.5], [8.8, 10.9], [15.2, 9.0], [20.3, 2.5], [20.9, 1.2], [14.0, 1.25]].forEach(([s, q], i) => {
+    const p = sekeloaPoint(s, q);
+    if (i === 0) islandOutline.moveTo(p.x, -p.z); else islandOutline.lineTo(p.x, -p.z);
+  });
+  islandOutline.closePath();
+  const islandGeo = trackGeo(new THREE.ExtrudeGeometry(islandOutline, { depth: 0.08, bevelEnabled: false }));
+  islandGeo.rotateX(-Math.PI / 2);
+  islandGeo.translate(0, ROAD_Y, 0);
+  const island = new THREE.Mesh(islandGeo, curbMat);
+  island.name = 'SekeloaVendorIsland';
+  island.receiveShadow = true;
+  group.add(island);
 
   // Track max road half-width meeting at each node so junction aprons & sidewalk trims fit 1:1
   const nodeMaxHalfWidth = new Map<BandungNodeId, number>();
@@ -1632,34 +1648,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const signPoleGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 3.6, 8));
   const streetSignBoardGeo = trackGeo(new THREE.PlaneGeometry(2.6, 0.82));
 
-  const intersectionSigns: Array<{ nodeId: BandungNodeId; title: string; offsetSign: 1 | -1 }> = [
-    { nodeId: 'SIMPANG_DAGO', title: 'SIMPANG DAGO', offsetSign: 1 },
-    { nodeId: 'JUANDA_TU', title: 'JL. IR. H. JUANDA', offsetSign: -1 },
-    { nodeId: 'JUANDA_HASANUDIN', title: 'JL. HASANUDIN', offsetSign: -1 },
-    { nodeId: 'SIMPANG_DU_SEL', title: 'JL. DIPATI UKUR', offsetSign: 1 },
-    { nodeId: 'DU_MULTATULI_JUNCTION', title: 'JL. MULTATULI', offsetSign: 1 },
-    { nodeId: 'DU_SEKELOA', title: 'JL. SEKELOA', offsetSign: -1 },
-    { nodeId: 'DU_BEBEK_ALI', title: 'JL. TEUKU UMAR', offsetSign: 1 },
-    { nodeId: 'DU_HASANUDIN', title: 'JL. HASANUDIN', offsetSign: 1 },
-    { nodeId: 'DU_SINGA', title: 'JL. SINGA PERBANGSA', offsetSign: -1 },
-    { nodeId: 'DU_KYAI_LUHUR', title: 'JL. KYAI LUHUR', offsetSign: 1 },
-    { nodeId: 'DU_PAGER_GUNUNG', title: 'JL. PAGER GUNUNG', offsetSign: 1 },
-    { nodeId: 'DU_KYAI_GEDE', title: 'JL. KYAI GEDE UTAMA', offsetSign: 1 },
-    { nodeId: 'RP_MULTATULI', title: 'JL. RADEN PATAH', offsetSign: 1 },
-    { nodeId: 'RP_TEUKU_UMAR', title: 'JL. SURYA KENCANA', offsetSign: -1 },
-  ];
-
-  const signPolePositions: Array<{ x: number; z: number }> = [];
-  for (const spec of intersectionSigns) {
-    const n = BANDUNG_NODES[spec.nodeId];
-    const seg = BANDUNG_ROAD_SEGMENTS.find(
-      (s) => !s.isExistingDetailed && (s.fromNodeId === spec.nodeId || s.toNodeId === spec.nodeId)
-    );
-    if (!seg) continue;
-    const distOut = seg.halfWidth + seg.sidewalkWidth * 0.65;
-    const signX = n.x + seg.normX * spec.offsetSign * distOut + seg.dirX * (seg.halfWidth + 2.0);
-    const signZ = n.z + seg.normZ * spec.offsetSign * distOut + seg.dirZ * (seg.halfWidth + 2.0);
-    const sTex = trackTex(createBandungStreetSignTexture(spec.title, 'BANDUNG', '#0b6b3a'));
+  const signPolePositions = BANDUNG_STREET_FURNITURE_PLACEMENTS.signPositions;
+  for (const sp of signPolePositions) {
+    const sTex = trackTex(createBandungStreetSignTexture(sp.title, 'BANDUNG', '#0b6b3a'));
     const sMat = trackMat(
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
@@ -1667,10 +1658,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         side: THREE.DoubleSide,
       })
     );
-    signPolePositions.push({ x: signX, z: signZ });
     const board = new THREE.Mesh(streetSignBoardGeo, sMat);
-    board.position.set(signX, SIDEWALK_Y + 3.45, signZ);
-    board.rotation.y = Math.atan2(seg.normX, seg.normZ);
+    board.position.set(sp.x, SIDEWALK_Y + 3.45, sp.z);
+    board.rotation.y = sp.rotY;
     group.add(board);
   }
   if (signPolePositions.length > 0) {
@@ -1692,147 +1682,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   // =========================================================================
   // 6. INSTANCED STREETLAMPS & LAYERED TEXTURED BANDUNG TREES (5 DRAW CALLS!)
   // =========================================================================
-  const lampTransforms: Array<{ x: number; z: number; rotY: number }> = [];
-  const treeTransforms: Array<{ x: number; z: number; scale: number }> = [];
-
-  for (const seg of BANDUNG_ROAD_SEGMENTS) {
-    if (seg.isExistingDetailed || seg.category === 'STUB') continue;
-    // Jl. Ir. H. Juanda has its own 1:1 ornate double-scroll heritage lamps & columnar Cemara trees
-    if (seg.roadId === 'ir-h-juanda') continue;
-    const lampSpacing = seg.category === 'ARTERIAL' ? 38 : 52;
-    const treeSpacing = seg.category === 'ARTERIAL' ? 28 : 38;
-    const startTrim = (nodeMaxHalfWidth.get(seg.fromNodeId) ?? seg.halfWidth) + 5.0;
-    const endTrim = (nodeMaxHalfWidth.get(seg.toNodeId) ?? seg.halfWidth) + 5.0;
-    if (seg.length <= startTrim + endTrim + 10) continue;
-
-    for (let d = startTrim; d < seg.length - endTrim; d += lampSpacing) {
-      const side = Math.floor(d / lampSpacing) % 2 === 0 ? 1 : -1;
-      const lat = seg.halfWidth + seg.sidewalkWidth * 0.45;
-      lampTransforms.push({
-        x: seg.ax + seg.dirX * d + seg.normX * side * lat,
-        z: seg.az + seg.dirZ * d + seg.normZ * side * lat,
-        rotY: Math.atan2(-seg.normX * side, -seg.normZ * side),
-      });
-    }
-
-    for (let d = startTrim + 8; d < seg.length - endTrim; d += treeSpacing) {
-      for (const side of [-1, 1] as const) {
-        const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
-        const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
-        const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
-        if (
-          (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) ||
-          isPointInsideYamahaOppositeStrip(tx, tz) ||
-          isPointInsideIthbToMakaroniStrip(tx, tz) ||
-          isPointInsideSimpangDagoHub(tx, tz) ||
-          isPointInsideSimpangDagoEastStrip(tx, tz) ||
-          isPointInsideSimpangDagoWestStrip(tx, tz) ||
-          (seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE' && (side === -1 || side === 1))
-        ) {
-          continue;
-        }
-        treeTransforms.push({
-          x: tx,
-          z: tz,
-          scale: 0.85 + ((Math.abs(Math.round(tx * 13 + tz * 7)) % 10) * 0.04),
-        });
-      }
-    }
-  }
-
-  // Lush Bandung shade canopy lining RS Santo Borromeus east Surya Kencana border & south/north courtyard edges
-  for (let py = 553; py <= 642; py += 6.5) {
-    const eastTree = pxToGame(104.2, py);
-    treeTransforms.push({
-      x: eastTree.x,
-      z: eastTree.z,
-      scale: 1.08 + ((Math.abs(Math.round(py * 7)) % 5) * 0.06),
-    });
-  }
-  for (const [px, py] of [
-    [47, 556],
-    [56, 555],
-    [65, 557],
-    [70, 581],
-    [82, 582],
-    [92, 581],
-    [48, 643],
-    [64, 643],
-    [84, 643],
-    [96, 643],
-  ] as const) {
-    const pt = pxToGame(px, py);
-    treeTransforms.push({ x: pt.x, z: pt.z, scale: 0.96 });
-  }
-
-  // Lush UNPAD Kampus Dipati Ukur canopy framing north parking arc, rear spine & Graha Sanusi
-  // (Front lawn, roundabout & gate trees are built 1:1 by UnpadDipatiUkurFrontBuilder!)
-  for (const [px, py, sc] of [
-    [304, 480, 1.12],
-    [314, 485, 1.16],
-    [323, 492, 1.18],
-    [331, 502, 1.15],
-    [336, 513, 1.12],
-    [326, 601, 1.14],
-    [318, 610, 1.12],
-    [312, 622, 1.1],
-    [304, 634, 1.14],
-    [292, 640, 1.12],
-    [278, 642, 1.1],
-    [262, 642, 1.08],
-    [290, 514, 1.06],
-    [302, 512, 1.08],
-    [314, 513, 1.08],
-    [324, 514, 1.06],
-    [290, 536, 1.02],
-    [290, 566, 1.04],
-    [290, 586, 1.06],
-    [295, 598, 1.08],
-    [306, 600, 1.1],
-    [316, 596, 1.1],
-  ] as const) {
-    const pt = pxToGame(px, py);
-    treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
-  }
-
-  // Lush Monumen Perjuangan & Taman 1 canopy (north garden arc, amphitheater flanks, east belt & Taman 1)
-  for (const [px, py, sc] of [
-    [380, 492, 1.12],
-    [396, 491, 1.08],
-    [416, 491, 1.08],
-    [434, 492, 1.14],
-    [378, 514, 1.18],
-    [386, 510, 1.16],
-    [418, 511, 1.14],
-    [429, 516, 1.18],
-    [375, 528, 1.2],
-    [388, 526, 1.16],
-    [402, 525, 1.14],
-    [416, 526, 1.18],
-    [431, 530, 1.2],
-    [374, 540, 1.16],
-    [434, 542, 1.18],
-    [452, 508, 1.22],
-    [453, 524, 1.22],
-    [453, 542, 1.22],
-    [453, 560, 1.18],
-    [451, 578, 1.2],
-    [445, 592, 1.22],
-    [426, 616, 1.22],
-    [433, 632, 1.16],
-    [432, 648, 1.18],
-    [430, 664, 1.16],
-    [383, 622, 1.12],
-    [382, 636, 1.14],
-    [384, 650, 1.16],
-    [386, 664, 1.18],
-    [396, 658, 1.12],
-    [418, 658, 1.12],
-    [372, 612, 1.08],
-  ] as const) {
-    const pt = pxToGame(px, py);
-    treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
-  }
+  const lampTransforms = BANDUNG_STREET_FURNITURE_PLACEMENTS.lampTransforms;
+  const treeTransforms = BANDUNG_STREET_FURNITURE_PLACEMENTS.treeTransforms.map((t) => ({ ...t }));
 
   const dummy = new THREE.Object3D();
 

@@ -19,20 +19,31 @@ export interface PlayNpcVoiceOptions {
   priority?: 'direct' | 'ambient';
 }
 
+type VoicePriority = 'direct' | 'ambient';
+
+interface PendingVoice {
+  clipId: string;
+  priority: VoicePriority;
+}
+
 interface ActiveVoiceHandle {
   npcId: string;
-  priority: 'direct' | 'ambient';
+  clipId: string;
+  priority: VoicePriority;
   npcPos: SpatialVoicePos;
   source: AudioBufferSourceNode;
   gainNode: GainNode;
   pannerNode: StereoPannerNode | null;
-  startedAtMs: number;
-  stop: () => void;
+  stop: (immediate?: boolean) => void;
 }
 
 const MAX_AMBIENT_DIST = 14.0;
 const MAX_DIRECT_DIST = 18.0;
 const FULL_CLARITY_DIST = 3.0;
+const AMBIENT_REPEAT_GAP_MS = 8_000;
+const MAX_AMBIENT_HISTORY = 64;
+const VOICE_FADE_IN_S = 0.025;
+const VOICE_FADE_OUT_S = 0.045;
 
 function isRuntimeAudioAvailable(): boolean {
   return (
@@ -85,6 +96,9 @@ class NpcVoiceEngine {
   private readonly bufferCache = new Map<string, AudioBuffer>();
   private readonly inflightLoads = new Map<string, Promise<AudioBuffer | null>>();
   private readonly activeByNpc = new Map<string, ActiveVoiceHandle>();
+  private readonly pendingByNpc = new Map<string, PendingVoice>();
+  private readonly lastAmbientStartByClip = new Map<string, number>();
+  private fallbackUtterance: SpeechSynthesisUtterance | null = null;
   private lastListenerPos: SpatialVoicePos = { x: 0, y: 1.66, z: 0 };
   private lastListenerYaw = 0;
   private lastVolume = 0.8;
@@ -133,6 +147,34 @@ class NpcVoiceEngine {
     return promise;
   }
 
+  private canStartAmbient(npcId: string, clipId: string): boolean {
+    if (this.fallbackUtterance || this.activeByNpc.has(npcId) || this.pendingByNpc.has(npcId)) return false;
+    if (this.activeByNpc.size + this.pendingByNpc.size >= 2) return false;
+    for (const voice of this.activeByNpc.values()) {
+      if (voice.priority === 'direct' || voice.clipId === clipId) return false;
+    }
+    for (const voice of this.pendingByNpc.values()) {
+      if (voice.priority === 'direct' || voice.clipId === clipId) return false;
+    }
+    const lastStarted = this.lastAmbientStartByClip.get(clipId);
+    return lastStarted === undefined || performance.now() - lastStarted >= AMBIENT_REPEAT_GAP_MS;
+  }
+
+  private noteAmbientStart(clipId: string): void {
+    this.lastAmbientStartByClip.delete(clipId);
+    this.lastAmbientStartByClip.set(clipId, performance.now());
+    if (this.lastAmbientStartByClip.size > MAX_AMBIENT_HISTORY) {
+      const oldest = this.lastAmbientStartByClip.keys().next().value;
+      if (oldest !== undefined) this.lastAmbientStartByClip.delete(oldest);
+    }
+  }
+
+  private stopFallbackTts(): void {
+    if (!this.fallbackUtterance) return;
+    this.fallbackUtterance = null;
+    window.speechSynthesis.cancel();
+  }
+
   private speakFallbackTts(text: string, voicePitch: NpcVoicePitch, gainScale: number): void {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const clean = stripStageDirections(text);
@@ -140,12 +182,19 @@ class NpcVoiceEngine {
     try {
       const utt = new SpeechSynthesisUtterance(clean);
       utt.lang = 'id-ID';
-      utt.volume = clamp(gainScale, 0.08, 1);
+      utt.volume = clamp(gainScale, 0, 1);
       utt.pitch = voicePitch === 'female' ? 1.18 : voicePitch === 'satpam' ? 0.86 : 1.0;
       utt.rate = voicePitch === 'satpam' ? 0.96 : 1.04;
-      window.speechSynthesis.cancel();
+      this.stopFallbackTts();
+      const clear = () => {
+        if (this.fallbackUtterance === utt) this.fallbackUtterance = null;
+      };
+      utt.onend = clear;
+      utt.onerror = clear;
+      this.fallbackUtterance = utt;
       window.speechSynthesis.speak(utt);
     } catch {
+      this.fallbackUtterance = null;
       // Ignore speechSynthesis errors on unsupported browsers
     }
   }
@@ -258,32 +307,16 @@ class NpcVoiceEngine {
       return;
     }
 
-    // Channel rules: ambient skips if direct voice active or >= 2 voices already playing
-    if (priority === 'ambient') {
-      if (this.activeByNpc.size >= 2) return;
-      for (const active of this.activeByNpc.values()) {
-        if (active.priority === 'direct') return;
-      }
-    } else if (this.activeByNpc.size >= 2 && !this.activeByNpc.has(opts.npcId)) {
-      let oldestAmbient: ActiveVoiceHandle | null = null;
-      for (const active of this.activeByNpc.values()) {
-        if (
-          active.priority === 'ambient' &&
-          (!oldestAmbient || active.startedAtMs < oldestAmbient.startedAtMs)
-        ) {
-          oldestAmbient = active;
-        }
-      }
-      oldestAmbient?.stop();
-    }
+    if (priority === 'ambient' && !this.canStartAmbient(opts.npcId, opts.clipId)) return;
 
-    // Interrupt previous clip from the same NPC
-    this.activeByNpc.get(opts.npcId)?.stop();
-
+    // A slower, superseded decode must never interrupt the newer line for this NPC.
+    const request: PendingVoice = { clipId: opts.clipId, priority };
+    this.pendingByNpc.set(opts.npcId, request);
     void this.loadClipBuffer(opts.clipId).then((buffer) => {
+      if (this.pendingByNpc.get(opts.npcId) !== request) return;
+      this.pendingByNpc.delete(opts.npcId);
       if (this.lastMuted || this.lastVolume <= 0.01) return;
-      const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (priority === 'ambient' && !this.canStartAmbient(opts.npcId, opts.clipId)) return;
 
       const liveMix = computeSpatialMix(
         opts.npcPos,
@@ -292,15 +325,23 @@ class NpcVoiceEngine {
         maxDist
       );
       if (liveMix.gain <= 0.02) return;
+      const ctx = this.ensureContext();
+      if (!ctx || (!buffer && (priority !== 'direct' || !opts.fallbackText))) return;
+
+      this.activeByNpc.get(opts.npcId)?.stop();
+      if (priority === 'direct') {
+        for (const active of this.activeByNpc.values()) {
+          if (active.priority === 'ambient') active.stop();
+        }
+        this.stopFallbackTts();
+      }
 
       if (!buffer) {
-        if (priority === 'direct' && opts.fallbackText) {
+        if (opts.fallbackText) {
           this.speakFallbackTts(opts.fallbackText, opts.voicePitch, this.lastVolume * liveMix.gain);
         }
         return;
       }
-
-      this.activeByNpc.get(opts.npcId)?.stop();
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -312,7 +353,12 @@ class NpcVoiceEngine {
       const pannerNode =
         typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
 
-      source.connect(gainNode);
+      const envelope = ctx.createGain();
+      const startedAt = ctx.currentTime;
+      envelope.gain.setValueAtTime(0, startedAt);
+      envelope.gain.linearRampToValueAtTime(1, startedAt + VOICE_FADE_IN_S);
+      source.connect(envelope);
+      envelope.connect(gainNode);
       if (pannerNode) {
         pannerNode.pan.setValueAtTime(liveMix.pan, ctx.currentTime);
         gainNode.connect(pannerNode);
@@ -321,49 +367,49 @@ class NpcVoiceEngine {
         gainNode.connect(ctx.destination);
       }
 
+      let stopping = false;
+      const cleanup = () => {
+        if (this.activeByNpc.get(opts.npcId) === handle) this.activeByNpc.delete(opts.npcId);
+        source.onended = null;
+        source.disconnect();
+        envelope.disconnect();
+        gainNode.disconnect();
+        pannerNode?.disconnect();
+      };
       const handle: ActiveVoiceHandle = {
         npcId: opts.npcId,
+        clipId: opts.clipId,
         priority,
         npcPos: { ...opts.npcPos },
         source,
         gainNode,
         pannerNode,
-        startedAtMs: performance.now(),
-        stop: () => {
+        stop: (immediate = false) => {
+          if (stopping) return;
+          stopping = true;
+          if (this.activeByNpc.get(opts.npcId) === handle) this.activeByNpc.delete(opts.npcId);
+          const now = ctx.currentTime;
           try {
-            source.onended = null;
-            source.stop();
+            if (immediate) {
+              source.stop();
+              cleanup();
+            } else {
+              const level = clamp((now - startedAt) / VOICE_FADE_IN_S, 0, 1);
+              envelope.gain.cancelScheduledValues(now);
+              envelope.gain.setValueAtTime(level, now);
+              envelope.gain.linearRampToValueAtTime(0, now + VOICE_FADE_OUT_S);
+              source.stop(now + VOICE_FADE_OUT_S);
+            }
           } catch {
-            // Already stopped
-          }
-          try {
-            source.disconnect();
-            gainNode.disconnect();
-            pannerNode?.disconnect();
-          } catch {
-            // Ignore
-          }
-          if (this.activeByNpc.get(opts.npcId) === handle) {
-            this.activeByNpc.delete(opts.npcId);
+            cleanup();
           }
         },
       };
 
-      source.onended = () => {
-        if (this.activeByNpc.get(opts.npcId) === handle) {
-          this.activeByNpc.delete(opts.npcId);
-        }
-        try {
-          source.disconnect();
-          gainNode.disconnect();
-          pannerNode?.disconnect();
-        } catch {
-          // Ignore
-        }
-      };
-
+      source.onended = cleanup;
       this.activeByNpc.set(opts.npcId, handle);
-      source.start(0);
+      source.start();
+      if (priority === 'ambient') this.noteAmbientStart(opts.clipId);
     });
   }
 
@@ -378,6 +424,10 @@ class NpcVoiceEngine {
     this.lastVolume = volume;
     this.lastMuted = muted;
 
+    if (muted || volume <= 0.01) {
+      this.pendingByNpc.clear();
+      this.stopFallbackTts();
+    }
     if (!this.ctx || this.activeByNpc.size === 0) return;
     const now = this.ctx.currentTime;
 
@@ -396,8 +446,11 @@ class NpcVoiceEngine {
   }
 
   public stopAll(): void {
+    this.pendingByNpc.clear();
+    this.lastAmbientStartByClip.clear();
+    this.stopFallbackTts();
     for (const active of Array.from(this.activeByNpc.values())) {
-      active.stop();
+      active.stop(true);
     }
     this.activeByNpc.clear();
   }

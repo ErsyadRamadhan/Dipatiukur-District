@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SEKELOA_SOUTH_MOUTH_M } from './sekeloaJunctionLayout';
 import { BANDUNG_NODES, type BandungNodeId } from './BandungRoadNetwork';
 
 export type SidewalkClassType =
@@ -181,7 +182,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
   {
     id: 'sw-sekeloa-mid-west',
     segmentLabel: 'Seg B3: Simpang Sekeloa -> Graha 68 / Optik Rizki (West)',
-    fromNodeId: 'DU_SEKELOA',
+    fromNodeId: 'SEKELOA_UPPER_S',
     toNodeId: 'DU_MID_CURVE',
     side: 'WEST',
     exists: true,
@@ -195,12 +196,12 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     obstructions: 'dBestO / Graha 68 driveway cuts, parked scooters',
     accessibility: 'Moderate; interrupted at Graha 68 entrance',
     confidence: 'ESTIMATED (Street View)',
-    interruptions: [{ startM: 38.0, endM: 48.0, reason: 'Graha 68 / Optik Rizki Parking Driveway' }],
+    interruptions: [{ startM: 38.0 - SEKELOA_SOUTH_MOUTH_M, endM: 48.0 - SEKELOA_SOUTH_MOUTH_M, reason: 'Graha 68 / Optik Rizki Parking Driveway' }],
   },
   {
     id: 'sw-sekeloa-mid-east',
     segmentLabel: 'Seg B3: Simpang Sekeloa -> Mid Curve (East)',
-    fromNodeId: 'DU_SEKELOA',
+    fromNodeId: 'SEKELOA_UPPER_S',
     toNodeId: 'DU_MID_CURVE',
     side: 'EAST',
     exists: true,

@@ -1,0 +1,31 @@
+// Game-space junction envelope: +inward leaves Dipati Ukur for Sekeloa (toward Cikal),
+// +south runs along the DU frontage. The fork is fitted around the existing shops,
+// not a survey. The two turn directions are mapped in OSM ways 826502328/826502327.
+const DU_X = -71.74, DU_Z = -524.74;
+const dx = -25.62, dz = -83.02, len = Math.hypot(dx, dz);
+const southX = dx / len, southZ = dz / len;
+const intoX = southZ, intoZ = -southX;
+export const SEKELOA_SOUTH_MOUTH_M = 15;
+
+export function sekeloaPoint(inward: number, south: number) {
+  return { x: DU_X + inward * intoX + south * southX, z: DU_Z + inward * intoZ + south * southZ };
+}
+
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+// Continuous visual calibration, not a measured road grade. Interpolate from the DU
+// cross-section (road crown stays put) into a falling side valley. Broad shoulders
+// blend into unmodified terrain well past both curbs, never across the campus core.
+export function sekeloaSurface(zBaseline: (z: number) => number, x: number, z: number, original: number): number {
+  if (x > -40 || x < -305 || z < -638 || z > -355) return original;
+  const ox = x - DU_X, oz = z - DU_Z;
+  const s = ox * intoX + oz * intoZ;
+  const q = ox * southX + oz * southZ;
+  if (s <= 0 || s >= 155 || Math.abs(q) >= 76) return original;
+  const w = ((s < 6 ? s * s / 12 : s - 3) / s) * (1 - smooth(95, 155, s)) * (1 - smooth(31, 76, Math.abs(q)));
+  const target = zBaseline(DU_Z + q * southZ) - 0.048 * s;
+  return original + (target - original) * w;
+}

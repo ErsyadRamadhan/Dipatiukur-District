@@ -45,7 +45,7 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
 }
 
 /**
- * 1:1 Photo-faithful Hotel NEO Dipatiukur Bandung (by ASTON) — Jl. Dipati Ukur No. 72-74,
+ * Street-view interpretation of Hotel NEO Dipatiukur Bandung (by ASTON) — Jl. Dipati Ukur No. 72-74,
  * immediately South (-Z) of Makaroni Ngehe (localZ: -56.5 .. -104.5 along DU_MULTATULI -> DU_SEKELOA).
  *
  * Includes:
@@ -53,7 +53,7 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
  *  - NeoHotelMainEntranceAndPylon: Curved planter + hydrant + NEO monolith pylon, downward basement ramp
  *    ("SLOWDOWN 2.4m") + convex mirror, twin flagpoles, dark-granite lobby steps, "NEO HOTEL" canopy, Back to 80s billboard
  *  - NeoHotelUpperFacade: 5-story white/charcoal hotel tower with continuous L2 glass band, alternating vertical
- *    perforated diamond lattice screens, projecting brown-framed L4 glass ribbon, cantilevered sloped roof eaves + 12 slender columns
+ *    perforated diamond lattice screens, projecting metal-framed L4 glass ribbon, cantilevered sloped roof eaves + 12 slender columns
  */
 export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelHandle {
   const SW_Y = options.groundY;
@@ -166,13 +166,13 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   // SHARED ARCHITECTURAL & PROCEDURAL MATERIALS
   // =========================================================================
   const whiteStuccoMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeaecef, roughness: 0.8 }));
-  const lightGreyCanopyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbec3c9, roughness: 0.68 }));
+  const lightGreyCanopyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbdbab5, roughness: 0.68 }));
   const soffitWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.78 }));
   const blackMarbleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.24, metalness: 0.35 }));
   const darkGraniteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.72 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.5, metalness: 0.55 }));
   const silverAlumMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc2c8cf, roughness: 0.32, metalness: 0.6 }));
-  const brownFrameMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4b42, roughness: 0.58, metalness: 0.25 }));
+  const ribbonFrameMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8d9397, roughness: 0.58, metalness: 0.25 }));
   const whiteConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.84 }));
   const yellowDropZoneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd9a81e, roughness: 0.82 }));
   const orangeConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 }));
@@ -237,34 +237,23 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     );
   })();
 
-  // Dark stone parking forecourt with white dashed traction bars (Photos 2, 3, 4, 8)
+  // Forecourt paving and parking marks are separate: the same pavers can run
+  // down the entry slope without continuing the parking grid into the basement.
   const neoForecourtMat = (() => {
     const res = makeCanvas(256, 256);
     let tex: THREE.CanvasTexture | null = null;
     if (res) {
       const { canvas, ctx } = res;
-      ctx.fillStyle = '#55585e';
+      ctx.fillStyle = '#55575a';
       ctx.fillRect(0, 0, 256, 256);
-      // Subtle paving grid
-      ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 256; i += 32) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, 256);
-        ctx.moveTo(0, i);
-        ctx.lineTo(256, i);
-        ctx.stroke();
+      ctx.strokeStyle = '#484a4d';
+      for (let row = 0; row < 8; row += 1) {
+        const y = row * 32;
+        for (let x = row % 2 ? -32 : 0; x < 256; x += 64) ctx.strokeRect(x, y, 64, 32);
       }
-      // White dashed traction bars
-      ctx.fillStyle = '#e5e7eb';
-      for (let r = 24; r < 256; r += 64) {
-        ctx.fillRect(24, r, 72, 12);
-        ctx.fillRect(148, r, 72, 12);
-      }
-      tex = trackTex(makeTex(canvas, 3, 12, true));
+      tex = trackTex(makeTex(canvas, 3, 6, true));
     }
-    return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.88 }));
+    return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.9 }));
   })();
 
   // Bottle Union graffiti cream shutter texture (Photo 3)
@@ -343,6 +332,14 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   // Raised dark-granite arcade walkway step
   addBox(retailArcade, 1.2, 0.28, 26.4, -5.9, 0.14, -69.85, darkGraniteMat);
 
+  // Painted parking lines sit only on the apron, not on the pedestrian arcade.
+  for (const z of [-58.1, -61.8, -65.5, -69.2, -72.9, -76.6, -80.3]) {
+    for (const x of [-1.35, -2.65, -3.95]) {
+      addBox(retailArcade, 0.73, 0.012, 0.10, x, 0.012, z, whiteStuccoMat);
+    }
+  }
+  addBox(retailArcade, 0.10, 0.015, 25.2, -4.9, 0.013, -69.9, yellowDropZoneMat);
+
   // 1A. Citrus Spa side banner on left seam + Lemper Purnama + stepped annex entrance (-56.5 .. -62.0, Photo 2)
   const citrusMat = signAtlas.addTile(256, 160, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
@@ -372,7 +369,22 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addSignPlane(retailArcade, 2.5, 0.56, -6.28, 3.35, -58.5, lemperMat);
   addBox(retailArcade, 0.14, 2.4, 2.3, -6.32, 1.65, -58.5, tintedGlassMat);
   addBox(retailArcade, 0.14, 2.8, 1.9, -6.32, 1.55, -60.9, darkLobbyGlassMat);
-  addBox(retailArcade, 3.6, 0.9, 0.08, -4.4, 0.55, -57.1, darkSteelMat);
+  // The glazed side entry is recessed from Lemper's frontage, approached by
+  // three treads and open handrails rather than a black slab across its entry.
+  for (let i = 0; i < 3; i += 1) {
+    const h = 0.13 * (i + 1);
+    addBox(retailArcade, 0.36, h, 1.82, -5.27 - i * 0.36, 0.28 + h / 2, -60.9, darkGraniteMat);
+  }
+  for (const rz of [-61.85, -59.95]) {
+    addCyl(retailArcade, 0.032, 0.032, 0.82, 8, -5.24, 0.73, rz, silverAlumMat);
+    addCyl(retailArcade, 0.032, 0.032, 0.84, 8, -6.13, 1.04, rz, silverAlumMat);
+    addBox(retailArcade, 0.98, 0.055, 0.055, -5.68, 1.31, rz, silverAlumMat).rotation.z = -0.32;
+  }
+  // Narrow metal sashes and thresholds distinguish the small occupied shops.
+  for (const entryZ of [-58.5, -60.9, -68.4, -72.6, -76.6, -80.9]) {
+    addBox(retailArcade, 0.055, 2.24, 0.055, -6.06, 1.46, entryZ, silverAlumMat);
+    addBox(retailArcade, 0.07, 0.06, 1.68, -6.06, 2.35, entryZ, darkSteelMat);
+  }
 
   // 1B. BOTTLE UNION Wine & Spirit Shop (-62.0 .. -66.2, Photos 2 & 3)
   addBox(retailArcade, 0.25, 3.5, 4.2, -6.28, 1.85, -64.1, blackMarbleMat);
@@ -495,25 +507,50 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   mainEntrance.name = 'NeoHotelMainEntranceAndPylon';
 
   // Paved forecourt + yellow drop-off strip + lobby shell
-  addBox(mainEntrance, 7.2, 0.1, 21.3, -3.6, -0.05, -93.85, neoForecourtMat);
+  // Split the apron at the driveway: a full rectangle would cap the ramp.
+  addBox(mainEntrance, 7.2, 0.1, 4.0, -3.6, -0.05, -85.2, neoForecourtMat);
+  addBox(mainEntrance, 7.2, 0.1, 13.3, -3.6, -0.05, -97.85, neoForecourtMat);
+  addBox(mainEntrance, 2.0, 0.1, 4.0, -1, -0.05, -89.2, neoForecourtMat);
   addBox(mainEntrance, 5.2, 0.04, 2.4, -3.2, 0.02, -92.6, yellowDropZoneMat);
-  addBox(mainEntrance, 14.5, 4.1, 13.5, -13.6, 2.05, -97.75, darkGraniteMat, true);
+  // Keep the lobby shell behind its glass skin, not in front of it.
+  addBox(mainEntrance, 13.1, 4.1, 13.3, -14.3, 2.05, -97.85, darkGraniteMat, true);
   // Crisp light-grey cantilevered hotel canopy fascia spanning basement ramp & main lobby
   addBox(mainEntrance, 2.2, 1.35, 21.3, -5.35, 4.35, -93.85, lightGreyCanopyMat, true);
 
   // 2A. Curved white concrete planter + red fire hydrant + green transformer + convex red mirror (-83.2 .. -87.2, Photos 5-6)
-  addBox(mainEntrance, 3.8, 0.78, 3.6, -2.5, 0.39, -85.0, whiteConcreteMat, true);
+  // Low curb with a radius at the road edge; the pylon rises from turf.
+  const islandPlan = new THREE.Shape();
+  islandPlan.moveTo(-1.9, -1.8);
+  islandPlan.lineTo(0.55, -1.8);
+  islandPlan.quadraticCurveTo(1.9, -1.8, 1.9, -0.45);
+  islandPlan.lineTo(1.9, 0.55);
+  islandPlan.quadraticCurveTo(1.9, 1.8, 0.65, 1.8);
+  islandPlan.lineTo(-1.9, 1.8);
+  islandPlan.closePath();
+  for (const [depth, scale, base, mat] of [
+    [0.43, 1, 0, whiteConcreteMat],
+    [0.045, 0.92, 0.43, leafDarkMat],
+  ] as const) {
+    const island = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(islandPlan, {
+      depth, bevelEnabled: false, curveSegments: 5,
+    })), mat);
+    island.rotation.x = -Math.PI / 2;
+    island.scale.set(scale, scale, 1);
+    island.position.set(-2.5, base, -85);
+    island.receiveShadow = true;
+    mainEntrance.add(island);
+  }
   for (let i = 0; i < 4; i += 1) {
     const bush = new THREE.Mesh(
       trackGeo(new THREE.DodecahedronGeometry(0.55, 0)),
       i % 2 === 0 ? leafMidMat : leafDarkMat
     );
-    bush.position.set(-1.5 - i * 0.55, 0.98, -85.2 + (i % 2) * 0.6);
+    bush.position.set(-1.7 - i * 0.50, 0.70, -85.5 + (i % 2) * 0.6);
     mainEntrance.add(bush);
   }
   // Red fire hydrant inside planter
-  addCyl(mainEntrance, 0.12, 0.14, 0.68, 10, -1.65, 1.12, -85.8, redHydrantMat);
-  addBox(mainEntrance, 0.32, 0.1, 0.1, -1.65, 1.24, -85.8, redHydrantMat);
+  addCyl(mainEntrance, 0.12, 0.14, 0.68, 10, -1.35, 0.80, -85.95, redHydrantMat);
+  addBox(mainEntrance, 0.32, 0.1, 0.1, -1.35, 0.90, -85.95, redHydrantMat);
   // Green transformer box + red convex traffic mirror at ramp corner (Photos 5 & 8)
   addBox(mainEntrance, 1.4, 1.9, 1.35, -4.6, 1.35, -85.6, greenBoxMat, true);
   addCyl(mainEntrance, 0.04, 0.04, 2.6, 6, -3.5, 1.3, -86.9, darkSteelMat);
@@ -530,10 +567,12 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     (ctx, w, h) => {
       ctx.fillStyle = '#1c1e22';
       ctx.fillRect(0, 0, w, h);
-      // Red oval HOTEL NEO logo
+      ctx.fillStyle = '#edeae2';
+      ctx.fillRect(0, 0, w, 208);
+      // Red HOTEL NEO roundel on the pale cap
       ctx.fillStyle = '#b91c1c';
       ctx.beginPath();
-      ctx.ellipse(w / 2, 118, 98, 72, 0, 0, Math.PI * 2);
+      ctx.arc(w / 2, 104, 78, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 6;
@@ -556,7 +595,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
       ctx.font = '700 22px Arial, sans-serif';
       ctx.fillText('GUEST ROOMS', w / 2, 376);
       ctx.fillText('MEETING ROOMS', w / 2, 422);
-      ctx.fillText('NOODLES NOW', w / 2, 468);
+      ctx.fillText('NOODLES NOW RESTAURANT', w / 2, 468);
       ctx.fillText('FREE WIFI', w / 2, 514);
       ctx.fillText('PARKING AREA', w / 2, 560);
       // Red circular "IN >>" badge
@@ -566,12 +605,19 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 32px Arial, sans-serif';
-      ctx.fillText('IN »', w / 2, 680);
+      ctx.fillText('IN >>', w / 2, 680);
     },
     { doubleSide: true }
   );
-  addBox(mainEntrance, 0.42, 4.8, 1.9, -1.65, 3.05, -84.6, darkSteelMat, true);
-  addSignPlane(mainEntrance, 1.82, 4.68, -1.42, 3.05, -84.6, neoPylonMat);
+  // Faces turn toward traffic, not flat against the shop facade. Separate
+  // outward-facing planes keep both approaches readable without mirrored text.
+  const pylon = new THREE.Group();
+  pylon.position.set(-2.0, 0.47, -84.8);
+  pylon.rotation.y = Math.PI * 0.30;
+  mainEntrance.add(pylon);
+  addBox(pylon, 0.32, 5.0, 1.9, 0, 2.5, 0, darkSteelMat, true);
+  addSignPlane(pylon, 1.82, 4.90, 0.17, 2.5, 0, neoPylonMat);
+  addSignPlane(pylon, 1.82, 4.90, -0.17, 2.5, 0, neoPylonMat, -Math.PI / 2);
   // Blue hotel event promo banner next to pylon ("Happy Hour 25K / Saturday Movie Night 20K")
   const eventMat = signAtlas.addTile(256, 384, (ctx, w, h) => {
     ctx.fillStyle = '#1e3a8a';
@@ -586,15 +632,29 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.fillText('25K', w / 2, 178);
     ctx.font = '800 24px Arial, sans-serif';
     ctx.fillText('Saturday Movie', w / 2, 268);
-    ctx.fillText('NIGHT • 20K', w / 2, 306);
+    ctx.fillText('NIGHT / 20K', w / 2, 306);
   });
   addBox(mainEntrance, 0.14, 2.55, 1.55, -2.9, 2.75, -86.6, darkSteelMat);
   addSignPlane(mainEntrance, 1.48, 2.48, -2.81, 2.75, -86.6, eventMat);
 
   // 2C. Downward Basement Parking Ramp ("SLOWDOWN 2.4m") (-87.2 .. -91.2, Photos 5 & 8)
-  const rampSlope = addBox(mainEntrance, 8.2, 0.16, 3.8, -8.5, -0.75, -89.2, neoForecourtMat);
-  rampSlope.rotation.z = 0.22;
-  addBox(mainEntrance, 0.18, 2.8, 3.9, -12.2, 1.2, -89.2, blackMarbleMat);
+  // Visual basement mouth: keep ramp clear of the apron, with cheek walls
+  // following the throat instead of a solid wall appearing at road level.
+  const rampSlope = addBox(mainEntrance, 10.1, 0.12, 3.80, -6.99, -0.80, -89.2, neoForecourtMat);
+  rampSlope.rotation.z = 0.164;
+  for (const rz of [-87.28, -91.12]) {
+    addBox(mainEntrance, 9.4, 1.45, 0.16, -7.25, -0.07, rz, whiteConcreteMat);
+    addBox(mainEntrance, 9.4, 0.09, 0.20, -7.25, 0.69, rz, darkGraniteMat);
+  }
+  for (const rz of [-88.15, -90.25]) {
+    for (let n = 0; n < 5; n += 1) {
+      const xx = -0.45 - n * 0.75;
+      const yy = xx >= -2 ? 0.012 : (xx + 2) * 0.165 + 0.08;
+      const guide = addBox(mainEntrance, 0.44, 0.012, 0.12, xx, yy, rz, whiteStuccoMat);
+      if (xx < -2) guide.rotation.z = 0.164;
+    }
+  }
+  addBox(mainEntrance, 0.18, 3.82, 3.84, -12.08, 0.24, -89.2, darkSteelMat);
   // Yellow/black clearance bar "SLOWDOWN 2.4m" + mezzanine glass above ramp
   const slowMat = signAtlas.addTile(384, 64, (ctx, w, h) => {
     ctx.fillStyle = '#eab308';
@@ -604,10 +664,14 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.textAlign = 'center';
     ctx.fillText('SLOWDOWN  2.4m  SLOWDOWN', w / 2, 42);
   });
-  addSignPlane(mainEntrance, 3.8, 0.34, -6.55, 2.25, -89.2, slowMat);
+  addBox(mainEntrance, 0.12, 0.34, 3.92, -5.52, 2.40, -89.2, yellowSignBoxMat);
+  addSignPlane(mainEntrance, 3.8, 0.31, -5.45, 2.40, -89.2, slowMat);
   addBox(mainEntrance, 0.14, 1.35, 3.8, -6.6, 3.15, -89.2, tintedGlassMat);
   // Stainless steel handrail separating ramp from lobby stairs
-  addBox(mainEntrance, 2.4, 0.92, 0.08, -5.6, 0.85, -91.15, silverAlumMat);
+  for (const x of [-4.5, -5.55, -6.6]) {
+    addCyl(mainEntrance, 0.035, 0.035, 0.84, 8, x, 1.15, -91.12, silverAlumMat);
+  }
+  addBox(mainEntrance, 2.24, 0.055, 0.055, -5.55, 1.58, -91.12, silverAlumMat);
 
   // 2D. Grand NEO HOTEL Main Lobby, Twin Flagpoles & 3D "NEO HOTEL" Canopy (-91.2 .. -104.5, Photos 5-7)
   // Twin tall stainless-steel flagpoles (Indonesian Red-White & dark-brown NEO flag)
@@ -617,30 +681,68 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addCyl(mainEntrance, 0.045, 0.055, 6.1, 8, -4.15, 3.05, -92.25, silverAlumMat);
   addBox(mainEntrance, 0.04, 0.95, 0.9, -4.15, 5.55, -92.7, neoBrownFlagMat);
 
-  // Iconic bold metallic-white "NEO / HOTEL" canopy signage
-  const neoLogoMat = signAtlas.addTile(512, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#bec3c9';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.font = '800 92px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.strokeText('NEO', w / 2, 104);
-    ctx.fillText('NEO', w / 2, 104);
-    ctx.font = '700 38px Arial, sans-serif';
-    ctx.fillText('H O T E L', w / 2, 158);
+  // Slim dimensional letters sit proud of the canopy edge. The fascia
+  // remains visible through the O instead of reading as a printed placard.
+  const wordmark = new THREE.Group();
+  wordmark.name = 'NeoRaisedCanopyWordmark';
+  wordmark.rotation.y = Math.PI / 2;
+  wordmark.position.set(-4.19, 4.32, -96.6);
+  mainEntrance.add(wordmark);
+  const outline = (points: ReadonlyArray<readonly [number, number]>): THREE.Shape => {
+    const s = new THREE.Shape();
+    points.forEach(([x, y], i) => { if (!i) s.moveTo(x, y); else s.lineTo(x, y); });
+    s.closePath();
+    return s;
+  };
+  const addGlyph = (s: THREE.Shape, x: number) => {
+    const glyph = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(s, {
+      depth: 0.08, bevelEnabled: false, curveSegments: 14,
+    })), whiteStuccoMat);
+    glyph.position.x = x;
+    glyph.castShadow = true;
+    wordmark.add(glyph);
+  };
+  addGlyph(outline([[0,0],[0,1.13],[0.14,1.13],[0.86,0.23],[0.86,1.13],[1,1.13],[1,0],[0.87,0],[0.14,0.90],[0.14,0]]), -1.75);
+  addGlyph(outline([[0,0],[0,1.13],[0.94,1.13],[0.94,1.0],[0.14,1.0],[0.14,0.63],[0.81,0.63],[0.81,0.50],[0.14,0.50],[0.14,0.13],[0.94,0.13],[0.94,0]]), -0.49);
+  const o = new THREE.Shape();
+  o.absellipse(0.52, 0.565, 0.52, 0.565, 0, 2 * Math.PI, false, 0);
+  const counter = new THREE.Path();
+  counter.absellipse(0.52, 0.565, 0.38, 0.43, 0, 2 * Math.PI, true, 0);
+  o.holes.push(counter);
+  addGlyph(o, 0.70);
+  const hotelText = signAtlas.addTile(320, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#bdbab5'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 48px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('H O T E L', w / 2, 48);
   });
-  addSignPlane(mainEntrance, 4.6, 1.28, -4.22, 4.35, -96.5, neoLogoMat);
+  addSignPlane(mainEntrance, 2.40, 0.45, -4.235, 4.04, -96.6, hotelText);
 
   // Wide dark-granite lobby steps + polished black granite columns + full-height dark reflective lobby glass
   for (let st = 0; st < 4; st += 1) {
-    addBox(mainEntrance, 1.8 - st * 0.35, 0.2, 12.2, -5.65 - st * 0.18, 0.1 + st * 0.2, -97.6, darkGraniteMat);
+    addBox(mainEntrance, 1.8 - st * 0.35, 0.2, 10.48, -5.65 - st * 0.18, 0.1 + st * 0.2, -96.75, darkGraniteMat);
   }
   for (const pz of [-91.6, -99.8, -103.8]) {
     addBox(mainEntrance, 0.65, 3.65, 0.65, -6.35, 2.0, pz, blackMarbleMat, true);
   }
-  addBox(mainEntrance, 0.16, 3.25, 11.6, -6.55, 2.15, -97.6, darkLobbyGlassMat);
+  // Framed glazing and paired entrance doors remain visible on the front of
+  // the recessed podium. A separate narrow approach is on the viewer's right.
+  addBox(mainEntrance, 0.16, 3.05, 11.98, -6.74, 2.25, -97.54, darkLobbyGlassMat);
+  for (const z of [-102.8, -101.3, -99.8, -98.3, -97.1, -95.9, -94.4, -92.9]) {
+    addBox(mainEntrance, 0.10, 3.05, 0.068, -6.60, 2.25, z, silverAlumMat);
+  }
+  addBox(mainEntrance, 0.10, 0.08, 11.98, -6.60, 3.10, -97.54, silverAlumMat);
+  for (const z of [-97.05, -96.91]) {
+    addCyl(mainEntrance, 0.025, 0.025, 0.48, 8, -6.51, 1.70, z, silverAlumMat);
+  }
+  const sideApproach = addBox(mainEntrance, 4.45, 0.12, 1.52, -4.55, 0.35, -103.23, darkGraniteMat);
+  sideApproach.rotation.z = -0.16;
+  for (const rz of [-102.46, -104.0]) {
+    for (const x of [-2.50, -4.50, -6.55]) {
+      const rise = (-x - 2.35) * 0.16;
+      addCyl(mainEntrance, 0.032, 0.032, 0.91, 8, x, rise + 0.49, rz, silverAlumMat);
+    }
+    addBox(mainEntrance, 4.35, 0.06, 0.06, -4.53, 1.30, rz, silverAlumMat).rotation.z = -0.16;
+  }
   // Orange traffic cone at front parking corner
   addCyl(mainEntrance, 0.06, 0.18, 0.56, 8, -0.75, 0.28, -90.4, orangeConeMat);
 
@@ -699,11 +801,17 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     }
   }
 
-  // Iconic long projecting brown-framed tinted glass horizontal ribbon box across Floor 4 (localZ: -74.0 .. -103.0)
-  addBox(upperFacade, 0.85, 2.65, 29.2, -6.05, 12.6, -88.5, brownFrameMat, true);
+  // Long projecting silver-gray framed tinted-glass horizontal ribbon box across Floor 4 (localZ: -74.0 .. -103.0)
+  addBox(upperFacade, 0.85, 2.65, 29.2, -6.05, 12.6, -88.5, ribbonFrameMat, true);
   addBox(upperFacade, 0.9, 2.25, 28.6, -6.0, 12.6, -88.5, tintedGlassMat);
   for (let mz = -75.0; mz >= -102.5; mz -= 3.4) {
     addBox(upperFacade, 0.94, 2.28, 0.1, -5.98, 12.6, mz, darkSteelMat);
+  }
+
+  // Upper and lower edges return around the projecting window band; this
+  // catches light in profile rather than reading as a stripe on a flat wall.
+  for (const yy of [11.36, 13.85]) {
+    addBox(upperFacade, 1.03, 0.14, 29.35, -6.00, yy, -88.5, silverAlumMat);
   }
 
   // Floor 5 (Penthouse): Rhythmic tall narrow dark-framed rectangular windows
@@ -713,7 +821,8 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // Iconic cantilevered sloped white-soffit overhanging roof canopy + 12 slender dark-steel perimeter columns
   const roofCanopy = addBox(upperFacade, 17.8, 0.42, 48.2, -12.6, 18.25, -80.1, soffitWhiteMat, true);
-  roofCanopy.rotation.z = -0.05;
+  roofCanopy.rotation.z = -0.012;
+  addBox(upperFacade, 0.12, 0.19, 48.2, -3.69, 18.23, -80.1, darkSteelMat);
   for (let i = 0; i < 12; i += 1) {
     const cz = -57.2 - i * 4.18;
     addCyl(upperFacade, 0.08, 0.08, 4.4, 6, -4.35, 16.2, cz, darkSteelMat);

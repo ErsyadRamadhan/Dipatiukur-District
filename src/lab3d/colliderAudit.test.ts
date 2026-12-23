@@ -10,6 +10,7 @@ import {
 import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
+  LAB_BASEMENT_COLLIDERS,
   LAB_COURTYARD_COLLIDERS,
   PARKED_CAR_COLLIDER_IDS,
   getCourtyardGroundY,
@@ -189,7 +190,8 @@ describe('Zero-Invisible-Collider World Audit', () => {
     for (const wc of worldCars) {
       wc.carRoot.updateWorldMatrix(true, false);
       wc.carRoot.getWorldPosition(pos);
-      for (const c of LAB_COURTYARD_COLLIDERS) {
+      const layerColliders = pos.y < -0.5 ? LAB_BASEMENT_COLLIDERS : LAB_COURTYARD_COLLIDERS;
+      for (const c of layerColliders) {
         if (PARKED_CAR_COLLIDER_IDS.has(c.id)) continue;
         if (
           pos.x >= c.minX - 0.6 &&

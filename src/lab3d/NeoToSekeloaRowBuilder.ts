@@ -632,16 +632,21 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBikeSlot(-1.45, -137.4, -Math.PI / 2 + 0.16, 'MATIC', 0x18181b, 0.08);
 
   // 3C. SOUTH CORNER OF JL. SEKELOA JUNCTION (-159.5 .. -166.0, cleanly south of Jl. Sekeloa road!, Photos 8-9)
+  // Retain the existing tarp, stall, stools and banyan together on the raised island.
+  const vendorIsland = new THREE.Group();
+  vendorIsland.name = 'SekeloaIslandWarung';
+  vendorIsland.position.set(1.25, 0, 4.0);
+  sekeloaCorner.add(vendorIsland);
   // Raised stone plinth + Corner Warung under Blue Tarp + Red Table & Plastic Stools
-  addBox(sekeloaCorner, 5.4, 0.48, 5.8, -6.2, 0.24, -162.8, stonePlinthMat, true);
-  addBox(sekeloaCorner, 3.8, 2.4, 4.6, -6.8, 1.68, -162.8, darkWoodMat, true);
-  const blueTarpRoof = addBox(sekeloaCorner, 5.8, 0.1, 6.2, -5.8, 3.05, -162.8, blueTarpMat, true);
+  addBox(vendorIsland, 5.4, 0.48, 5.8, -6.2, 0.24, -162.8, stonePlinthMat, true);
+  addBox(vendorIsland, 3.8, 2.4, 4.6, -6.8, 1.68, -162.8, darkWoodMat, true);
+  const blueTarpRoof = addBox(vendorIsland, 5.8, 0.1, 6.2, -5.8, 3.05, -162.8, blueTarpMat, true);
   blueTarpRoof.rotation.z = -0.18;
-  addBox(sekeloaCorner, 1.1, 0.72, 1.6, -4.4, 0.84, -162.4, redPlasticMat);
-  addBox(sekeloaCorner, 0.36, 0.45, 0.36, -3.7, 0.7, -161.9, bluePlasticMat);
-  addBox(sekeloaCorner, 0.36, 0.45, 0.36, -3.7, 0.7, -162.9, dishubOrangeMat);
+  addBox(vendorIsland, 1.1, 0.72, 1.6, -4.4, 0.84, -162.4, redPlasticMat);
+  addBox(vendorIsland, 0.36, 0.45, 0.36, -3.7, 0.7, -161.9, bluePlasticMat);
+  addBox(vendorIsland, 0.36, 0.45, 0.36, -3.7, 0.7, -162.9, dishubOrangeMat);
   // Massive iconic spreading Bandung Banyan / Trembesi Shade Tree overlooking Jl. Sekeloa corner (Photo 9!)
-  addCyl(sekeloaCorner, 0.55, 0.85, 4.6, 8, -7.8, 2.3, -163.4, trunkMat, true);
+  addCyl(vendorIsland, 0.55, 0.85, 4.6, 8, -7.8, 2.3, -163.4, trunkMat, true);
   const banyanSpecs: Array<[number, number, number, number]> = [
     [-6.6, 5.8, -162.2, 3.4],
     [-8.2, 6.2, -164.2, 3.2],
@@ -656,7 +661,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     crown.position.set(bx, by, bz);
     crown.scale.set(1.25, 0.68, 1.25);
     crown.castShadow = true;
-    sekeloaCorner.add(crown);
+    vendorIsland.add(crown);
   });
   // Dishub Kota Bandung orange/black road barriers neatly parked along the south curb edge (Photo 9)
   const dishubMat = signAtlas.addTile(
@@ -675,9 +680,9 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     },
     { doubleSide: true }
   );
-  addBox(sekeloaCorner, 0.45, 0.88, 1.35, -1.9, 0.44, -160.8, dishubOrangeMat, true);
-  addSignPlane(sekeloaCorner, 1.28, 0.78, -1.66, 0.44, -160.8, dishubMat);
-  addBox(sekeloaCorner, 0.45, 0.88, 1.35, -2.05, 0.44, -162.4, darkSteelMat, true);
+  addBox(vendorIsland, 0.45, 0.88, 1.35, -1.9, 0.44, -160.8, dishubOrangeMat, true);
+  addSignPlane(vendorIsland, 1.28, 0.78, -1.66, 0.44, -160.8, dishubMat);
+  addBox(vendorIsland, 0.45, 0.88, 1.35, -2.05, 0.44, -162.4, darkSteelMat, true);
 
   zone.add(sekeloaCorner);
   signAtlas.finalize();

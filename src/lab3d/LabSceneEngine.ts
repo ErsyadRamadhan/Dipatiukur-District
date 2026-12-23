@@ -5518,9 +5518,24 @@ export class LabSceneEngine {
           PLAYER_RADIUS,
           currentFeetY
         );
-        let resolved = trafficHitRes
-          ? { x: trafficHitRes.x, z: trafficHitRes.z }
-          : resolvedStatic;
+        let resolved =
+          trafficHitRes &&
+          (trafficHitRes.blocked ||
+            Math.hypot(trafficHitRes.x - resolvedStatic.x, trafficHitRes.z - resolvedStatic.z) > 1e-4)
+            ? resolvePlayerMovement(
+                resolvedStatic.x,
+                resolvedStatic.z,
+                trafficHitRes.x,
+                trafficHitRes.z,
+                undefined,
+                undefined,
+                glassDoorOpen,
+                courtyardWcDoorsOpen,
+                currentGroundY,
+                takenCarsSkip.size > 0 ? takenCarsSkip : undefined,
+                isRagdollActive ? undefined : currentFeetY
+              )
+            : resolvedStatic;
         let reParkedBikeRoofY: number | null = null;
         if (!this.activeBike && this.reParkedBikes.length > 0) {
           const bikeRes = this.resolveReParkedBikeCollision(
@@ -7191,6 +7206,36 @@ export class LabSceneEngine {
         }
       }
 
+      // Final static-wall clamp so post-wall vehicle/traffic pushes cannot shove the car inside buildings.
+      if (!hitIndoorWall && (Math.abs(vehPushX) > 1e-5 || Math.abs(vehPushZ) > 1e-5)) {
+        const beforeClampX = nextX;
+        const beforeClampZ = nextZ;
+        const clampRes = resolveCarMovement3Circle(
+          prevX,
+          prevZ,
+          nextX,
+          nextZ,
+          car.physics.yaw,
+          car.variant,
+          car.groundY,
+          storeNow.glassDoorOpen,
+          storeNow.courtyardWcDoorsOpen,
+          skipIds,
+          car.targetLength,
+          carDamageState
+        );
+        nextX = clampRes.x;
+        nextZ = clampRes.z;
+        if (clampRes.blocked || clampRes.hitIndoorWall) {
+          wallBlocked = true;
+          wallPushX += clampRes.x - beforeClampX;
+          wallPushZ += clampRes.z - beforeClampZ;
+        }
+        if (clampRes.hitIndoorWall) {
+          hitIndoorWall = true;
+        }
+      }
+
       const preSignedSpeed = car.physics.speed;
       const preSpeed = Math.abs(preSignedSpeed);
       if (hitIndoorWall) {
@@ -8819,6 +8864,23 @@ export class LabSceneEngine {
             this.playSpatialNpcVoice(bikeNpcSolid.bumpReaction, 'direct');
           }
         }
+      }
+
+      // Final static-wall clamp so post-wall traffic/car/NPC pushes cannot shove motorcycles inside buildings.
+      if (blockedByCar || Math.hypot(nextX - prevX, nextZ - prevZ) > 1e-5) {
+        const finalBikeWall = resolveMotorcycleMovementObb(
+          prevX,
+          prevZ,
+          nextX,
+          nextZ,
+          bike.physics.yaw,
+          bike.groundY,
+          storeNow.glassDoorOpen,
+          storeNow.courtyardWcDoorsOpen,
+          bikeSkipIds
+        );
+        nextX = finalBikeWall.x;
+        nextZ = finalBikeWall.z;
       }
 
       const preCrashSpeed = Math.abs(bike.physics.speed);
