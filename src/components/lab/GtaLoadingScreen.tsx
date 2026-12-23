@@ -260,7 +260,7 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   // Keyboard shortcuts while loading: M = toggle loading theme music, Space = next art slide
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || progress.ready) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyM') {
         setMusicMuted((prev) => !prev);
@@ -271,7 +271,7 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mounted, cycleNextSlide]);
+  }, [mounted, progress.ready, cycleNextSlide]);
 
   // Open-source CC0 chill hip-hop loading theme playback (jsdom & autoplay safe)
   useEffect(() => {

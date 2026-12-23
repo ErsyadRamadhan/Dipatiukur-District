@@ -177,11 +177,11 @@ export function App() {
     let engine: LabSceneEngine | null = null;
     let raf1 = 0;
     let raf2 = 0;
-    let safetyTimeoutId = 0;
     let stopTimer: (() => void) | null = null;
     let unsubPreload: (() => void) | null = null;
 
     let timerDone = false;
+    let introFinished = false;
     let preloadState = {
       stage: 'Mengompilasi Shader & Render GPU Semua Zona',
       detail: 'Menyiapkan seluruh peta Lab, Jl. Dipati Ukur & Warmindo Betuah...',
@@ -191,8 +191,9 @@ export function App() {
     const syncLoading = (
       timerProgress?: ReturnType<typeof useLabStore.getState>['sceneLoadProgress']
     ) => {
-      if (cancelled) return;
+      if (cancelled || introFinished) return;
       if (timerDone && preloadState.done) {
+        introFinished = true;
         useLabStore.getState().setSceneLoadProgress({
           ready: true,
           percent: 100,
@@ -201,7 +202,7 @@ export function App() {
         });
         return;
       }
-      if (timerDone && !preloadState.done) {
+      if (timerDone) {
         useLabStore.getState().setSceneLoadProgress({
           ready: false,
           percent: 97,
@@ -211,7 +212,10 @@ export function App() {
         return;
       }
       if (timerProgress) {
-        useLabStore.getState().setSceneLoadProgress(timerProgress);
+        useLabStore.getState().setSceneLoadProgress({
+          ...timerProgress,
+          percent: Math.min(timerProgress.percent, 97),
+        });
       }
     };
 
@@ -226,13 +230,12 @@ export function App() {
         setProjectorMountEl(engine.projectorMountEl);
         setBetuahTvMountEl(engine.betuahTvMountEl);
         setEngineInitError(null);
-        if (!isJsdomRuntime) {
-          unsubPreload = engine.onPreloadProgress((next) => {
-            preloadState = next;
-            syncLoading();
-          });
-        }
+        unsubPreload = engine.onPreloadProgress((next) => {
+          preloadState = next;
+          syncLoading();
+        });
       } catch (err) {
+        stopTimer?.();
         console.error('[DIPATIUKUR-DISTRICT] LabSceneEngine init failed:', err);
         setEngineInitError(
           err instanceof Error ? err.message : 'Gagal menginisialisasi WebGL 3D.'
@@ -331,14 +334,6 @@ export function App() {
         syncLoading(progress);
       }
     });
-    // Safety cap so a slow/stalled external model can never trap the loading screen at 97%
-    safetyTimeoutId = window.setTimeout(() => {
-      if (!preloadState.done) {
-        preloadState = { ...preloadState, done: true };
-        timerDone = true;
-        syncLoading();
-      }
-    }, 16000);
     raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
         void mountEngine();
@@ -349,7 +344,6 @@ export function App() {
       cancelled = true;
       if (raf1) window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
-      if (safetyTimeoutId) window.clearTimeout(safetyTimeoutId);
       stopTimer?.();
       unsubPreload?.();
       engine?.dispose();
@@ -1130,12 +1124,14 @@ export function App() {
           onClearLogs={handleClearPerfLogs}
         />
       </Suspense>
-      <LabHud
-        onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
-        onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}
-        onTossBetuahFood={() => engineRef.current?.tossHeldBetuahFood()}
-        onPlaceBetuahFood={() => engineRef.current?.placeOrDropHeldBetuahFood()}
-      />
+      {!engineInitError && (
+        <LabHud
+          onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
+          onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}
+          onTossBetuahFood={() => engineRef.current?.tossHeldBetuahFood()}
+          onPlaceBetuahFood={() => engineRef.current?.placeOrDropHeldBetuahFood()}
+        />
+      )}
       <Suspense fallback={null}>
         <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
         <MobilePcRecommendationModal />

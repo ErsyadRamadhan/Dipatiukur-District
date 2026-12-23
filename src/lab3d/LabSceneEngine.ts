@@ -1204,6 +1204,7 @@ export class LabSceneEngine {
         this.container.appendChild(this.screenMountEl);
         this.container.appendChild(this.projectorMountEl);
         this.container.appendChild(this.betuahTvMountEl);
+        this.finishPreload();
         return;
       }
 
@@ -1508,13 +1509,16 @@ export class LabSceneEngine {
       const isJsdomRuntime =
         typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
       if (!isJsdomRuntime) {
-        void this.runPreloadAndShaderWarmup();
+        void this.runPreloadAndShaderWarmup()
+          .catch((error: unknown) => console.warn('[DIPATIUKUR-DISTRICT] Scene warmup failed:', error))
+          .finally(() => this.finishPreload());
       }
     } catch {
       // Fallback cleanly in constrained environments
       if (!this.screenMountEl.parentElement) {
         this.container.appendChild(this.screenMountEl);
       }
+      this.finishPreload();
     }
   }
 
@@ -1535,7 +1539,14 @@ export class LabSceneEngine {
     }
   }
 
+  private finishPreload(): void {
+    if (this.disposed || this.preloadState.done) return;
+    this.emitPreloadProgress('Siap Masuk Simulasi', 'Dunia 3D siap dimainkan', true);
+  }
+
   private async runPreloadAndShaderWarmup(): Promise<void> {
+    const deadline = performance.now() + 16000;
+    const canWarmUp = () => !this.disposed && performance.now() < deadline;
     const nextFrame = () =>
       new Promise<void>((resolve) => {
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
@@ -1562,7 +1573,8 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // 2. Wait for all 3D GLB assets (cars, bikes, trees, NPCs, Betuah props) with an 18s safety timeout
+    // Optional assets and GPU warmup share a budget. The start screen opens
+    // only after warmup exits and restores the camera.
     this.emitPreloadProgress(
       'Memuat Model 3D & Aset Kendaraan',
       'Mengunduh mobil, motor, NPC, dan interior Warmindo Betuah...',
@@ -1570,30 +1582,35 @@ export class LabSceneEngine {
     );
     const courtyardAssets = this.courtyardHandle?.assetsReady ?? Promise.resolve();
     const betuahAssets = this.betuahHandle?.assetsReady ?? Promise.resolve();
-    await Promise.race([
-      Promise.allSettled([courtyardAssets, betuahAssets]),
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 18000);
-      }),
-    ]);
-    if (this.disposed) return;
+    let assetTimeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.allSettled([courtyardAssets, betuahAssets]),
+        new Promise<void>((resolve) => {
+          assetTimeout = setTimeout(resolve, Math.max(0, deadline - performance.now()));
+        }),
+      ]);
+    } finally {
+      clearTimeout(assetTimeout);
+    }
+    if (!canWarmUp()) return;
 
     await nextFrame();
-    if (this.disposed) return;
+    if (!canWarmUp()) return;
 
-    // 3. Pre-compile ALL shaders & pre-render 4 viewpoints across Lab, Kampus Dago, UNIKOM & Betuah to warm GPU/textures
+    // Warm the GPU using representative views of the district.
     if (this.webglRenderer) {
       this.emitPreloadProgress(
         'Mengompilasi Shader & Render GPU Semua Zona',
         'Menghilangkan lag saat jalan ke UNIKOM & Warmindo Betuah...',
         false
       );
-      try {
-        const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
-        const prevEnvMap = this.scene.environment;
-        const savedCamPos = this.camera.position.clone();
-        const savedCamQuat = this.camera.quaternion.clone();
+      const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
+      const prevEnvMap = this.scene.environment;
+      const savedCamPos = this.camera.position.clone();
+      const savedCamQuat = this.camera.quaternion.clone();
 
+      try {
         if (this.roomHandle) this.roomHandle.setGeometryVisible(true);
         if (this.workstations) this.workstations.group.visible = true;
         if (this.courtyardHandle) {
@@ -1634,7 +1651,7 @@ export class LabSceneEngine {
           });
           const allTextures = Array.from(texSet);
           for (let ti = 0; ti < allTextures.length; ti += 16) {
-            if (this.disposed) break;
+            if (!canWarmUp()) break;
             const end = Math.min(allTextures.length, ti + 16);
             for (let j = ti; j < end; j += 1) {
               try {
@@ -1661,7 +1678,7 @@ export class LabSceneEngine {
         ];
         for (let vi = 0; vi < warmupViews.length; vi += 1) {
           const view = warmupViews[vi];
-          if (this.disposed) break;
+          if (!canWarmUp()) break;
           // Warm View 1 with indoor Lab envMap/mode and Views 2-8 with outdoor envMap/COURTYARD mode
           // so BOTH indoor & outdoor PBR shader variants and post-processing pipelines compile upfront!
           if (this.sceneEnvs) {
@@ -1679,35 +1696,26 @@ export class LabSceneEngine {
           }
           await nextFrame();
         }
-
-        // Restore camera pose, indoor environment, & normal distance culling
-        this.camera.position.copy(savedCamPos);
-        this.camera.quaternion.copy(savedCamQuat);
-        this.camera.updateMatrixWorld(true);
-        if (this.sceneEnvs) {
-          this.scene.environment = prevEnvMap ?? this.sceneEnvs.indoorEnvMap;
+        if (canWarmUp()) {
+          this.pushPerfLog('INFO', 'WARMUP', 'Pre-render & kompilasi shader seluruh zona selesai saat loading screen');
         }
-        this.postProcess?.setMode(useLabStore.getState().activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB');
-        if (this.courtyardHandle) {
-          // Wake the building zones around the spawn, not the old Lab gate, so the kost room is there on frame one
-          this.courtyardHandle.setForceAllVisibleForWarmup(false, this.playerPos);
-          this.courtyardHandle.group.visible = prevCourtyardVis;
+      } finally {
+        if (!this.disposed) {
+          this.camera.position.copy(savedCamPos);
+          this.camera.quaternion.copy(savedCamQuat);
+          this.camera.updateMatrixWorld(true);
+          if (this.sceneEnvs) {
+            this.scene.environment = prevEnvMap ?? this.sceneEnvs.indoorEnvMap;
+          }
+          this.postProcess?.setMode(useLabStore.getState().activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB');
+          if (this.courtyardHandle) {
+            this.courtyardHandle.setForceAllVisibleForWarmup(false, this.playerPos);
+            this.courtyardHandle.group.visible = prevCourtyardVis;
+          }
+          this.applyLocationVisibility(useLabStore.getState().activeLocation);
+          this.shadowDirty = true;
         }
-        // Deterministically sync Lab + 36 PC + Betuah visibility with live playerPos so async warmup never leaves far zones stuck ON
-        this.applyLocationVisibility(useLabStore.getState().activeLocation);
-        this.shadowDirty = true;
-        this.pushPerfLog('INFO', 'WARMUP', 'Pre-render & kompilasi shader seluruh zona selesai saat loading screen');
-      } catch {
-        // Ignore WebGL warmup errors on constrained GPUs
       }
-    }
-
-    if (!this.disposed) {
-      this.emitPreloadProgress(
-        'Siap Masuk Simulasi',
-        'Semua aset 3D & shader telah siap',
-        true
-      );
     }
   }
 
