@@ -5690,7 +5690,13 @@ export function buildDagoToUnikomStreetCorridor(
   const interactables: THREE.Object3D[] = [];
 
   // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
-  const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
+  const culledBuildingZones: Array<{
+    group: THREE.Object3D;
+    minZ: number;
+    maxZ: number;
+    name: string;
+    distanceVisible?: boolean;
+  }> = [
     { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
     { group: kampusDagoSouthVilla.group, minZ: 58, maxZ: 88, name: 'KampusDagoSouthVilla' },
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
@@ -5724,6 +5730,9 @@ export function buildDagoToUnikomStreetCorridor(
     ...simpangWestNorthRow.cullZones,
     ...simpangWestSouthRow.cullZones,
   ];
+  for (let i = 0; i < culledBuildingZones.length; i += 1) {
+    culledBuildingZones[i].distanceVisible = culledBuildingZones[i].group.visible;
+  }
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
   // Extruded 3D channel letters carry [face, side] material arrays, which the batcher skips: split them first
@@ -5950,6 +5959,7 @@ export function buildDagoToUnikomStreetCorridor(
     if (forceAll) {
       for (const zone of culledBuildingZones) {
         zone.group.visible = true;
+        zone.distanceVisible = true;
       }
       unikommart.interiorAssetsGroup.visible = true;
       for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
@@ -5972,6 +5982,7 @@ export function buildDagoToUnikomStreetCorridor(
       const vehicleZ = focus ? focus.z : 6;
       for (const zone of culledBuildingZones) {
         zone.group.visible = zone.maxZ >= focusZ - 40 && zone.minZ <= focusZ + 40;
+        zone.distanceVisible = zone.group.visible;
       }
       unikommart.interiorAssetsGroup.visible = Boolean(
         focus &&
@@ -6052,26 +6063,17 @@ export function buildDagoToUnikomStreetCorridor(
             ? Math.min(rawBldgRadiusZ, 76)
             : rawBldgRadiusZ;
       const farEastWestFromDu = Math.abs(px - -41.5) > bldgRadiusZ + 48;
-      let activationsThisFrame = 0;
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
         const zone = culledBuildingZones[i];
         let near: boolean;
         if (farEastWestFromDu || (deepInsideKampus && zone.maxZ < 0)) {
           near = false;
         } else {
-          const rad = zone.group.visible ? bldgRadiusZ + 6 : bldgRadiusZ;
+          const rad = zone.distanceVisible ? bldgRadiusZ + 6 : bldgRadiusZ;
           near = pz >= zone.minZ - rad && pz <= zone.maxZ + rad;
         }
-        if (zone.group.visible !== near) {
-          if (near) {
-            if (activationsThisFrame < 1) {
-              zone.group.visible = true;
-              activationsThisFrame += 1;
-            }
-          } else {
-            zone.group.visible = false;
-          }
-        }
+        zone.distanceVisible = near;
+        zone.group.visible = near;
       }
       // Interior Unikommart GLB shelf props only render when player is near Unikommart
       const martHyst = unikommart.interiorAssetsGroup.visible ? 3 : 0;

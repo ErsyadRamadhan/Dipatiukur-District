@@ -47,6 +47,13 @@ import {
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y } from './labLayout';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import {
+  ViewCuller,
+  aabbFromObject,
+  makeBuildingOccluder,
+  type CullAabb,
+  type ViewCullTarget,
+} from './viewCulling';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
 import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
@@ -59,7 +66,7 @@ import {
   type SidewalkFinish,
 } from './dipatiUkurSidewalkProfile';
 import { buildUnpadDipatiUkurFront } from './UnpadDipatiUkurFrontBuilder';
-import { applyBandungElevationToObject } from './bandungElevationProfile';
+import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 
 export interface BandungCityMapHandle {
   group: THREE.Group;
@@ -69,6 +76,7 @@ export interface BandungCityMapHandle {
     renderDistance: number,
     quality: GraphicsQuality
   ) => void;
+  updateViewCulling: (camera: THREE.Camera) => void;
   setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   dispose: () => void;
 }
@@ -1402,23 +1410,80 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     )
   );
 
+  const CITY_CHUNK_M = 280;
+  interface BuildingChunkBuffers {
+    walls: Record<BandungDummyBuildingKind, DynamicMeshBuffer>;
+    hipped: DynamicMeshBuffer;
+    flat: DynamicMeshBuffer;
+    trim: DynamicMeshBuffer;
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    maxH: number;
+  }
+  const buildingChunks = new Map<number, BuildingChunkBuffers>();
+  const buildingOccluders: CullAabb[] = [];
+  const chunkKey = (cx: number, cz: number): number =>
+    ((Math.floor(cx / CITY_CHUNK_M) + 512) << 10) | (Math.floor(cz / CITY_CHUNK_M) + 512);
+  const getBuildingChunk = (cx: number, cz: number): BuildingChunkBuffers => {
+    const key = chunkKey(cx, cz);
+    let chunk = buildingChunks.get(key);
+    if (!chunk) {
+      chunk = {
+        walls: {
+          RUKO: createMeshBuffer(),
+          HOUSE: createMeshBuffer(),
+          OFFICE: createMeshBuffer(),
+          CAMPUS: createMeshBuffer(),
+          HOSPITAL: createMeshBuffer(),
+        },
+        hipped: createMeshBuffer(),
+        flat: createMeshBuffer(),
+        trim: createMeshBuffer(),
+        minX: cx,
+        maxX: cx,
+        minZ: cz,
+        maxZ: cz,
+        maxH: 4,
+      };
+      buildingChunks.set(key, chunk);
+    }
+    return chunk;
+  };
+
   if (BANDUNG_DUMMY_BUILDINGS.length > 0) {
-    const wallBuffers: Record<BandungDummyBuildingKind, DynamicMeshBuffer> = {
-      RUKO: createMeshBuffer(),
-      HOUSE: createMeshBuffer(),
-      OFFICE: createMeshBuffer(),
-      CAMPUS: createMeshBuffer(),
-      HOSPITAL: createMeshBuffer(),
-    };
-    const hippedRoofBuf = createMeshBuffer();
-    const flatRoofBuf = createMeshBuffer();
-    const trimBuf = createMeshBuffer();
+    let wallBuffers: Record<BandungDummyBuildingKind, DynamicMeshBuffer> = getBuildingChunk(0, 0).walls;
+    let hippedRoofBuf = getBuildingChunk(0, 0).hipped;
+    let flatRoofBuf = getBuildingChunk(0, 0).flat;
+    let trimBuf = getBuildingChunk(0, 0).trim;
 
     const tmpColor = new THREE.Color();
     const white = new THREE.Color(0xffffff);
 
     for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
       const b = BANDUNG_DUMMY_BUILDINGS[i];
+      const chunk = getBuildingChunk(b.cx, b.cz);
+      wallBuffers = chunk.walls;
+      hippedRoofBuf = chunk.hipped;
+      flatRoofBuf = chunk.flat;
+      trimBuf = chunk.trim;
+      chunk.minX = Math.min(chunk.minX, b.cx - b.width);
+      chunk.maxX = Math.max(chunk.maxX, b.cx + b.width);
+      chunk.minZ = Math.min(chunk.minZ, b.cz - b.depth);
+      chunk.maxZ = Math.max(chunk.maxZ, b.cz + b.depth);
+      chunk.maxH = Math.max(chunk.maxH, b.height + 4);
+      buildingOccluders.push(
+        makeBuildingOccluder(
+          b.cx,
+          b.cz,
+          b.width,
+          b.depth,
+          b.rotY,
+          b.height,
+          BASE_GROUND_Y + getBandungElevationDeltaY(b.cx, b.cz)
+        )
+      );
 
       // Gentle per-building tint preserves architectural color harmony without muddying windows
       tmpColor.setHex(b.colorHex).lerp(white, 0.28);
@@ -1567,6 +1632,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
     const signBuffer = createMeshBuffer();
     sites.forEach((b, index) => {
+      const chunk = getBuildingChunk(b.cx, b.cz);
+      hippedRoofBuf = chunk.hipped;
+      trimBuf = chunk.trim;
       const cos = Math.cos(b.rotY);
       const sin = Math.sin(b.rotY);
       const width = Math.min(12, b.width * 0.86, (b.height - 3.6) * 6.4);
@@ -1632,12 +1700,10 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       'CAMPUS',
       'HOSPITAL',
     ];
+    const wallMats = {} as Record<BandungDummyBuildingKind, THREE.MeshStandardMaterial>;
     for (const kind of kinds) {
-      const geo = finalizeMeshBuffer(wallBuffers[kind]);
-      if (!geo) continue;
-      trackGeo(geo);
       const facadePair = trackPair(createBandungBuildingFacadeTextures(kind));
-      const wallMat = trackMat(
+      wallMats[kind] = trackMat(
         new THREE.MeshStandardMaterial(
           createPbrMaterialParams(
             {
@@ -1651,71 +1717,85 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           )
         )
       );
-      const mesh = new THREE.Mesh(geo, wallMat);
-      mesh.name = `BandungBuildings_${kind}`;
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      group.add(mesh);
     }
-
-    const hippedRoofGeo = finalizeMeshBuffer(hippedRoofBuf);
-    if (hippedRoofGeo) {
-      trackGeo(hippedRoofGeo);
-      const terracottaPair = trackPair(createBandungTerracottaRoofTextures());
-      const hippedMat = trackMat(
-        new THREE.MeshStandardMaterial(
-          createPbrMaterialParams(
-            {
-              color: 0xffffff,
-              vertexColors: true,
-              roughness: 0.88,
-              metalness: 0.04,
-            },
-            terracottaPair,
-            0.09
-          )
+    const terracottaPair = trackPair(createBandungTerracottaRoofTextures());
+    const hippedMat = trackMat(
+      new THREE.MeshStandardMaterial(
+        createPbrMaterialParams(
+          {
+            color: 0xffffff,
+            vertexColors: true,
+            roughness: 0.88,
+            metalness: 0.04,
+          },
+          terracottaPair,
+          0.09
         )
-      );
-      const mesh = new THREE.Mesh(hippedRoofGeo, hippedMat);
-      mesh.name = 'BandungRoofs_TerracottaHipped';
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      group.add(mesh);
-    }
-
-    const flatRoofGeo = finalizeMeshBuffer(flatRoofBuf);
-    if (flatRoofGeo) {
-      trackGeo(flatRoofGeo);
-      const flatPair = trackPair(createBandungFlatRoofDeckTextures());
-      const flatMat = trackMat(
-        new THREE.MeshStandardMaterial(
-          createPbrMaterialParams(
-            {
-              color: 0xffffff,
-              vertexColors: true,
-              roughness: 0.9,
-              metalness: 0.04,
-            },
-            flatPair,
-            0.06
-          )
+      )
+    );
+    const flatPair = trackPair(createBandungFlatRoofDeckTextures());
+    const flatMat = trackMat(
+      new THREE.MeshStandardMaterial(
+        createPbrMaterialParams(
+          {
+            color: 0xffffff,
+            vertexColors: true,
+            roughness: 0.9,
+            metalness: 0.04,
+          },
+          flatPair,
+          0.06
         )
-      );
-      const mesh = new THREE.Mesh(flatRoofGeo, flatMat);
-      mesh.name = 'BandungRoofs_FlatConcrete';
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      group.add(mesh);
-    }
+      )
+    );
 
-    const trimGeo = finalizeMeshBuffer(trimBuf);
-    if (trimGeo) {
-      trackGeo(trimGeo);
-      const trimMesh = new THREE.Mesh(trimGeo, trimMat);
-      trimMesh.name = 'BandungBuildings_ArchTrim';
-      trimMesh.receiveShadow = true;
-      trimMesh.castShadow = false;
-      group.add(trimMesh);
+    let chunkSerial = 0;
+    for (const chunk of buildingChunks.values()) {
+      const chunkGroup = new THREE.Group();
+      chunkGroup.name = `BandungBuildingChunk_${chunkSerial}`;
+      chunkSerial += 1;
+      for (const kind of kinds) {
+        const geo = finalizeMeshBuffer(chunk.walls[kind]);
+        if (!geo) continue;
+        trackGeo(geo);
+        const mesh = new THREE.Mesh(geo, wallMats[kind]);
+        mesh.name = `BandungBuildings_${kind}`;
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        mesh.frustumCulled = true;
+        chunkGroup.add(mesh);
+      }
+      const hippedRoofGeo = finalizeMeshBuffer(chunk.hipped);
+      if (hippedRoofGeo) {
+        trackGeo(hippedRoofGeo);
+        const mesh = new THREE.Mesh(hippedRoofGeo, hippedMat);
+        mesh.name = 'BandungRoofs_TerracottaHipped';
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        mesh.frustumCulled = true;
+        chunkGroup.add(mesh);
+      }
+      const flatRoofGeo = finalizeMeshBuffer(chunk.flat);
+      if (flatRoofGeo) {
+        trackGeo(flatRoofGeo);
+        const mesh = new THREE.Mesh(flatRoofGeo, flatMat);
+        mesh.name = 'BandungRoofs_FlatConcrete';
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        mesh.frustumCulled = true;
+        chunkGroup.add(mesh);
+      }
+      const trimGeo = finalizeMeshBuffer(chunk.trim);
+      if (trimGeo) {
+        trackGeo(trimGeo);
+        const trimMesh = new THREE.Mesh(trimGeo, trimMat);
+        trimMesh.name = 'BandungBuildings_ArchTrim';
+        trimMesh.receiveShadow = true;
+        trimMesh.castShadow = false;
+        trimMesh.frustumCulled = true;
+        chunkGroup.add(trimMesh);
+      }
+      if (chunkGroup.children.length > 0) group.add(chunkGroup);
     }
   }
 
@@ -1993,8 +2073,30 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       centerX: tmpLandmarkCenter.x,
       centerZ: tmpLandmarkCenter.z,
       radius: Number.isFinite(radius) ? radius : 45,
+      distanceVisible: obj.visible,
     };
   });
+
+  const viewCuller = new ViewCuller();
+  viewCuller.setOccluders(buildingOccluders);
+  const buildingChunkTargets: Array<ViewCullTarget & { distanceVisible: boolean }> = [];
+  for (let i = 0; i < group.children.length; i += 1) {
+    const child = group.children[i];
+    if (!child.name.startsWith('BandungBuildingChunk_')) continue;
+    buildingChunkTargets.push({
+      object: child,
+      aabb: aabbFromObject(child),
+      // 280m merged chunks cannot be occlusion-tested as one box without hiding the street in front.
+      occlude: false,
+      distanceVisible: child.visible,
+    });
+  }
+  const landmarkTargets: ViewCullTarget[] = culledLandmarks.map((lm) => ({
+    object: lm.object,
+    aabb: aabbFromObject(lm.object),
+    occlude: true,
+    minOccludeDist: 28,
+  }));
 
   let forceAllLandmarksVisible = false;
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }): void => {
@@ -2002,12 +2104,25 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     if (forceAll) {
       for (let i = 0; i < culledLandmarks.length; i += 1) {
         culledLandmarks[i].object.visible = true;
+        culledLandmarks[i].distanceVisible = true;
+      }
+      for (let i = 0; i < buildingChunkTargets.length; i += 1) {
+        buildingChunkTargets[i].object.visible = true;
+        buildingChunkTargets[i].distanceVisible = true;
       }
     } else if (focus) {
       for (let i = 0; i < culledLandmarks.length; i += 1) {
         const lm = culledLandmarks[i];
         const dist = Math.hypot(focus.x - lm.centerX, focus.z - lm.centerZ);
         lm.object.visible = dist <= lm.radius + 145;
+        lm.distanceVisible = lm.object.visible;
+      }
+      for (let i = 0; i < buildingChunkTargets.length; i += 1) {
+        const chunk = buildingChunkTargets[i];
+        const cx = (chunk.aabb.minX + chunk.aabb.maxX) * 0.5;
+        const cz = (chunk.aabb.minZ + chunk.aabb.maxZ) * 0.5;
+        chunk.object.visible = Math.hypot(focus.x - cx, focus.z - cz) <= 220;
+        chunk.distanceVisible = chunk.object.visible;
       }
     }
   };
@@ -2025,25 +2140,35 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         : quality === 'MEDIUM'
           ? Math.min(rawRadius, 155)
           : rawRadius;
-    let activationsThisFrame = 0;
     for (let i = 0; i < culledLandmarks.length; i += 1) {
       const lm = culledLandmarks[i];
-      const hyst = lm.object.visible ? 14 : 0;
+      const hyst = lm.distanceVisible ? 14 : 0;
       const maxDist = lm.radius + cullRadius + hyst;
       const dx = playerPos.x - lm.centerX;
       const dz = playerPos.z - lm.centerZ;
       const near = dx * dx + dz * dz <= maxDist * maxDist;
-      if (lm.object.visible !== near) {
-        if (near) {
-          if (activationsThisFrame < 1) {
-            lm.object.visible = true;
-            activationsThisFrame += 1;
-          }
-        } else {
-          lm.object.visible = false;
-        }
-      }
+      lm.distanceVisible = near;
+      lm.object.visible = near;
     }
+    for (let i = 0; i < buildingChunkTargets.length; i += 1) {
+      const chunk = buildingChunkTargets[i];
+      const cx = (chunk.aabb.minX + chunk.aabb.maxX) * 0.5;
+      const cz = (chunk.aabb.minZ + chunk.aabb.maxZ) * 0.5;
+      const radius = Math.hypot(chunk.aabb.maxX - cx, chunk.aabb.maxZ - cz);
+      const hyst = chunk.distanceVisible ? 18 : 0;
+      const maxDist = radius + cullRadius + hyst;
+      const dx = playerPos.x - cx;
+      const dz = playerPos.z - cz;
+      const near = dx * dx + dz * dz <= maxDist * maxDist;
+      chunk.distanceVisible = near;
+      chunk.object.visible = near;
+    }
+  };
+
+  const updateViewCulling = (camera: THREE.Camera): void => {
+    if (forceAllLandmarksVisible) return;
+    viewCuller.update(camera, buildingChunkTargets);
+    viewCuller.update(camera, landmarkTargets);
   };
 
   const applyQuality = (quality: GraphicsQuality): void => {
@@ -2073,6 +2198,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     group,
     applyQuality,
     updateDistanceCulling,
+    updateViewCulling,
     setForceAllVisibleForWarmup,
     dispose: () => {
       group.parent?.remove(group);

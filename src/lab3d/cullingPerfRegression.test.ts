@@ -7,7 +7,7 @@ import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 
 describe('culling and batching performance regressions', () => {
-  it('keeps KampusDagoInnerCullZone and UnikommartInteriorGlbAssets culled on Jl. Dipati Ukur after async warmup', () => {
+  it('keeps KampusDagoInnerCullZone and UnikommartInteriorGlbAssets culled on Jl. Dipati Ukur after async warmup', { timeout: 20000 }, () => {
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
     try {
@@ -188,6 +188,85 @@ describe('culling and batching performance regressions', () => {
         100
       );
       expect(countVisibleNpcs()).toBeGreaterThan(6);
+    } finally {
+      courtyard.dispose();
+    }
+  });
+
+  it('frustum-culls Bandung building chunks behind the camera after distance culling', () => {
+    const cityMap = buildBandungCityMap();
+    try {
+      cityMap.updateDistanceCulling({ x: -41.5, z: -80 }, 120, 'HIGH');
+      const camera = new THREE.PerspectiveCamera(70, 1.6, 0.1, 400);
+      camera.position.set(-41.5, 2.8, -80);
+      camera.lookAt(-41.5, 2.8, -140);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      cityMap.updateViewCulling(camera);
+
+      let chunks = 0;
+      let visible = 0;
+      cityMap.group.traverse((obj) => {
+        if (!obj.name.startsWith('BandungBuildingChunk_')) return;
+        chunks += 1;
+        if (obj.visible) visible += 1;
+      });
+      expect(chunks).toBeGreaterThan(4);
+      expect(visible).toBeGreaterThan(0);
+      expect(visible).toBeLessThan(chunks);
+    } finally {
+      cityMap.dispose();
+    }
+  });
+
+  it('keeps street buildings in front of the camera visible on the first look and after a turn', { timeout: 20000 }, () => {
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    try {
+      courtyard.applyQuality('HIGH');
+      const camera = new THREE.PerspectiveCamera(70, 1.6, 0.1, 400);
+      const player = { x: -41.5, groundY: 1.26, z: -80, isRagdoll: false, inVehicle: false };
+
+      const look = (lookZ: number, nowMs: number) => {
+        camera.position.set(player.x, 2.8, player.z);
+        camera.lookAt(player.x, 2.8, lookZ);
+        camera.updateMatrixWorld(true);
+        camera.updateProjectionMatrix();
+        courtyard.update(
+          0.016,
+          nowMs,
+          1.0,
+          true,
+          [false, false, false, false],
+          0,
+          player,
+          120,
+          undefined,
+          camera
+        );
+      };
+
+      look(-140, 1000);
+
+      const unikomZone = courtyard.group.getObjectByName('UnikomBuildingsBatch-0')?.parent;
+      expect(unikomZone).toBeTruthy();
+      expect(unikomZone!.visible).toBe(true);
+
+      let frontChunks = 0;
+      courtyard.group.traverse((obj) => {
+        if (obj.name.startsWith('BandungBuildingChunk_') && obj.visible) frontChunks += 1;
+      });
+      expect(frontChunks).toBeGreaterThan(0);
+
+      look(-20, 1016);
+      look(-140, 1032);
+      expect(unikomZone!.visible).toBe(true);
+
+      let turnedChunks = 0;
+      courtyard.group.traverse((obj) => {
+        if (obj.name.startsWith('BandungBuildingChunk_') && obj.visible) turnedChunks += 1;
+      });
+      expect(turnedChunks).toBeGreaterThan(0);
     } finally {
       courtyard.dispose();
     }

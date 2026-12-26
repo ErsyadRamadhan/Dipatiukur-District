@@ -71,6 +71,14 @@ import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
 import {
+  ViewCuller,
+  aabbFromObject,
+  makeBuildingOccluder,
+  type ViewCullTarget,
+} from './viewCulling';
+import { BANDUNG_DUMMY_BUILDINGS } from './BandungRoadNetwork';
+import { getBandungElevationDeltaY } from './bandungElevationProfile';
+import {
   evaluateTrafficDensityWave,
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
@@ -103,7 +111,8 @@ export interface LabCourtyardHandle {
     hitsRadioStation?: number,
     playerTrafficInput?: TrafficPlayerInput,
     renderDistance?: number,
-    vehicleObstacles?: readonly TrafficVehicleObstacle[]
+    vehicleObstacles?: readonly TrafficVehicleObstacle[],
+    camera?: THREE.Camera
   ) => TrafficFrameResult | undefined;
   resolveTrafficCollision: (
     x: number,
@@ -4511,6 +4520,32 @@ export function buildLabCourtyard(
   let gateCulledKampusDetails = false;
   let fullCulledKampusInner = false;
   let forceAllVisibleForWarmup = false;
+  const viewCuller = new ViewCuller();
+  const viewCullTargets: ViewCullTarget[] = [];
+  let viewCullReady = false;
+  const ensureViewCullTargets = () => {
+    if (viewCullReady) return;
+    group.updateMatrixWorld(true);
+    const occluders = BANDUNG_DUMMY_BUILDINGS.map((b) =>
+      makeBuildingOccluder(
+        b.cx,
+        b.cz,
+        b.width,
+        b.depth,
+        b.rotY,
+        b.height,
+        1.04 + getBandungElevationDeltaY(b.cx, b.cz)
+      )
+    );
+    for (let i = 0; i < dagoToUnikom.culledBuildingGroups.length; i += 1) {
+      const object = dagoToUnikom.culledBuildingGroups[i];
+      const aabb = aabbFromObject(object);
+      // Street zones are long merged batches: frustum-cull only, never occlusion-cull.
+      viewCullTargets.push({ object, aabb, occlude: false });
+    }
+    viewCuller.setOccluders(occluders);
+    viewCullReady = true;
+  };
 
   const syncKampusInnerCulling = (px: number, pz: number, forceEvaluate = false) => {
     const outsideKampusGate = px < -31.0 || px > 54.0 || pz < -18.0 || pz > 74.0;
@@ -4583,7 +4618,8 @@ export function buildLabCourtyard(
     hitsRadioStation = 0,
     playerTrafficInput?: TrafficPlayerInput,
     renderDistance = 100,
-    vehicleObstacles?: readonly TrafficVehicleObstacle[]
+    vehicleObstacles?: readonly TrafficVehicleObstacle[],
+    camera?: THREE.Camera
   ): TrafficFrameResult | undefined => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
@@ -4640,6 +4676,11 @@ export function buildLabCourtyard(
       dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
       if (!forceAllVisibleForWarmup && playerTrafficInput) {
         bandungCity.updateDistanceCulling(playerTrafficInput, renderDistance, currentQuality);
+      }
+      if (!forceAllVisibleForWarmup && camera) {
+        ensureViewCullTargets();
+        viewCuller.update(camera, viewCullTargets);
+        bandungCity.updateViewCulling(camera);
       }
       if (timeSec <= 25) {
         if (lastDagoColorBatchCheckSec < 0 || Math.abs(timeSec - lastDagoColorBatchCheckSec) >= 0.5) {

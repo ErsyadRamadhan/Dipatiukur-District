@@ -10466,6 +10466,7 @@ export class LabSceneEngine {
           });
         }
 
+        this.camera.updateMatrixWorld(true);
         const trafficRes = this.courtyardHandle?.update(
           worldSimDt,
           nowMs,
@@ -10481,7 +10482,8 @@ export class LabSceneEngine {
             inVehicle: Boolean(this.activeCar || this.activeBike),
           },
           lab.renderDistance,
-          trafficObstacles
+          trafficObstacles,
+          this.camera
         );
         if (trafficRes?.obstacleImpacts && trafficRes.obstacleImpacts.length > 0) {
           for (let impIdx = 0; impIdx < trafficRes.obstacleImpacts.length; impIdx += 1) {
