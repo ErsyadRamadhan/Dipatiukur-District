@@ -10,6 +10,8 @@ import {
   BANDUNG_ROAD_SEGMENTS,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DISTRICT_DRIVEWAYS,
+  DISTRICT_GARDENS,
   MONJU_COMPOUND_ZONES,
   MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
@@ -28,6 +30,7 @@ import {
   createBandungBarrierTexture,
   createBandungBuildingFacadeTextures,
   createBandungFlatRoofDeckTextures,
+  createDistrictSignAtlas,
   createBandungFoliageTextures,
   createBandungJunctionAsphaltTextures,
   createBandungKanstinCurbTextures,
@@ -610,8 +613,10 @@ function buildLayeredTreeCanopyGeometry(): THREE.BufferGeometry {
     { r: 1.35, x: -0.95, y: -0.1, z: -0.6, sx: 1.08, sy: 0.8, sz: 1.12 },
   ];
   const parts: THREE.BufferGeometry[] = [];
-  for (const l of lobes) {
-    const g = new THREE.IcosahedronGeometry(l.r, 0);
+  // Most of each side cluster is inside the crown. Keep the rounded centre
+  // and use eight faces per side cluster (36 triangles per tree in total).
+  for (const [i, l] of lobes.entries()) {
+    const g = i === 0 ? new THREE.IcosahedronGeometry(l.r) : new THREE.OctahedronGeometry(l.r);
     g.scale(l.sx, l.sy, l.sz);
     g.translate(l.x, l.y, l.z);
     parts.push(g.index ? g.toNonIndexed() : g);
@@ -678,9 +683,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       )
     )
   );
-  const MAP_MIN_X = -340;
+  const MAP_MIN_X = -680;
   const MAP_MAX_X = 780;
-  const MAP_MIN_Z = -1380;
+  const MAP_MIN_Z = -1580;
   const MAP_MAX_Z = 280;
   const CUT_MIN_X = -102;
   const CUT_MAX_X = 50;
@@ -690,19 +695,22 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const groundSlabs: Array<[number, number, number, number]> = [
     // Refine just the side-valley patch. Partition matching edge samples at the seam
     // so the ground backing never chords across the sloping Sekeloa carriageways.
-    ...[MAP_MIN_X, -270, -49].flatMap((x, ix) =>
-      [MAP_MIN_Z, -630, -375].map((z, iz): [number, number, number, number] =>
-        [x, [-270, -49, MAP_MAX_X][ix], z, [-630, -375, CUT_MIN_Z][iz]])),
+    [MAP_MIN_X, MAP_MAX_X, MAP_MIN_Z, -750],
+    [MAP_MIN_X, 40, -750, CUT_MIN_Z],
+    [40, MAP_MAX_X, -750, CUT_MIN_Z],
     [MAP_MIN_X, MAP_MAX_X, CUT_MAX_Z, MAP_MAX_Z],
     [MAP_MIN_X, CUT_MIN_X, CUT_MIN_Z, CUT_MAX_Z],
     [CUT_MAX_X, MAP_MAX_X, CUT_MIN_Z, CUT_MAX_Z],
+    // The detailed DU concrete deck ends at world X=15. Join its rear edge
+    // to Raden Patah without covering the lower lab courtyard or UNIKOM B1.
+    [15, CUT_MAX_X, CUT_MIN_Z, -27],
   ];
   const groundParts: THREE.BufferGeometry[] = [];
   for (const [x0, x1, z0, z1] of groundSlabs) {
     const w = x1 - x0;
     const d = z1 - z0;
-    const segsX = Math.max(4, Math.ceil(w / (x0 === -270 && x1 === -49 ? 6 : 48)));
-    const segsZ = Math.max(4, Math.ceil(d / (z0 === -630 && z1 === -375 ? 6 : 20)));
+    const segsX = Math.max(4, Math.ceil(w / (x1 === 40 ? 6 : 48)));
+    const segsZ = Math.max(4, Math.ceil(d / (z0 === -750 ? 6 : 20)));
     const raw = new THREE.PlaneGeometry(w, d, segsX, segsZ);
     raw.rotateX(-Math.PI / 2);
     raw.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
@@ -1132,10 +1140,25 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
     const compoundPavingParts: THREE.BufferGeometry[] = [];
     const compoundGardenParts: THREE.BufferGeometry[] = [];
-    for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES]) {
+    for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
       for (let i = 0; i < zones.length; i += 1) {
         const zone = zones[i];
-        if (zone.kind === 'PARKING') {
+        // Long gardens and driveways need intermediate elevation samples.
+        if (zones === DISTRICT_GARDENS || zones === DISTRICT_DRIVEWAYS) {
+          const garden = zone.kind === 'GARDEN';
+          const plane = new THREE.PlaneGeometry(zone.width, zone.depth,
+            Math.ceil(zone.width / 6), Math.ceil(zone.depth / 6));
+          plane.rotateX(-Math.PI / 2);
+          plane.rotateY(zone.rotY);
+          plane.translate(zone.cx, SIDEWALK_Y - (garden ? 0.006 : 0.012), zone.cz);
+          const uv = plane.getAttribute('uv');
+          for (let j = 0; j < uv.count; j++) {
+            uv.setXY(j, uv.getX(j) * zone.width / 8, uv.getY(j) * zone.depth / 8);
+          }
+          const target = garden ? compoundGardenParts : compoundPavingParts;
+          target.push(plane.toNonIndexed());
+          plane.dispose();
+        } else if (zone.kind === 'PARKING') {
           compoundPavingParts.push(
             buildOrientedGroundSlab(
               zone.cx,
@@ -1539,6 +1562,67 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         signMesh.rotation.y = b.rotY;
         group.add(signMesh);
       }
+    }
+
+    const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
+    const signBuffer = createMeshBuffer();
+    sites.forEach((b, index) => {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const width = Math.min(12, b.width * 0.86, (b.height - 3.6) * 6.4);
+      const height = width / 6.4;
+      const y = BASE_GROUND_Y + 3.35;
+      const z = b.depth / 2;
+      const institutional = b.kind === 'HOSPITAL' || b.kind === 'CAMPUS' || b.kind === 'OFFICE';
+      const accent: [number, number, number] = b.kind === 'HOSPITAL' ? [0.06, 0.31, 0.32]
+        : institutional ? [0.12, 0.19, 0.3] : [0.28, 0.15, 0.09];
+      const trim = (offset: number, base: number, w: number, h: number, projection: number,
+        colour: [number, number, number]) => {
+        pushMetricBox(trimBuf, b.cx + cos * offset + sin * z, BASE_GROUND_Y + base,
+          b.cz - sin * offset + cos * z, w, h, projection * 2, b.rotY, 3, colour);
+      };
+      // Glazed entry, paired pull handles and rain canopy face the reserved driveway.
+      trim(0, 0.23, 2.84, 2.91, 0.15, [0.045, 0.073, 0.085]);
+      for (const side of [-1, 1]) {
+        trim(side * 1.44, 0.2, 0.14, 3.14, 0.23, accent);
+        trim(side * 0.12, 1.06, 0.05, 0.96, 0.2, [0.72, 0.7, 0.64]);
+      }
+      trim(0, 3.04, Math.min(width, 6.4), 0.21, institutional ? 2.2 : 1.4, accent);
+      if (institutional) {
+        for (const side of [-1, 1]) {
+          const offset = side * (b.width / 2 - 0.35);
+          trim(offset, 0, 0.72, b.height + 0.24, 0.44, [0.82, 0.8, 0.76]);
+          trim(offset, 0.3, 0.24, b.height - 0.3, 0.48, accent);
+        }
+        trim(0, b.height - 0.52, b.width, 0.44, 0.37, accent);
+      }
+      if (b.id === 'baitussalam') {
+        // Two smaller pitched tiers over the square prayer hall.
+        for (const [span, rise] of [[9, 2.2], [4.6, 3.7]]) {
+          appendHippedTerracottaRoof(hippedRoofBuf,
+            { ...b, width: span, depth: span, height: b.height + rise },
+            BASE_GROUND_Y, [0.08, 0.31, 0.22]);
+        }
+      }
+      // A backing just above the ground-floor awning supports the fascia.
+      pushMetricBox(trimBuf, b.cx + sin * z, y, b.cz + cos * z,
+        width + 0.16, height + 0.12, 0.32, b.rotY, 3, [0.24, 0.23, 0.22]);
+      const corner = (dx: number, dy: number): [number, number, number] => [
+        b.cx + dx * cos + (z + 0.175) * sin, y + 0.06 + dy,
+        b.cz - dx * sin + (z + 0.175) * cos,
+      ];
+      const halfWidth = width / 2;
+      const v0 = 1 - (index + 0.985) / sites.length;
+      const v1 = 1 - (index + 0.015) / sites.length;
+      pushOrientedQuad(signBuffer, corner(-halfWidth, 0), corner(halfWidth, 0), corner(halfWidth, height), corner(-halfWidth, height),
+        [0, v0], [1, v0], [1, v1], [0, v1], [sin, 0, cos], [1, 1, 1]);
+    });
+    const signGeo = finalizeMeshBuffer(signBuffer);
+    if (signGeo) {
+      const atlas = trackTex(createDistrictSignAtlas(sites));
+      const signs = new THREE.Mesh(trackGeo(signGeo), trackMat(new THREE.MeshBasicMaterial({ map: atlas })));
+      signs.name = 'BandungDistrictShopfronts';
+      group.add(signs);
     }
 
     const kinds: readonly BandungDummyBuildingKind[] = [

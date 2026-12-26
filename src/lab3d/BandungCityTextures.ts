@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BandungDummyBuildingKind } from './BandungRoadNetwork';
+import type { BandungDummyBuilding, BandungDummyBuildingKind } from './BandungRoadNetwork';
 import type { SidewalkFinish } from './dipatiUkurSidewalkProfile';
 
 export interface PbrTexturePair {
@@ -445,25 +445,6 @@ export function createBandungUrbanGroundTextures(): PbrTexturePair | null {
   bctx.fillStyle = '#848484';
   bctx.fillRect(0, 0, 512, 512);
 
-  // Urban parcel patches: muted concrete yards + Bandung highland grass lawns + gravel verges
-  const parcels: Array<[number, number, number, number, string]> = [
-    [0, 0, 248, 248, '#747e67'],
-    [256, 0, 256, 248, '#939188'],
-    [0, 256, 248, 256, '#8d8c83'],
-    [256, 256, 256, 256, '#6d7860'],
-  ];
-  for (const [x, y, w, h, col] of parcels) {
-    ctx.fillStyle = col;
-    ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
-    // Subtle concrete parcel curb border
-    ctx.strokeStyle = 'rgba(182, 180, 172, 0.42)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
-    bctx.strokeStyle = '#c4c4c4';
-    bctx.lineWidth = 5;
-    bctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
-  }
-
   // Organic grass/soil/moss mottling across lots
   for (let p = 0; p < 48; p += 1) {
     const px = rng() * 512;
@@ -478,7 +459,7 @@ export function createBandungUrbanGroundTextures(): PbrTexturePair | null {
   }
 
   // Subtle paving expansion lines on concrete yards
-  ctx.strokeStyle = 'rgba(66, 68, 62, 0.22)';
+  ctx.strokeStyle = 'rgba(66, 68, 62, 0.085)';
   ctx.lineWidth = 1.5;
   for (let i = 32; i < 512; i += 32) {
     ctx.beginPath();
@@ -1288,4 +1269,30 @@ export function createBandungBarrierTexture(): THREE.CanvasTexture | null {
   const tex = finalizeTexture(canvas, true, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, 4);
   tex.repeat.set(3, 1);
   return tex;
+}
+
+// One texture shared by all district shopfronts. Each horizontal tile uses the
+// entire width so the mip chain never mixes neighbouring names side by side.
+export function createDistrictSignAtlas(sites: readonly BandungDummyBuilding[]): THREE.CanvasTexture | null {
+  const tileHeight = 80;
+  const page = makeCanvas(512, sites.length * tileHeight);
+  if (!page) return null;
+  const { ctx, canvas } = page;
+  const colours = ['#53342b', '#213e38', '#93382a', '#313337', '#dfc99d'];
+  sites.forEach((site, index) => {
+    const top = index * tileHeight;
+    const light = site.kind === 'RUKO' && index % colours.length === 4;
+    const institutional = site.kind === 'HOSPITAL' || site.kind === 'CAMPUS';
+    ctx.fillStyle = site.kind === 'HOSPITAL' ? '#006d71'
+      : institutional || site.kind === 'OFFICE' ? '#1e3961' : colours[index % colours.length];
+    ctx.fillRect(0, top, 512, tileHeight);
+    ctx.fillStyle = light ? '#30261d' : '#fff5dc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = institutional ? 'bold 40px Arial' : index % 2 ? 'bold 46px Georgia' : 'bold 43px Arial';
+    ctx.fillText(site.frontage!.title, 256, top + 41, 470);
+    ctx.fillStyle = institutional ? '#f3be4e' : 'rgba(255,255,255,0.45)';
+    ctx.fillRect(0, top + 72, 512, 3);
+  });
+  return finalizeTexture(canvas, true, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping);
 }

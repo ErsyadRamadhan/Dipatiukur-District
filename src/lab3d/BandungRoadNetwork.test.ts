@@ -10,6 +10,8 @@ import {
   BANDUNG_ROAD_SEGMENTS,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DISTRICT_DRIVEWAYS,
+  DISTRICT_GARDENS,
   MONJU_CENTER_POS,
   MONJU_COMPOUND_ZONES,
   MONJU_FRAME,
@@ -182,7 +184,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         [b.cx - hw * cos + hd * sin, b.cz + hw * sin + hd * cos],
       ];
       for (const [px, pz] of corners) {
-        const insideExisting = px >= -102 && px <= 50 && pz >= -282 && pz <= 86;
+        const insideExisting = pz >= -282 && pz <= 86 &&
+          px >= (pz < -128 ? -73 : pz < -32 ? -102 : -80) && px <= (pz < -32 ? -6 : 50);
         expect(insideExisting, `Dummy ${b.id} must not overlap existing Kampus/UNIKOM`).toBe(false);
         const surf = queryBandungRoadSurface(px, pz);
         expect(surf.onRoad, `Dummy ${b.id} must not touch road asphalt`).toBe(false);
@@ -218,6 +221,57 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
               px + 1.0 > c.minX && px - 1.0 < c.maxX && pz + 1.0 > c.minZ && pz - 1.0 < c.maxZ;
             expect(overlaps, `Building collider ${c.id} blocks ${seg.roadId} lane(${effectiveLat}) at (${px},${pz})`).toBe(false);
           }
+        }
+      }
+    }
+  });
+
+  it('fills the rear lots on both sides of DU while keeping the Raden Patah bend open', () => {
+    const rear = BANDUNG_DUMMY_BUILDINGS.filter(b => b.cz >= -282 && b.cz < -32);
+    expect(rear.filter(b => b.cx > -6 && b.cx < 50).length).toBeGreaterThan(25);
+    expect(rear.filter(b => b.cx < -73 && b.cx > -102).length).toBeGreaterThan(10);
+    for (const road of BANDUNG_ROAD_SEGMENTS.filter(s => s.roadId.startsWith('raden-patah'))) {
+      for (let t = 0; t < road.length; t += 1) {
+        const x = road.ax + t * road.dirX;
+        const z = road.az + t * road.dirZ;
+        const hit = queryBandungCollidersNear(x, z, 2).find(c =>
+          x > c.minX - 1.5 && x < c.maxX + 1.5 && z > c.minZ - 1.5 && z < c.maxZ + 1.5);
+        expect(hit, road.roadId).toBeUndefined();
+      }
+    }
+  });
+
+  it('keeps district buildings solid and their street entrances and parks clear', () => {
+    const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
+    expect(sites.map(b => b.id)).toEqual(expect.arrayContaining([
+      'ojk-jabar', 'likmi', 'rsgm-unpad', 'rs-pasundan', 'kyomi', 'third-space',
+    ]));
+    expect(DISTRICT_DRIVEWAYS).toHaveLength(sites.length);
+    expect(BANDUNG_DUMMY_BUILDINGS.filter(b => b.id.startsWith('osm-district-')).length).toBeGreaterThan(1000);
+
+    for (const b of BANDUNG_DUMMY_BUILDINGS) {
+      const solid = queryBandungCollidersNear(b.cx, b.cz, 1).some(c =>
+        c.id.startsWith(`col-${b.id}-`) && b.cx >= c.minX && b.cx <= c.maxX && b.cz >= c.minZ && b.cz <= c.maxZ);
+      expect(solid, b.id).toBe(true);
+    }
+    for (const site of sites) {
+      const entry = BANDUNG_LANDMARKS.find(lm => lm.id === site.id)!;
+      const road = snapPointToRoadSegment(entry.x, entry.z)!;
+      for (let d = 0; d <= road.distToSegment - road.seg.halfWidth; d += 0.5) {
+        const x = entry.x + (road.projX - entry.x) * d / road.distToSegment;
+        const z = entry.z + (road.projZ - entry.z) * d / road.distToSegment;
+        const hit = queryBandungCollidersNear(x, z, 1).find(c =>
+          x >= c.minX - 0.35 && x <= c.maxX + 0.35 && z >= c.minZ - 0.35 && z <= c.maxZ + 0.35);
+        expect(hit, site.id).toBeUndefined();
+      }
+    }
+    for (const park of DISTRICT_GARDENS) {
+      for (const dx of [-park.width / 2, 0, park.width / 2]) {
+        for (const dz of [-park.depth / 2, 0, park.depth / 2]) {
+          const x = park.cx + dx * Math.cos(park.rotY) + dz * Math.sin(park.rotY);
+          const z = park.cz - dx * Math.sin(park.rotY) + dz * Math.cos(park.rotY);
+          const surface = queryBandungRoadSurface(x, z);
+          expect(surface.onRoad || surface.onSidewalk, park.id).toBe(false);
         }
       }
     }

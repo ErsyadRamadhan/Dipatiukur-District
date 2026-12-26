@@ -1,3 +1,5 @@
+import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
+import { createDistrictLots } from './bandungDistrictLots';
 import {
   OSM_DU_ANCHOR_NODE_IDS,
   OSM_DU_BUILDING_ROWS,
@@ -168,7 +170,25 @@ export type BandungNodeId =
   | 'KYAI_LUHUR_MID'
   | 'HASAN_UNPAD'
   | 'UNPAD_INNER_N'
-  | 'UNPAD_INNER_E';
+  | 'UNPAD_INNER_E'
+  | 'SEKELOA_SELATAN'
+  | 'SEKELOA_RSGM'
+  | 'KUBANG_VII'
+  | 'KUBANG_UTARA'
+  | 'TUBAGUS_DALAM'
+  | 'TUBAGUS_BEND'
+  | 'KUBANG_I'
+  | 'PENATA_HASAN'
+  | 'HASAN_BARAT'
+  | 'BAGUS_HASAN'
+  | 'JAPATI_HASAN'
+  | 'BAGUS_BEND'
+  | 'JAPATI_SINGA'
+  | 'JAPATI_MONJU'
+  | 'JAPATI_SELATAN'
+  | 'WIRAYUDA_SINGA'
+  | 'WIRAYUDA_HASAN'
+  | 'WIRAYUDA_MONJU';
 
 export interface BandungRoadNode {
   id: BandungNodeId;
@@ -228,10 +248,10 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   DU_SINGA: makeNode('DU_SINGA', pxToGame(274, 710)),
   SINGA_END: makeNode('SINGA_END', pxToGame(318, 740)),
   DU_WASID_N: makeNode('DU_WASID_N', pxToGame(252, 740)),
-  H_WASID_END: makeNode('H_WASID_END', pxToGame(276, 796)),
+  H_WASID_END: makeNode('H_WASID_END', pxToGame(286, 797)),
   DU_KYAI_LUHUR: makeNode('DU_KYAI_LUHUR', pxToGame(216, 774)),
   DU_H_WASID: makeNode('DU_H_WASID', pxToGame(196, 792)),
-  PENATA_YUDHA_END: makeNode('PENATA_YUDHA_END', pxToGame(230, 860)),
+  PENATA_YUDHA_END: makeNode('PENATA_YUDHA_END', pxToGame(224, 918)),
   DU_PAGER_GUNUNG: makeNode('DU_PAGER_GUNUNG', pxToGame(162, 814)),
   DU_KYAI_GEDE: makeNode('DU_KYAI_GEDE', pxToGame(98, 862)),
 
@@ -254,8 +274,26 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   HASAN_KYAI_LUHUR: makeNode('HASAN_KYAI_LUHUR', pxToGame(204, 652)),
   KYAI_LUHUR_MID: makeNode('KYAI_LUHUR_MID', pxToGame(212, 742)),
   HASAN_UNPAD: makeNode('HASAN_UNPAD', pxToGame(230, 652)),
-  UNPAD_INNER_N: makeNode('UNPAD_INNER_N', pxToGame(178, 520)),
-  UNPAD_INNER_E: makeNode('UNPAD_INNER_E', pxToGame(230, 520)),
+  UNPAD_INNER_N: makeNode('UNPAD_INNER_N', pxToGame(178, 478)),
+  UNPAD_INNER_E: makeNode('UNPAD_INNER_E', pxToGame(230, 484)),
+  SEKELOA_SELATAN: makeNode('SEKELOA_SELATAN', pxToGame(373, 278)),
+  SEKELOA_RSGM: makeNode('SEKELOA_RSGM', pxToGame(385, 355)),
+  KUBANG_VII: makeNode('KUBANG_VII', pxToGame(410, 258)),
+  KUBANG_UTARA: makeNode('KUBANG_UTARA', pxToGame(328, 181)),
+  TUBAGUS_DALAM: makeNode('TUBAGUS_DALAM', pxToGame(235, 87)),
+  TUBAGUS_BEND: makeNode('TUBAGUS_BEND', pxToGame(268, 238)),
+  KUBANG_I: makeNode('KUBANG_I', pxToGame(304, 223)),
+  PENATA_HASAN: makeNode('PENATA_HASAN', pxToGame(233, 879)),
+  HASAN_BARAT: makeNode('HASAN_BARAT', pxToGame(184, 873)),
+  BAGUS_HASAN: makeNode('BAGUS_HASAN', pxToGame(309, 887)),
+  JAPATI_HASAN: makeNode('JAPATI_HASAN', pxToGame(380, 885)),
+  BAGUS_BEND: makeNode('BAGUS_BEND', pxToGame(306, 774)),
+  JAPATI_SINGA: makeNode('JAPATI_SINGA', pxToGame(377, 740)),
+  JAPATI_MONJU: makeNode('JAPATI_MONJU', pxToGame(377, 681)),
+  JAPATI_SELATAN: makeNode('JAPATI_SELATAN', pxToGame(381, 922)),
+  WIRAYUDA_SINGA: makeNode('WIRAYUDA_SINGA', pxToGame(430, 740)),
+  WIRAYUDA_HASAN: makeNode('WIRAYUDA_HASAN', pxToGame(433, 884)),
+  WIRAYUDA_MONJU: makeNode('WIRAYUDA_MONJU', pxToGame(430, 681)),
 };
 
 export type BandungRoadCategory = 'ARTERIAL' | 'COLLECTOR' | 'LOCAL' | 'STUB';
@@ -493,9 +531,9 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     ],
   },
   {
-    id: 'unpad-west-link',
-    name: 'JL. UNPAD BARAT',
-    shortName: 'Akses UNPAD',
+    id: 'imam-bonjol',
+    name: 'JL. IMAM BONJOL',
+    shortName: 'Jl. Imam Bonjol',
     category: 'LOCAL',
     width: 8.4,
     sidewalkWidth: 1.6,
@@ -503,9 +541,9 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     nodeIds: ['MULTATULI_ANGKASA', 'TU_MID_W', 'UNPAD_INNER_N', 'HASAN_MID'],
   },
   {
-    id: 'unpad-inner-link',
-    name: 'JL. KAMPUS UNPAD',
-    shortName: 'Kampus UNPAD',
+    id: 'tengku-angkasa-south',
+    name: 'JL. TENGKU ANGKASA',
+    shortName: 'Jl. Tengku Angkasa',
     category: 'LOCAL',
     width: 8.4,
     sidewalkWidth: 1.6,
@@ -513,9 +551,9 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     nodeIds: ['TU_ANGKASA', 'UNPAD_INNER_E', 'HASAN_UNPAD'],
   },
   {
-    id: 'unpad-cross',
-    name: 'JL. KAMPUS UNPAD',
-    shortName: 'Kampus UNPAD',
+    id: 'taman-fitness',
+    name: 'TAMAN FITNESS',
+    shortName: 'Taman Fitness',
     category: 'LOCAL',
     width: 8.4,
     sidewalkWidth: 1.5,
@@ -552,16 +590,6 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     dividerStyle: 'DASHED_WHITE',
     nodeIds: ['HASAN_KYAI_LUHUR', 'KYAI_LUHUR_MID', 'DU_KYAI_LUHUR'],
   },
-  {
-    id: 'dipati-selatan-cross',
-    name: 'JL. DIPATI UKUR DALAM',
-    shortName: 'Jl. Dipati Ukur Dalam',
-    category: 'LOCAL',
-    width: 8.4,
-    sidewalkWidth: 1.6,
-    dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['JUANDA_SEL_MID', 'KYAI_GEDE_MID', 'PAGER_GUNUNG_MID', 'KYAI_LUHUR_MID'],
-  },
   // Distinct one-way mouths; from the lower street the left-hand exit climbs to DU.
   {
     id: 'sekeloa-down', name: 'JL. SEKELOA', shortName: 'Jl. Sekeloa',
@@ -573,50 +601,70 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     category: 'LOCAL', width: 4.8, sidewalkWidth: 0.6, dividerStyle: 'NONE', oneWay: true,
     nodeIds: ['SEKELOA_FORK', 'SEKELOA_OUT_BEND', 'SEKELOA_UPPER_S'],
   },
-  // Closed outer-edge stubs (bounded with Bandung roadblock barriers)
+  // Sekeloa neighbourhood and the southern grid around Japati.
   {
-    id: 'sekeloa-stub',
-    name: 'JL. SEKELOA',
-    shortName: 'Jl. Sekeloa',
-    category: 'STUB',
-    width: 8.4,
-    sidewalkWidth: 1.6,
-    dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['SEKELOA_FORK', 'SEKELOA_END'],
-    closedEndNodeId: 'SEKELOA_END',
+    id: 'sekeloa', name: 'JL. SEKELOA', shortName: 'Jl. Sekeloa',
+    category: 'LOCAL', width: 8.4, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['SEKELOA_FORK', 'SEKELOA_END', 'SEKELOA_SELATAN', 'KUBANG_VII'],
   },
   {
-    id: 'singa-perbangsa-stub',
-    name: 'JL. SINGA PERBANGSA',
-    shortName: 'Jl. Singa Perbangsa',
-    category: 'STUB',
-    width: 8.4,
-    sidewalkWidth: 1.6,
-    dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['DU_SINGA', 'SINGA_END'],
-    closedEndNodeId: 'SINGA_END',
+    id: 'sekeloa-selatan', name: 'JL. SEKELOA SELATAN', shortName: 'Jl. Sekeloa Selatan',
+    category: 'STUB', width: 6, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['SEKELOA_SELATAN', 'SEKELOA_RSGM'],
+    closedEndNodeId: 'SEKELOA_RSGM',
   },
   {
-    id: 'h-wasid-stub',
-    name: 'JL. H. WASID',
-    shortName: 'Jl. H. Wasid',
-    category: 'STUB',
-    width: 8.4,
-    sidewalkWidth: 1.6,
-    dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['DU_WASID_N', 'H_WASID_END'],
-    closedEndNodeId: 'H_WASID_END',
+    id: 'kubang-sari-vii', name: 'JL. KUBANG SARI VII', shortName: 'Jl. Kubang Sari VII',
+    category: 'LOCAL', width: 5.6, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['KUBANG_VII', 'KUBANG_UTARA', 'KUBANG_I', 'TUBAGUS_BEND'],
   },
   {
-    id: 'penata-yudha-stub',
-    name: 'JL. PENATA YUDHA',
-    shortName: 'Jl. Penata Yudha',
-    category: 'STUB',
-    width: 8.4,
-    sidewalkWidth: 1.6,
-    dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['DU_H_WASID', 'PENATA_YUDHA_END'],
+    id: 'tubagus-ismail-dalam', name: 'JL. TUBAGUS ISMAIL DALAM', shortName: 'Jl. Tubagus Ismail Dalam',
+    category: 'STUB', width: 6, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['SEKELOA_END', 'TUBAGUS_BEND', 'TUBAGUS_DALAM'],
+    closedEndNodeId: 'TUBAGUS_DALAM',
+  },
+  {
+    id: 'singa-perbangsa', name: 'JL. SINGAPERBANGSA', shortName: 'Jl. Singaperbangsa',
+    category: 'LOCAL', width: 8.4, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['DU_SINGA', 'SINGA_END', 'JAPATI_SINGA', 'WIRAYUDA_SINGA'],
+  },
+  {
+    id: 'h-wasid', name: 'JL. H. WASID', shortName: 'Jl. H. Wasid',
+    category: 'LOCAL', width: 6.4, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['DU_WASID_N', 'H_WASID_END', 'BAGUS_BEND'],
+  },
+  {
+    id: 'penata-yudha', name: 'JL. PENATA YUDHA', shortName: 'Jl. Penata Yudha',
+    category: 'STUB', width: 7, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['DU_H_WASID', 'PENATA_HASAN', 'PENATA_YUDHA_END'],
     closedEndNodeId: 'PENATA_YUDHA_END',
+  },
+  {
+    id: 'h-hasan', name: 'JL. H. HASAN', shortName: 'Jl. H. Hasan',
+    category: 'LOCAL', width: 7, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['HASAN_BARAT', 'PENATA_HASAN', 'BAGUS_HASAN', 'JAPATI_HASAN', 'WIRAYUDA_HASAN'],
+  },
+  {
+    id: 'panatayuda', name: 'JL. PANATAYUDA', shortName: 'Jl. Panatayuda',
+    category: 'LOCAL', width: 7, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['HASAN_BARAT', 'H_WASID_END'],
+  },
+  {
+    id: 'ki-bagus-rangin', name: 'JL. KI BAGUS RANGIN', shortName: 'Jl. Ki Bagus Rangin',
+    category: 'LOCAL', width: 7, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['SINGA_END', 'BAGUS_BEND', 'BAGUS_HASAN'],
+  },
+  {
+    id: 'japati', name: 'JL. JAPATI', shortName: 'Jl. Japati',
+    category: 'STUB', width: 9.6, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['JAPATI_MONJU', 'JAPATI_SINGA', 'JAPATI_HASAN', 'JAPATI_SELATAN'],
+    closedEndNodeId: 'JAPATI_SELATAN',
+  },
+  {
+    id: 'wirayuda', name: 'JL. WIRAYUDA TIMUR', shortName: 'Jl. Wirayuda Timur',
+    category: 'LOCAL', width: 8.4, sidewalkWidth: 1.4, dividerStyle: 'NONE',
+    nodeIds: ['JAPATI_MONJU', 'WIRAYUDA_MONJU', 'WIRAYUDA_SINGA', 'WIRAYUDA_HASAN'],
   },
 ];
 
@@ -633,7 +681,7 @@ export interface BandungLandmarkSpec {
   category: 'KAMPUS' | 'KULINER' | 'LAYANAN';
 }
 
-export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
+const MAJOR_LANDMARKS: readonly BandungLandmarkSpec[] = [
   {
     id: 'simpang-dago',
     x: BANDUNG_NODES.SIMPANG_DAGO.x,
@@ -1000,6 +1048,7 @@ export interface BandungDummyBuilding {
   label?: string;
   /** 'OSM' = real footprint (position, size, orientation) from OpenStreetMap; undefined = procedural filler */
   source?: 'OSM';
+  frontage?: { title: string; street: string };
 }
 
 // ============================================================================
@@ -1496,19 +1545,20 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
-// Existing detailed UNIKOM / Kampus Dago / Dipati Ukur exclusion box (ZERO dummy buildings here!)
-const EXISTING_ZONE_MIN_X = -104;
-const EXISTING_ZONE_MAX_X = 52;
-const EXISTING_ZONE_MIN_Z = -284;
-const EXISTING_ZONE_MAX_Z = 88;
+// Reserve the actual hand-built blocks. The rear parcels on both sides
+// of the DU shops extend to Raden Patah and the Sekeloa neighbourhood.
+const detailedBlocks = [
+  [-80, 52, -32, 88],      // Dago campus, lab and sunken courtyard
+  [-104, -6, -128, -32],  // UNIKOM, ramps and Jackal
+  [-73, -6, -284, -128],  // Kost NSP, Betuah and the opposing shopfronts
+].map(([x0, x1, z0, z1]) => ({
+  cx: (x0 + x1) / 2, cz: (z0 + z1) / 2,
+  width: x1 - x0, depth: z1 - z0, rotY: 0,
+}));
 
 function isPointInsideExistingDetailedZone(x: number, z: number): boolean {
-  return (
-    x >= EXISTING_ZONE_MIN_X &&
-    x <= EXISTING_ZONE_MAX_X &&
-    z >= EXISTING_ZONE_MIN_Z &&
-    z <= EXISTING_ZONE_MAX_Z
-  );
+  return detailedBlocks.some(b =>
+    Math.abs(x - b.cx) <= b.width / 2 && Math.abs(z - b.cz) <= b.depth / 2);
 }
 
 /** True when `(x, z)` lies inside any 1:1 detailed strip or satellite compound where dummy blocks must not intrude. */
@@ -1539,6 +1589,8 @@ export function isPointInsideJuandaBoulevardLandmarks(x: number, z: number): boo
     const w = (x - a.x) * wx + (z - a.z) * wz;
     return s >= sMin && s <= sMax && w >= wMin && w <= wMax;
   };
+  // Protect the angkot lay-by and shops on both sides of the arch.
+  if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 12, 78, -29, -8)) return true;
   // Indomaret Fresh before Gapura (Seg 0 West)
   if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 38.0, 70.0, 8.0, 26.0)) return true;
   // SPBU Pertamina Dago (Seg 2 West)
@@ -1686,6 +1738,71 @@ const DUMMY_ROOF_PALETTE = [
   0x475569, // slate metal roof
   0x6b4f3d, // warm brown tile
 ] as const;
+
+// North-up parcel centres, frontage width, depth, eave height and street-facing angle.
+// The reference views give relative positions. Heights without surveys are estimates.
+type DistrictSite = [id: string, title: string, street: string, kind: BandungDummyBuildingKind,
+  px: number, py: number, width: number, depth: number, height: number, degrees: number];
+
+const DISTRICT_SITES: DistrictSite[] = [
+  ['ojk-jabar', 'OJK Jawa Barat', 'Jl. Ir. H. Juanda', 'OFFICE', 86, 111, 23, 21, 15, 90],
+  ['kyomi', 'Kyomi Space', 'Jl. Ir. H. Juanda', 'RUKO', 75, 267, 16, 18, 6, 90],
+  ['baitussalam', 'Masjid Baitussalam LDII', 'Tubagus Ismail Dalam', 'CAMPUS', 281, 197, 18, 17, 8, 76],
+  ['rsgm-unpad', 'RSGM Unpad', 'Jl. Sekeloa Selatan', 'HOSPITAL', 424, 372, 48, 34, 14, 80],
+  ['dago-panyawangan', 'Dago Panyawangan', 'Jl. Ir. H. Juanda', 'RUKO', 64, 409, 21, 23, 6, 90],
+  ['one-eighty', 'One Eighty Coffee and Music', 'Jl. Ir. H. Juanda', 'RUKO', 10, 587, 29, 24, 7, -90],
+  ['blossom', 'Blossom', 'Jl. Ir. H. Juanda', 'RUKO', 65, 471, 25, 32, 6, 90],
+  ['pondok-indah', 'Pondok Indah Kost', 'Tubagus Ismail Dalam', 'HOUSE', 223, 114, 14, 20, 10, -70],
+  ['mas-boy', 'Waroeng Mas Boy', 'Tubagus Ismail Dalam', 'RUKO', 237, 166, 10, 12, 5, -80],
+  ['maju-jaya', 'Warteg Maju Jaya 2', 'Tubagus Ismail Dalam', 'RUKO', 240, 179, 10, 10, 5, -80],
+  ['surya-guest', 'Suryakencana Boutique Guest House', 'Jl. Surya Kencana', 'OFFICE', 106, 493, 19, 19, 9, -90],
+  ['blond', 'Blond the Bakery', 'Jl. Imam Bonjol', 'RUKO', 165, 466, 14, 14, 5, -90],
+  ['ib23', 'IB23 Inn', 'Jl. Imam Bonjol', 'OFFICE', 164, 501, 16, 19, 12, -90],
+  ['bakeslane', 'Bakeslane', 'Jl. Imam Bonjol', 'RUKO', 191, 534, 12, 15, 5, 90],
+  ['angkasa-14', 'Teuku Angkasa 14 Guest House', 'Jl. Tengku Angkasa', 'OFFICE', 216, 533, 16, 18, 9, -90],
+  ['bebeke-om-aris', 'Bebeke Om Aris', 'Jl. Hasanudin', 'RUKO', 267, 664, 15, 12, 5, 0],
+  ['lavie', 'Lavie Baby House', 'Jl. Tengku Angkasa', 'RUKO', 217, 617, 13, 16, 7, -90],
+  ['dreezel', 'Dreezel Coffee', 'Jl. Hasanudin', 'RUKO', 165, 639, 13, 13, 5, 180],
+  ['kisah-manis', 'Kisah Manis Dago', 'Jl. Ir. H. Juanda', 'RUKO', 40, 671, 13, 17, 7, 90],
+  ['sendja', 'Sendja Dago', 'Jl. Hasanudin', 'RUKO', 123, 669, 14, 19, 8, 0],
+  ['ayam-sajolna', 'Ayam Sajolna', 'Jl. Pager Gunung', 'RUKO', 144, 729, 17, 15, 5, -90],
+  ['rebel', 'Rebel Gym', 'Jl. Kyai Gede Utama', 'OFFICE', 110, 751, 18, 21, 8, 90],
+  ['madalangu', 'Madalangu Bakehouse', 'Jl. Pager Gunung', 'RUKO', 146, 766, 12, 15, 6, -90],
+  ['ekspansi', 'Ekspansi Space', 'Jl. Pager Gunung', 'RUKO', 147, 782, 11, 14, 6, -90],
+  ['toko-you', 'Toko You', 'Jl. Hasanudin', 'RUKO', 143, 665, 16, 16, 5, 0],
+  ['likmi', 'STMIK LIKMI', 'Jl. Ir. H. Juanda', 'CAMPUS', 48, 699, 26, 37, 18, 90],
+  ['bosscha', 'Bosscha Space', 'Jl. Ir. H. Juanda', 'RUKO', 42, 729, 11, 33, 5, 90],
+  ['jabarano', 'Jabarano Coffee', 'Jl. Ir. H. Juanda', 'RUKO', 42, 841, 20, 46, 6, 90],
+  ['deu', 'De.u Coffee', 'Jl. Dipati Ukur', 'RUKO', 241, 726, 15, 14, 6, -139],
+  ['sushi-yay', 'Sushi Yay!', 'Jl. Dipati Ukur', 'RUKO', 219, 792, 12, 16, 7, 47],
+  ['rs-pasundan', 'RS Pasundan', 'Jl. Dipati Ukur', 'HOSPITAL', 130, 861, 28, 23, 13, 52],
+  ['delapan-padi', 'Delapan Padi', 'Jl. Dipati Ukur', 'RUKO', 115, 876, 14, 16, 6, 53],
+  ['east-indies', 'East Indies Coffee', 'Jl. Ir. H. Juanda', 'RUKO', 35, 864, 14, 21, 6, 90],
+  ['sinar-warisan', 'Sinar Warisan', 'Jl. Dipati Ukur', 'RUKO', 75, 859, 16, 13, 5, -127],
+  ['hyphen', 'Hyphen', 'Jl. Kyai Luhur', 'RUKO', 221, 680, 11, 14, 7, 90],
+  ['naughty-neighbors', 'Naughty Neighbors', 'Jl. Panatayuda', 'RUKO', 287, 817, 12, 11, 6, 35],
+  ['penthaus', 'Penthaus', 'Jl. H. Hasan', 'RUKO', 273, 869, 14, 15, 7, 180],
+  ['sei-sapi', 'Se’i Sapi Lamalera', 'Jl. H. Hasan', 'RUKO', 298, 873, 13, 14, 6, 180],
+  ['surapati', 'Surapati Apotek', 'Jl. H. Hasan', 'RUKO', 209, 892, 14, 14, 6, 0],
+  ['third-space', 'Third Space Signature', 'Jl. H. Hasan', 'RUKO', 285, 899, 17, 14, 7, 0],
+];
+
+export const DISTRICT_GARDENS: BorromeusCompoundZone[] = ([
+  ['fitness', 204, 468, 66, 23],
+  ['panatayuda', 214, 866, 22, 18],
+  ['bagus-rangin', 296, 808, 15, 39],
+  ['japati-north', 403, 710, 57, 68],
+  ['japati', 405, 812, 57, 206],
+  ['panyawangan', 86, 374, 54, 35],
+] as const).map(([id, px, py, width, depth]) => {
+  const { x, z } = pxToGame(px, py);
+  return { id, kind: 'GARDEN', cx: x, cz: z, width, depth,
+    rotY: -BANDUNG_DIPATI_ANGLE_RAD };
+});
+
+const TILE_COLORS = [0x914b35, 0x754638, 0x865237, 0x995940, 0x655851, 0x665348] as const;
+
+const districtDriveways: BorromeusCompoundZone[] = [];
 
 export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   const rng = createSeededRng(20261209);
@@ -1960,6 +2077,58 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
     });
   }
 
+  const lots = createDistrictLots(BANDUNG_ROAD_SEGMENTS, [...out, ...DISTRICT_GARDENS, ...detailedBlocks]);
+  function place(building: BandungDummyBuilding, scales: readonly number[]): boolean {
+    for (const scale of scales) {
+      const width = building.width * scale;
+      const depth = building.depth * scale;
+      const candidate = { ...building, width, depth };
+      if (width < 3.5 || depth < 3 || !lots.fits(candidate)) continue;
+      const points = getFootprintSamplePoints(building.cx, building.cz, width, depth, building.rotY);
+      if (points.some(([x, z]) => isPointInsideExcludedDetailZone(x, z))) continue;
+      lots.reserve(candidate);
+      out.push(candidate);
+      return true;
+    }
+    return false;
+  }
+
+  for (const [id, title, street, kind, px, py, width, depth, height, degrees] of DISTRICT_SITES) {
+    const { x, z } = pxToGame(px, py);
+    place({
+      id, cx: x, cz: z, width, depth, height, kind,
+      rotY: degrees * Math.PI / 180 - BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: kind === 'RUKO' ? 0xe4d4be : 0xe2e4e5,
+      roofHex: id === 'baitussalam' ? 0x287260 : kind === 'RUKO' ? 0x984c34 : 0x5f6468,
+      roofStyle: id === 'baitussalam' || (kind === 'RUKO' && height < 7) ? 'HIPPED' : 'FLAT',
+      frontage: { title, street },
+    }, [1, 0.86, 0.72]);
+  }
+
+  // Keep the frontage of each signed property open to its street. Project
+  // the door onto the nearest road and reserve a narrow entrance across the lot.
+  for (const building of out) {
+    if (!building.frontage) continue;
+    const sin = Math.sin(building.rotY);
+    const cos = Math.cos(building.rotY);
+    const x = building.cx + sin * building.depth / 2;
+    const z = building.cz + cos * building.depth / 2;
+    const road = snapPointToRoadSegment(x, z);
+    if (!road) continue;
+    const dx = road.projX - x;
+    const dz = road.projZ - z;
+    const distance = Math.hypot(dx, dz);
+    const depth = distance - road.seg.halfWidth - road.seg.sidewalkWidth;
+    if (depth <= 0) continue;
+    const driveway: BorromeusCompoundZone = {
+      id: building.id, kind: 'PARKING', width: 4, depth,
+      cx: x + dx * depth / (2 * distance), cz: z + dz * depth / (2 * distance),
+      rotY: Math.atan2(dx, dz),
+    };
+    lots.reserve(driveway);
+    districtDriveways.push(driveway);
+  }
+
   // 2. REAL building footprints along Jl. Dipati Ukur from OpenStreetMap (© OpenStreetMap contributors, ODbL).
   //    Rows are road-relative (junction interval + fraction + lateral offset), so each real building keeps its
   //    real order, frontage width, depth, side of the road and orientation while following the game's own road.
@@ -2001,25 +2170,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       const cx = a.x + (b.x - a.x) * t + leftX * lateral;
       const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
       const rotY = Math.atan2(dirX, dirZ) + delta;
-      const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
-      let ok = true;
-      for (let p = 0; p < pts.length && ok; p += 1) {
-        if (isPointInsideExcludedDetailZone(pts[p][0], pts[p][1])) ok = false;
-        else if (!isPointClearOfAllRoads(pts[p][0], pts[p][1], 0.7)) ok = false;
-      }
-      if (!ok) continue;
-      // Reject overlaps with landmarks / already placed real buildings (neighbours may touch, never interpenetrate)
-      const myMin = Math.min(perp, along);
-      for (let o = 0; o < out.length && ok; o += 1) {
-        const other = out[o];
-        const lim = (myMin + Math.min(other.width, other.depth)) * 0.45;
-        const dx = cx - other.cx;
-        const dz = cz - other.cz;
-        if (dx * dx + dz * dz < lim * lim) ok = false;
-      }
-      if (!ok) continue;
       const kind = OSM_DU_KIND_CODES[kindCode] ?? 'RUKO';
-      out.push({
+      place({
         id: `osm-du-${idx + 1}`,
         cx: Number(cx.toFixed(2)),
         cz: Number(cz.toFixed(2)),
@@ -2031,14 +2183,50 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         roofHex: DUMMY_ROOF_PALETTE[(seed >> 3) % DUMMY_ROOF_PALETTE.length],
         kind,
         source: 'OSM',
-      });
+      }, [1, 0.85, 0.7]);
     }
   }
 
-  // 3. Procedural filler blocks along every non-existing road (both sides), only where no real footprint exists
+  // RSGM outpatient and teaching wings around the open west forecourt.
+  for (const [id, px, py, width, depth, height] of [
+    ['clinic', 414, 396, 30, 17, 9],
+    ['teaching', 445, 367, 19, 46, 11],
+    ['annex', 399, 335, 17, 32, 8],
+  ] as const) {
+    const { x, z } = pxToGame(px, py);
+    place({
+      id: `rsgm-${id}`, cx: x, cz: z, width, depth, height, kind: 'HOSPITAL',
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD + 0.14, colorHex: 0xe0ded5,
+      roofHex: 0x864737, roofStyle: 'HIPPED',
+    }, [1, 0.8]);
+  }
+
+  // Fit surveyed parcels between the existing DU frontages and the surrounding streets.
+  // Width follows the major edge in north-up space. A game-local +X points west,
+  // and positive rotation turns it south, hence the two negative angles.
+  for (const [way, px, py, width, depth, angle, levels, code] of DISTRICT_FOOTPRINTS) {
+    const { x, z } = pxToGame(px, py);
+    if (isPointInsideExcludedDetailZone(x, z)) continue;
+    const road = queryBandungRoadSurface(x, z);
+    const commercial = road.distToCenter < 25 && /JUANDA|DIPATI UKUR|TEUKU UMAR|HASANUDIN/.test(road.roadName ?? '');
+    const kind = OSM_DU_KIND_CODES[code] ?? (commercial ? 'RUKO' : 'HOUSE');
+    const floors = levels || (kind === 'HOUSE' ? 1 + (way % 3 === 0 ? 1 : 0) : 2 + way % 3);
+    const hipped = kind === 'HOUSE' || (floors <= 2 && way % 3 === 0);
+    place({
+      id: `osm-district-${way}`, cx: x, cz: z, width, depth,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD - angle,
+      height: Math.min(60, 0.8 + floors * (kind === 'HOUSE' ? 3.2 : 3.65)),
+      kind, source: 'OSM',
+      roofStyle: hipped ? 'HIPPED' : 'FLAT',
+      colorHex: DUMMY_WALL_PALETTE[way % DUMMY_WALL_PALETTE.length],
+      roofHex: hipped ? TILE_COLORS[way % TILE_COLORS.length] : DUMMY_ROOF_PALETTE[way % 4],
+    }, [1, 0.9, 0.8, 0.68]);
+  }
+
+  // Infill street frontage only where the surveyed parcels leave a gap.
   for (const seg of BANDUNG_ROAD_SEGMENTS) {
     if (seg.isExistingDetailed) continue;
-    const step = seg.category === 'ARTERIAL' ? 24 : 21;
+    const step = seg.category === 'ARTERIAL' ? 12 : 13;
     const count = Math.floor(seg.length / step);
     const rotY = Math.atan2(seg.dirX, seg.dirZ);
 
@@ -2062,11 +2250,10 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         const cz = baseZ + seg.normZ * side * offset;
 
         if (isPointInsideExcludedDetailZone(cx, cz)) continue;
-        if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
 
         const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];
         const roofHex = DUMMY_ROOF_PALETTE[Math.floor(rng() * DUMMY_ROOF_PALETTE.length)];
-        out.push({
+        place({
           id: `dummy-road-${++seq}`,
           cx: Number(cx.toFixed(2)),
           cz: Number(cz.toFixed(2)),
@@ -2077,13 +2264,75 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
           colorHex,
           roofHex,
           kind: isArterial ? (h > 12 ? 'OFFICE' : 'RUKO') : 'HOUSE',
-        });
+        }, [1, 0.74, 0.56]);
       }
     }
   }
 
+  // Narrow, staggered rows of kos and houses in the less completely mapped
+  // back streets. Breaks between pairs of rows leave space for pedestrian alleys.
+  const kampung = [
+    // centre px, py, block width/depth in metres, clockwise orientation
+    [220, 164, 91, 285, -0.32], [268, 101, 90, 184, -0.32],
+    [349, 339, 140, 136, -0.58], [367, 422, 165, 109, -0.42],
+    [416, 288, 118, 108, -0.21], [422, 440, 105, 82, -0.2],
+    [309, 397, 100, 76, -0.63], [399, 149, 143, 215, -0.55],
+    [235, 46, 174, 119, -0.48], [333, 105, 145, 278, -0.3],
+    [204, 737, 69, 85, -0.18], [165, 862, 116, 83, -0.58],
+    [127, 738, 64, 218, -0.05], [178, 711, 51, 145, -0.04],
+    [140, 537, 47, 224, 0.03], [202, 567, 51, 220, 0.04],
+    [95, 239, 61, 196, 0.10], [242, 862, 71, 113, -0.35],
+    [20, 210, 93, 340, 0.06], [22, 404, 95, 204, 0.04],
+    [138, 163, 84, 246, -BANDUNG_DIPATI_ANGLE_RAD],
+    [209, 177, 53, 162, -BANDUNG_DIPATI_ANGLE_RAD],
+    [168, 51, 46, 112, -BANDUNG_DIPATI_ANGLE_RAD],
+    [23, 705, 97, 442, -0.04], [294, 701, 96, 120, -0.47],
+    [343, 788, 63, 265, -0.04], [440, 783, 58, 242, -0.05],
+    [173, 246, 85, 138, -0.35], [123, 334, 112, 143, -0.08],
+  ];
+  for (const [px, py, span, length, angle] of kampung) {
+    const center = pxToGame(px, py);
+    const rotY = -BANDUNG_DIPATI_ANGLE_RAD - angle;
+    const sin = Math.sin(rotY);
+    const cos = Math.cos(rotY);
+    for (let row = 0; row * 13.5 < length; row++) {
+      const z = Math.floor(row / 2) * 27 + (row % 2) * 12 - length / 2;
+      for (let x = -span / 2 + rng() * 5; x < span / 2; x += 8 + rng() * 3) {
+        const cx = center.x + x * cos + z * sin;
+        const cz = center.z - x * sin + z * cos;
+        if (isPointInsideExcludedDetailZone(cx, cz)) continue;
+        place({
+          id: `dummy-kos-${++seq}`, cx, cz, width: 6 + rng() * 2, depth: 8 + rng() * 3,
+          height: rng() < 0.66 ? 4 + rng() : 7 + rng(), kind: 'HOUSE',
+          rotY: rotY + (rng() - 0.5) * 0.1, roofStyle: rng() < 0.2 ? 'FLAT' : 'HIPPED',
+          colorHex: DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)],
+          roofHex: TILE_COLORS[Math.floor(rng() * TILE_COLORS.length)],
+        }, [1, 0.8]);
+      }
+    }
+  }
   return out;
 })();
+
+export const DISTRICT_DRIVEWAYS: readonly BorromeusCompoundZone[] = districtDriveways;
+
+const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
+  (building): BandungLandmarkSpec[] => {
+    if (!building.frontage) return [];
+    const { title, street } = building.frontage;
+    const entrance = building.depth / 2 + 1.5;
+    const x = building.cx + Math.sin(building.rotY) * entrance;
+    const z = building.cz + Math.cos(building.rotY) * entrance;
+    const category = building.kind === 'RUKO' && !['blossom', 'lavie', 'surapati'].includes(building.id)
+      ? 'KULINER' : building.id === 'likmi' ? 'KAMPUS' : 'LAYANAN';
+    return [{
+      id: building.id, x, z, title, subtitle: street, category,
+      label: title.slice(0, 2).toUpperCase(),
+    }];
+  }
+);
+
+export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [...MAJOR_LANDMARKS, ...districtLandmarks];
 
 // ============================================================================
 // DETERMINISTIC STREET FURNITURE PLACEMENTS (SHARED BY MESHES & COLLIDERS)
@@ -2140,7 +2389,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
     if (seg.isExistingDetailed || seg.category === 'STUB') continue;
     if (seg.roadId === 'ir-h-juanda') continue;
     const lampSpacing = seg.category === 'ARTERIAL' ? 38 : 52;
-    const treeSpacing = seg.category === 'ARTERIAL' ? 28 : 38;
+    const treeSpacing = seg.category === 'ARTERIAL' ? 18 : 22;
     const startTrim = (nodeMaxHalfWidth.get(seg.fromNodeId) ?? seg.halfWidth) + 5.0;
     const endTrim = (nodeMaxHalfWidth.get(seg.toNodeId) ?? seg.halfWidth) + 5.0;
     if (seg.length <= startTrim + endTrim + 10) continue;
@@ -2161,7 +2410,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
         if (
-          (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) ||
+          isPointInsideExistingDetailedZone(tx, tz) ||
           isPointInsideYamahaOppositeStrip(tx, tz) ||
           isPointInsideIthbToMakaroniStrip(tx, tz) ||
           isPointInsideSimpangDagoHub(tx, tz) ||
@@ -2174,7 +2423,19 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
         treeTransforms.push({
           x: tx,
           z: tz,
-          scale: 0.85 + ((Math.abs(Math.round(tx * 13 + tz * 7)) % 10) * 0.04),
+          scale: 1.26 + ((Math.abs(Math.round(tx * 13 + tz * 7)) % 10) * 0.074),
+        });
+      }
+    }
+  }
+
+  for (const garden of DISTRICT_GARDENS) {
+    const sin = Math.sin(garden.rotY);
+    const cos = Math.cos(garden.rotY);
+    for (let dx = 4 - garden.width / 2; dx < garden.width / 2 - 2; dx += 12) {
+      for (const dz of [4 - garden.depth / 2, garden.depth / 2 - 4]) {
+        treeTransforms.push({
+          x: garden.cx + dx * cos + dz * sin, z: garden.cz - dx * sin + dz * cos, scale: 1.1,
         });
       }
     }
@@ -2268,12 +2529,41 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
     treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
   }
 
+  // Fit shade trees into larger yards only. Leave narrow alleys clear and
+  // keep the canopy away from roofs, driveways and handcrafted landmarks.
+  const yards = createDistrictLots(BANDUNG_ROAD_SEGMENTS, [
+    ...BANDUNG_DUMMY_BUILDINGS, ...DISTRICT_DRIVEWAYS, ...detailedBlocks, ...DISTRICT_GARDENS,
+  ]);
+  const rng = createSeededRng(41536);
+  for (const house of BANDUNG_DUMMY_BUILDINGS) {
+    if (house.kind !== 'HOUSE') continue;
+    const side = rng() < 0.5 ? 1 : -1;
+    const dx = side * (house.width / 2 + 5.8);
+    const dz = house.depth * (rng() - 0.5);
+    const x = house.cx + dx * Math.cos(house.rotY) + dz * Math.sin(house.rotY);
+    const z = house.cz - dx * Math.sin(house.rotY) + dz * Math.cos(house.rotY);
+    const canopy = { cx: x, cz: z, width: 7, depth: 7, rotY: house.rotY };
+    if (!yards.fits(canopy) || isPointInsideExcludedDetailZone(x, z)) continue;
+    yards.reserve(canopy);
+    treeTransforms.push({ x, z, scale: 1.15 + rng() * 0.54 });
+  }
+
+  function clearOfDriveways({ x, z }: BandungPoint2D): boolean {
+    return DISTRICT_DRIVEWAYS.every(drive => {
+      const dx = x - drive.cx;
+      const dz = z - drive.cz;
+      const sin = Math.sin(drive.rotY);
+      const cos = Math.cos(drive.rotY);
+      return Math.abs(dx * cos - dz * sin) > drive.width / 2 + 0.5
+        || Math.abs(dx * sin + dz * cos) > drive.depth / 2 + 2.5;
+    });
+  }
   return {
     // Keep placements and colliders in lockstep. If a prop would intrude on
     // a carriageway, omit the prop before building both visual and collision data.
-    signPositions: signPositions.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
-    lampTransforms: lampTransforms.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
-    treeTransforms: treeTransforms.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.82)),
+    signPositions: signPositions.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
+    lampTransforms: lampTransforms.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
+    treeTransforms: treeTransforms.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.82)),
   };
 })();
 
@@ -2283,57 +2573,43 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
 export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
   const cols: BandungAabb2D[] = [];
 
-  // 1. All 6 closed outer map roadblock barriers
+  // 1. Closed outer map roadblock barriers
   for (const rb of BANDUNG_ROADBLOCKS) {
     for (const c of rb.colliders) {
       cols.push(c);
     }
   }
 
-  // 2. Full 2D rotated sub-grid AABBs for every dummy & OSM building (zero hollow corners/ends, zero road spillover)
+  // Cover each rotated rectangle with contiguous horizontal strips. The
+  // previous grid of inset squares left walkable gaps in long, narrow houses.
   for (const b of BANDUNG_DUMMY_BUILDINGS) {
-    const cos = Math.cos(b.rotY);
-    const sin = Math.sin(b.rotY);
-    const nx = Math.max(2, Math.min(5, Math.ceil(b.width / 3.4)));
-    const nz = Math.max(2, Math.min(5, Math.ceil(b.depth / 3.4)));
-    const cellW = b.width / nx;
-    const cellD = b.depth / nz;
-    const halfCell = Math.max(1.2, Math.min(cellW, cellD) * 0.48);
-
-    for (let ix = 0; ix < nx; ix += 1) {
-      const lx = ((ix + 0.5) / nx - 0.5) * b.width;
-      for (let iz = 0; iz < nz; iz += 1) {
-        const lz = ((iz + 0.5) / nz - 0.5) * b.depth;
-        const tcx = b.cx + lx * cos + lz * sin;
-        const tcz = b.cz - lx * sin + lz * cos;
-        const minX = tcx - halfCell;
-        const maxX = tcx + halfCell;
-        const minZ = tcz - halfCell;
-        const maxZ = tcz + halfCell;
-        const corners: Array<[number, number]> = [
-          [minX, minZ],
-          [maxX, minZ],
-          [maxX, maxZ],
-          [minX, maxZ],
-          [tcx, tcz],
-        ];
-        let safe = true;
-        for (const [px, pz] of corners) {
-          if (isPointInsideExistingDetailedZone(px, pz) || !isPointClearOfAllRoads(px, pz, 0.45)) {
-            safe = false;
-            break;
-          }
+    const corners = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY).slice(1, 5);
+    const bottom = Math.min(...corners.map(point => point[1]));
+    const top = Math.max(...corners.map(point => point[1]));
+    // Smaller than the reserved setback, even for a diagonal edge.
+    const count = Math.ceil((top - bottom) / 0.8);
+    for (let row = 0; row < count; row++) {
+      const minZ = bottom + (top - bottom) * row / count;
+      const maxZ = row === count - 1 ? top : bottom + (top - bottom) * (row + 1) / count;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let edge = 0; edge < 4; edge++) {
+        const [ax, az] = corners[edge];
+        const [bx, bz] = corners[(edge + 1) % 4];
+        if (az >= minZ && az <= maxZ) {
+          minX = Math.min(minX, ax);
+          maxX = Math.max(maxX, ax);
         }
-        if (safe) {
-          cols.push({
-            id: `col-${b.id}-${ix}-${iz}`,
-            minX,
-            maxX,
-            minZ,
-            maxZ,
-          });
+        if (az === bz) continue;
+        for (const z of [minZ, maxZ]) {
+          const t = (z - az) / (bz - az);
+          if (t < 0 || t > 1) continue;
+          const x = ax + t * (bx - ax);
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
         }
       }
+      cols.push({ id: `col-${b.id}-${row}`, minX, maxX, minZ, maxZ });
     }
   }
 
@@ -3282,7 +3558,7 @@ export function queryBandungCollidersNear(x: number, z: number, pad = 24): Bandu
  */
 export function getBandungRoadZoneLabel(x: number, z: number): string | null {
   // Check major landmark proximity first
-  for (const lm of BANDUNG_LANDMARKS) {
+  for (const lm of MAJOR_LANDMARKS) {
     const dist = Math.hypot(x - lm.x, z - lm.z);
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
     if (lm.id === 'yamaha-sentra-du' && dist <= 22) return 'YAMAHA SENTRA ANUGRAH · JL. DIPATI UKUR';
@@ -3297,6 +3573,9 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';
     if (lm.id === 'rs-borromeus' && dist <= 52) return 'RS SANTO BORROMEUS · DAGO';
     if (lm.id === 'bebek-ali-borme' && dist <= 36) return 'BEBEK ALI BORME · TEUKU UMAR';
+  }
+  for (const lm of districtLandmarks) {
+    if (Math.abs(lm.x - x) <= 10 && Math.abs(lm.z - z) <= 10) return lm.title.toUpperCase();
   }
   if (isPointInsideMonjuCompound(x, z)) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';
   if (isPointInsideUnpadCompound(x, z)) return 'UNIVERSITAS PADJADJARAN · DU';
@@ -3363,8 +3642,7 @@ export function snapPointToRoadSegment(x: number, z: number): RoadSegmentSnap | 
     const projX = seg.ax + abx * t;
     const projZ = seg.az + abz * t;
     const distToSegment = Math.hypot(x - projX, z - projZ);
-    // The two-way Sekeloa continuation is a map-edge stub, not a dead-end shoulder.
-    const stubPenalty = seg.category === 'STUB' && seg.roadId !== 'sekeloa-stub' ? 14 : 0;
+    const stubPenalty = seg.category === 'STUB' ? 14 : 0;
     const score = distToSegment + stubPenalty;
 
     if (score < bestScore) {

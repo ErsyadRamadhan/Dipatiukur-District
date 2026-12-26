@@ -20,12 +20,15 @@ function smooth(a: number, b: number, x: number): number {
 // cross-section (road crown stays put) into a falling side valley. Broad shoulders
 // blend into unmodified terrain well past both curbs, never across the campus core.
 export function sekeloaSurface(zBaseline: (z: number) => number, x: number, z: number, original: number): number {
-  if (x > -40 || x < -305 || z < -638 || z > -355) return original;
   const ox = x - DU_X, oz = z - DU_Z;
   const s = ox * intoX + oz * intoZ;
   const q = ox * southX + oz * southZ;
-  if (s <= 0 || s >= 155 || Math.abs(q) >= 76) return original;
-  const w = ((s < 6 ? s * s / 12 : s - 3) / s) * (1 - smooth(95, 155, s)) * (1 - smooth(31, 76, Math.abs(q)));
-  const target = zBaseline(DU_Z + q * southZ) - 0.048 * s;
+  if (s <= 0 || s >= 320 || q >= 210 || z >= -282) return original;
+  // The valley continues through the Tubagus fork. Level off gradually before
+  // blending back into the district slope beyond the old barricade.
+  const run = Math.min(s, 45);
+  const w = (run < 6 ? run / 12 : 1 - 3 / run)
+    * (1 - smooth(92, 320, s)) * (1 - smooth(31, 210, q)) * (1 - smooth(-490, -282, z));
+  const target = zBaseline(z - run * intoZ) - 0.048 * run;
   return original + (target - original) * w;
 }

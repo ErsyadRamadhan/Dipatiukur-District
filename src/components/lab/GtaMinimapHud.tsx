@@ -29,6 +29,8 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADS,
   BORROMEUS_COMPOUND_ZONES,
+  DISTRICT_DRIVEWAYS,
+  DISTRICT_GARDENS,
   MONJU_CENTER_POS,
   MONJU_COMPOUND_ZONES,
   MONJU_SOUTH_POOL_POS,
@@ -417,14 +419,15 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     category: 'LAYANAN',
   },
   ...BANDUNG_LANDMARKS.map((lm) => {
-    const sprite: GtaBlipSpriteId = lm.id.includes('borromeus')
+    const hospital = ['rs-borromeus', 'rs-pasundan', 'rsgm-unpad'].includes(lm.id);
+    const sprite: GtaBlipSpriteId = hospital
       ? 'radar_hospital'
       : lm.category === 'KULINER'
         ? 'radar_pizza_this'
         : lm.category === 'KAMPUS'
           ? 'radar_office'
           : 'radar_level';
-    const tint = lm.id.includes('borromeus')
+    const tint = hospital
       ? '#f87171'
       : lm.category === 'KULINER'
         ? '#fbbf24'
@@ -713,7 +716,7 @@ function drawLabWorldLayer(
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
   // Subtle RS Santo Borromeus, UNPAD & Monumen Perjuangan satellite site plans (parking aprons & lawns)
-  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES]) {
+  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
     for (let i = 0; i < zones.length; i += 1) {
       const z = zones[i];
       if (
@@ -1711,7 +1714,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             const ux = worldToNorthUpMap(1, 0);
             const uz = worldToNorthUpMap(0, 1);
             ctx.transform(ux.mx - o.mx, ux.mz - o.mz, uz.mx - o.mx, uz.mz - o.mz, o.mx, o.mz);
-            drawLabWorldLayer(ctx);
+            drawLabWorldLayer(ctx, { x: cam.x, z: cam.z, radius: Math.hypot(cx, cy) / ppm });
           } else {
             drawBetuahWorldLayer(ctx);
           }
@@ -1803,8 +1806,14 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             drawRoadLabelBetween('JL. KYAI GEDE UTAMA', BANDUNG_NODES.KYAI_GEDE_N, BANDUNG_NODES.DU_KYAI_GEDE, minorFont);
             drawRoadLabelBetween('JL. PAGER GUNUNG', BANDUNG_NODES.HASAN_PAGER, BANDUNG_NODES.DU_PAGER_GUNUNG, minorFont);
             drawRoadLabelBetween('JL. KYAI LUHUR', BANDUNG_NODES.HASAN_KYAI_LUHUR, BANDUNG_NODES.DU_KYAI_LUHUR, minorFont);
-            drawRoadLabelBetween('JL. SEKELOA', BANDUNG_NODES.DU_SEKELOA, BANDUNG_NODES.SEKELOA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
-            drawRoadLabelBetween('JL. SINGA PERBANGSA', BANDUNG_NODES.DU_SINGA, BANDUNG_NODES.SINGA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
+            drawRoadLabelBetween('JL. SEKELOA', BANDUNG_NODES.DU_SEKELOA, BANDUNG_NODES.KUBANG_VII, minorFont, 'rgba(203, 213, 225, 0.78)');
+            drawRoadLabelBetween('JL. SINGAPERBANGSA', BANDUNG_NODES.SINGA_END, BANDUNG_NODES.WIRAYUDA_SINGA, minorFont);
+            drawRoadLabelBetween('JL. IMAM BONJOL', BANDUNG_NODES.TU_MID_W, BANDUNG_NODES.HASAN_MID, minorFont);
+            drawRoadLabelBetween('JL. H. HASAN', BANDUNG_NODES.PENATA_HASAN, BANDUNG_NODES.JAPATI_HASAN, minorFont);
+            drawRoadLabelBetween('JL. JAPATI', BANDUNG_NODES.JAPATI_SINGA, BANDUNG_NODES.JAPATI_HASAN, minorFont);
+            drawRoadLabelBetween('JL. KI BAGUS RANGIN', BANDUNG_NODES.BAGUS_BEND, BANDUNG_NODES.BAGUS_HASAN, minorFont);
+            drawRoadLabelBetween('JL. SEKELOA SELATAN', BANDUNG_NODES.SEKELOA_SELATAN, BANDUNG_NODES.SEKELOA_RSGM, minorFont);
+            drawRoadLabelBetween('JL. TUBAGUS ISMAIL DALAM', BANDUNG_NODES.TUBAGUS_BEND, BANDUNG_NODES.TUBAGUS_DALAM, minorFont);
             drawRoadLabelBetween('JL. H. WASID', BANDUNG_NODES.DU_WASID_N, BANDUNG_NODES.H_WASID_END, minorFont, 'rgba(203, 213, 225, 0.78)');
             drawRoadLabelBetween('JL. PENATA YUDHA', BANDUNG_NODES.DU_H_WASID, BANDUNG_NODES.PENATA_YUDHA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
           }
@@ -3149,6 +3158,12 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               </div>
             </div>
           </div>
+          {activeLocation !== 'BETUAH' && (
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+              className="pointer-events-auto absolute bottom-0 right-0 z-20 bg-black/80 px-2 text-[10px] leading-4 text-white hover:underline">
+              © OpenStreetMap contributors
+            </a>
+          )}
         </div>
       )}
     </>

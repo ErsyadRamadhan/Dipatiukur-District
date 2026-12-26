@@ -1,6 +1,6 @@
-# Jl. Dipatiukur building footprints — data notice
+# Dipatiukur and Dago building footprints — data notice
 
-`bandungOsmDipatiUkurData.ts` is derived from **OpenStreetMap**.
+`bandungOsmDipatiUkurData.ts` and `bandungDistrictFootprints.ts` are derived from **OpenStreetMap**.
 
 - © OpenStreetMap contributors
 - Licensed under the Open Database License (ODbL) 1.0 — https://www.openstreetmap.org/copyright
@@ -9,9 +9,11 @@
 
 ## What is used
 
-Only numbers derived from building outlines along Jl. Dipatiukur (position along the road, distance from the road,
-footprint size, orientation, number of levels where tagged) and a coarse building type. No names, addresses or
-imagery are stored.
+The original DU frontage rows use road-relative measurements. The district layer stores OSM way IDs,
+projected centre, size, orientation, tagged floor count and a coarse type. Buildings are simplified to
+area-adjusted oriented rectangles. Heights without level tags, roof styles, colours, infill and named
+storefront details are estimates. The two datasets share one placement pass with reserved sites,
+sidewalks, gardens and access paths.
 
 ## What is NOT used
 
@@ -31,3 +33,17 @@ buildings follow the game's own road geometry.
 ## Jalan Sekeloa junction
 
 The two directed street connections and north/south junction ordering are based on OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright): ways [826502328](https://www.openstreetmap.org/way/826502328) and [826502327](https://www.openstreetmap.org/way/826502327). The game-space dimensions and elevation transition are visually estimated for playability, not a measured survey.
+
+## Regenerating the district layer
+
+Export the Overpass response as `district.json` using this query (snapshot 2026-12-26).
+
+```
+[out:json][timeout:75][bbox:-6.9000,107.6115,-6.8845,107.6205];
+(way[building];way[highway];way[leisure];way[amenity=parking];);
+out tags geom;
+```
+
+Run `python scripts/gen-bandung-district.py district.json src/lab3d/bandungDistrictFootprints.ts`
+with NumPy, SciPy and Shapely 2.1. The tie points in the generator match OSM junctions to
+the in-game north-up grid. Recheck them when changing the road network.
