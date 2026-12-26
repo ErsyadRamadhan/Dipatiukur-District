@@ -2187,5 +2187,11 @@ export function findSafeDismountPosition(
       return c;
     }
   }
-  return { x: fallbackX, z: fallbackZ };
+  // Never drop the rider onto a different floor (Kost L2 / skybridge) just because the street is crowded.
+  if (isSpotSafe(fallbackX, fallbackZ, radius) || isSpotSafe(bikeX, bikeZ, radius)) {
+    return isSpotSafe(fallbackX, fallbackZ, radius)
+      ? { x: fallbackX, z: fallbackZ }
+      : { x: bikeX, z: bikeZ };
+  }
+  return { x: bikeX + leftX * 1.0, z: bikeZ + leftZ * 1.0 };
 }

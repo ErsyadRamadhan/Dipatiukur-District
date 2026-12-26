@@ -9,6 +9,7 @@ import {
   resolveCarObbAgainstTraffic,
   resolveNpcAgainstTraffic,
   resolvePlayerAgainstTraffic,
+  seatTrafficAgentOnGround,
   stepStreetTraffic,
   type TrafficAgent,
   type TrafficRiderState,
@@ -268,6 +269,36 @@ describe('StreetTrafficSystem', () => {
     const roofRes = resolvePlayerAgainstTraffic(-36.5, 10, 0.34, 1.5, [car]);
     expect(roofRes.blocked).toBe(false);
     expect(roofRes.roofY).toBeCloseTo(1.54, 2);
+  });
+
+  it('does not treat a grounded rider as standing on a traffic roof from another elevation', () => {
+    const car = makeTrafficAgent({ id: 'slope-car', currentSpeed: 0 });
+    car.root.position.set(-36.5, 1.2, -524);
+    seatTrafficAgentOnGround(car);
+    expect(car.root.position.y).toBeLessThan(0);
+
+    const streetY = car.root.position.y - 0.02;
+    const grounded = resolvePlayerAgainstTraffic(-36.5, -524, 0.34, streetY, [car]);
+    expect(grounded.roofY).toBeNull();
+    expect(grounded.blocked).toBe(true);
+
+    const staleHighCar = makeTrafficAgent({ id: 'stale-car', currentSpeed: 0 });
+    staleHighCar.root.position.set(-36.5, 1.2, -524);
+    const stale = resolvePlayerAgainstTraffic(-36.5, -524, 0.34, streetY, [staleHighCar]);
+    expect(stale.roofY).toBeNull();
+  });
+
+  it('seats moving traffic on the local road surface after a slope step', () => {
+    const car = makeTrafficAgent({
+      id: 'grade-car',
+      currentSpeed: 6,
+      cruiseSpeed: 6,
+      minZ: -900,
+      maxZ: 80,
+    });
+    car.root.position.set(-36.5, 1.2, -500);
+    stepStreetTraffic([car], 0.05);
+    expect(car.root.position.y).toBeLessThan(0.2);
   });
 
   it('dynamically speeds up on empty open roads and revs knalpot brong motorcycles while slowing down in traffic', () => {

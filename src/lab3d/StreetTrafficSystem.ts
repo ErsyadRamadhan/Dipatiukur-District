@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { computeDeformedCarObb } from './CarDamageSystem';
 import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 import { getWorldCarDamageState } from './OpenSourceCarLoader';
+import { getCourtyardGroundY } from './labLayout';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
 export type TrafficManeuverState =
@@ -75,6 +76,22 @@ export function evaluateTrafficDensityWave(elapsedSec: number): TrafficDensitySt
 
 export function isTrafficAgentInactive(agent: TrafficAgent): boolean {
   return agent.emergencyActive === false || agent.poolActive === false;
+}
+
+/** Keep moving traffic glued to the sloped Bandung road instead of the flat campus datum. */
+export function seatTrafficAgentOnGround(agent: TrafficAgent): void {
+  if (isTrafficAgentInactive(agent)) return;
+  const groundY = getCourtyardGroundY(
+    agent.root.position.x,
+    agent.root.position.z,
+    agent.root.position.y
+  );
+  agent.root.position.y = groundY + 0.02;
+}
+
+function isPlayerOnStreetLevel(player: TrafficPlayerInput): boolean {
+  const streetY = getCourtyardGroundY(player.x, player.z, Math.min(player.groundY, 1.45));
+  return player.groundY <= streetY + 0.7;
 }
 
 export interface TrafficAgent {
@@ -1477,6 +1494,7 @@ export function resolvePlayerAgainstTraffic(
       const ax = a.root.position.x;
       const az = a.root.position.z;
       const baseY = a.root.position.y;
+      if (Math.abs(playerGroundY - baseY) > 2.4) continue;
       const roofHeight = a.kind === 'MOTOR' ? 1.12 : 1.54;
       const vehicleTopY = baseY + roofHeight;
 
@@ -1623,7 +1641,11 @@ export function stepStreetTraffic(
   let nearestEmergency: NearestEmergencyAudioSample | null = null;
   let passBy: TrafficPassByEvent | null = null;
 
-  const playerOnRoad = Boolean(player && player.groundY < 1.55);
+  for (let seatIdx = 0; seatIdx < agents.length; seatIdx += 1) {
+    seatTrafficAgentOnGround(agents[seatIdx]);
+  }
+
+  const playerOnRoad = Boolean(player && isPlayerOnStreetLevel(player));
   const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll && !player.inVehicle);
 
   // Track how many reckless ("ugal-ugalan") cars and emergency vehicles are currently active (cap at 1 each)
@@ -1690,6 +1712,7 @@ export function stepStreetTraffic(
               : code3Roll < (a.emergencyRole === 'AMBULANCE' ? 0.72 : 0.58);
           a.root.position.x = a.laneX;
           a.root.position.z = spawnZ;
+          seatTrafficAgentOnGround(a);
           a.root.rotation.y = a.dirZ === 1 ? 0 : Math.PI;
           a.targetLaneX = a.laneX;
           a.maneuver = 'CRUISE';
@@ -1761,6 +1784,7 @@ export function stepStreetTraffic(
           if (spawnClear) {
             a.poolActive = true;
             a.root.position.set(a.laneX, a.root.position.y, spawnZ);
+            seatTrafficAgentOnGround(a);
             a.root.rotation.y = a.dirZ === 1 ? 0 : Math.PI;
             a.targetLaneX = a.laneX;
             a.maneuver = 'CRUISE';
@@ -3021,6 +3045,7 @@ export function stepStreetTraffic(
       }
     }
     a.root.position.z = nextZ;
+    seatTrafficAgentOnGround(a);
 
     // Orient heading yaw smoothly along velocity vector (zero abrupt 1-frame snapping)
     const baseYaw = a.dirZ === 1 ? 0 : Math.PI;
@@ -3139,6 +3164,7 @@ export function stepStreetTraffic(
         stepDist = 0;
         a.root.position.x = nextX;
         a.root.position.z = nextZ;
+        seatTrafficAgentOnGround(a);
       }
     }
 

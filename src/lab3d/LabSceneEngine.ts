@@ -5502,7 +5502,7 @@ export class LabSceneEngine {
           labActions.setActiveLocationZone('BETUAH');
         }
       } else {
-        const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
+        const currentGroundY = this.playerPos.y - PLAYER_EYE_HEIGHT;
         const currentFeetY = currentGroundY + this.jumpOffsetY;
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
@@ -5708,7 +5708,7 @@ export class LabSceneEngine {
       }
     } else if (!isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
-      const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
+      const currentGroundY = this.playerPos.y - PLAYER_EYE_HEIGHT;
       const currentFeetY = currentGroundY + this.jumpOffsetY;
       const idleTakenSkip = getTakenCarColliderIds();
       const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
@@ -7912,7 +7912,7 @@ export class LabSceneEngine {
     }
 
     const preMountPos = { x: this.playerPos.x, z: this.playerPos.z };
-    const groundY = getCourtyardGroundY(bikeX, bikeZ, Math.max(0, bikeY));
+    const groundY = getCourtyardGroundY(bikeX, bikeZ, bikeY);
     const relX = this.playerPos.x - bikeX;
     const relZ = this.playerPos.z - bikeZ;
     const sideDot = relX * Math.cos(bikeYaw) - relZ * Math.sin(bikeYaw);
@@ -8086,7 +8086,8 @@ export class LabSceneEngine {
       if (bike.transition?.mode === 'DISMOUNT') return;
       const bikeX = bike.visual.root.position.x;
       const bikeZ = bike.visual.root.position.z;
-      const bikeY = bike.groundY;
+      const bikeY = getCourtyardGroundY(bikeX, bikeZ, bike.groundY);
+      bike.groundY = bikeY;
       const bikeYaw = bike.physics.yaw;
       const lab = useLabStore.getState();
       const safeSpot = findSafeDismountPosition(
@@ -8140,7 +8141,8 @@ export class LabSceneEngine {
 
     const bikeX = bike.visual.root.position.x;
     const bikeZ = bike.visual.root.position.z;
-    const bikeY = bike.groundY;
+    const bikeY = getCourtyardGroundY(bikeX, bikeZ, bike.groundY);
+    bike.groundY = bikeY;
     const bikeYaw = bike.physics.yaw;
     const worldBikeId = bike.id || `reparked-${++this.nextReParkedBikeSeq}`;
 
@@ -8215,6 +8217,13 @@ export class LabSceneEngine {
     const groundY = getCourtyardGroundY(safeSpot.x, safeSpot.z, bikeY);
     this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
     this.localAvatarYaw = bikeYaw;
+    this.isAirborne = false;
+    this.verticalVelocity = 0;
+    this.jumpOffsetY = 0;
+    this.jumpPrepRemainingSec = 0;
+    this.jumpBufferRemainingSec = 0;
+    this.airVelX = 0;
+    this.airVelZ = 0;
 
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     if (Math.abs(this.camera.fov - baseRoamingFov) > 0.05) {
@@ -8268,7 +8277,8 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     const bikeX = bike.visual.root.position.x;
     const bikeZ = bike.visual.root.position.z;
-    const bikeY = bike.groundY;
+    const bikeY = getCourtyardGroundY(bikeX, bikeZ, bike.groundY);
+    bike.groundY = bikeY;
     const bikeYaw = bike.physics.yaw;
     const fallSide: 1 | -1 = bike.physics.leanZ >= 0 ? 1 : -1;
     const worldBikeId = bike.id || `reparked-${++this.nextReParkedBikeSeq}`;
@@ -8392,9 +8402,9 @@ export class LabSceneEngine {
       pushOutX: launchX,
       pushOutZ: launchZ,
     });
-    this.verticalVelocity = Math.max(
-      this.verticalVelocity,
-      2.35 + Math.min(1.45, options.impactSpeed * 0.14)
+    this.verticalVelocity = Math.min(
+      3.15,
+      Math.max(this.verticalVelocity, 2.35 + Math.min(1.45, options.impactSpeed * 0.14))
     );
     this.ragdollTumblePitch = -0.45;
 
@@ -10465,7 +10475,7 @@ export class LabSceneEngine {
           lab.hitsRadioStation,
           {
             x: this.playerPos.x,
-            groundY: Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT),
+            groundY: this.playerPos.y - PLAYER_EYE_HEIGHT,
             z: this.playerPos.z,
             isRagdoll: this.ragdollTimerSec > 0 || lab.playerWasted,
             inVehicle: Boolean(this.activeCar || this.activeBike),
@@ -12044,7 +12054,7 @@ export class LabSceneEngine {
       undefined,
       lab.glassDoorOpen,
       lab.courtyardWcDoorsOpen,
-      Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT),
+      this.playerPos.y - PLAYER_EYE_HEIGHT,
       ragdollTakenSkip.size > 0 ? ragdollTakenSkip : undefined
     );
     this.playerPos.x = safeEject.x;

@@ -47,6 +47,7 @@ import {
   PARKED_BIKE_COLLIDER_IDS,
   PLAYER_RADIUS,
   findSafeDismountPosition,
+  getCourtyardGroundY,
   resolvePlayerMovement,
 } from './labLayout';
 
@@ -360,6 +361,20 @@ describe('DrivableMotorcycleController', () => {
       Math.hypot(walkedEast.x - dismountSpot.x, walkedEast.z - dismountSpot.z)
     );
     expect(maxStepDist).toBeGreaterThan(0.4);
+
+    // A crowded street must not fling the rider back up to a Kost L2 pre-mount pose.
+    const streetDismount = findSafeDismountPosition(
+      -42,
+      -134,
+      0,
+      -65.4,
+      -134.05,
+      true,
+      [false, false, false, false],
+      1.26
+    );
+    expect(Math.abs(getCourtyardGroundY(streetDismount.x, streetDismount.z, 1.26) - 1.26)).toBeLessThan(0.7);
+    expect(streetDismount.z).toBeGreaterThan(-145);
 
     // Overlap-escape: even if a player starts inside an AABB, stepping toward the nearest edge escapes
     const testBox = [{ id: 'box', minX: 0, maxX: 4, minZ: 0, maxZ: 4 }];
