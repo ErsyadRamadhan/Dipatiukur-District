@@ -1,3 +1,5 @@
+import gokilMesh from './gokilMesh.json';
+import vilourMesh from './vilourMesh.json';
 import * as THREE from 'three';
 import type {
   NorthToBetuahBikeSlot,
@@ -165,7 +167,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   // SHARED ARCHITECTURAL & PROCEDURAL MATERIALS
   // =========================================================================
   const whiteWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xece9e2, roughness: 0.84 }));
-  const paleBlueWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9cb4cc, roughness: 0.86 }));
   const ithbTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc2bfb7, roughness: 0.78 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.56, metalness: 0.44 }));
   const silverAlumMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbac2cb, roughness: 0.36, metalness: 0.52 }));
@@ -191,14 +192,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
       opacity: 0.62,
     })
   );
-  const redCurtainGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x7f1d1d,
-      roughness: 0.32,
-      metalness: 0.14,
-    })
-  );
-
   // Procedural exposed red-brick with crisp white mortar (Vilour No. 76A heritage building, Photos 7-8!)
   const vilourRedBrickMat = (() => {
     const res = makeCanvas(256, 256);
@@ -401,113 +394,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
     ctx.fill();
     ctx.restore();
   };
-
-  // Pack all 7 Vilour signage tiles into ONE auto-trimmed signAtlas (slashes draw calls & VRAM!)
-  const dikontrakanTile = vilourSignAtlas.addTile(256, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#d93229';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(3, 3, w - 6, h - 6);
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 3;
-    ctx.textAlign = 'center';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.strokeText('DIKONTRAKAN', w / 2, 42);
-    ctx.fillText('DIKONTRAKAN', w / 2, 42);
-    ctx.font = '900 24px Arial, sans-serif';
-    ctx.strokeText('0813.1347.5276', w / 2, 78);
-    ctx.fillText('0813.1347.5276', w / 2, 78);
-  });
-
-  const vilourPillarTile = vilourSignAtlas.addTile(256, 512, (ctx, w, h) => {
-    // Olive-yellow upper 74% + deep forest-green bottom 26% (Photo 3)
-    ctx.fillStyle = '#cbc56a';
-    ctx.fillRect(0, 0, w, h * 0.74);
-    ctx.fillStyle = '#334637';
-    ctx.fillRect(0, h * 0.74, w, h * 0.26);
-    // Forest-green circular emblem w/ white winged V + VILOUR
-    ctx.beginPath();
-    ctx.arc(w / 2, 68, 48, 0, Math.PI * 2);
-    ctx.fillStyle = '#364d3b';
-    ctx.fill();
-    drawVilourWingV(ctx, w / 2, 56, 54, '#e5e7eb');
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 16px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('VIL', w / 2 - 17, 94);
-    drawVilourSunO(ctx, w / 2 + 1, 88, 6.5);
-    ctx.fillText('UR', w / 2 + 21, 94);
-    // Rounded outline box "READY STOCK & CUSTOMIZE"
-    ctx.strokeStyle = '#334637';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 130, w - 48, 44);
-    ctx.fillStyle = '#2d3f31';
-    ctx.font = '800 16px Arial, sans-serif';
-    ctx.fillText('READY STOCK', w / 2, 148);
-    ctx.fillText('& CUSTOMIZE', w / 2, 168);
-    // Stacked product list
-    ctx.font = '900 30px Arial, sans-serif';
-    ctx.fillText('T-SHIRT', w / 2, 212);
-    ctx.fillText('POLOSHIRT', w / 2, 250);
-    ctx.fillText('SWEATER', w / 2, 288);
-    ctx.fillText('JACKET', w / 2, 326);
-    ctx.fillText('JERSEY', w / 2, 364);
-    // Dark green footer address & phone
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '700 11px Arial, sans-serif';
-    ctx.fillText('Kunjungi Online Store Kami: @Vilour Store', w / 2, 404);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 16px Arial, sans-serif';
-    ctx.fillText('JL. DIPATIUKUR NO.76A', w / 2, 434);
-    ctx.fillText('BANDUNG', w / 2, 456);
-    ctx.font = '900 19px Arial, sans-serif';
-    ctx.fillText('022 - 2506643', w / 2, 480);
-    ctx.font = '700 10px Arial, sans-serif';
-    ctx.fillText('0812 2392 1969 / 0831 7788 9997', w / 2, 500);
-  });
-
-  const vilourLintelTile = vilourSignAtlas.addTile(256, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#403e3c';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f1f5f9';
-    ctx.font = '800 38px Arial, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('VIL', w / 2 - 20, h / 2 + 2);
-    drawVilourSunO(ctx, w / 2, h / 2 + 1, 14);
-    ctx.textAlign = 'left';
-    ctx.fillText('UR®', w / 2 + 20, h / 2 + 2);
-  });
-
-  const parkirVilourTile = vilourSignAtlas.addTile(128, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#1d3c85';
-    ctx.fillRect(0, 0, w, h);
-    // White rounded P badge (Photo 4)
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(28, 18, 72, 78);
-    ctx.fillStyle = '#1d3c85';
-    ctx.font = '900 62px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('P', w / 2, 78);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 13px Arial, sans-serif';
-    ctx.fillText('PARKIR KHUSUS', w / 2, 122);
-    ctx.fillText('PELANGGAN', w / 2, 142);
-    ctx.font = '900 22px Arial, sans-serif';
-    ctx.fillText('VILOUR', w / 2, 174);
-  });
-
-  const vilourRailingTile = vilourSignAtlas.addTile(64, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#cbc56a';
-    ctx.fillRect(0, 0, w, h);
-    drawVilourWingV(ctx, w / 2, 36, 38, '#2d3f31');
-    ctx.fillStyle = '#2d3f31';
-    ctx.font = '800 12px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('VILOUR', w / 2, 78);
-  });
 
   const bordirWallTile = vilourSignAtlas.addTile(320, 192, (ctx, w, h) => {
     // Olive-gold upper 62% + dark charcoal-green lower 38% (Photo 5)
@@ -729,125 +615,32 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
 
   // Forecourt light concrete apron + 2 slim curb stanchion posts w/ rope-chain (Photos 8 & 9)
   addBox(vilour, 8.8, 0.1, 19.0, -4.4, -0.05, -32.0, concreteFloorMat);
-  for (const sz of [-27.6, -33.2]) {
-    addCyl(vilour, 0.028, 0.032, 0.85, 8, -1.25, 0.42, sz, darkSteelMat);
-  }
-  addBox(vilour, 0.02, 0.02, 5.6, -1.25, 0.78, -30.4, silverAlumMat);
-
-  // Ground-floor exposed red-brick facade + upper dark-wood open veranda + sloping dark roof
-  addBox(vilour, 9.2, 3.65, 18.8, -10.8, 1.82, -32.0, vilourRedBrickMat, true);
-  addBox(vilour, 8.6, 3.1, 18.8, -11.4, 5.15, -32.0, darkWoodMat, true);
-  const vilourRoof = addBox(vilour, 10.8, 0.22, 19.0, -10.1, 6.95, -32.0, darkSteelMat, true);
-  vilourRoof.rotation.z = -0.14;
-  // White fascia beam separating L1 brick & L2 open veranda + 6 hanging saucer ceiling lamps (Photos 1 & 7)
-  addBox(vilour, 0.22, 0.28, 18.8, -6.18, 3.65, -32.0, whiteTrimMat);
-  for (let lz = -24.5; lz >= -39.5; lz -= 3.0) {
-    addCyl(vilour, 0.22, 0.22, 0.07, 10, -5.65, 6.1, lz, silverAlumMat);
-  }
-
-  // Authentic OPEN vertical-bar black steel L2 veranda railings (NOT solid black boxes! Photos 1, 7, 8, 9)
-  const addOpenSteelRailing = (rx: number, yBase: number, zStart: number, zEnd: number) => {
-    const span = Math.abs(zEnd - zStart);
-    const zMid = (zStart + zEnd) * 0.5;
-    addBox(vilour, 0.05, 0.05, span, rx, yBase + 0.96, zMid, darkSteelMat);
-    addBox(vilour, 0.05, 0.05, span, rx, yBase + 0.08, zMid, darkSteelMat);
-    const zMin = Math.min(zStart, zEnd);
-    const zMax = Math.max(zStart, zEnd);
-    for (let pz = zMin; pz <= zMax + 0.01; pz += 0.45) {
-      addBox(vilour, 0.03, 0.92, 0.03, rx, yBase + 0.52, pz, darkSteelMat);
+  // Blender export in ITHB row space. Copy into owned buffers before terrain deformation.
+  function addBlenderFacade(parent: THREE.Group, name: string, mesh: typeof vilourMesh, url: string) {
+    const frontage = trackGeo(new THREE.BufferGeometry());
+    frontage.setAttribute('position', new THREE.Float32BufferAttribute(mesh.pos, 3));
+    frontage.scale(0.001, 0.001, 0.001);
+    frontage.setAttribute('uv', new THREE.Float32BufferAttribute(mesh.uv.map(v => v / 1024), 2));
+    frontage.setIndex(mesh.indices);
+    frontage.computeVertexNormals();
+    const atlas = typeof document === 'undefined' ? null :
+      trackTex(new THREE.TextureLoader().load(url));
+    if (atlas) {
+      atlas.colorSpace = THREE.SRGBColorSpace;
+      atlas.anisotropy = 4;
     }
-  };
-  addOpenSteelRailing(-6.22, 3.78, -22.8, -27.0);
-  addOpenSteelRailing(-6.22, 3.78, -31.1, -41.0);
-
-  // Projecting white concrete central balcony w/ corbel brackets, open steel railing & 3 terracotta vases (Photos 1 & 7)
-  addBox(vilour, 1.9, 0.28, 4.1, -5.25, 3.66, -29.1, whiteTrimMat, true);
-  for (const cz of [-27.45, -30.75]) {
-    const corbel = addBox(vilour, 1.45, 0.26, 0.24, -5.55, 3.36, cz, whiteTrimMat);
-    corbel.rotation.z = 0.24;
+    const facade = new THREE.Mesh(frontage, trackMat(new THREE.MeshStandardMaterial({
+      map: atlas, roughness: 0.77,
+    })));
+    facade.name = name;
+    facade.castShadow = facade.receiveShadow = true;
+    parent.add(facade);
   }
-  addOpenSteelRailing(-4.35, 3.78, -27.1, -31.1);
-  // Side returns of central balcony railing
-  addBox(vilour, 1.85, 0.05, 0.05, -5.28, 4.74, -27.1, darkSteelMat);
-  addBox(vilour, 1.85, 0.05, 0.05, -5.28, 4.74, -31.1, darkSteelMat);
-  // 3 tall terracotta decorative urns/vases standing on central balcony (Photos 1 & 7)
-  for (const vz of [-27.55, -29.1, -30.65]) {
-    addCyl(vilour, 0.16, 0.12, 0.88, 12, -4.62, 4.24, vz, copperMat);
+  addBlenderFacade(vilour, 'VilourSalon76A', vilourMesh, new URL('./vilour.png', import.meta.url).href);
+  for (let i = 0; i < 10; i++) {
+    addCyl(vilour, 0.14, 0.12, 0.09, 8, -4.69, 6.35, -23.49 - 1.89 * i, whiteTrimMat);
   }
 
-  // Row of 6 olive-yellow V / VILOUR mini-banners along right L2 balcony railing (Photos 1, 3, 8, 9)
-  for (let i = 0; i < 6; i += 1) {
-    placeVilourSign(vilour, 0.48, 0.72, -6.16, 4.26, -35.6 - i * 0.96, vilourRailingTile);
-  }
-
-  // Left bay: White-framed 4x4 multi-pane red-curtained window + left brick frame (Photos 1 & 7)
-  addBox(vilour, 0.16, 2.25, 3.1, -6.12, 1.68, -25.8, redCurtainGlassMat);
-  addBox(vilour, 0.22, 0.12, 3.3, -6.08, 2.84, -25.8, whiteTrimMat);
-  addBox(vilour, 0.22, 0.12, 3.3, -6.08, 0.52, -25.8, whiteTrimMat);
-  for (const mz of [-24.2, -25.0, -25.8, -26.6, -27.4]) {
-    addBox(vilour, 0.22, 2.32, 0.06, -6.06, 1.68, mz, whiteTrimMat);
-  }
-  for (const my of [1.1, 1.68, 2.26]) {
-    addBox(vilour, 0.22, 0.05, 3.2, -6.06, my, -25.8, whiteTrimMat);
-  }
-  // White rectangular trim framing brick section left of window (Photo 7)
-  addBox(vilour, 0.14, 0.1, 1.7, -6.14, 2.84, -23.35, whiteTrimMat);
-  addBox(vilour, 0.14, 2.32, 0.1, -6.14, 1.68, -22.55, whiteTrimMat);
-
-  // Center bay: Exposed red-brick semicircular archway entrance over white double glass doors & 3 black granite steps (Photos 1 & 7)
-  const archShape = new THREE.Shape();
-  archShape.moveTo(-1.18, 0);
-  archShape.lineTo(-1.18, 1.15);
-  archShape.lineTo(1.18, 1.15);
-  archShape.lineTo(1.18, 0);
-  archShape.absarc(0, 0, 1.02, 0, Math.PI, false);
-  archShape.closePath();
-  const archGeo = trackGeo(new THREE.ExtrudeGeometry(archShape, { depth: 0.42, bevelEnabled: false, curveSegments: 18 }));
-  archGeo.rotateY(Math.PI / 2);
-  const archMesh = new THREE.Mesh(archGeo, vilourRedBrickMat);
-  archMesh.position.set(-6.22, 2.38, -29.1);
-  vilour.add(archMesh);
-  // White double glass doors recessed inside vestibule + 3 black granite steps
-  addBox(vilour, 0.14, 2.45, 2.0, -6.58, 1.48, -29.1, shopGlassMat);
-  for (const dz of [-30.05, -29.1, -28.15]) {
-    addBox(vilour, 0.18, 2.45, 0.08, -6.52, 1.48, dz, whiteTrimMat);
-  }
-  for (let st = 0; st < 3; st += 1) {
-    addBox(vilour, 0.34, 0.12, 2.1, -5.85 - st * 0.28, 0.06 + st * 0.12, -29.1, darkSteelMat);
-  }
-
-  // Mid bay: Red "DIKONTRAKAN 0813.1347.5276" banner + dark-wood glass storefront on 2 light steps w/ copper urns (Photos 1, 2, 7)
-  placeVilourSign(vilour, 2.25, 0.78, -5.98, 3.48, -32.2, dikontrakanTile);
-  addBox(vilour, 0.16, 2.65, 3.45, -6.15, 1.55, -32.2, shopGlassMat);
-  addBox(vilour, 0.22, 0.1, 3.55, -6.1, 2.88, -32.2, darkWoodMat);
-  for (const wz of [-30.5, -31.6, -32.8, -33.9]) {
-    addBox(vilour, 0.22, 2.68, 0.08, -6.1, 1.55, wz, darkWoodMat);
-  }
-  addBox(vilour, 0.85, 0.16, 3.55, -5.75, 0.08, -32.2, whiteTileMat);
-  addBox(vilour, 0.55, 0.16, 3.55, -5.92, 0.24, -32.2, whiteTileMat);
-  addCyl(vilour, 0.18, 0.22, 0.98, 10, -5.85, 0.72, -31.1, copperMat);
-  addCyl(vilour, 0.18, 0.22, 0.98, 10, -5.85, 0.72, -33.3, copperMat);
-
-  // Right bay: VILOUR Custom Apparel (No. 76A) — Tall olive-yellow vertical monolith pillar on red-brick plinth (Photo 3)
-  addBox(vilour, 0.62, 0.34, 1.58, -5.1, 0.17, -34.65, vilourRedBrickMat, true);
-  addBox(vilour, 0.44, 3.65, 1.44, -5.1, 2.16, -34.65, darkSteelMat, true);
-  placeVilourSign(vilour, 1.38, 3.58, -4.87, 2.16, -34.65, vilourPillarTile);
-
-  // Charcoal-grey "VILOUR®" lintel sign + wood-framed glass door + royal-blue "P PARKIR KHUSUS PELANGGAN VILOUR" (Photo 4)
-  addBox(vilour, 0.18, 0.5, 2.24, -5.95, 2.75, -36.5, darkSteelMat);
-  placeVilourSign(vilour, 2.18, 0.44, -5.85, 2.75, -36.5, vilourLintelTile);
-  addBox(vilour, 0.14, 2.42, 1.92, -6.12, 1.24, -36.5, shopGlassMat);
-  for (const dz of [-35.56, -36.5, -37.44]) {
-    addBox(vilour, 0.18, 2.45, 0.07, -6.08, 1.24, dz, darkWoodMat);
-  }
-  placeVilourSign(vilour, 0.86, 1.26, -5.94, 1.92, -37.92, parkirVilourTile);
-
-  // Projecting corrugated steel canopy over Vilour display window + "MENERIMA: BORDIR KOMPUTER" South wall board (Photos 5 & 9)
-  addBox(vilour, 3.55, 0.12, 4.7, -4.35, 3.12, -39.4, silverAlumMat, true);
-  addBox(vilour, 0.16, 2.25, 2.65, -6.12, 1.48, -39.4, shopGlassMat);
-  addBox(vilour, 0.22, 2.32, 0.1, -6.08, 1.48, -38.08, whiteTrimMat);
-  addBox(vilour, 0.22, 2.32, 0.1, -6.08, 1.48, -40.72, whiteTrimMat);
-  addBox(vilour, 0.22, 0.1, 2.74, -6.08, 2.64, -39.4, whiteTrimMat);
   // South boundary wall + olive-gold "MENERIMA: BORDIR KOMPUTER" board facing North (+Z) into forecourt (Photo 5 & 9)
   addBox(vilour, 4.4, 2.45, 0.24, -4.2, 1.22, -41.25, vilourRedBrickMat);
   placeVilourSign(vilour, 2.85, 1.72, -4.15, 1.62, -41.1, bordirWallTile, 0);
@@ -978,14 +771,8 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   makaroni.name = 'ApotekGokilMakaroniNgehe';
   addBox(makaroni, 8.8, 0.1, 15.0, -4.4, -0.05, -49.0, concreteFloorMat);
   addBox(makaroni, 4.6, 0.12, 4.4, -3.2, 0.02, -44.2, whiteTileMat);
-  // 3-story weathered pale-blue & cream commercial building (Jl. Dipatiukur No. 76)
-  addBox(makaroni, 9.6, 10.6, 12.2, -10.8, 5.3, -50.2, whiteWallMat, true);
-  // Top floor pale-blue upper facade band + dark multi-pane windows + rusted attic roof
-  addBox(makaroni, 0.24, 3.2, 12.3, -5.98, 8.7, -50.2, paleBlueWallMat);
-  addBox(makaroni, 0.16, 2.2, 11.2, -5.88, 8.6, -50.2, shopGlassMat);
-  addBox(makaroni, 0.16, 2.4, 11.2, -5.92, 5.6, -50.2, shopGlassMat);
-  addBox(makaroni, 10.8, 0.3, 12.6, -10.2, 10.75, -50.2, rustedTinMat, true);
-  // Left courtyard wall: Projecting vintage rusted "APOTIK PHARMACY NUSA INDAH" frame + blue Oskadon billboard
+  addBlenderFacade(makaroni, 'GokilApotek76', gokilMesh, new URL('./gokil.png', import.meta.url).href);
+
   const apotikOldMat = makeBannerMat(
     384,
     192,
@@ -1040,55 +827,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   addBox(makaroni, 3.6, 1.55, 0.18, -4.1, 3.1, -43.5, darkSteelMat);
   addSignPlane(makaroni, 3.52, 1.48, -4.1, 3.1, -43.4, oskadonMat, 0);
   addBox(makaroni, 3.4, 0.85, 0.18, -4.1, 1.9, -43.55, redAwningMat);
-  // Black wrought-iron fence separating parking bay
-  addBox(makaroni, 3.8, 1.85, 0.1, -3.5, 0.94, -47.2, darkSteelMat);
-
-  // Floor 2 Fascia Strip (3 bays across localZ: -44.2 .. -56.2):
-  // Bay A (Left): Yellow/black "GOKIL ZONE PS 4 - PS 5" with soccer-ball O's
-  const gokilMat = makeBannerMat(768, 320, (ctx, w, h) => {
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#111827';
-    ctx.font = '900 94px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('GOKIL ZONE', w / 2, 162);
-    // Soccer-ball accents inside both O's
-    for (const bx of [192, 540]) {
-      ctx.beginPath();
-      ctx.arc(bx, 128, 32, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#111827';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(bx, 128, 12, 0, Math.PI * 2);
-      ctx.fillStyle = '#111827';
-      ctx.fill();
-    }
-    ctx.fillStyle = '#111827';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.fillText('PS 4 - PS 5', w / 2, 258);
-  });
-  addBox(makaroni, 0.2, 1.25, 4.1, -5.85, 3.75, -46.4, darkSteelMat);
-  addSignPlane(makaroni, 4.02, 1.18, -5.73, 3.75, -46.4, gokilMat);
-  addBox(makaroni, 0.14, 2.5, 3.6, -5.98, 1.28, -46.4, shopGlassMat);
-
-  // Bay B (Center): Yellow/green GrabJastip Apotek Nusa Indah + Panadol pharmacy doorway
-  const grabJastipMat = makeBannerMat(384, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#e6e878';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#15803d';
-    ctx.font = '700 24px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Apotek Nusa Indah', w / 2, 62);
-    ctx.font = '900 30px Arial, sans-serif';
-    ctx.fillText('sama GrabJastip', w / 2, 108);
-  });
-  addSignPlane(makaroni, 2.8, 1.25, -5.75, 3.75, -49.9, grabJastipMat);
-  addBox(makaroni, 0.16, 2.35, 1.75, -5.98, 1.18, -49.9, darkWoodMat);
-
-  // Bay C (Right): Signature Crimson-Red MAKARONI NGEHE Fascia with twin chef-hat mascots
   const makaroniMat = makeBannerMat(768, 320, (ctx, w, h) => {
     ctx.fillStyle = '#c81e1e';
     ctx.fillRect(0, 0, w, h);
@@ -1123,14 +861,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
     ctx.textAlign = 'center';
     ctx.fillText('Makaroni Ngehe', w * 0.64, 186);
   });
-  addBox(makaroni, 0.24, 1.52, 4.6, -5.8, 3.85, -53.7, redAwningMat, true);
-  addSignPlane(makaroni, 4.52, 1.44, -5.66, 3.85, -53.7, makaroniMat);
-  // Bright red retractable fabric awning + red-framed serving window
-  const ngeheAwning = addBox(makaroni, 1.55, 0.12, 4.5, -5.1, 2.9, -53.7, redAwningMat, true);
-  ngeheAwning.rotation.z = -0.26;
-  addBox(makaroni, 0.16, 2.45, 3.2, -5.95, 1.24, -53.2, redAwningMat);
-  addBox(makaroni, 0.18, 1.55, 2.6, -5.92, 1.48, -53.2, shopGlassMat);
-
   // Right curb tall red Makaroni Ngehe mascot pole lightbox + dark-blue "PS5 GOKIL ZONE BUKA 24 JAM" sign (Photo 10 right)
   addCyl(makaroni, 0.06, 0.08, 5.1, 8, -2.2, 2.55, -56.1, redAwningMat, true);
   addBox(makaroni, 0.22, 1.55, 1.05, -2.2, 4.75, -56.1, redAwningMat, true);

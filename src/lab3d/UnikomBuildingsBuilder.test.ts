@@ -1056,14 +1056,30 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     for (const name of [
       'IthbSouthEndWing',
       'WarmindoGedeMiMilik',
-      'IndomaretUniKapau80A',
+      'IndomaretDipatiUkur80A',
+      'Indomaret80Blender',
       'VilourRedBrickBuilding',
+      'VilourSalon76A',
       'ApotekGokilMakaroniNgehe',
     ]) {
       expect(row.group.getObjectByName(name), `Expected building group ${name}`).toBeDefined();
     }
 
-    const bounds = new THREE.Box3().setFromObject(row.group);
+    const gokil = row.group.getObjectByName('GokilApotek76') as THREE.Mesh;
+    gokil.geometry.computeBoundingBox();
+    const block = gokil.geometry.boundingBox!;
+    expect(block.min.z).toBeGreaterThan(-56.5);
+    expect(block.max.z).toBeLessThan(-43.6);
+    expect(block.max.x).toBeLessThan(-2.6);
+    expect(block.max.y).toBeGreaterThan(10);
+    const vilour = row.group.getObjectByName('VilourSalon76A') as THREE.Mesh;
+    vilour.geometry.computeBoundingBox();
+    const site = vilour.geometry.boundingBox!;
+    expect(site.max.x).toBeLessThan(-3.5);
+    expect(site.min.z).toBeGreaterThan(-41.8);
+    expect(site.max.z).toBeLessThan(-22.3);
+    // Measure vertices directly. Rotated local boxes overestimate the Multatuli corner.
+    const bounds = new THREE.Box3().setFromObject(row.group, true);
     expect(bounds.max.z).toBeLessThanOrEqual(-368.0);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-435.0);
 

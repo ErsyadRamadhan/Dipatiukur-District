@@ -1,3 +1,4 @@
+import { indomaret80Model } from './indomaret80Model';
 import * as THREE from 'three';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -1339,161 +1340,34 @@ export function buildIndomaretDipatiUkur80(
   addCyl(indomaret, 0.18, 0.24, 0.44, 7, -1.65, 0.22, -22.02, trashBlackMat);
   addCyl(indomaret, 0.16, 0.22, 0.38, 7, -2.08, 0.19, -22.05, trashBlackMat);
 
-  // Main 2-story commercial building shell
-  addBox(indomaret, 8.8, 7.9, 14.4, -11.6, 3.95, -15.25, creamWallMat, true);
-  // North & South framing wing walls
-  addBox(indomaret, 2.2, 7.7, 0.24, -6.2, 3.85, -8.12, creamWallMat, true);
-  addBox(indomaret, 2.2, 7.7, 0.24, -6.2, 3.85, -22.38, creamWallMat, true);
-  // L2 floor slab separating L1 and L2
-  addBox(indomaret, 2.3, 0.24, 14.3, -6.1, 3.48, -15.25, tuscanCreamMat, true);
-
-  // ---- UPPER WOOD-GRAIN FASCIA, 3-STRIPE RIBBON & 3D OVAL EMBLEM ----
-  addBox(indomaret, 0.38, 1.62, 14.5, -5.25, 6.96, -15.25, warmWoodFasciaMat, true);
-  // Deep warm wood-grain soffit ceiling
-  addBox(indomaret, 2.2, 0.14, 14.4, -6.15, 6.18, -15.25, warmWoodFasciaMat);
-  // Full-width 3-stripe Red/Blue/Yellow Indomaret ribbon
-  placeSign(indomaret, 14.35, 0.96, -5.04, 7.08, -15.25, indoRibbonTile, Math.PI / 2);
-
-  // Protruding 3D white-framed oval Indomaret emblem on right (South end)
-  addBox(indomaret, 0.2, 0.96, 2.38, -4.96, 7.08, -20.35, stainlessMat, true);
-  placeSign(indomaret, 2.32, 0.9, -4.84, 7.08, -20.35, indoEmblemTile, Math.PI / 2);
-
-  // Weathered translucent/grey corrugated roof canopy & rusted roof trim above fascia
-  const topCanopy = addBox(indomaret, 2.8, 0.12, 14.55, -6.1, 8.38, -15.25, weatheredRoofMat, true);
-  topCanopy.rotation.z = -0.22;
-  addBox(indomaret, 0.24, 0.36, 14.55, -5.08, 8.88, -15.25, weatheredRoofMat, true);
-  for (let rz = -8.4; rz >= -22.1; rz -= 2.28) {
-    addBox(indomaret, 0.1, 1.1, 0.1, -5.28, 8.28, rz, darkSteelMat);
+  // Blender geometry is synchronous so the street batcher and terrain pass see every part.
+  const model = new THREE.Group();
+  model.name = 'Indomaret80Blender';
+  indomaret.add(model);
+  const finishes = {
+    cream: tuscanCreamMat, steel: stainlessMat, dark: darkSteelMat, wood: warmWoodFasciaMat,
+    ochre: ochreYellowMat, roof: weatheredRoofMat, wall: beigeGateMat, awning: corrugatedCanopyMat,
+  };
+  for (const [kind, finish, x, y, z, w, h, d, rx, rz] of indomaret80Model) {
+    const part = kind === 'post'
+      ? addCyl(model, w / 2, w / 2, h, 12, x, y, z, finishes[finish], true)
+      : addBox(model, w, h, d, x, y, z, finishes[finish], h > 0.12 || w > 1);
+    part.rotation.set(rx, 0, rz);
   }
 
-  // ---- LANTAI 2: RM UNI KAPAU JAYA ----
-  // Left bay (z = -8.2 .. -13.4): tinted glass + olive-yellow PINDAH KE LANTAI 2 banner + stainless railing
-  addBox(indomaret, 0.16, 2.55, 5.1, -6.55, 4.86, -10.75, tintedGlassMat);
-  placeSign(indomaret, 4.65, 1.44, -5.42, 5.2, -10.8, kapauPindahTile, Math.PI / 2);
-  // Stainless tubular balcony railing with oval balusters
-  addBox(indomaret, 0.05, 0.05, 5.05, -5.28, 4.44, -10.75, stainlessMat);
-  addBox(indomaret, 0.05, 0.05, 5.05, -5.28, 3.68, -10.75, stainlessMat);
-  for (let bz = -8.45; bz >= -13.05; bz -= 0.76) {
-    addBox(indomaret, 0.04, 0.82, 0.04, -5.28, 4.05, bz, stainlessMat);
-    // Oval baluster ring between posts
-    if (bz > -13.0) {
-      addBox(indomaret, 0.03, 0.44, 0.28, -5.28, 4.06, bz - 0.38, stainlessMat);
-      addBox(indomaret, 0.04, 0.32, 0.18, -5.28, 4.06, bz - 0.38, tintedGlassMat);
-    }
+  // Share the street atlas instead of loading a second copy of the Blender preview texture.
+  placeSign(model, 14.25, 0.93, -4.955, 7.12, -15.25, indoRibbonTile);
+  placeSign(model, 2.15, 0.84, -4.804, 7.12, -20.8, indoEmblemTile);
+  placeSign(model, 4.59, 1.14, -5.35, 5.47, -10.75, kapauPindahTile);
+  placeSign(model, 4.15, 1.75, -5.36, 5.29, -20.05, kapauWindowTile);
+  placeSign(model, 4.15, 0.72, -5.355, 4, -20.05, kapauStripTile);
+  for (const z of [-14.36, -16.63]) placeSign(model, 2.27, 0.79, -5.045, 4.04, z, buntingTile);
+  for (const [z, w, depth] of [[-10.74, 4.89, 5.46], [-15.59, 4.51, 7.05], [-20.06, 4.24, 5.48]]) {
+    addBox(model, 0.025, 2.62, w, -depth + 0.025, 4.89, z, tintedGlassMat);
   }
-  // Vertical white rainwater downpipe between left and center bay
-  addCyl(indomaret, 0.055, 0.055, 2.75, 8, -5.22, 4.85, -13.38, tuscanCreamMat);
-
-  // Center recessed terrace (z = -13.4 .. -17.6): 2 yellow round columns, octagonal dark ceiling trim, curved bunting balcony
-  addBox(indomaret, 0.18, 2.6, 4.1, -7.2, 4.86, -15.5, tintedGlassMat);
-  addBox(indomaret, 1.6, 2.6, 0.18, -6.5, 4.86, -13.5, ochreYellowMat);
-  addBox(indomaret, 1.6, 2.6, 0.18, -6.5, 4.86, -17.5, ochreYellowMat);
-  // 2 Ochre-yellow round columns
-  addCyl(indomaret, 0.16, 0.17, 2.64, 10, -5.65, 4.86, -13.95, ochreYellowMat, true);
-  addCyl(indomaret, 0.16, 0.17, 2.64, 10, -5.65, 4.86, -17.05, ochreYellowMat, true);
-  // Octagonal dark ceiling trim + center rosette medallion
-  for (let k = 0; k < 8; k++) {
-    const ang = (k / 8) * Math.PI * 2;
-    const seg = addBox(
-      indomaret,
-      0.14,
-      0.08,
-      0.95,
-      -6.25 + Math.cos(ang) * 0.95,
-      6.08,
-      -15.5 + Math.sin(ang) * 0.95,
-      darkSteelMat
-    );
-    seg.rotation.y = -ang;
-  }
-  addCyl(indomaret, 0.28, 0.28, 0.09, 8, -6.25, 6.08, -15.5, darkSteelMat);
-
-  // Curved cream balcony ledge + 3-segment curved red/white Garuda bunting
-  addBox(indomaret, 0.56, 0.24, 3.85, -5.18, 3.56, -15.5, tuscanCreamMat, true);
-  addBox(indomaret, 0.32, 0.22, 2.2, -4.96, 3.56, -15.5, tuscanCreamMat);
-  placeSign(indomaret, 1.45, 0.88, -5.06, 4.1, -14.12, buntingTile, Math.PI / 2 - 0.18);
-  placeSign(indomaret, 1.5, 0.88, -4.94, 4.1, -15.5, buntingTile, Math.PI / 2);
-  placeSign(indomaret, 1.45, 0.88, -5.06, 4.1, -16.88, buntingTile, Math.PI / 2 + 0.18);
-
-  // Right tinted glass bay (z = -17.6 .. -22.3): RM UNI KAPAU JAYA arched Rumah Gadang + olive-yellow strip
-  addBox(indomaret, 0.16, 2.62, 4.6, -5.65, 4.86, -19.95, tintedGlassMat);
-  for (const mz of [-17.7, -19.95, -22.2]) {
-    addBox(indomaret, 0.08, 2.64, 0.08, -5.58, 4.86, mz, stainlessMat);
-  }
-  placeSign(indomaret, 4.38, 1.78, -5.52, 5.18, -19.95, kapauWindowTile, Math.PI / 2);
-  placeSign(indomaret, 4.38, 0.68, -5.52, 3.92, -19.95, kapauStripTile, Math.PI / 2);
-
-  // ---- LANTAI 1: INDOMARET DIPATIUKUR 80A ----
-  // Full-width white corrugated canopy (y = 3.35) with gutter pipe
-  const l1Canopy = addBox(indomaret, 2.45, 0.14, 14.5, -5.15, 3.36, -15.25, corrugatedCanopyMat, true);
-  l1Canopy.rotation.z = -0.07;
-  addBox(indomaret, 0.1, 0.18, 14.5, -3.96, 3.24, -15.25, tuscanCreamMat);
-  addCyl(indomaret, 0.05, 0.05, 3.25, 8, -4.98, 1.65, -8.32, tuscanCreamMat);
-
-  // 2 Prominent round white-cream Tuscan columns flanking central entrance
-  for (const cz of [-14.2, -16.95]) {
-    addBox(indomaret, 0.62, 0.16, 0.62, -5.26, 0.22, cz, tuscanCreamMat, true);
-    addCyl(indomaret, 0.25, 0.28, 0.14, 12, -5.26, 0.36, cz, tuscanCreamMat);
-    addCyl(indomaret, 0.2, 0.24, 2.62, 12, -5.26, 1.72, cz, tuscanCreamMat, true);
-    addCyl(indomaret, 0.26, 0.21, 0.14, 12, -5.26, 3.08, cz, tuscanCreamMat);
-    addBox(indomaret, 0.6, 0.14, 0.6, -5.26, 3.22, cz, tuscanCreamMat);
-  }
-
-  // Open left concrete staircase going UP to Lantai 2 + metal handrail + beverage chiller under stairs
-  const stairRun = 4.1;
-  const stairRise = 3.25;
-  const stairSteps = 12;
-  for (let s = 0; s < stairSteps; s++) {
-    const t = s / stairSteps;
-    const sz = -9.65 - t * stairRun;
-    const sy = 0.22 + t * stairRise;
-    addBox(indomaret, 1.15, 0.14, 0.38, -6.22, sy, sz, beigeGateMat);
-  }
-  // Sloped concrete stair stringer beam
-  const stringerLen = Math.hypot(stairRun, stairRise);
-  const stringer = addBox(indomaret, 1.18, 0.24, stringerLen, -6.22, 1.7, -11.65, beigeGateMat, true);
-  stringer.rotation.x = Math.atan2(stairRise, stairRun);
-  // Stainless steel stair handrail
-  const handrail = addBox(indomaret, 0.05, 0.05, stringerLen, -5.66, 2.52, -11.65, stainlessMat);
-  handrail.rotation.x = Math.atan2(stairRise, stairRun);
-  for (let p = 0; p < 5; p++) {
-    const t = p / 4;
-    addBox(
-      indomaret,
-      0.04,
-      0.86,
-      0.04,
-      -5.66,
-      0.66 + t * stairRise,
-      -9.65 - t * stairRun,
-      stainlessMat
-    );
-  }
-  // Beverage chiller fridge under far-left stairs
-  addBox(indomaret, 0.72, 1.88, 0.78, -6.58, 1.08, -8.82, darkSteelMat);
-  addBox(indomaret, 0.06, 1.56, 0.68, -6.21, 1.14, -8.82, indomaretInteriorMat);
-  addBox(indomaret, 0.04, 1.58, 0.7, -6.18, 1.14, -8.82, tintedGlassMat);
-
-  // Recessed Indomaret aluminum-framed glass sliding doors + showcase windows + lit interior shelves
-  addBox(indomaret, 0.12, 2.95, 7.4, -7.08, 1.62, -17.3, indomaretInteriorMat);
-  addBox(indomaret, 0.08, 2.9, 7.3, -6.78, 1.62, -17.3, tintedGlassMat);
-  // Aluminum door/window mullions
-  for (const mz of [-13.8, -14.75, -15.45, -16.15, -17.2, -18.3, -19.4, -20.5]) {
-    addBox(indomaret, 0.09, 2.94, 0.06, -6.74, 1.62, mz, stainlessMat);
-  }
-  addBox(indomaret, 0.09, 0.08, 7.3, -6.74, 3.04, -17.3, stainlessMat);
-  addBox(indomaret, 0.09, 0.06, 7.3, -6.74, 2.38, -17.3, stainlessMat);
-  // Door vertical pull handles
-  addBox(indomaret, 0.06, 0.56, 0.04, -6.68, 1.28, -15.32, stainlessMat);
-  addBox(indomaret, 0.06, 0.56, 0.04, -6.68, 1.28, -15.58, stainlessMat);
-
-  // Folded beige accordion folding-gate (pintu harmonika) on right & center-right
-  for (const gz of [-16.45, -20.68]) {
-    for (let f = 0; f < 4; f++) {
-      addBox(indomaret, 0.18, 2.92, 0.07, -6.64, 1.62, gz + (f - 1.5) * 0.09, beigeGateMat);
-    }
-  }
-
+  addBox(model, 0.04, 2.84, 10.4, -6.961, 1.58, -14.51, indomaretInteriorMat);
+  addBox(model, 0.02, 2.84, 10.4, -6.927, 1.58, -14.51, tintedGlassMat);
+  placeSign(model, 3.48, 0.79, -4.16, 2.69, -11.33, promoTile);
   // 2 small dark round cafe tables + chairs on right veranda
   for (const tz of [-18.25, -19.65]) {
     addCyl(indomaret, 0.34, 0.34, 0.04, 12, -5.92, 0.86, tz, darkSteelMat);
@@ -1508,24 +1382,18 @@ export function buildIndomaretDipatiUkur80(
     }
   }
 
-  // 3 Hanging porch banners under L1 canopy
-  // 1) Yellow/red PROMO INDOMARET PALING MURAH (left-center)
-  placeSign(indomaret, 3.45, 1.04, -4.65, 2.66, -11.4, promoTile, Math.PI / 2);
-  // 2) Blue PARKIR GRATIS KHUSUS KONSUMEN INDOMARET (right-center)
-  placeSign(indomaret, 2.45, 0.9, -4.65, 2.72, -17.35, parkirTile, Math.PI / 2);
-  // 3) Blue BELANJA BERHADIAH MILIARAN poster (far right)
-  placeSign(indomaret, 1.12, 0.92, -4.65, 2.72, -20.2, hadiahTile, Math.PI / 2);
-
+  placeSign(indomaret, 1.34, 0.44, -6.79, 2.48, -21, parkirTile);
+  placeSign(indomaret, 0.75, 0.72, -6.79, 1.77, -21, hadiahTile);
   group.add(indomaret);
 
   // =========================================================================
   // 5. SECTION C: ROADSIDE DOUBLE-TIER INDOMARET POLE SIGN & COFFEE GOLD DISC
-  //    (localZ = -22.1, localX = -0.68 — sleek white pole + rounded lightboxes, Photos 2, 8, 9, 11)
+  //    (localZ = -22.1, localX = -1.6 — sleek white pole + rounded lightboxes, Photos 2, 8, 9, 11)
   // =========================================================================
   const poleSign = new THREE.Group();
   poleSign.name = 'IndomaretRoadsidePoleSign';
 
-  const POLE_X = -0.68;
+  const POLE_X = -1.6;
   const POLE_Z = -22.1;
 
   // Tall white/cream cylindrical steel pole + concrete base collar
