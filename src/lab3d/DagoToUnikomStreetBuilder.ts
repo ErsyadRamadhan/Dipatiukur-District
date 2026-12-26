@@ -1,10 +1,8 @@
 import * as THREE from 'three';
+import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
-import {
-  applyBandungElevationToObject,
-  getBandungElevationDeltaY,
-} from './bandungElevationProfile';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
 import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
@@ -136,101 +134,6 @@ function configureTex(
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
-}
-
-/**
- * Weathered Bandung hotmix asphalt diffuse + bump map with fine mineral grain,
- * tire-wear tracks, bitumen repair seams, and dusty curbside edges.
- */
-function createRealisticAsphaltTextures(
-  repeatX: number,
-  repeatY: number
-): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } | null {
-  const diff = makeCanvas(512, 512);
-  const bump = makeCanvas(512, 512);
-  if (!diff || !bump) return null;
-
-  const { ctx } = diff;
-  const { ctx: bctx } = bump;
-  const rng = createRng(4011);
-
-  ctx.fillStyle = '#63645f';
-  ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#787878';
-  bctx.fillRect(0, 0, 512, 512);
-
-  // Subtle longitudinal tire-wear polish tracks along North-South lanes
-  const tireCols = [86, 166, 346, 426];
-  for (const cx of tireCols) {
-    const grad = ctx.createLinearGradient(cx - 38, 0, cx + 38, 0);
-    grad.addColorStop(0, 'rgba(42, 44, 46, 0)');
-    grad.addColorStop(0.5, 'rgba(42, 44, 46, 0.28)');
-    grad.addColorStop(1, 'rgba(42, 44, 46, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - 38, 0, 76, 512);
-  }
-
-  // Dusty sunlit Bandung curbside gutters
-  for (const edgeX of [0, 470]) {
-    const g = ctx.createLinearGradient(edgeX, 0, edgeX + 42, 0);
-    if (edgeX === 0) {
-      g.addColorStop(0, 'rgba(148, 144, 134, 0.34)');
-      g.addColorStop(1, 'rgba(148, 144, 134, 0)');
-    } else {
-      g.addColorStop(0, 'rgba(148, 144, 134, 0)');
-      g.addColorStop(1, 'rgba(148, 144, 134, 0.34)');
-    }
-    ctx.fillStyle = g;
-    ctx.fillRect(edgeX, 0, 42, 512);
-  }
-
-  // Weathered Bandung asphalt repair patches
-  for (let p = 0; p < 5; p += 1) {
-    const px = Math.floor(rng() * 380) + 40;
-    const py = Math.floor(rng() * 400) + 30;
-    const pw = 40 + Math.floor(rng() * 75);
-    const ph = 28 + Math.floor(rng() * 68);
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(72, 74, 70, 0.42)' : 'rgba(118, 118, 112, 0.32)';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.strokeStyle = 'rgba(44, 46, 44, 0.42)';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(px, py, pw, ph);
-  }
-
-  // Fine mineral aggregate speckles + micro-bump (sun-baked warm grey aggregate)
-  for (let i = 0; i < 15000; i += 1) {
-    const x = Math.floor(rng() * 512);
-    const y = Math.floor(rng() * 512);
-    const v = 72 + Math.floor(rng() * 56);
-    const warm = rng() > 0.65 ? 5 : 0;
-    ctx.fillStyle = `rgb(${v + warm}, ${v + Math.round(warm * 0.7)}, ${v - 2})`;
-    ctx.fillRect(x, y, rng() > 0.8 ? 2 : 1, 1);
-
-    const bv = 72 + Math.floor(rng() * 98);
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-    bctx.fillRect(x, y, 2, 2);
-  }
-
-  // Subtle hairline tar cracks
-  ctx.strokeStyle = 'rgba(42, 44, 44, 0.38)';
-  ctx.lineWidth = 1.2;
-  for (let c = 0; c < 4; c += 1) {
-    let cx = rng() * 460 + 25;
-    let cy = rng() * 460 + 25;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    for (let s = 0; s < 8; s += 1) {
-      cx += (rng() - 0.5) * 28;
-      cy += (rng() - 0.5) * 28;
-      ctx.lineTo(cx, cy);
-    }
-    ctx.stroke();
-  }
-
-  return {
-    map: configureTex(diff.canvas, repeatX, repeatY, true),
-    bumpMap: configureTex(bump.canvas, repeatX, repeatY, false),
-  };
 }
 
 /**
@@ -799,7 +702,8 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 1. REALISTIC PROCEDURAL TEXTURES & PBR MATERIALS
   // =========================================================================
-  const asphaltNS = createRealisticAsphaltTextures(1.8, 38);
+  const dipatiUkurRoadLength = 368;
+  const asphaltNS = createBandungRoadAsphaltTextures(dipatiUkurRoadLength / BANDUNG_ASPHALT_REPEAT_M);
   const pavingSidewalk = createSidewalkPavingTextures(0.85, 76);
   const pavingPlaza = createSidewalkPavingTextures(4.2, 24);
   const curbTex = trackTex(createBandungCurbTexture(96));
@@ -833,14 +737,11 @@ export function buildDagoToUnikomStreetCorridor(
   }
 
   const asphaltMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: asphaltNS?.map ?? undefined,
-      bumpMap: asphaltNS?.bumpMap ?? undefined,
-      bumpScale: 0.032,
-      roughness: 0.88,
-      metalness: 0.04,
-    })
+    new THREE.MeshStandardMaterial(createPbrMaterialParams(
+      { color: asphaltNS ? 0xffffff : 0x63645f, roughness: 0.9, metalness: 0 },
+      asphaltNS,
+      0.028
+    ))
   );
   const sidewalkMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1085,7 +986,7 @@ export function buildDagoToUnikomStreetCorridor(
   roadGroup.position.x = DIPATI_UKUR_SHIFT_X;
 
   // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -282..+86 — 140m North past UNIKOM to Rumah Makan Betuah!)
-  addBox(roadGroup, 12.8, 0.16, 368.0, -38.5, Y - 0.08, -98.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
+  addBox(roadGroup, 12.8, 0.16, dipatiUkurRoadLength, -38.5, Y - 0.08, -98.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
 
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
   // South UNIKOM basement IN pit (x <= -47.2, z = -76.8..-56.0), AND North UNIKOM basement OUT pit + left-curve pocket (z = -112.0..-124.6)!
@@ -6023,39 +5924,13 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
-  // Conform all 1:1 Dipatiukur & Simpang Dago street rows outside the flat UNIKOM core (z in [-282, +86])
-  // seamlessly to the real-world Dipatiukur–Simpang Dago elevation profile!
-  applyBandungElevationToObject(staticGroup);
-
-  // Seat parked car & motorcycle slot roots flush on sloped street forecourts
-  staticGroup.updateMatrixWorld(true);
+  // Seat each vehicle at the slot's elevation. Its fallback mesh and any GLB
+  // loaded later share the same rigid transform.
+  const parkedVehicles = new Set(dynamicSubtrees.filter((object) => object !== unikommart.interiorAssetsGroup));
+  for (const geometry of applyBandungElevationToObject(staticGroup, parkedVehicles)) trackGeo(geometry);
   const tmpCarWorldPos = new THREE.Vector3();
-  const seatSlotOnElevation = (root: THREE.Object3D) => {
-    root.getWorldPosition(tmpCarWorldPos);
-    const dy = getBandungElevationDeltaY(tmpCarWorldPos.x, tmpCarWorldPos.z);
-    if (Math.abs(dy) > 1e-5) {
-      root.position.y += dy;
-    }
-  };
-  for (const row of [
-    akhbarToIthbRow,
-    yamahaSentraRow,
-    ithbToMakaroniRow,
-    neoHotel,
-    neoToSekeloaRow,
-    sekeloaToRizkiEyeRow,
-    almazDayTransRow,
-    circleKLintasRow,
-    simpangWestNorthRow,
-    simpangWestSouthRow,
-  ]) {
-    for (const bs of row.bikeSlots) {
-      seatSlotOnElevation(bs.bikeRoot);
-    }
-  }
   const zoneParkedCarRefs: Array<{ root: THREE.Object3D; worldZ: number }> = zoneParkedCarRoots.map(
     (root) => {
-      seatSlotOnElevation(root);
       root.getWorldPosition(tmpCarWorldPos);
       return { root, worldZ: tmpCarWorldPos.z };
     }

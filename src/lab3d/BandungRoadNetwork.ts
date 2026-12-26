@@ -22,6 +22,19 @@ export interface BandungPoint2D {
   z: number;
 }
 
+export const SIMPANG_DAGO_UTILITY_POLES = [
+  { x: 55.8, z: 145.8, height: 10.4 },
+  { x: 23.5, z: 141.3, height: 9.6 },
+  { x: 32.0, z: 109.0, height: 10.1 },
+  { x: 61.6, z: 109.2, height: 9.9 },
+] as const;
+
+export const SIMPANG_DAGO_POS_GATUR = { x: 58.0, z: 116.2, width: 3.0, depth: 4.4 };
+export const SIMPANG_DAGO_MCDONALDS = { x: 62.5, z: 141.0 };
+export const SIMPANG_DAGO_TOWER = { x: 82.0, z: 148.0 };
+export const SIMPANG_DAGO_MCD_ACCESS = { minX: 68.65, maxX: 73.55, minZ: 130.72, maxZ: 150.72, surfaceOffset: 0.008 };
+export const JUANDA_GAPURA_LAYOUT = { station: 56, outerPier: 7.62, pedestrianPier: 10.08, vehicleSpring: 5.02, vehicleCrown: 7.13 };
+
 // ============================================================================
 // 1:1 REAL-LIFE BANDUNG COORDINATE CALIBRATION
 // Anchored directly to existing UNIKOM Smart Building (-41.5, -85.0) &
@@ -104,6 +117,7 @@ export type BandungNodeId =
   | 'SIMPANG_DAGO'
   | 'TUBAGUS_ISMAIL_END'
   | 'JUANDA_NORTH_END'
+  | 'SUMUR_BANDUNG_END'
   | 'JUANDA_KAMPUS'
   | 'JUANDA_RP'
   | 'JUANDA_MULTATULI'
@@ -182,6 +196,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   SIMPANG_DAGO: makeNode('SIMPANG_DAGO', { x: 42.0, z: 126.0 }, 'Simpang Dago'),
   TUBAGUS_ISMAIL_END: makeNode('TUBAGUS_ISMAIL_END', { x: -118.0, z: 172.0 }),
   JUANDA_NORTH_END: makeNode('JUANDA_NORTH_END', { x: 31.0, z: 166.0 }),
+  SUMUR_BANDUNG_END: makeNode('SUMUR_BANDUNG_END', { x: 123.0, z: 126.0 }),
 
   // West Artery: Jl. Ir. H. Juanda (Dago)
   JUANDA_KAMPUS: makeNode('JUANDA_KAMPUS', { x: 84.0, z: -4.0 }),
@@ -334,6 +349,17 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     dividerStyle: 'DOUBLE_YELLOW',
     nodeIds: ['SIMPANG_DAGO', 'JUANDA_NORTH_END'],
     closedEndNodeId: 'JUANDA_NORTH_END',
+  },
+  {
+    id: 'sumur-bandung',
+    name: 'JL. SUMUR BANDUNG',
+    shortName: 'Jl. Sumur Bandung',
+    category: 'STUB',
+    width: 9.6,
+    sidewalkWidth: 1.4,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['SIMPANG_DAGO', 'SUMUR_BANDUNG_END'],
+    closedEndNodeId: 'SUMUR_BANDUNG_END',
   },
   {
     id: 'tubagus-ismail-east',
@@ -1360,7 +1386,7 @@ export function isPointInsideSimpangDagoWestStrip(x: number, z: number): boolean
  */
 export function isPointInsideSimpangDagoHub(x: number, z: number): boolean {
   // 1. East/NE Quadrant (Dago Suites + McDonald's + Pylon + NE Videotron + RASA GARPIT)
-  if (x >= 44.0 && x <= 90.0 && z >= 119.0 && z <= 160.0) return true;
+  if (x >= 44.0 && x <= 94.0 && z >= 119.0 && z <= 166.0) return true;
   // 2. SE Quadrant (TOMORO COFFEE glass pavilion + shade trees)
   if (x >= 56.0 && x <= 78.0 && z >= 87.0 && z <= 118.0) return true;
   // 3. SW Corner (LED Videotron beside Lintas Shuttle)
@@ -1514,7 +1540,7 @@ export function isPointInsideJuandaBoulevardLandmarks(x: number, z: number): boo
     return s >= sMin && s <= sMax && w >= wMin && w <= wMax;
   };
   // Indomaret Fresh before Gapura (Seg 0 West)
-  if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 38.0, 56.0, 8.0, 26.0)) return true;
+  if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 38.0, 70.0, 8.0, 26.0)) return true;
   // SPBU Pertamina Dago (Seg 2 West)
   {
     const a = BANDUNG_NODES.JUANDA_RP;
@@ -2243,9 +2269,11 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
   }
 
   return {
-    signPositions,
-    lampTransforms,
-    treeTransforms,
+    // Keep placements and colliders in lockstep. If a prop would intrude on
+    // a carriageway, omit the prop before building both visual and collision data.
+    signPositions: signPositions.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
+    lampTransforms: lampTransforms.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
+    treeTransforms: treeTransforms.filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.82)),
   };
 })();
 
@@ -2907,15 +2935,23 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     pushCurveBand('col-simpang-west-seg1-bldg', BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_KAMPUS_N, 1.5, 22.5, 1.4, 9.5, 2.1);
 
     // 13. Simpang Dago 4-corner iconic landmark hub (`SimpangDagoIntersectionBuilder.ts`)
-    pushSafeAabb('col-simpang-dago-hub-dago-suites', 70.0, 86.0, 124.0, 152.0);
-    pushSafeAabb('col-simpang-dago-hub-mcdonalds', 57.0, 68.0, 121.0, 137.0);
-    pushSafeAabb('col-simpang-dago-hub-mcd-terrace', 56.5, 57.6, 121.5, 136.5);
+    const tower = SIMPANG_DAGO_TOWER;
+    const mcd = SIMPANG_DAGO_MCDONALDS;
+    pushSafeAabb('col-simpang-dago-hub-dago-suites', tower.x - 8, tower.x + 8, tower.z - 14, tower.z + 14);
+    pushSafeAabb('col-simpang-dago-hub-mcdonalds', mcd.x - 5.6, mcd.x + 5.6, mcd.z - 7.2, mcd.z + 7.2);
+    pushSafeAabb('col-simpang-dago-hub-mcd-terrace', mcd.x - 6.0, mcd.x - 4.9, mcd.z - 7.5, mcd.z + 7.5);
     pushSafeAabb('col-simpang-dago-hub-mcd-pylon', 56.0, 57.0, 138.5, 139.5);
     pushSafeAabb('col-simpang-dago-hub-ne-videotron', 52.8, 54.2, 136.8, 138.2);
     pushSafeAabb('col-simpang-dago-hub-ne-promo', 52.2, 53.5, 143.6, 144.8);
     pushSafeAabb('col-simpang-dago-hub-rasa-garpit', 46.0, 47.0, 153.5, 154.5);
     pushSafeAabb('col-simpang-dago-hub-sw-videotron', 34.25, 35.15, 113.75, 114.65);
     pushSafeAabb('col-simpang-dago-hub-baic-billboard', 24.4, 25.6, 139.8, 141.0);
+    const booth = SIMPANG_DAGO_POS_GATUR;
+    pushSafeAabb('col-simpang-dago-hub-pos-gatur', booth.x - booth.width / 2, booth.x + booth.width / 2,
+      booth.z - booth.depth / 2, booth.z + booth.depth / 2);
+    for (const [i, { x, z }] of SIMPANG_DAGO_UTILITY_POLES.entries()) {
+      pushSafeAabb(`col-simpang-dago-hub-utility-${i}`, x - 0.16, x + 0.16, z - 0.16, z + 0.16);
+    }
 
     // SE Quadrant: TOMORO COFFEE 3-story curtain-wall pavilion & outer portal columns
     {
@@ -3004,11 +3040,15 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
 
       // 14A. Seg 0 (`SIMPANG_DAGO -> JUANDA_KAMPUS`): Gapura Jl. Dago piers, Indomaret Fresh & SW Angkot Pool
       const seg0 = makeJuandaBasis('SIMPANG_DAGO', 'JUANDA_KAMPUS');
-      // Gapura Jl. Dago 4 outer piers at s = 56.0m (keeps road centerline & both vehicle lanes 100% unobstructed!)
-      pushJuandaLocal(seg0, 'col-juanda-gapura-west-pier', 56.0, 7.65, 0.62, true);
-      pushJuandaLocal(seg0, 'col-juanda-gapura-east-pier', 56.0, -7.65, 0.62, true);
-      pushJuandaLocal(seg0, 'col-juanda-gapura-west-ped-pier', 56.0, 10.15, 0.45);
-      pushJuandaLocal(seg0, 'col-juanda-gapura-east-ped-pier', 56.0, -10.15, 0.45);
+      const gate = JUANDA_GAPURA_LAYOUT;
+      pushJuandaLocal(seg0, 'col-juanda-gapura-median-pier', gate.station, 0, 0.65, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-west-pier', gate.station, gate.outerPier, 0.78, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-east-pier', gate.station, -gate.outerPier, 0.78, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-west-ped-pier', gate.station, gate.pedestrianPier, 0.42, true);
+      pushJuandaLocal(seg0, 'col-juanda-gapura-east-ped-pier', gate.station, -gate.pedestrianPier, 0.42, true);
+      for (const [i, s] of [56, 59, 62, 65].entries()) {
+        pushJuandaLocal(seg0, `col-juanda-kampus-dago-front-${i}`, s, 17.4, 2.15);
+      }
       // Indomaret Fresh before Gapura (s = 47.5, west = 13.6)
       pushJuandaLocal(seg0, 'col-juanda-indomaret-fresh-0', 45.4, 15.0, 2.4);
       pushJuandaLocal(seg0, 'col-juanda-indomaret-fresh-1', 49.6, 15.0, 2.4);
@@ -3170,38 +3210,20 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       }
     }
 
-    // 16. Citywide Streetlight Poles, Intersection Signpoles & Roadside/Park Tree Trunks
-    //     Uses isPointClearOfRoadAsphalt so poles/trees on sidewalks stay solid while asphalt lanes stay 100% open!
-    for (const [idx, sPos] of BANDUNG_STREET_FURNITURE_PLACEMENTS.signPositions.entries()) {
-      if (isPointClearOfRoadAsphalt(sPos.x, sPos.z, 0.25)) {
+    // Sidewalk props use the same footprints as their visible bases. A 0.4 m
+    // half-width fits inside the 1.15 m square tree planter at any rotation.
+    for (const [kind, placements, halfWidth] of [
+      ['signpole', BANDUNG_STREET_FURNITURE_PLACEMENTS.signPositions, 0.08],
+      ['lamp', BANDUNG_STREET_FURNITURE_PLACEMENTS.lampTransforms, 0.13],
+      ['tree', BANDUNG_STREET_FURNITURE_PLACEMENTS.treeTransforms, 0.4],
+    ] as const) {
+      for (const [idx, { x, z }] of placements.entries()) {
         cols.push({
-          id: `col-bandung-signpole-${idx}`,
-          minX: sPos.x - 0.18,
-          maxX: sPos.x + 0.18,
-          minZ: sPos.z - 0.18,
-          maxZ: sPos.z + 0.18,
-        });
-      }
-    }
-    for (const [idx, lamp] of BANDUNG_STREET_FURNITURE_PLACEMENTS.lampTransforms.entries()) {
-      if (isPointClearOfRoadAsphalt(lamp.x, lamp.z, 0.25)) {
-        cols.push({
-          id: `col-bandung-lamp-${idx}`,
-          minX: lamp.x - 0.2,
-          maxX: lamp.x + 0.2,
-          minZ: lamp.z - 0.2,
-          maxZ: lamp.z + 0.2,
-        });
-      }
-    }
-    for (const [idx, tree] of BANDUNG_STREET_FURNITURE_PLACEMENTS.treeTransforms.entries()) {
-      if (isPointClearOfRoadAsphalt(tree.x, tree.z, 0.25)) {
-        cols.push({
-          id: `col-bandung-tree-${idx}`,
-          minX: tree.x - 0.26,
-          maxX: tree.x + 0.26,
-          minZ: tree.z - 0.26,
-          maxZ: tree.z + 0.26,
+          id: `col-bandung-${kind}-${idx}`,
+          minX: x - halfWidth,
+          maxX: x + halfWidth,
+          minZ: z - halfWidth,
+          maxZ: z + halfWidth,
         });
       }
     }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SEKELOA_SOUTH_MOUTH_M } from './sekeloaJunctionLayout';
 import { BANDUNG_NODES, type BandungNodeId } from './BandungRoadNetwork';
 
@@ -11,6 +12,7 @@ export type SidewalkClassType =
   | 'TYPE_F_DAMAGED';
 
 export type SidewalkSide = 'WEST' | 'EAST';
+export type SidewalkFinish = 'TILES' | 'SLABS' | 'PAVERS' | 'PATTERNED_TILES';
 
 export interface SidewalkInterruption {
   /** Start distance (m) from segment fromNodeId */
@@ -35,6 +37,7 @@ export interface DipatiUkurSidewalkRecord {
   clearPathM: number;
   /** Raised curb height above asphalt in meters (0.04m for flush shared aprons, 0.12-0.16m for institutional) */
   curbHeightM: number;
+  surfaceFinish: SidewalkFinish;
   surfaceMaterial: string;
   hasTactilePaving: boolean;
   hasDrainageGrates: boolean;
@@ -65,6 +68,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 2.35,
     clearPathM: 1.65,
     curbHeightM: 0.14,
+    surfaceFinish: 'TILES',
     surfaceMaterial: 'Concrete pedestrian tiles + yellow tactile strip + wrought-iron curb rail',
     hasTactilePaving: true,
     hasDrainageGrates: true,
@@ -84,6 +88,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 2.2,
     clearPathM: 1.5,
     curbHeightM: 0.14,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Interlocking concrete pavers + granite curb + Halte DAMRI apron',
     hasTactilePaving: true,
     hasDrainageGrates: true,
@@ -110,6 +115,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.6,
     clearPathM: 1.15,
     curbHeightM: 0.12,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Weathered concrete slabs & patching',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -129,6 +135,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.35,
     clearPathM: 0.95,
     curbHeightM: 0.08,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Low concrete shoulder / blue-tarp warung & street food apron',
     hasTactilePaving: false,
     hasDrainageGrates: false,
@@ -148,6 +155,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.65,
     clearPathM: 1.2,
     curbHeightM: 0.12,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Concrete slabs & commercial tile aprons',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -167,6 +175,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.5,
     clearPathM: 1.05,
     curbHeightM: 0.1,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Weathered concrete curb & paver blocks',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -190,6 +199,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.75,
     clearPathM: 1.2,
     curbHeightM: 0.12,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Concrete paving blocks w/ shopfront ramps',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -209,6 +219,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.45,
     clearPathM: 1.0,
     curbHeightM: 0.1,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Weathered concrete & residential driveways',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -232,6 +243,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.8,
     clearPathM: 1.25,
     curbHeightM: 0.1,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Concrete slabs & Hotel NEO / Vilour / Indomaret conblock forecourts',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -254,6 +266,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.9,
     clearPathM: 1.3,
     curbHeightM: 0.12,
+    surfaceFinish: 'PATTERNED_TILES',
     surfaceMaterial: 'Red-and-grey patterned Bandung sidewalk tiles + stone sphere bollards',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -277,6 +290,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.75,
     clearPathM: 1.25,
     curbHeightM: 0.1,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Concrete curb + ITHB diamond-paved forecourt apron',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -296,6 +310,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.45,
     clearPathM: 1.0,
     curbHeightM: 0.08,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Low conblock apron & commercial driveway transitions',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -322,6 +337,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.35,
     clearPathM: 0.95,
     curbHeightM: 0.1,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Narrow worn concrete sidewalk & workshop aprons',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -341,6 +357,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.25,
     clearPathM: 0.9,
     curbHeightM: 0.07,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Low conblock curb merging into Almaz yellow-striped forecourt',
     hasTactilePaving: false,
     hasDrainageGrates: false,
@@ -360,6 +377,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.4,
     clearPathM: 1.0,
     curbHeightM: 0.1,
+    surfaceFinish: 'TILES',
     surfaceMaterial: 'Concrete curb & shopfront tile extensions',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -379,6 +397,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.2,
     clearPathM: 0.85,
     curbHeightM: 0.07,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Low concrete curb interrupted by DayTrans & Circle K parking aprons',
     hasTactilePaving: false,
     hasDrainageGrates: false,
@@ -401,6 +420,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.45,
     clearPathM: 1.0,
     curbHeightM: 0.12,
+    surfaceFinish: 'SLABS',
     surfaceMaterial: 'Weathered concrete slabs & shuttle terminal curb cuts',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -420,6 +440,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     widthM: 1.5,
     clearPathM: 1.05,
     curbHeightM: 0.12,
+    surfaceFinish: 'PAVERS',
     surfaceMaterial: 'Concrete curb & corner paving apron around SW Videotron',
     hasTactilePaving: false,
     hasDrainageGrates: true,
@@ -437,6 +458,13 @@ export interface SidewalkSpan {
   curbHeightM: number;
 }
 
+export interface DipatiUkurSidewalkSection {
+  record: DipatiUkurSidewalkRecord;
+  spans: readonly SidewalkSpan[];
+  halfWidth: number;
+  lateralSign: 1 | -1;
+}
+
 /**
  * Returns the exact continuous raised sidewalk sub-spans along a road segment side,
  * subtracting every real-world driveway/gate interruption so sidewalks are NEVER
@@ -452,10 +480,34 @@ export function getDipatiUkurSidewalkSpans(
   fallbackWidthM: number,
   fallbackCurbHeightM = 0.08
 ): { record: DipatiUkurSidewalkRecord | null; spans: SidewalkSpan[] } {
-  const rec =
+  let rec =
     DIPATIUKUR_SIDEWALK_INVENTORY.find(
       (r) => r.fromNodeId === fromNodeId && r.toNodeId === toNodeId && r.side === side
     ) ?? null;
+
+  // The inventory covers this block as one row. The road graph splits it at
+  // the Multatuli side street, so rebase the driveway offsets on the second leg.
+  if (!rec && ((fromNodeId === 'DU_MULTATULI' && toNodeId === 'DU_MULTATULI_JUNCTION') ||
+    (fromNodeId === 'DU_MULTATULI_JUNCTION' && toNodeId === 'DU_SEKELOA'))) {
+    const block = DIPATIUKUR_SIDEWALK_INVENTORY.find(
+      (r) => r.fromNodeId === 'DU_MULTATULI' && r.toNodeId === 'DU_SEKELOA' && r.side === side
+    );
+    if (block) {
+      const start = BANDUNG_NODES[block.fromNodeId];
+      const legStart = BANDUNG_NODES[fromNodeId];
+      const offset = Math.hypot(legStart.x - start.x, legStart.z - start.z);
+      rec = {
+        ...block,
+        fromNodeId,
+        toNodeId,
+        interruptions: block.interruptions.map((cut) => ({
+          ...cut,
+          startM: cut.startM - offset,
+          endM: cut.endM - offset,
+        })),
+      };
+    }
+  }
 
   const usableStart = trimA;
   const usableEnd = segLen - trimB;
@@ -481,6 +533,8 @@ export function getDipatiUkurSidewalkSpans(
   for (const cut of cuts) {
     const cStart = Math.max(usableStart, cut.startM);
     const cEnd = Math.min(usableEnd, cut.endM);
+    if (cStart >= usableEnd) break;
+    if (cEnd <= cursor || cEnd <= cStart) continue;
     if (cStart > cursor + 1.2) {
       spans.push({
         startM: cursor,
@@ -489,7 +543,7 @@ export function getDipatiUkurSidewalkSpans(
         curbHeightM: rec.curbHeightM,
       });
     }
-    if (cEnd > cursor) cursor = cEnd;
+    cursor = cEnd;
   }
 
   if (usableEnd > cursor + 1.2) {
@@ -508,10 +562,12 @@ export function getDipatiUkurSidewalkSpans(
  * Builds subtle real-world sidewalk infrastructure details along Jalan Dipatiukur
  * (yellow 0.30m tactile guiding strips on UNPAD/MONJU institutional sidewalks,
  * cast-iron roadside drainage grates, and concrete driveway transition ramps).
- * Uses the same 5-tier PBR roughness/metalness as `BandungDividedBoulevards` so it
- * batches cleanly with ZERO extra geometry draw calls!
+ * Shares the spans used by the curb and sidewalk meshes so details stop at driveways.
  */
-export function buildDipatiUkurSidewalkDetails(roadY: number): {
+export function buildDipatiUkurSidewalkDetails(
+  roadY: number,
+  sections: readonly DipatiUkurSidewalkSection[]
+): {
   group: THREE.Group;
   dispose: () => void;
 } {
@@ -547,42 +603,36 @@ export function buildDipatiUkurSidewalkDetails(roadY: number): {
     })
   );
 
-  for (const rec of DIPATIUKUR_SIDEWALK_INVENTORY) {
-    if (!rec.exists) continue;
+  const grateBars: THREE.BufferGeometry[] = [];
+  const addGrateBar = (width: number, depth: number, x: number, z: number) => {
+    grateBars.push(new THREE.BoxGeometry(width, 0.016, depth).translate(x, 0, z));
+  };
+  for (const side of [-1, 1]) {
+    addGrateBar(0.038, 0.72, side * 0.171, 0);
+    addGrateBar(0.304, 0.038, 0, side * 0.341);
+  }
+  for (let i = -4; i <= 4; i += 1) {
+    addGrateBar(0.304, 0.026, 0, i * 0.068);
+  }
+  const grateGeometry = trackGeo(mergeGeometries(grateBars));
+  grateBars.forEach((bar) => bar.dispose());
+
+  for (const { record: rec, spans, halfWidth, lateralSign } of sections) {
     const nA = BANDUNG_NODES[rec.fromNodeId];
     const nB = BANDUNG_NODES[rec.toNodeId];
     const dx = nB.x - nA.x;
     const dz = nB.z - nA.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const dirX = dx / len;
-    const dirZ = dz / len;
-    // Left-hand normal X (-dirZ): heading South (dirZ < 0) => nLx > 0 (East); North => nLx < 0 (West)
-    const nLx = -dirZ;
-    const eastSign = nLx >= 0 ? 1 : -1;
-    const sideSign = rec.side === 'EAST' ? eastSign : -eastSign;
-    const hw = 6.4;
-
     const segGrp = new THREE.Group();
     segGrp.position.set(nA.x, roadY, nA.z);
-    segGrp.rotation.y = Math.atan2(dirX, dirZ);
+    segGrp.rotation.y = Math.atan2(dx, dz);
     group.add(segGrp);
 
-    // Local +X = (dirZ, -dirX) = -nL, so sideLocalX aligns with sideSign * (-1)
-    const sideLocalSign = -sideSign;
-    const { spans } = getDipatiUkurSidewalkSpans(
-      rec.fromNodeId,
-      rec.toNodeId,
-      rec.side,
-      8.0,
-      8.0,
-      len,
-      rec.widthM,
-      rec.curbHeightM
-    );
+    // Local +X is opposite the road builder's positive lateral normal.
+    const sideLocalSign = -lateralSign;
 
     // 1. Yellow 0.30 m tactile guiding strip on institutional sidewalks (UNPAD & MONJU)
     if (rec.hasTactilePaving) {
-      const tacX = sideLocalSign * (hw + Math.min(1.05, rec.widthM * 0.45));
+      const tacX = sideLocalSign * (halfWidth + Math.min(1.05, rec.widthM * 0.45));
       for (const sp of spans) {
         const spLen = sp.endM - sp.startM;
         const subSegs = Math.max(1, Math.ceil(spLen / 10));
@@ -597,11 +647,11 @@ export function buildDipatiUkurSidewalkDetails(roadY: number): {
 
     // 2. Cast-iron roadside drainage grates flush at curb gutter every ~22 m
     if (rec.hasDrainageGrates) {
-      const grateX = sideLocalSign * (hw - 0.28);
+      const grateX = sideLocalSign * (halfWidth - 0.28);
       for (const sp of spans) {
         for (let d = sp.startM + 6.0; d < sp.endM - 4.0; d += 22.0) {
-          const grate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.38, 0.02, 0.72)), grateIronMat);
-          grate.position.set(grateX, 0.01, d);
+          const grate = new THREE.Mesh(grateGeometry, grateIronMat);
+          grate.position.set(grateX, 0.009, d);
           segGrp.add(grate);
         }
       }
@@ -609,15 +659,17 @@ export function buildDipatiUkurSidewalkDetails(roadY: number): {
 
     // 3. Sloped concrete pedestrian/driveway transition ramps at each TYPE C interruption edge
     for (const cut of rec.interruptions) {
-      const rampX = sideLocalSign * (hw + rec.widthM * 0.5);
-      for (const [edgeZ, pitchSign] of [
-        [cut.startM + 0.45, 1],
-        [cut.endM - 0.45, -1],
+      const rampX = sideLocalSign * (halfWidth + rec.widthM * 0.5);
+      const rampLength = Math.min(0.95, (cut.endM - cut.startM) * 0.5);
+      for (const [edge, pitchSign, joinsSidewalk] of [
+        [cut.startM, 1, spans.some((span) => span.endM === cut.startM)],
+        [cut.endM, -1, spans.some((span) => span.startM === cut.endM)],
       ] as const) {
-        if (edgeZ < 6.0 || edgeZ > len - 6.0) continue;
-        const ramp = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rec.widthM - 0.08, 0.05, 0.95)), rampConcreteMat);
-        ramp.position.set(rampX, rec.curbHeightM * 0.48, edgeZ);
-        ramp.rotation.x = pitchSign * Math.atan2(rec.curbHeightM, 0.95);
+        if (!joinsSidewalk) continue;
+        const slopeLength = Math.hypot(rampLength, rec.curbHeightM);
+        const ramp = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(rec.widthM, slopeLength)), rampConcreteMat);
+        ramp.position.set(rampX, rec.curbHeightM * 0.5 + 0.002, edge + pitchSign * rampLength * 0.5);
+        ramp.rotation.x = -Math.PI / 2 + pitchSign * Math.atan2(rec.curbHeightM, rampLength);
         ramp.receiveShadow = true;
         segGrp.add(ramp);
       }

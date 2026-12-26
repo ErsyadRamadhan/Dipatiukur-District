@@ -210,12 +210,11 @@ export function getBandungRoadGradientPct(
   return ((y1 - y0) / stepM) * 100;
 }
 
-/**
- * Conforms every static Mesh & InstancedMesh inside `root` seamlessly to `getBandungElevationDeltaY(wx, wz)`.
- * Preserves all vertical walls plumb (`x, z` unchanged), eliminates floating foundations & disconnected
- * sidewalks/driveways, and adds ZERO extra draw calls.
- */
-export function applyBandungElevationToObject(root: THREE.Object3D): void {
+/** Conform static geometry to the terrain and seat parked vehicle roots as rigid objects. */
+export function applyBandungElevationToObject(
+  root: THREE.Object3D,
+  parkedVehicles?: ReadonlySet<THREE.Object3D>
+): THREE.BufferGeometry[] {
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3();
   const invMat = new THREE.Matrix4();
@@ -223,9 +222,49 @@ export function applyBandungElevationToObject(root: THREE.Object3D): void {
   const instPos = new THREE.Vector3();
   const instQuat = new THREE.Quaternion();
   const instScale = new THREE.Vector3();
-  const seenGeos = new Set<THREE.BufferGeometry>();
+  const sharedGeometries = new Set<THREE.BufferGeometry>();
+  const seenGeometries = new Set<THREE.BufferGeometry>();
+  const clonedGeometries: THREE.BufferGeometry[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const surfaceNormal = new THREE.Vector3();
+  const gradeRotation = new THREE.Quaternion();
+  const worldRotation = new THREE.Quaternion();
+  const parentRotation = new THREE.Quaternion();
+
+  const visit = (obj: THREE.Object3D, apply: (node: THREE.Object3D) => void) => {
+    apply(obj);
+    if (parkedVehicles?.has(obj)) return;
+    for (const child of obj.children) visit(child, apply);
+  };
 
   root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (seenGeometries.has(mesh.geometry)) sharedGeometries.add(mesh.geometry);
+    seenGeometries.add(mesh.geometry);
+  });
+
+  visit(root, (obj) => {
+    if (parkedVehicles?.has(obj)) {
+      obj.getWorldPosition(v);
+      const { x, z } = v;
+      const slopeX = getBandungRoadGradientPct(x, z, 1, 0) / 100;
+      const slopeZ = getBandungRoadGradientPct(x, z, 0, 1) / 100;
+      v.y += getBandungElevationDeltaY(x, z);
+      obj.getWorldQuaternion(worldRotation);
+      surfaceNormal.set(-slopeX, 1, -slopeZ).normalize();
+      gradeRotation.setFromUnitVectors(up, surfaceNormal).multiply(worldRotation);
+      if (obj.parent) {
+        obj.parent.worldToLocal(v);
+        obj.parent.getWorldQuaternion(parentRotation).invert();
+        gradeRotation.premultiply(parentRotation);
+      }
+      obj.position.copy(v);
+      obj.quaternion.copy(gradeRotation);
+      obj.updateMatrix();
+      return;
+    }
+
     if ((obj as THREE.InstancedMesh).isInstancedMesh) {
       const inst = obj as THREE.InstancedMesh;
       const worldMat = inst.matrixWorld;
@@ -254,23 +293,23 @@ export function applyBandungElevationToObject(root: THREE.Object3D): void {
     const pos = geo.getAttribute('position');
     if (!pos) return;
 
-    // Avoid mutating a shared BufferGeometry twice (clone if shared across meshes at different transforms)
+    // Clone from the untouched source when a geometry is reused at other elevations.
     let targetGeo = geo;
-    if (seenGeos.has(geo)) {
-      targetGeo = geo.clone();
-      mesh.geometry = targetGeo;
-    }
-    seenGeos.add(targetGeo);
-
-    const targetPos = targetGeo.getAttribute('position') as THREE.BufferAttribute;
+    let targetPos = pos;
     const worldMat = mesh.matrixWorld;
     invMat.copy(worldMat).invert();
     let changed = false;
 
-    for (let i = 0; i < targetPos.count; i += 1) {
-      v.fromBufferAttribute(targetPos, i).applyMatrix4(worldMat);
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(worldMat);
       const dy = getBandungElevationDeltaY(v.x, v.z);
       if (Math.abs(dy) > 1e-5) {
+        if (!changed && sharedGeometries.has(geo)) {
+          targetGeo = geo.clone();
+          targetPos = targetGeo.getAttribute('position');
+          mesh.geometry = targetGeo;
+          clonedGeometries.push(targetGeo);
+        }
         v.y += dy;
         v.applyMatrix4(invMat);
         targetPos.setXYZ(i, v.x, v.y, v.z);
@@ -284,4 +323,5 @@ export function applyBandungElevationToObject(root: THREE.Object3D): void {
       targetGeo.computeBoundingSphere();
     }
   });
+  return clonedGeometries;
 }

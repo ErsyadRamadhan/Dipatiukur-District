@@ -8,10 +8,14 @@ import {
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
   MONJU_CENTER_POS,
   MONJU_COMPOUND_ZONES,
   MONJU_FRAME,
+  JUANDA_GAPURA_LAYOUT,
+  SIMPANG_DAGO_MCD_ACCESS,
+  SIMPANG_DAGO_UTILITY_POLES,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
   computeGpsTurnDirection,
@@ -39,7 +43,9 @@ import {
   type BandungNodeId,
 } from './BandungRoadNetwork';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
+import { getDipatiUkurSidewalkSpans } from './dipatiUkurSidewalkProfile';
 import { ThirdPersonCameraController } from './ThirdPersonCameraController';
+import { resolveCarMovement3Circle } from './DrivableCarController';
 import { createBandungBuildingFacadeTextures, createPbrMaterialParams } from './BandungCityTextures';
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
@@ -63,6 +69,7 @@ import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
 import { buildUnpadDipatiUkurFront, UNPAD_FRONT_LAYOUT } from './UnpadDipatiUkurFrontBuilder';
 import { createSignAtlas } from './signAtlas';
 import {
+  applyBandungElevationToObject,
   getBandungElevationAsl,
   getBandungElevationDeltaY,
   getBandungRoadGradientPct,
@@ -307,7 +314,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
 
     // 3. Every closed outer stub roadblock MUST block driving past the map boundary
-    expect(BANDUNG_ROADBLOCKS.length).toBe(7);
+    expect(BANDUNG_ROADBLOCKS.length).toBe(8);
     for (const rb of BANDUNG_ROADBLOCKS) {
       let curX = rb.x - rb.dirX * 3.5;
       let curZ = rb.z - rb.dirZ * 3.5;
@@ -331,6 +338,93 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
 
     expect(BANDUNG_CITY_COLLIDERS.length).toBeGreaterThan(50);
+  });
+
+  it('preserves surveyed sidewalk finishes and driveway cuts on both legs of Multatuli', () => {
+    const start = BANDUNG_NODES.DU_MULTATULI;
+    const junction = BANDUNG_NODES.DU_MULTATULI_JUNCTION;
+    const end = BANDUNG_NODES.DU_SEKELOA;
+    const firstLength = Math.hypot(junction.x - start.x, junction.z - start.z);
+    const secondLength = Math.hypot(end.x - junction.x, end.z - junction.z);
+    const westBeforeJunction = getDipatiUkurSidewalkSpans(start.id, junction.id, 'WEST', 0, 0, firstLength, 2.2);
+    const westAfterJunction = getDipatiUkurSidewalkSpans(junction.id, end.id, 'WEST', 0, 0, secondLength, 2.2);
+    const eastAfterJunction = getDipatiUkurSidewalkSpans(junction.id, end.id, 'EAST', 0, 0, secondLength, 2.2);
+
+    expect(westBeforeJunction.record?.surfaceFinish).toBe('SLABS');
+    expect(westBeforeJunction.spans.map(({ startM, endM }) => [startM, endM])).toEqual([[0, 10], [21, firstLength]]);
+    expect(westAfterJunction.spans[0].endM).toBeCloseTo(64 - firstLength);
+    expect(westAfterJunction.spans[1].startM).toBeCloseTo(86 - firstLength);
+    expect(eastAfterJunction.record?.surfaceFinish).toBe('PATTERNED_TILES');
+    expect(eastAfterJunction.record?.hasTactilePaving).toBe(false);
+    expect(eastAfterJunction.spans[0].startM).toBeCloseTo(36 - firstLength);
+  });
+
+  it('seats each shared prop at its own elevation and applies the slope to a parked vehicle only once', () => {
+    const group = new THREE.Group();
+    const geometry = new THREE.BoxGeometry(1, 1, 2).translate(0, 0.5, 0);
+    const material = new THREE.MeshBasicMaterial();
+    const first = new THREE.Mesh(geometry, material);
+    const second = new THREE.Mesh(geometry, material);
+    const flat = new THREE.Mesh(geometry, material);
+    first.position.set(-80, COURTYARD_UPPER_Y, -845);
+    second.position.set(-25, COURTYARD_UPPER_Y, 140);
+    const lot = new THREE.Group();
+    lot.position.set(-55, COURTYARD_UPPER_Y, -460);
+    lot.rotation.y = Math.PI / 4;
+    const car = new THREE.Group();
+    car.position.set(2, 0.02, 0);
+    const fallback = new THREE.Mesh(geometry, material);
+    car.add(fallback);
+    lot.add(car);
+    group.add(first, second, flat, lot);
+    const carBefore = car.getWorldPosition(new THREE.Vector3());
+    const source = geometry.getAttribute('position');
+
+    const clones = applyBandungElevationToObject(group, new Set([car]));
+    expect(clones).toHaveLength(2);
+    for (const prop of [first, second]) {
+      const positions = prop.geometry.getAttribute('position');
+      for (let i = 0; i < source.count; i += 1) {
+        const point = new THREE.Vector3().fromBufferAttribute(source, i).add(prop.position);
+        expect(positions.getY(i)).toBeCloseTo(source.getY(i) + getBandungElevationDeltaY(point.x, point.z), 5);
+      }
+    }
+    expect(flat.geometry).toBe(geometry);
+    expect(fallback.geometry).toBe(geometry);
+    const carAfter = car.getWorldPosition(new THREE.Vector3());
+    expect(carAfter.x).toBeCloseTo(carBefore.x, 6);
+    expect(carAfter.z).toBeCloseTo(carBefore.z, 6);
+    expect(carAfter.y).toBeCloseTo(carBefore.y + getBandungElevationDeltaY(carBefore.x, carBefore.z), 6);
+    const groundNormal = new THREE.Vector3(
+      -getBandungRoadGradientPct(carBefore.x, carBefore.z, 1, 0) / 100,
+      1,
+      -getBandungRoadGradientPct(carBefore.x, carBefore.z, 0, 1) / 100
+    ).normalize();
+    const carUp = new THREE.Vector3(0, 1, 0).applyQuaternion(car.getWorldQuaternion(new THREE.Quaternion()));
+    expect(carUp.distanceTo(groundNormal)).toBeLessThan(1e-6);
+
+    geometry.dispose();
+    material.dispose();
+    clones.forEach((clone) => clone.dispose());
+  });
+
+  it('keeps a collision footprint under every visible pole and tree planter while leaving asphalt clear', () => {
+    const colliders = new Map(BANDUNG_CITY_COLLIDERS.map((collider) => [collider.id, collider]));
+    for (const [kind, placements] of [
+      ['signpole', BANDUNG_STREET_FURNITURE_PLACEMENTS.signPositions],
+      ['lamp', BANDUNG_STREET_FURNITURE_PLACEMENTS.lampTransforms],
+      ['tree', BANDUNG_STREET_FURNITURE_PLACEMENTS.treeTransforms],
+    ] as const) {
+      expect(placements.length).toBeGreaterThan(0);
+      for (const [index, { x, z }] of placements.entries()) {
+        const id = `col-bandung-${kind}-${index}`;
+        const collider = colliders.get(id);
+        expect(collider, id).toBeDefined();
+        expect((collider!.minX + collider!.maxX) * 0.5).toBeCloseTo(x, 5);
+        expect((collider!.minZ + collider!.maxZ) * 0.5).toBeCloseTo(z, 5);
+        expect(queryBandungRoadSurface(x, z).onRoad).toBe(false);
+      }
+    }
   });
 
   it('builds the 3D Bandung city map with cohesive textured archetypes, non-bleeding metric UVs, finite normals, and clean disposal', () => {
@@ -405,6 +499,18 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
+    const sidewalkMesh = handle.group.getObjectByName('BandungSidewalksMesh') as THREE.Mesh;
+    const sidewalkUv = sidewalkMesh.geometry.getAttribute('uv');
+    const sidewalkFinishes = new Set<number>();
+    const finishAt = (i: number) => Number(sidewalkUv.getX(i) >= 0.5) + 2 * Number(sidewalkUv.getY(i) >= 0.5);
+    for (let i = 0; i < sidewalkUv.count; i += 3) {
+      const cell = finishAt(i);
+      expect(finishAt(i + 1)).toBe(cell);
+      expect(finishAt(i + 2)).toBe(cell);
+      sidewalkFinishes.add(cell);
+    }
+    expect(sidewalkFinishes.size).toBe(4);
+
     // Verify EVERY triangle on roads, aprons, sidewalks & lane markings is strictly CCW upward-facing (+Y, never backface-culled)
     for (const flatMeshName of [
       'BandungRoadsAsphaltMesh',
@@ -443,6 +549,30 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     ]) {
       const obj = handle.group.getObjectByName(shadowCasterName);
       expect(obj?.castShadow, `${shadowCasterName} must cast shadows`).toBe(true);
+    }
+
+    // Every prop outside the central cutout must reach the rendered terrain.
+    const terrain = handle.group.getObjectByName('BandungCityBaseGround') as THREE.Mesh;
+    const ray = new THREE.Raycaster();
+    const matrix = new THREE.Matrix4();
+    const center = new THREE.Vector3();
+    const down = new THREE.Vector3(0, -1, 0);
+    for (const name of ['BandungStreetSignPoles', 'BandungStreetLampPoles', 'BandungRoadsideTreePlanters']) {
+      const props = handle.group.getObjectByName(name) as THREE.InstancedMesh;
+      props.geometry.computeBoundingBox();
+      const bottom = props.geometry.boundingBox!.min.y;
+      let checked = 0;
+      for (let i = 0; i < props.count; i += 1) {
+        props.getMatrixAt(i, matrix);
+        matrix.premultiply(props.matrixWorld);
+        center.set(0, bottom, 0).applyMatrix4(matrix);
+        ray.set(new THREE.Vector3(center.x, center.y + 20, center.z), down);
+        const ground = ray.intersectObject(terrain, false)[0];
+        if (!ground) continue;
+        expect(center.y - ground.point.y, `${name} ${i} at ${center.x.toFixed(1)}, ${center.z.toFixed(1)}`).toBeLessThan(0.015);
+        checked += 1;
+      }
+      expect(checked).toBeGreaterThan(0);
     }
 
     // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers + Monju/UNPAD front batches stay lightweight
@@ -1432,9 +1562,43 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     inspectRow(westSouth, 'SimpangDagoWestSouthRow');
   });
 
-  it('builds 1:1 Simpang Dago Intersection & Iconic 4-Corner Landmarks cleanly with zero dummy-building intrusion, road-arm-clear colliders, bounded materials, and clean disposal', () => {
+  it('keeps both Sumur Bandung lanes and the McDonald’s side entrance drivable', () => {
+    const { x, z } = BANDUNG_NODES.SIMPANG_DAGO;
+    for (const laneZ of [z - 2.2, z + 2.2]) {
+      for (let cx = x + 5; cx < x + 63; cx += 0.8) {
+        expect(queryBandungRoadSurface(cx, laneZ).onRoad).toBe(true);
+        const floor = getCourtyardGroundY(cx, laneZ);
+        const move = resolveCarMovement3Circle(cx, laneZ, cx + 0.8, laneZ, -Math.PI / 2,
+          'SUV', floor, false, []);
+        expect(move.blocked, `Sumur Bandung at ${cx.toFixed(1)}, ${laneZ}`).toBe(false);
+      }
+    }
+
+    const access = SIMPANG_DAGO_MCD_ACCESS;
+    const accessX = (access.minX + access.maxX) / 2;
+    for (let cz = z + 2; cz < access.maxZ - 1; cz += 0.6) {
+      const floor = getCourtyardGroundY(accessX, cz);
+      const move = resolveCarMovement3Circle(accessX, cz, accessX, cz + 0.6, Math.PI,
+        'SUV', floor, false, []);
+      expect(move.blocked, `McDonald’s entrance at ${cz.toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it('builds the Simpang Dago landmarks with clear road arms, bounded materials, and clean disposal', () => {
     const hub = buildSimpangDagoIntersection({ roadY: 0, sidewalkY: 0.08 });
     expect(hub.signAtlasOverflow).toBe(false);
+    expect(hub.group.getObjectByName('PosGaturSimpangDago')).toBeDefined();
+    expect(hub.group.getObjectByName('McDonaldsSideAccess')).toBeDefined();
+    expect(hub.group.getObjectByName('UnikomPascasarjanaJuandaFrontage')).toBeDefined();
+    expect(hub.group.getObjectByName('JuandaApproachCycleMarkings')).toBeDefined();
+    const road = BANDUNG_ROAD_SEGMENTS.find((segment) => segment.roadId === 'sumur-bandung')!;
+    const roadEdgeZ = BANDUNG_NODES.SIMPANG_DAGO.z + road.halfWidth;
+    for (const name of ['McDonaldsSimpangDago', 'DagoSuitesHighRiseTower']) {
+      const landmark = hub.group.getObjectByName(name)!;
+      expect(new THREE.Box3().setFromObject(landmark).min.z, name).toBeGreaterThan(roadEdgeZ);
+    }
+    const utilities = hub.group.getObjectByName('SimpangDagoOverheadUtilities')!;
+    expect(utilities.children.filter((child) => (child as THREE.Mesh).geometry.type === 'TubeGeometry')).toHaveLength(25);
 
     const mats = new Set<THREE.Material>();
     let meshCount = 0;
@@ -1479,13 +1643,15 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     // All col-simpang-dago-hub-* colliders exist and stay strictly clear of all 4 road arms & sidewalks
     const hubCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-simpang-dago-hub-'));
     expect(hubCols.length).toBeGreaterThanOrEqual(10);
+    expect(hubCols.some((c) => c.id === 'col-simpang-dago-hub-pos-gatur')).toBe(true);
+    expect(hubCols.filter((c) => c.id.startsWith('col-simpang-dago-hub-utility-'))).toHaveLength(SIMPANG_DAGO_UTILITY_POLES.length);
 
     const fourArms = BANDUNG_ROAD_SEGMENTS.filter(
       (s) =>
         s.roadId === 'dipati-ukur-north' ||
         s.roadId === 'ir-h-juanda' ||
         s.roadId === 'ir-h-juanda-north-cap' ||
-        s.roadId === 'tubagus-ismail-east'
+        s.roadId === 'tubagus-ismail-east' || s.roadId === 'sumur-bandung'
     );
     expect(fourArms.length).toBeGreaterThanOrEqual(4);
 
@@ -1513,6 +1679,34 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         }
       }
     }
+  });
+
+  it('keeps both vehicle openings under Gapura Djuanda clear and its median pier solid', () => {
+    const hub = buildSimpangDagoIntersection({ roadY: 0, sidewalkY: 0.08 });
+    const portal = hub.group.getObjectByName('GapuraJlDagoTwinArch')!;
+    const { station, outerPier, vehicleCrown } = JUANDA_GAPURA_LAYOUT;
+    const origin = BANDUNG_NODES.SIMPANG_DAGO;
+    const dest = BANDUNG_NODES.JUANDA_KAMPUS;
+    const direction = new THREE.Vector2(dest.x - origin.x, dest.z - origin.z).normalize();
+    const point = (s: number, offset: number) => ({
+      x: origin.x + direction.x * s + direction.y * offset,
+      z: origin.z + direction.y * s - direction.x * offset,
+    });
+    const yaw = Math.atan2(-direction.x, -direction.y);
+    hub.group.updateMatrixWorld(true);
+    for (const side of [-1, 1]) {
+      const offset = side * outerPier / 2;
+      const center = point(station, offset);
+      const ray = new THREE.Raycaster(new THREE.Vector3(center.x, 4, center.z), new THREE.Vector3(0, 1, 0));
+      expect(ray.intersectObject(portal, true)[0]?.point.y).toBeCloseTo(vehicleCrown, 1);
+      const start = point(station - 2, offset);
+      const end = point(station + 2, offset);
+      expect(resolveCarMovement3Circle(start.x, start.z, end.x, end.z, yaw, 'SUV',
+        getCourtyardGroundY(start.x, start.z), false, []).blocked).toBe(false);
+    }
+    const middle = point(station, 0);
+    expect(queryBandungCollidersNear(middle.x, middle.z, 2).some((c) => c.id === 'col-juanda-gapura-median-pier')).toBe(true);
+    hub.dispose();
   });
 
   it('builds 1:1 Jackal Holidays Dipati Ukur & Raden Patah complex cleanly with SignAtlas non-overflow, bounded materials, and idempotent disposal', () => {

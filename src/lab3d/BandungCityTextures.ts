@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BandungDummyBuildingKind } from './BandungRoadNetwork';
+import type { SidewalkFinish } from './dipatiUkurSidewalkProfile';
 
 export interface PbrTexturePair {
   map: THREE.CanvasTexture;
@@ -67,12 +68,12 @@ export function createPbrMaterialParams(
 // 1. ROAD ASPHALT & JUNCTION APRONS (1:1 HARMONY WITH DagoToUnikomStreetBuilder)
 // ============================================================================
 
-/**
- * Weathered Bandung hotmix asphalt diffuse + bump map for road ribbons.
- * Matches `#63645f` sunlit hotmix, tire-wear tracks, dusty curbs, bitumen patches & cracks.
- */
-export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
-  const diff = makeCanvas(512, 512);
+export const BANDUNG_ASPHALT_REPEAT_M = 48;
+
+export function createBandungRoadAsphaltTextures(lengthRepeats = 1): PbrTexturePair | null {
+  const width = 512;
+  const height = 1024;
+  const diff = makeCanvas(width, height);
   const bump = makeCanvas(512, 512);
   if (!diff || !bump) return null;
 
@@ -81,7 +82,7 @@ export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
   const rng = createRng(4011);
 
   ctx.fillStyle = '#63645f';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, width, height);
   bctx.fillStyle = '#787878';
   bctx.fillRect(0, 0, 512, 512);
 
@@ -90,10 +91,10 @@ export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
   for (const cx of tireCols) {
     const grad = ctx.createLinearGradient(cx - 38, 0, cx + 38, 0);
     grad.addColorStop(0, 'rgba(42, 44, 46, 0)');
-    grad.addColorStop(0.5, 'rgba(42, 44, 46, 0.27)');
+    grad.addColorStop(0.5, 'rgba(42, 44, 46, 0.19)');
     grad.addColorStop(1, 'rgba(42, 44, 46, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(cx - 38, 0, 76, 512);
+    ctx.fillRect(cx - 38, 0, 76, height);
   }
 
   // Sunlit dusty Bandung curbside gutters
@@ -107,34 +108,55 @@ export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
       g.addColorStop(1, 'rgba(148, 144, 134, 0.34)');
     }
     ctx.fillStyle = g;
-    ctx.fillRect(edgeX, 0, 42, 512);
+    ctx.fillRect(edgeX, 0, 42, height);
   }
 
-  // Weathered bitumen repair patches
-  for (let p = 0; p < 5; p += 1) {
-    const px = Math.floor(rng() * 360) + 50;
-    const py = Math.floor(rng() * 390) + 30;
-    const pw = 40 + Math.floor(rng() * 72);
-    const ph = 28 + Math.floor(rng() * 64);
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(72, 74, 70, 0.4)' : 'rgba(116, 116, 110, 0.3)';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.strokeStyle = 'rgba(44, 46, 44, 0.42)';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(px, py, pw, ph);
+  // Roadside dirt gathers unevenly along the gutter and around drainage points.
+  for (let i = 0; i < 18; i += 1) {
+    const x = i % 2 === 0 ? 8 + rng() * 28 : width - 8 - rng() * 28;
+    const y = rng() * height;
+    const radius = 12 + rng() * 24;
+    for (const offset of [-height, 0, height]) {
+      const centerY = y + offset;
+      const dust = ctx.createRadialGradient(x, centerY, 0, x, centerY, radius);
+      dust.addColorStop(0, 'rgba(141, 123, 96, 0.30)');
+      dust.addColorStop(1, 'rgba(141, 123, 96, 0)');
+      ctx.fillStyle = dust;
+      ctx.fillRect(x - radius, centerY - radius, radius * 2, radius * 2);
+    }
   }
 
-  // Fine warm mineral aggregate speckles + micro-bump
-  for (let i = 0; i < 15000; i += 1) {
-    const x = Math.floor(rng() * 512);
-    const y = Math.floor(rng() * 512);
+  // Small irregular repairs and a longer cut left by resurfacing part of a lane.
+  for (const [cx, cy, halfWidth, halfLength] of [[111, 235, 42, 40], [363, 450, 66, 75], [210, 770, 21, 123]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - halfWidth, cy - halfLength * 0.86);
+    ctx.lineTo(cx + halfWidth * 0.67, cy - halfLength);
+    ctx.lineTo(cx + halfWidth, cy - halfLength * 0.48);
+    ctx.lineTo(cx + halfWidth * 0.88, cy + halfLength * 0.79);
+    ctx.lineTo(cx + halfWidth * 0.25, cy + halfLength);
+    ctx.lineTo(cx - halfWidth * 0.79, cy + halfLength * 0.9);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(49, 49, 46, 0.29)';
+    ctx.strokeStyle = 'rgba(38, 37, 35, 0.31)';
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // The bump tiles repeat at a finer scale than the visible road repairs.
+  for (let i = 0; i < 34000; i += 1) {
+    const x = Math.floor(rng() * width);
+    const y = Math.floor(rng() * height);
     const v = 72 + Math.floor(rng() * 56);
     const warm = rng() > 0.65 ? 5 : 0;
     ctx.fillStyle = `rgb(${v + warm}, ${v + Math.round(warm * 0.7)}, ${v - 2})`;
     ctx.fillRect(x, y, rng() > 0.8 ? 2 : 1, 1);
 
-    const bv = 72 + Math.floor(rng() * 98);
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-    bctx.fillRect(x, y, 2, 2);
+    if (y < 512) {
+      const bv = 72 + Math.floor(rng() * 98);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(x, y, 2, 2);
+    }
   }
 
   // Subtle hairline tar cracks
@@ -142,7 +164,7 @@ export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
   ctx.lineWidth = 1.2;
   for (let c = 0; c < 4; c += 1) {
     let cx = rng() * 440 + 36;
-    let cy = rng() * 440 + 36;
+    let cy = rng() * (height - 120) + 60;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     for (let s = 0; s < 8; s += 1) {
@@ -153,10 +175,11 @@ export function createBandungRoadAsphaltTextures(): PbrTexturePair | null {
     ctx.stroke();
   }
 
-  return {
-    map: finalizeTexture(diff.canvas, true, THREE.RepeatWrapping, THREE.RepeatWrapping, 8),
-    bumpMap: finalizeTexture(bump.canvas, false, THREE.RepeatWrapping, THREE.RepeatWrapping, 4),
-  };
+  const map = finalizeTexture(diff.canvas, true);
+  const bumpMap = finalizeTexture(bump.canvas, false, THREE.RepeatWrapping, THREE.RepeatWrapping, 4);
+  map.repeat.y = lengthRepeats;
+  bumpMap.repeat.y = lengthRepeats * 3;
+  return { map, bumpMap };
 }
 
 /**
@@ -244,11 +267,18 @@ export function createBandungRoadPaintTexture(
 // 2. SIDEWALK PAVING TILES + BANDUNG BLACK-AND-WHITE KANSTIN CURB
 // ============================================================================
 
-/**
- * Harmonized Bandung concrete sidewalk paving tile diffuse + bump map
- * matching `#aeb4bc` paving blocks + yellow tactile guiding strip.
- */
-export function createBandungSidewalkPavingTextures(): PbrTexturePair | null {
+export const BANDUNG_SIDEWALK_ATLAS_CELLS = {
+  TILES: [0, 0],
+  SLABS: [1, 0],
+  PAVERS: [0, 1],
+  PATTERNED_TILES: [1, 1],
+} as const satisfies Record<SidewalkFinish, readonly [number, number]>;
+
+const SIDEWALK_ATLAS_SIZE = 1024;
+const SIDEWALK_TILE_GUTTER = 8;
+export const BANDUNG_SIDEWALK_ATLAS_INSET = SIDEWALK_TILE_GUTTER / SIDEWALK_ATLAS_SIZE;
+
+function drawBandungSidewalkFinish(finish: SidewalkFinish) {
   const diff = makeCanvas(512, 512);
   const bump = makeCanvas(512, 512);
   if (!diff || !bump) return null;
@@ -256,77 +286,93 @@ export function createBandungSidewalkPavingTextures(): PbrTexturePair | null {
   const { ctx } = diff;
   const { ctx: bctx } = bump;
   const rng = createRng(5521);
+  const isPaver = finish === 'PAVERS';
+  const isSlab = finish === 'SLABS';
+  const isPatterned = finish === 'PATTERNED_TILES';
+  const rows = isPaver ? 16 : 8;
+  const columns = isPaver ? 16 : isSlab ? 3 : 8;
+  const stepX = 512 / columns;
+  const stepY = 512 / rows;
+  const gap = isSlab ? 1.4 : isPaver ? 0.8 : 1.7;
 
-  ctx.fillStyle = '#aeb4bc';
+  ctx.fillStyle = isPaver ? '#66645e' : '#777771';
   ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#989898';
+  bctx.fillStyle = '#696969';
   bctx.fillRect(0, 0, 512, 512);
 
-  const tiles = 8;
-  const step = 512 / tiles;
-  for (let r = 0; r < tiles; r += 1) {
-    for (let c = 0; c < tiles; c += 1) {
-      const isTactileCol = c === 3;
-      if (isTactileCol) {
-        // Signature Bandung yellow tactile guiding tile strip
-        ctx.fillStyle = '#d4aa2a';
-        ctx.fillRect(c * step + 2, r * step + 2, step - 4, step - 4);
-        ctx.fillStyle = '#e5be42';
-        bctx.fillStyle = '#d8d8d8';
-        for (let bar = 0; bar < 4; bar += 1) {
-          const bx = c * step + 9 + bar * 13;
-          ctx.fillRect(bx, r * step + 5, 5, step - 10);
-          bctx.fillRect(bx, r * step + 5, 5, step - 10);
-        }
-      } else {
-        const shade = 158 + Math.floor(rng() * 26);
-        const warm = Math.floor(rng() * 8) - 2;
-        ctx.fillStyle = `rgb(${shade + warm}, ${shade + Math.floor(warm * 0.7)}, ${shade - 4})`;
-        ctx.fillRect(c * step + 2, r * step + 2, step - 4, step - 4);
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const stagger = isPaver && row % 2 === 1 ? stepX * 0.5 : 0;
+      const x = column * stepX + stagger;
+      const y = row * stepY;
+      const shade = (isPaver ? 132 : 156) + Math.floor(rng() * (isSlab ? 15 : 26));
+      const redTile = isPatterned && ((row + column) % 4 < 2);
+      const paint = redTile ? [shade - 11, shade - 47, shade - 55] : [shade + 1, shade, shade - 5];
+      const bumpValue = 149 + Math.round(rng() * 25);
+      const moss = rng() > (isSlab ? 0.63 : 0.84) ? 0.06 + rng() * 0.14 : 0;
 
-        if (rng() > 0.74) {
-          ctx.fillStyle = `rgba(74, 86, 62, ${0.08 + rng() * 0.1})`;
-          ctx.fillRect(c * step + 3, r * step + 3, step - 6, step - 6);
-        }
+      // Wrap the offset row so whole pavers continue through the texture seam.
+      const positions = x + stepX > 512 ? [x, x - 512] : [x];
+      for (const left of positions) {
+        ctx.fillStyle = `rgb(${paint[0]}, ${paint[1]}, ${paint[2]})`;
+        ctx.fillRect(left + gap, y + gap, stepX - 2 * gap, stepY - 2 * gap);
+        bctx.fillStyle = `rgb(${bumpValue}, ${bumpValue}, ${bumpValue})`;
+        bctx.fillRect(left + gap, y + gap, stepX - 2 * gap, stepY - 2 * gap);
 
-        const bVal = 155 + Math.floor(rng() * 28);
-        bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
-        bctx.fillRect(c * step + 3, r * step + 3, step - 6, step - 6);
+        if (moss > 0) {
+          const grime = ctx.createLinearGradient(left, y, left + stepX, y + stepY);
+          grime.addColorStop(0, `rgba(62, 70, 45, ${moss})`);
+          grime.addColorStop(1, 'rgba(62, 70, 45, 0)');
+          ctx.fillStyle = grime;
+          ctx.fillRect(left + gap, y + gap, stepX - 2 * gap, stepY - 2 * gap);
+        }
       }
     }
   }
 
-  ctx.strokeStyle = 'rgba(62, 67, 74, 0.54)';
-  ctx.lineWidth = 3;
-  bctx.strokeStyle = '#363636';
-  bctx.lineWidth = 4;
-  for (let i = 0; i <= tiles; i += 1) {
-    const pos = i * step;
-    ctx.beginPath();
-    ctx.moveTo(pos, 0);
-    ctx.lineTo(pos, 512);
-    ctx.moveTo(0, pos);
-    ctx.lineTo(512, pos);
-    ctx.stroke();
-
-    bctx.beginPath();
-    bctx.moveTo(pos, 0);
-    bctx.lineTo(pos, 512);
-    bctx.moveTo(0, pos);
-    bctx.lineTo(512, pos);
-    bctx.stroke();
-  }
-
-  for (let i = 0; i < 4500; i += 1) {
+  for (let i = 0; i < 5400; i += 1) {
     const x = Math.floor(rng() * 512);
     const y = Math.floor(rng() * 512);
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(28,32,36,0.12)';
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(248, 241, 228, 0.10)' : 'rgba(39, 36, 32, 0.13)';
     ctx.fillRect(x, y, 2, 2);
   }
 
+  return { color: diff.canvas, bump: bump.canvas };
+}
+
+export function createBandungSidewalkPavingTextures(): PbrTexturePair | null {
+  const diff = makeCanvas(SIDEWALK_ATLAS_SIZE, SIDEWALK_ATLAS_SIZE);
+  const bump = makeCanvas(SIDEWALK_ATLAS_SIZE, SIDEWALK_ATLAS_SIZE);
+  if (!diff || !bump) return null;
+
+  const cellSize = SIDEWALK_ATLAS_SIZE / 2;
+  const artSize = cellSize - 2 * SIDEWALK_TILE_GUTTER;
+  const drawCell = (ctx: CanvasRenderingContext2D, source: HTMLCanvasElement, x: number, y: number) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, cellSize, cellSize);
+    ctx.clip();
+    // Extend each repeating surface into the gutter for filtering at the UV edges.
+    for (let row = -1; row <= 1; row += 1) {
+      for (let column = -1; column <= 1; column += 1) {
+        ctx.drawImage(source, x + SIDEWALK_TILE_GUTTER + column * artSize,
+          y + SIDEWALK_TILE_GUTTER + row * artSize, artSize, artSize);
+      }
+    }
+    ctx.restore();
+  };
+
+  for (const finish of Object.keys(BANDUNG_SIDEWALK_ATLAS_CELLS) as SidewalkFinish[]) {
+    const art = drawBandungSidewalkFinish(finish);
+    if (!art) return null;
+    const [column, row] = BANDUNG_SIDEWALK_ATLAS_CELLS[finish];
+    drawCell(diff.ctx, art.color, column * cellSize, (1 - row) * cellSize);
+    drawCell(bump.ctx, art.bump, column * cellSize, (1 - row) * cellSize);
+  }
+
   return {
-    map: finalizeTexture(diff.canvas, true, THREE.RepeatWrapping, THREE.RepeatWrapping, 8),
-    bumpMap: finalizeTexture(bump.canvas, false, THREE.RepeatWrapping, THREE.RepeatWrapping, 4),
+    map: finalizeTexture(diff.canvas, true, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping),
+    bumpMap: finalizeTexture(bump.canvas, false, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, 4),
   };
 }
 

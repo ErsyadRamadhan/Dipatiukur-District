@@ -4,6 +4,7 @@ import {
   isOnMonjuMound,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
+  SIMPANG_DAGO_MCD_ACCESS,
 } from './BandungRoadNetwork';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
@@ -333,6 +334,10 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       !(z >= -71.8 && z <= -59.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X));
   if (outsideExistingCorridor) {
     const elevDelta = getBandungElevationDeltaY(x, z);
+    const access = SIMPANG_DAGO_MCD_ACCESS;
+    if (x >= access.minX && x <= access.maxX && z >= access.minZ && z <= access.maxZ) {
+      return COURTYARD_UPPER_Y + elevDelta + access.surfaceOffset;
+    }
     const roadSurf = queryBandungRoadSurface(x, z);
     if (roadSurf.onRoad) return COURTYARD_UPPER_Y + elevDelta;
     // Monumen Perjuangan: stepped mound with two stair flights up to the 6m plaza

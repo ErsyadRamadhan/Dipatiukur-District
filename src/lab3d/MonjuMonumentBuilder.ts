@@ -305,7 +305,7 @@ function hash01(n: number): number {
  * two three-shell wing walls, two groups of three bambu-runcing blades, and the pleated Garuda wall with
  * its stepped arch crown and the Garuda Pancasila emblem. Four draw calls.
  */
-export function buildMonjuMonument(): MonjuMonumentHandle {
+export function buildMonjuMonument(foundationDepth = 0): MonjuMonumentHandle {
   const group = new THREE.Group();
   group.name = 'BandungMonjuMonumentGroup';
 
@@ -366,6 +366,10 @@ export function buildMonjuMonument(): MonjuMonumentHandle {
   addCylFace(stone, P.lowerStairR, 0.012, prevY, -A, A, STAIR_SEG, true, [0.42, 0.42, 0.41]);
   addAnnulusTop(stone, P.lowerStairR, P.apronR, 0.012, -A, A, STAIR_SEG, [0.44, 0.44, 0.45]);
   addAnnulusTop(stone, P.ringOuterR, P.apronR, 0.012, A, 360 - A, 40, [0.44, 0.44, 0.45]);
+  if (foundationDepth > 0) {
+    addCylFace(stone, P.apronR, -foundationDepth, 0.012, -A, A, STAIR_SEG, true, [0.38, 0.38, 0.39]);
+    addCylFace(stone, P.apronR, -foundationDepth, 0.012, A, 360 - A, 40, true, [0.38, 0.38, 0.39]);
+  }
 
   // ===========================================================================================
   // Freestanding flagpole in front of the Garuda. Merged into the existing

@@ -15,6 +15,7 @@ import {
   worldToMonjuLocal,
 } from './BandungRoadNetwork';
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
+import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 
 const SW_Y = COURTYARD_UPPER_Y + 0.08;
 
@@ -32,7 +33,7 @@ function walk(points: ReadonlyArray<readonly [number, number]>): { e: number; s:
   let groundY = getCourtyardGroundY(x, z, SW_Y);
   const report = (reached: boolean) => {
     const l = worldToMonjuLocal(x, z);
-    return { e: l.e, s: l.s, y: groundY - SW_Y, reached };
+    return { e: l.e, s: l.s, y: groundY - SW_Y - getBandungElevationDeltaY(x, z), reached };
   };
   for (const [e, s] of points.slice(1)) {
     const target = toWorld(e, s);
@@ -137,7 +138,7 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
   it('makes the mound walkable: two stair flights up to the plaza, flat ground outside', () => {
     const at = (e: number, s: number) => {
       const w = toWorld(e, s);
-      return getCourtyardGroundY(w.x, w.z, SW_Y) - SW_Y;
+      return getCourtyardGroundY(w.x, w.z, SW_Y) - SW_Y - getBandungElevationDeltaY(w.x, w.z);
     };
     expect(at(0, 0)).toBeCloseTo(P.plazaH, 5);
     expect(at(10, 15)).toBeCloseTo(P.plazaH, 5);
@@ -159,7 +160,9 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
 
     // The drawn steps follow the walkable ramp within half a riser
     const m = buildMonjuMonument();
-    m.group.updateMatrixWorld(true);
+    m.group.position.set(MONJU_FRAME.cx, SW_Y, MONJU_FRAME.cz);
+    m.group.rotation.y = MONJU_FRAME.rotY;
+    applyBandungElevationToObject(m.group);
     m.group.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) (mesh.material as THREE.Material).side = THREE.DoubleSide;
@@ -179,10 +182,12 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
       [25, 28],
       [0, 42],
     ] as const) {
-      ray.set(new THREE.Vector3(e, 30, s), new THREE.Vector3(0, -1, 0));
+      const { x, z } = toWorld(e, s);
+      const floorY = getCourtyardGroundY(x, z, SW_Y);
+      ray.set(new THREE.Vector3(x, floorY + 30, z), new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(m.group, true)[0];
       expect(hit, `no surface at ${e},${s}`).toBeDefined();
-      expect(Math.abs(hit.point.y - monjuLocalGroundOffset(e, s)), `step vs ramp at ${e},${s}`).toBeLessThanOrEqual(halfRiser + 0.02);
+      expect(Math.abs(hit.point.y - floorY), `step vs ramp at ${e},${s}`).toBeLessThanOrEqual(halfRiser + 0.02);
     }
     m.dispose();
   });

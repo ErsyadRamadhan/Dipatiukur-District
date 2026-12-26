@@ -9,6 +9,7 @@ import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface UnpadDipatiUkurFrontOptions {
   groundY: number;
+  foundationDepth?: number;
   renderer?: THREE.WebGLRenderer;
 }
 
@@ -2267,6 +2268,7 @@ export function buildUnpadDipatiUkurFront(
     const bays = Math.max(1, Math.round(span / bayTarget));
     const step = span / bays;
     const plinthH = 0.76;
+    const foundationDepth = options.foundationDepth ?? 0;
     const ironH = 1.48;
 
     for (let i = 0; i < bays; i += 1) {
@@ -2277,7 +2279,7 @@ export function buildUnpadDipatiUkurFront(
       const [mx, mz] = fenceWorldPos(sm);
 
       // Cream concrete plinth & stepped white coping
-      addBox(0.32, plinthH, bayLen, creamStuccoMat, mx, plinthH * 0.5, mz, {
+      addBox(0.32, plinthH + foundationDepth, bayLen, creamStuccoMat, mx, (plinthH - foundationDepth) * 0.5, mz, {
         ry: fenceAngleY,
         tileUV: 3,
       });

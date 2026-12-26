@@ -5,6 +5,7 @@ import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface MonjuOuterPerimeterOptions {
   groundY: number;
+  foundationDepth?: number;
   renderer?: THREE.WebGLRenderer;
 }
 
@@ -1490,45 +1491,40 @@ export function buildMonjuOuterPerimeter(
   const addWroughtIronStretch = (zStart: number, zEnd: number, bayTarget = 2.85) => {
     const span = zEnd - zStart;
     if (span <= 0.1) return;
-    const midZ = (zStart + zEnd) * 0.5;
     const plinthH = 0.65;
     const copingH = 0.08;
     const fenceBot = plinthH + copingH;
     const fenceH = 2.25;
-
-    // Volcanic stone plinth (UV tiled proportionally to span)
-    const plinthRaw = new THREE.BoxGeometry(0.36, plinthH, span);
-    const uvAttr = plinthRaw.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uvAttr.count; i += 1) {
-      uvAttr.setXY(i, uvAttr.getX(i) * (span / 2.2), uvAttr.getY(i) * 0.85);
-    }
-    pushGeo(plinthRaw, volcanicStoneMat, 0, plinthH * 0.5, midZ, { castShadow: true });
-
-    // Light concrete coping cap
-    addBox(0.42, copingH, span + 0.04, pavingGreyMat, 0, plinthH + copingH * 0.5, midZ, {
-      castShadow: false,
-    });
-
-    // Bays of black wrought-iron circle-ring panels & square steel posts
+    const foundationDepth = options.foundationDepth ?? 0;
     const bays = Math.max(1, Math.round(span / bayTarget));
     const bayLen = span / bays;
+
+    // Subdivide the plinth and grille together so each bay follows the grade.
+    for (let b = 0; b < bays; b += 1) {
+      const midZ = zStart + (b + 0.5) * bayLen;
+      const plinthRaw = new THREE.BoxGeometry(0.36, plinthH + foundationDepth, bayLen);
+      const uv = plinthRaw.attributes.uv;
+      for (let i = 0; i < uv.count; i += 1) {
+        uv.setXY(i, uv.getX(i) * (bayLen / 2.2), uv.getY(i) * 0.85);
+      }
+      pushGeo(plinthRaw, volcanicStoneMat, 0, (plinthH - foundationDepth) * 0.5, midZ, { castShadow: true });
+      addBox(0.42, copingH, bayLen, pavingGreyMat, 0, plinthH + copingH * 0.5, midZ, { castShadow: false });
+      addBox(0.045, 0.045, bayLen, darkIronSolidMat, 0, fenceBot + fenceH - 0.14, midZ);
+      addBox(0.045, 0.045, bayLen, darkIronSolidMat, 0, fenceBot + 0.04, midZ);
+      addPlane(bayLen, fenceH, wroughtIronFenceMat, 0, fenceBot + fenceH * 0.5, midZ, {
+        ry: -Math.PI / 2,
+        repeatX: Math.max(1, Math.round(bayLen / 1.45)),
+        repeatY: 1,
+        castShadow: false,
+      });
+    }
+
     for (let b = 0; b <= bays; b += 1) {
       const pz = zStart + b * bayLen;
       addBox(0.085, fenceH + 0.04, 0.085, darkIronSolidMat, 0, fenceBot + fenceH * 0.5, pz, {
         castShadow: false,
       });
     }
-    // Top & bottom continuous frame bars
-    addBox(0.045, 0.045, span, darkIronSolidMat, 0, fenceBot + fenceH - 0.14, midZ);
-    addBox(0.045, 0.045, span, darkIronSolidMat, 0, fenceBot + 0.04, midZ);
-
-    // Alpha-tested ornate iron picket panel (facing Jl. Dipati Ukur & double-sided)
-    addPlane(span, fenceH, wroughtIronFenceMat, 0, fenceBot + fenceH * 0.5, midZ, {
-      ry: -Math.PI / 2,
-      repeatX: Math.max(1, Math.round(span / 1.45)),
-      repeatY: 1,
-      castShadow: false,
-    });
   };
 
   /** White slotted concrete balustrade stretch */
