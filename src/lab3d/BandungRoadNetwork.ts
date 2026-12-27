@@ -2716,6 +2716,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       addSolid('spbu-island', 1.25, 2.52, 5.14, 4.5);
       // Local distances from the front of the Blender forecourt, leaving both drive aisles open.
       for (const back of [11, 19, 27]) addSolid('spbu-pump-' + back, 0, back, 4.6, 1);
+      addSolid('spbu-pump-31', 6.47, 31, 3.79, 1);
       for (const side of [-10.9, 10.9]) addSolid('spbu-wall-' + side, side, 19, .2, 38);
       addSolid('spbu-office', -4, 34.5, 13.5, 5);
       addSolid('spbu-rear', 0, 37, 22, 1.9);

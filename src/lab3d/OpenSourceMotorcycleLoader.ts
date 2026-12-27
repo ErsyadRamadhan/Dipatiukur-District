@@ -7,6 +7,7 @@ import {
   type ExpandMultiMaterialResult,
   type StaticBatchResult,
 } from './scenePerfUtils';
+import { FUEL_SPECS } from './vehicleFuel';
 import { extractMotorcycleWheels } from './VehicleWheelRig';
 
 // Module-level shared GLB template cache so all motorcycle managers reuse the same GPU buffers & textures
@@ -308,6 +309,7 @@ export interface DrivableMotorcycleVisualHandle {
   pitchPivot: THREE.Group;
   leanPivot: THREE.Group;
   setActiveState: (active: boolean) => void;
+  setSeatOpen: (progress: number) => void;
   setBraking: (braking: boolean) => void;
   setLean: (leanZ: number) => void;
   setPitch: (pitchX: number) => void;
@@ -830,6 +832,9 @@ export function createDrivableMotorcycleVisual(
   let brakingState = false;
   let fallbackGroup: THREE.Group | null = null;
   let glbWheels: THREE.Object3D[] = [];
+  const hingedSeat = FUEL_SPECS[variant].port === 'seat';
+  let seatPivot: THREE.Group | undefined;
+  let seatAngle = 0;
   const fallbackWheels: THREE.Object3D[] = [];
 
   const refreshLights = (): void => {
@@ -986,14 +991,16 @@ export function createDrivableMotorcycleVisual(
 
     holder.add(scaleGroup);
     holder.updateMatrixWorld(true);
-    const wheelRes = extractMotorcycleWheels(holder);
+    const wheelRes = extractMotorcycleWheels(holder, hingedSeat);
+    seatPivot = wheelRes.seatPivot;
+    if (seatPivot) seatPivot.rotation.x = seatAngle;
     for (const g of wheelRes.createdGeometries) {
       disposableGeos.push(g);
     }
     const wheelPivots = wheelRes.wheelPivots;
     const bikeBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,
-      excludeSubtrees: wheelPivots,
+      excludeSubtrees: seatPivot ? [...wheelPivots, seatPivot] : wheelPivots,
       batchNamePrefix: 'DrivableBikeBatch',
       mergeByColor: true,
       includeTransparent: true,
@@ -1041,8 +1048,17 @@ export function createDrivableMotorcycleVisual(
         metalness: 0.05,
       })
     );
-    const fbBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, 0.48, 1.35)), fbBodyMat);
-    fbBody.position.set(0, 0.58, 0);
+    const fbBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, hingedSeat ? 0.28 : 0.48, 1.35)), fbBodyMat);
+    fbBody.position.set(0, hingedSeat ? 0.395 : 0.58, 0);
+    if (hingedSeat) {
+      seatPivot = new THREE.Group();
+      seatPivot.name = 'BikeSeatHinge';
+      seatPivot.position.set(0, 0.535, 0.02);
+      const cushion = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.29, 0.11, 0.61)), fbTireMat);
+      cushion.position.set(0, 0.055, -0.305);
+      seatPivot.add(cushion);
+      fallbackGroup.add(seatPivot);
+    }
     fallbackGroup.add(fbBody);
     const fbWheelGeo = trackGeo(new THREE.CylinderGeometry(0.27, 0.27, 0.13, 12));
     fbWheelGeo.rotateZ(Math.PI / 2);
@@ -1069,6 +1085,10 @@ export function createDrivableMotorcycleVisual(
     root,
     pitchPivot,
     leanPivot,
+    setSeatOpen: (progress) => {
+      seatAngle = THREE.MathUtils.clamp(progress, 0, 1) * 1.22;
+      if (seatPivot) seatPivot.rotation.x = seatAngle;
+    },
     setActiveState: (active) => {
       activeState = active;
       refreshLights();

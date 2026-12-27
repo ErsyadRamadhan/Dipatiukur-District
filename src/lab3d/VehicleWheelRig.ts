@@ -9,6 +9,7 @@ export interface CarWheelRigResult {
 }
 
 export interface MotorcycleWheelRigResult {
+  seatPivot?: THREE.Group;
   wheelPivots: THREE.Object3D[];
   createdGeometries: THREE.BufferGeometry[];
 }
@@ -350,7 +351,7 @@ interface MeshComponentInfo {
  * Assumes `holder` is already aligned (`alignYaw`), normalized (`computeNormalizedBikeScale`),
  * grounded (`minY = 0`), centered X/Z, facing `+Z`, and at world identity.
  */
-export function extractMotorcycleWheels(holder: THREE.Group): MotorcycleWheelRigResult {
+export function extractMotorcycleWheels(holder: THREE.Group, splitSeat = false): MotorcycleWheelRigResult {
   const wheelPivots: THREE.Object3D[] = [];
   const createdGeometries: THREE.BufferGeometry[] = [];
 
@@ -584,7 +585,25 @@ export function extractMotorcycleWheels(holder: THREE.Group): MotorcycleWheelRig
     }
   }
 
-  // Split affected source meshes into wheel meshes (under axle pivots) + remaining body meshes (under holder)
+  // Scooter GLBs share a material between the cushion and fixed trim. Reuse the
+  // connected-component pass in normalized metres and hinge only the cushion.
+  const cushion = splitSeat && allComponents.find(c =>
+    !assignedComp.has(c) && c.minY > 0.49 && c.maxY < 0.8 &&
+    c.minZ < -0.50 && c.maxZ > -0.04 && c.maxZ < 0.09 &&
+    c.maxX - c.minX > 0.21 && c.maxX - c.minX < 0.36
+  );
+  let seatPivot: THREE.Group | undefined;
+  if (cushion) {
+    const seat = makeAxle('BikeSeatHinge', cushion);
+    seat.hub.set(0, cushion.minY, cushion.maxZ);
+    seat.pivot.position.copy(seat.hub);
+    seat.zCircularScale = 1;
+    addCompToAxle(seat, cushion);
+    axles.push(seat);
+    seatPivot = seat.pivot;
+  }
+
+  // Split dynamic pieces and leave the rest of each source mesh in the static batch.
   const zeroCenter = new THREE.Vector3(0, 0, 0);
   const affectedMeshes = new Set<number>();
   for (let a = 0; a < axles.length; a += 1) {
@@ -646,9 +665,9 @@ export function extractMotorcycleWheels(holder: THREE.Group): MotorcycleWheelRig
   for (let a = 0; a < axles.length; a += 1) {
     if (axles[a].pivot.children.length > 0) {
       holder.add(axles[a].pivot);
-      wheelPivots.push(axles[a].pivot);
+      if (axles[a].pivot !== seatPivot) wheelPivots.push(axles[a].pivot);
     }
   }
 
-  return { wheelPivots, createdGeometries };
+  return { wheelPivots, createdGeometries, seatPivot };
 }

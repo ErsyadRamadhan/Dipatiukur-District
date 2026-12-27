@@ -692,7 +692,7 @@ describe('CarDamageSystem', () => {
     lampGeo.dispose();
   });
 
-  it('dents body, hinges hood flush (gap < 2mm), and detaches broken lamps on all 4 real vehicle GLBs', async () => {
+  it('dents body, hinges hood flush (gap < 2mm), and detaches broken lamps on vehicle GLBs including Calya', async () => {
     await MeshoptDecoder.ready;
     const g = globalThis as unknown as {
       self?: unknown;
@@ -726,6 +726,7 @@ describe('CarDamageSystem', () => {
       { variant: 'HATCHBACK', file: 'public/models/vehicles/car-hatchback.glb' },
       { variant: 'SUV', file: 'public/models/vehicles/car-suv.glb' },
       { variant: 'MPV', file: 'public/models/vehicles/car-van.glb' },
+      { variant: 'CALYA', file: 'public/models/vehicles/calya.glb' },
     ];
 
     const hiddenInteriorPattern = /(InteriorA_Material1|EngineA_Material1|^Q7interior$|^xl6_int_)/i;
@@ -814,7 +815,7 @@ describe('CarDamageSystem', () => {
         const paintPos = paintGeo!.getAttribute('position') as THREE.BufferAttribute;
         const paintOrigSnapshot = new Float32Array(paintPos.array as Float32Array);
 
-        // 1. Verify visible frontal denting on ALL 4 cars (including lower front bumper/apron on BMW, Ioniq, SUV, MPV!)
+        // 1. Verify visible frontal denting on all cars (including lower front bumper/apron on BMW, Ioniq, SUV, MPV!)
         const deformed = deformCarBodyGeometry(bodyGeos, 'FRONT', 0.15, 0.9, halfLen, halfW);
         expect(deformed, `${variant} must visibly dent`).toBeGreaterThan(20);
         let maxDisp = 0;
@@ -1001,6 +1002,10 @@ describe('CarDamageSystem', () => {
     const street = buildDagoToUnikomStreetCorridor({ loadExternalModels: false });
     const living = buildCourtyardLivingWorld(false);
     try {
+      const calya = street.dynamicGroup.getObjectByName('DipatiUkurParked-CALYA')!;
+      const parking = calya.getWorldPosition(new THREE.Vector3());
+      expect([parking.x, parking.z]).toEqual([-54, -11]);
+      expect(calya.getWorldDirection(new THREE.Vector3()).x).toBeCloseTo(1);
       const streetCars = street.trafficAgents.filter((a) => a.kind !== 'MOTOR');
       const livingCars = living.trafficAgents.filter((a) => a.kind !== 'MOTOR');
       expect(streetCars.length).toBeGreaterThanOrEqual(7);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="-3 -3 30 30">
+  <defs>
+    <path id="dispenser" d="M2 22h14M4 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18M4 10h10m0 3h1a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 5 0V8l-4-4m4 4h-2v2h2"/>
+  </defs>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#dispenser" stroke="#0a0c0f" stroke-width="5.6"/>
+    <use href="#dispenser" stroke="#ffffff" stroke-width="2.4"/>
+  </g>
+</svg>

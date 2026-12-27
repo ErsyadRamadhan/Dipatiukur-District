@@ -38,6 +38,12 @@ describe('carSync', () => {
     useMultiplayerStore.setState({ playerId: 'local-player' });
   });
 
+  it('preserves Calya identity and dents when parking a shared car', () => {
+    const car = makeCar({ variant: 'CALYA', targetLength: 4.07,
+      impacts: [{ zone: 'FRONT', localOffsetX: 0.3, impactSpeed: 16, dentStrength: 0.93 }] });
+    expect(sanitizeWorldCarRecord(car)).toMatchObject({ variant: 'CALYA', impacts: car.impacts });
+  });
+
   it('sanitizes impact lists, clamps values, and caps at MAX_SHARED_CAR_IMPACTS', () => {
     const raw = Array.from({ length: MAX_SHARED_CAR_IMPACTS + 5 }, (_, idx) => ({
       zone: idx % 2 === 0 ? 'FRONT' : 'LEFT',

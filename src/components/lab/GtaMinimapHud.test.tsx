@@ -198,6 +198,8 @@ describe('GtaMinimapHud', () => {
     expect(legend).toHaveTextContent('Gedung Miracle & BNI');
     expect(legend).toHaveTextContent('Halte TMB UNIKOM');
     expect(legend).toHaveTextContent('Titik Jemput Ojol');
+    expect(legend).toHaveTextContent('SPBU Pertamina Dago');
+    expect(legend).toHaveTextContent('SPBU Pertamina Sekeloa');
 
     // Click a legend item to focus & highlight it
     const halteBtn = screen.getByRole('button', { name: /Halte TMB UNIKOM/i });
@@ -339,7 +341,7 @@ describe('GtaMinimapHud', () => {
     expect(behind.x - cx).toBeGreaterThan(ahead.x - cx);
 
     // Every sprite ID resolves to an existing project-owned SVG in public/images/map-icons/
-    expect(GTA_BLIP_SPRITE_IDS).toHaveLength(17);
+    expect(GTA_BLIP_SPRITE_IDS).toHaveLength(18);
     for (const id of GTA_BLIP_SPRITE_IDS) {
       const url = getGtaBlipUrl(id);
       expect(url).toMatch(/^\/images\/map-icons\/[a-z-]+\.svg$/);

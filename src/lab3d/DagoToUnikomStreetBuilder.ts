@@ -5270,8 +5270,8 @@ export function buildDagoToUnikomStreetCorridor(
   }> = [
     // Real-life single black MPV parked by North fence corner beside Warung Nasi SPG (keeping rest of open lot empty!)
     { x: -50.2, z: -15.8, rotY: Math.PI / 2 - 0.08, variant: 'MPV', bodyHex: 0x181c22, targetLength: 4.35 },
-    // Photo 1: White compact MPV parked neatly in the open paved bay North of Circle K (clear of standees & terrace!)
-    { x: -24.8, z: -97.35, rotY: Math.PI / 2 - 0.06, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
+    // Face the road through the SPG gate opening (z -13.8 to -8.2).
+    { x: -51, z: -11, rotY: Math.PI / 2, variant: 'CALYA', bodyHex: 0xa10c17, targetLength: 4.07 },
     // Street-View reference: Black sedan parked neatly at East curb beside UNIKOM zebra crossing (clear of active Southbound lanes!)
     { x: -33.05, z: -60.2, rotY: 0, variant: 'SEDAN', bodyHex: 0x16191f, targetLength: 4.35 },
     // Photo 1 right: Dark-charcoal SUV parked neatly along North-West mouth edge of shifted Jl. Raden Patah (center z = -119.2)
@@ -5281,7 +5281,8 @@ export function buildDagoToUnikomStreetCorridor(
   ];
   for (const ps of parkedSpecs) {
     const carRoot = new THREE.Group();
-    carRoot.position.set(ps.x, Y + 0.02, ps.z);
+    carRoot.name = 'DipatiUkurParked-' + ps.variant;
+    carRoot.position.set(ps.x, ps.variant === 'CALYA' ? SW_Y + 0.01 : Y + 0.02, ps.z);
     carRoot.rotation.y = ps.rotY;
 
     const fallbackGroup = new THREE.Group();

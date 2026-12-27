@@ -1,3 +1,6 @@
+import { FuelServiceScene } from './FuelServiceScene';
+import { FuelService } from './FuelService';
+import { useFuelStore } from '../store/useFuelStore';
 import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
@@ -910,6 +913,9 @@ export class LabSceneEngine {
   private dragLookLastX = 0;
   private dragLookLastY = 0;
   private hoveredBetuahSeatPose: BetuahSeatPose | null = null;
+  private readonly fuel = new FuelService();
+  private fuelScene?: FuelServiceScene;
+  private unsubFuelStore: (() => void) | null = null;
   private drivableBikesGroup = new THREE.Group();
   private activeBike: {
     id: string;
@@ -1918,6 +1924,29 @@ export class LabSceneEngine {
     window.addEventListener('pointercancel', this.onContainerPointerUp);
     this.container.addEventListener('scroll', this.resetScrollLock, true);
 
+    let resumePointerLock = false;
+    this.unsubFuelStore = useFuelStore.subscribe(({ service }, prev) => {
+      if (service?.phase !== prev.service?.phase) {
+        if (service?.phase === 'fill' || service?.phase === 'pay') soundEngine.playLightSwitchClick(service.phase === 'fill');
+        if (service?.phase === 'done') soundEngine.playCashierOrder();
+      }
+      if (!!service === !!prev.service) return;
+      this.clearMovementKeys();
+      this.dragLookActive = false;
+      this.dragLookPointerId = null;
+      if (service) {
+        resumePointerLock = Boolean(document.pointerLockElement);
+        this.exitPointerLock();
+        soundEngine.updateBikeEngine(false, 0, false);
+        soundEngine.updateCarEngine(false, 0, false);
+      } else {
+        this.fuelScene?.hide();
+        const lab = useLabStore.getState();
+        if (resumePointerLock && lab.interactionMode === 'ROAMING' && !lab.playerWasted) this.requestPointerLock();
+        resumePointerLock = false;
+      }
+    });
+
     this.unsubLabStore = useLabStore.subscribe((labState) => {
       const prevMode = this.prevMode;
       const prevFocusedId = this.prevFocusedId;
@@ -2063,16 +2092,15 @@ export class LabSceneEngine {
 
       if (labState.dismountMotorcycleSeq !== this.lastDismountBikeSeq) {
         this.lastDismountBikeSeq = labState.dismountMotorcycleSeq;
-        if (this.activeBike) {
-          this.dismountMotorcycle();
-        } else if (this.activeCar) {
-          this.dismountCar();
+        if (!useFuelStore.getState().service) {
+          if (this.activeBike) this.dismountMotorcycle();
+          else if (this.activeCar) this.dismountCar();
         }
       }
 
       if (labState.repairCarSeq !== this.lastRepairCarSeq) {
         this.lastRepairCarSeq = labState.repairCarSeq;
-        if (this.activeCar) {
+        if (this.activeCar && !useFuelStore.getState().service) {
           this.repairActiveCar();
         }
       }
@@ -2082,6 +2110,9 @@ export class LabSceneEngine {
         this.respawnPlayerToInitialSpawn();
       }
 
+      if ((labState.interactionMode !== 'ROAMING' || labState.playerWasted) && useFuelStore.getState().service) {
+        this.fuel.update(0, false);
+      }
       if (labState.interactionMode === 'START' && (this.activeBike || this.activeCar)) {
         if (this.activeBike) this.dismountMotorcycle({ immediate: true });
         if (this.activeCar) this.dismountCar();
@@ -3380,6 +3411,7 @@ export class LabSceneEngine {
   };
 
   private onMouseMove = (e: MouseEvent) => {
+    if (useFuelStore.getState().service) return;
     const {
       interactionMode,
       pointerLocked,
@@ -3435,6 +3467,7 @@ export class LabSceneEngine {
   };
 
   private onContainerPointerDown = (e: PointerEvent) => {
+    if (useFuelStore.getState().service) return;
     const lab = useLabStore.getState();
 
     // Whiteboard Mode: click/drag on 3D whiteboard with marker (left/touch) or quick eraser (right)
@@ -4453,6 +4486,7 @@ export class LabSceneEngine {
   };
 
   private onWheel = (e: WheelEvent) => {
+    if (useFuelStore.getState().service) return;
     const lab = useLabStore.getState();
     const inTextInput = isTypingInTextField(document.activeElement);
     if (
@@ -4509,6 +4543,7 @@ export class LabSceneEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (useFuelStore.getState().service) return;
     const lab = useLabStore.getState();
     if (
       lab.locatorOpen ||
@@ -4530,6 +4565,13 @@ export class LabSceneEngine {
     const inTextInput = isTypingInTextField(document.activeElement);
 
     const code = e.code;
+    if (code === 'KeyF' && !inTextInput && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        lab.interactionMode === 'ROAMING' && !lab.playerWasted && (this.activeBike || this.activeCar) &&
+        useFuelStore.getState().open()) {
+      e.preventDefault();
+      soundEngine.playKeyPress();
+      return;
+    }
     if (
       code === 'KeyC' &&
       !inTextInput &&
@@ -5340,6 +5382,16 @@ export class LabSceneEngine {
     )
       return;
 
+    const vehicle = this.activeBike ?? this.activeCar;
+    if (vehicle && this.fuel.update(dtSec, !this.activeBike?.transition &&
+        !useLabStore.getState().playerWasted && Math.abs(vehicle.verticalVelocity) < 0.1)) {
+      if (this.activeBike) {
+        this.activeBike.visual.setLean(0);
+        this.activeBike.visual.setPitch(this.activeBike.slopePitchX);
+      }
+      if (this.activeCar) this.activeCar.visual.updateEffects(dtSec, 0);
+      return;
+    }
     if (this.activeBike) {
       this.updateMotorcycleDriving(dtSec);
       return;
@@ -6736,6 +6788,7 @@ export class LabSceneEngine {
       slopePitchX: 0,
       preMountPos,
     };
+    const tank = this.fuel.mount(this.activeCar);
     this.hoveredCarCandidate = null;
     this.playerPos.set(carX, groundY + PLAYER_EYE_HEIGHT, carZ);
     this.yaw = carYaw;
@@ -6756,7 +6809,7 @@ export class LabSceneEngine {
     this.lastBikeHudSig = `CAR|${variant}|0|0|N|${initialIntegrity}`;
     this.lastBikeHudPushMs = nowMs;
     soundEngine.playCarDoor(true);
-    soundEngine.updateCarEngine(true, 0, false);
+    soundEngine.updateCarEngine(tank.ml > 0, 0, false);
     this.broadcastActiveCarWorldEvent('MOUNT');
     multiplayerService.forceBroadcastPlayerState({
       position: { x: carX, y: groundY + PLAYER_EYE_HEIGHT, z: carZ },
@@ -6815,6 +6868,7 @@ export class LabSceneEngine {
     if (!options?.skipSpawnReparked && nowMs - this.lastCarToggleMs < 240) return;
     this.lastCarToggleMs = nowMs;
 
+    this.fuel.reset();
     const carX = car.visual.root.position.x;
     const carZ = car.visual.root.position.z;
     const carY = car.groundY;
@@ -6854,6 +6908,7 @@ export class LabSceneEngine {
             id: oldest.id,
             sourceParkedId: oldest.sourceParkedId,
             variant: oldest.variant,
+            fuelMl: this.fuel.tank(oldest.id, oldest.variant).ml,
             bodyHex: oldest.bodyHex,
             targetLength: oldest.targetLength,
             heightFactor: oldest.heightFactor,
@@ -6871,6 +6926,7 @@ export class LabSceneEngine {
         id: worldCarId,
         sourceParkedId: car.sourceParkedId,
         variant: car.variant,
+        fuelMl: this.fuel.tank(car.id, car.variant).ml,
         bodyHex: car.bodyHex,
         targetLength: car.targetLength,
         heightFactor: car.heightFactor,
@@ -6889,6 +6945,7 @@ export class LabSceneEngine {
         id: worldCarId,
         sourceParkedId: car.sourceParkedId,
         variant: car.variant,
+        fuelMl: this.fuel.tank(car.id, car.variant).ml,
         bodyHex: car.bodyHex,
         targetLength: car.targetLength,
         heightFactor: car.heightFactor,
@@ -6962,6 +7019,9 @@ export class LabSceneEngine {
       handbrake = this.keys.has('Space');
     }
 
+    const tank = this.fuel.tank(car.id, car.variant);
+    throttle = tank.throttle(throttle, car.physics.speed);
+    boost = tank.ml > 0 && boost;
     const damageNow = car.visual.getDamageState();
     const handlingImpairment = computeCarHandlingImpairment(damageNow);
     const step = stepCarPhysics(
@@ -7724,6 +7784,7 @@ export class LabSceneEngine {
     car.visual.setSuspension(car.slopePitchX + car.physics.accelPitchX, car.physics.bodyRollZ);
     car.visual.setBraking(step.isBraking);
     const actualCarFwdDist = (nextX - prevX) * fwdX + (nextZ - prevZ) * fwdZ;
+    tank.travel(Math.hypot(nextX - prevX, nextZ - prevZ), step.boosting);
     car.visual.spinWheels(actualCarFwdDist / getCarMetrics(car.variant).wheelRadius);
     car.visual.setSteerAngle(step.visualSteerAngle);
     car.visual.updateEffects(dtSec, car.physics.speed);
@@ -7825,7 +7886,7 @@ export class LabSceneEngine {
       this.lastTppEffectiveDist = camResult.effectiveDistance;
     }
 
-    soundEngine.updateCarEngine(!isWasted, isWasted ? 0 : speedRatio, !isWasted && step.boosting);
+    soundEngine.updateCarEngine(!isWasted && tank.ml > 0, isWasted ? 0 : speedRatio, !isWasted && step.boosting);
 
     const carIntegrity = car.visual.getDamageState().integrity;
     const hudSig = `CAR|${car.variant}|${step.speedKmh}|${step.boosting ? 1 : 0}|${step.gear}|${carIntegrity}`;
@@ -7959,6 +8020,7 @@ export class LabSceneEngine {
         lastEval: initEval,
       },
     };
+    const tank = this.fuel.mount(this.activeBike);
     this.hoveredBikeCandidate = null;
     this.localAvatarYaw = bikeYaw;
     this.pitch = THREE.MathUtils.clamp(this.pitch, -0.35, 0.25);
@@ -7973,13 +8035,14 @@ export class LabSceneEngine {
     this.lastBikeHudSig = `${variant}|0|0`;
     this.lastBikeHudPushMs = performance.now();
     soundEngine.playBikeMount(true);
-    soundEngine.updateBikeEngine(true, 0, false);
+    soundEngine.updateBikeEngine(tank.ml > 0, 0, false);
 
     const myId = useMultiplayerStore.getState().playerId;
     multiplayerService.broadcastWorldBikeEvent('MOUNT', {
       id,
       sourceParkedId,
       variant,
+      fuelMl: this.fuel.tank(id, variant).ml,
       bodyHex,
       status: 'RIDDEN',
       riderId: myId,
@@ -8144,6 +8207,7 @@ export class LabSceneEngine {
     const bikeY = getCourtyardGroundY(bikeX, bikeZ, bike.groundY);
     bike.groundY = bikeY;
     const bikeYaw = bike.physics.yaw;
+    this.fuel.reset();
     const worldBikeId = bike.id || `reparked-${++this.nextReParkedBikeSeq}`;
 
     if (options?.skipSpawnReparked) {
@@ -8180,6 +8244,7 @@ export class LabSceneEngine {
             id: oldest.id,
             sourceParkedId: oldest.sourceParkedId,
             variant: oldest.variant,
+            fuelMl: this.fuel.tank(oldest.id, oldest.variant).ml,
             bodyHex: oldest.bodyHex,
             status: 'PARKED',
             riderId: null,
@@ -8238,6 +8303,7 @@ export class LabSceneEngine {
         id: worldBikeId,
         sourceParkedId: bike.sourceParkedId,
         variant: bike.variant,
+        fuelMl: this.fuel.tank(bike.id, bike.variant).ml,
         bodyHex: bike.bodyHex,
         status: 'PARKED',
         riderId: null,
@@ -8281,6 +8347,7 @@ export class LabSceneEngine {
     bike.groundY = bikeY;
     const bikeYaw = bike.physics.yaw;
     const fallSide: 1 | -1 = bike.physics.leanZ >= 0 ? 1 : -1;
+    this.fuel.reset();
     const worldBikeId = bike.id || `reparked-${++this.nextReParkedBikeSeq}`;
     const slideVelX = options.throwVelX * 0.32;
     const slideVelZ = options.throwVelZ * 0.32;
@@ -8320,6 +8387,7 @@ export class LabSceneEngine {
           id: oldest.id,
           sourceParkedId: oldest.sourceParkedId,
           variant: oldest.variant,
+          fuelMl: this.fuel.tank(oldest.id, oldest.variant).ml,
           bodyHex: oldest.bodyHex,
           status: 'PARKED',
           riderId: null,
@@ -8412,6 +8480,7 @@ export class LabSceneEngine {
       id: worldBikeId,
       sourceParkedId: bike.sourceParkedId,
       variant: bike.variant,
+      fuelMl: this.fuel.tank(bike.id, bike.variant).ml,
       bodyHex: bike.bodyHex,
       status: 'FALLEN',
       riderId: null,
@@ -8456,6 +8525,7 @@ export class LabSceneEngine {
             id: parked.id,
             sourceParkedId: parked.sourceParkedId,
             variant: parked.variant,
+            fuelMl: this.fuel.tank(parked.id, parked.variant).ml,
             bodyHex: parked.bodyHex,
             status: 'FALLEN',
             riderId: null,
@@ -8659,7 +8729,7 @@ export class LabSceneEngine {
         soundEngine.updateBikeEngine(false, 0, false);
       } else {
         const idleRamp = ev.phase === 'MOUNTING' ? ev.phaseProgress * 0.06 : 0;
-        soundEngine.updateBikeEngine(true, idleRamp, false);
+        soundEngine.updateBikeEngine(this.fuel.tank(bike.id, bike.variant).ml > 0, idleRamp, false);
       }
 
       if (ev.done) {
@@ -8683,8 +8753,10 @@ export class LabSceneEngine {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steer += 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer -= 1;
 
-    const boost =
-      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint;
+    const tank = this.fuel.tank(bike.id, bike.variant);
+    throttle = tank.throttle(throttle, bike.physics.speed);
+    const boost = tank.ml > 0 &&
+      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint);
     const handbrake = this.keys.has('Space');
 
     const step = stepMotorcyclePhysics(
@@ -9082,6 +9154,7 @@ export class LabSceneEngine {
     bike.visual.setPitch(bike.slopePitchX + bike.physics.accelPitchX);
     bike.visual.setBraking(step.isBraking);
     const actualBikeFwdDist = (nextX - prevX) * fwdX + (nextZ - prevZ) * fwdZ;
+    tank.travel(Math.hypot(nextX - prevX, nextZ - prevZ), step.boosting);
     bike.visual.spinWheels(actualBikeFwdDist / getMotorcycleWheelRadius(bike.variant));
     bike.lastBraking = step.isBraking;
     bike.lastBoosting = step.boosting;
@@ -9251,7 +9324,7 @@ export class LabSceneEngine {
       this.lastTppEffectiveDist = camResult.effectiveDistance;
     }
 
-    soundEngine.updateBikeEngine(true, speedRatio, step.boosting);
+    soundEngine.updateBikeEngine(tank.ml > 0, speedRatio, step.boosting);
 
     // Throttled HUD speedometer update (avoid 60fps Zustand churn)
     const hudSig = `${bike.variant}|${step.speedKmh}|${step.boosting ? 1 : 0}`;
@@ -9805,7 +9878,16 @@ export class LabSceneEngine {
         this.firstPersonEmoteHands.setVariant(desiredFpVariant);
       }
 
+      const fuelView = useFuelStore.getState();
+      const fuelVehicle = this.activeBike ?? this.activeCar;
+      if (fuelView.pump && fuelVehicle && this.remoteAvatars && lab.interactionMode === 'ROAMING') {
+        this.fuelScene ??= new FuelServiceScene(this.scene, this.remoteAvatars);
+        if (!this.fuel.order) this.fuelScene.standby(fuelVehicle, fuelView.pump, dtSec);
+      } else {
+        this.fuelScene?.hide();
+      }
       const hasUiModalOpen =
+        !!fuelView.service ||
         lab.locatorOpen ||
         lab.hardwareModalOpen ||
         lab.projectorModalOpen ||
@@ -10220,7 +10302,10 @@ export class LabSceneEngine {
           localAvatarPosX += Math.sin(broadcastYaw) * 0.11;
           localAvatarPosZ += Math.cos(broadcastYaw) * 0.11;
         }
-        this.remoteAvatars?.updateLocalAvatar({
+        if (this.fuelScene && this.fuel.order && fuelView.pump && fuelVehicle) {
+          this.fuelScene.update(fuelVehicle, fuelView.pump, this.fuel.order, this.camera,
+            mpLocal.playerId || 'local-player', mpLocal.avatarColor || '#0B66E4', dtSec);
+        } else this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
           visible: showLocalChar,
@@ -11522,6 +11607,7 @@ export class LabSceneEngine {
     action: WorldBikeEventAction,
     playSpatialSfx: boolean
   ): void {
+    this.fuel.sync(record.id, record.variant, record.fuelMl);
     const dist = Math.hypot(record.x - this.playerPos.x, record.z - this.playerPos.z);
 
     if (action === 'RESTORE') {
@@ -11677,7 +11763,8 @@ export class LabSceneEngine {
       pitchX: Number((car.slopePitchX + car.physics.accelPitchX).toFixed(3)),
       rollZ: Number(car.physics.bodyRollZ.toFixed(3)),
       braking: car.physics.speed < -0.1 || this.keys.has('Space'),
-      boosting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint,
+      boosting: this.fuel.tank(car.id, car.variant).ml > 0 &&
+        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint),
       targetLength: car.targetLength,
       heightFactor: car.heightFactor,
       worldCarId: car.id,
@@ -11693,6 +11780,7 @@ export class LabSceneEngine {
       id: car.id,
       sourceParkedId: car.sourceParkedId,
       variant: car.variant,
+      fuelMl: this.fuel.tank(car.id, car.variant).ml,
       bodyHex: car.bodyHex,
       targetLength: car.targetLength,
       heightFactor: car.heightFactor,
@@ -11723,6 +11811,7 @@ export class LabSceneEngine {
       id: entry.id,
       sourceParkedId: entry.sourceParkedId,
       variant: entry.variant,
+      fuelMl: this.fuel.tank(entry.id, entry.variant).ml,
       bodyHex: entry.bodyHex,
       targetLength: entry.targetLength,
       heightFactor: entry.heightFactor,
@@ -11748,6 +11837,7 @@ export class LabSceneEngine {
     action: WorldCarEventAction,
     playSpatialSfx: boolean
   ): void {
+    this.fuel.sync(record.id, record.variant, record.fuelMl);
     const myId = useMultiplayerStore.getState().playerId;
     const dist = Math.hypot(record.x - this.playerPos.x, record.z - this.playerPos.z);
 
@@ -12104,6 +12194,9 @@ export class LabSceneEngine {
 
   dispose(): void {
     this.disposed = true;
+    this.fuelScene?.dispose();
+    this.unsubFuelStore?.();
+    this.fuel.reset();
     this.hitsRadioAudio.dispose();
     this.trafficAudio.dispose();
     soundEngine.updateBikeEngine(false, 0, false);

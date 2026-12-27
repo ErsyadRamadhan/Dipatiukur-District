@@ -337,7 +337,7 @@ export interface ActiveNpcDialog {
 }
 
 export interface RidingMotorcycleHudState {
-  variant: BikeVariantId | 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
+  variant: BikeVariantId | 'SEDAN' | 'SUV' | 'MPV' | 'CALYA' | 'HATCHBACK' | 'VAN';
   vehicleKind?: 'MOTORCYCLE' | 'CAR';
   label: string;
   speedKmh: number;

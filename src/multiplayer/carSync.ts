@@ -1,3 +1,4 @@
+import { validFuelMl } from '../lab3d/vehicleFuel';
 import type {
   CarDamageZoneId,
   CarVariantId,
@@ -15,6 +16,7 @@ const VALID_CAR_VARIANTS = new Set<CarVariantId>([
   'HATCHBACK',
   'SUV',
   'MPV',
+  'CALYA',
   'VAN',
 ]);
 
@@ -162,10 +164,12 @@ export function sanitizeWorldCarRecord(raw: unknown): SharedWorldCarRecord | nul
       ? Number(clamp(r.heightFactor, 0.7, 1.5).toFixed(2))
       : undefined;
 
+  const fuelMl = validFuelMl(variant, r.fuelMl);
   return {
     id,
     sourceParkedId,
     variant,
+    ...(fuelMl !== undefined ? { fuelMl } : {}),
     bodyHex: Math.floor(clamp(r.bodyHex, 0, 0xffffff)),
     ...(targetLength !== undefined ? { targetLength } : {}),
     ...(heightFactor !== undefined ? { heightFactor } : {}),

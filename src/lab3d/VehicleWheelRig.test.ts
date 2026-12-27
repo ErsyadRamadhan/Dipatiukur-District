@@ -208,6 +208,7 @@ describe('VehicleWheelRig — real GLB verification for all 4 cars and 4 motorcy
   }
 
   const bikeVariants: Array<{ variant: OpenSourceBikeVariant; label: string }> = [
+    { variant: 'MAXI', label: 'Skutik Maxi' },
     { variant: 'MATIC', label: 'Skutik Matic (scooter-matic.glb)' },
     { variant: 'SCOOPY_RETRO', label: 'Skutik Retro (scooter-vespa.glb)' },
     { variant: 'SPORT', label: 'Motor Sport (motorcycle-sport.glb)' },
@@ -238,7 +239,16 @@ describe('VehicleWheelRig — real GLB verification for all 4 cars and 4 motorcy
       holder.add(scaleGroup);
       holder.updateMatrixWorld(true);
 
-      const res = extractMotorcycleWheels(holder);
+      const hasSeat = variant === 'MATIC' || variant === 'MAXI' || variant === 'SCOOPY_RETRO';
+      const res = extractMotorcycleWheels(holder, hasSeat);
+      expect(Boolean(res.seatPivot)).toBe(hasSeat);
+      if (res.seatPivot) {
+        const closed = new THREE.Box3().setFromObject(res.seatPivot);
+        res.seatPivot.rotation.x = 1.22;
+        const raised = new THREE.Box3().setFromObject(res.seatPivot);
+        expect(raised.max.y).toBeGreaterThan(closed.max.y + 0.3);
+        expect(res.wheelPivots).not.toContain(res.seatPivot);
+      }
       expect(res.wheelPivots).toHaveLength(2);
 
       const front = res.wheelPivots.find((p) => p.position.z > 0.15);

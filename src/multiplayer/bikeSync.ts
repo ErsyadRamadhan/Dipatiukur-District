@@ -1,3 +1,4 @@
+import { validFuelMl } from '../lab3d/vehicleFuel';
 import type {
   BikeVariantId,
   SharedWorldBikeRecord,
@@ -82,10 +83,12 @@ export function sanitizeWorldBikeRecord(raw: unknown): SharedWorldBikeRecord | n
       ? Number(clamp(r.slideVelZ, -12, 12).toFixed(3))
       : undefined;
 
+  const fuelMl = validFuelMl(variant, r.fuelMl);
   return {
     id,
     sourceParkedId,
     variant,
+    ...(fuelMl !== undefined ? { fuelMl } : {}),
     bodyHex: Math.floor(clamp(r.bodyHex, 0, 0xffffff)),
     status,
     riderId,

@@ -1,3 +1,5 @@
+import { useFuelStore } from '../../store/useFuelStore';
+import { FuelDialog, VehicleFuelHud } from './VehicleFuelHud';
 import { useId, useMemo } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import type { RidingMotorcycleHudState } from '../../store/useLabStore';
@@ -135,6 +137,9 @@ export function VehicleSpeedometerHud({
     }
     return { outerBezelPath, innerRingPath, trackPath, redlinePath, ticks };
   }, [maxKmh, majorStep, minorStep, redlineKmh]);
+
+  const servicing = useFuelStore(s => !!s.service);
+  if (servicing) return <FuelDialog label={vehicle.label} />;
 
   const integrity = isCar
     ? Math.max(0, Math.min(100, Math.round(vehicle.integrity ?? 100)))
@@ -381,6 +386,7 @@ export function VehicleSpeedometerHud({
           </div>
         </div>
 
+        <VehicleFuelHud touch={showTouchControls} />
         {/* Car Body Integrity Micro-Bar (Cars Only) */}
         {isCar && (
           <div className="rounded-[2px] bg-[#090c11]/70 border border-white/15 px-2 py-1 space-y-1">

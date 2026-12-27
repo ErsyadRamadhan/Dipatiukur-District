@@ -18,7 +18,7 @@ export type PunchComboStep = 0 | 1 | 2;
 
 export type BikeVariantId = 'MATIC' | 'MAXI' | 'SCOOPY_RETRO' | 'SPORT' | 'STREET';
 
-export type CarVariantId = 'SEDAN' | 'HATCHBACK' | 'SUV' | 'MPV' | 'VAN';
+export type CarVariantId = 'SEDAN' | 'HATCHBACK' | 'SUV' | 'MPV' | 'CALYA' | 'VAN';
 
 export type CarDamageZoneId = 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
 
@@ -48,6 +48,7 @@ export type SharedWorldCarStatus = 'DRIVEN' | 'PARKED';
 
 export interface SharedWorldCarRecord {
   id: string;
+  fuelMl?: number;
   sourceParkedId: string | null;
   variant: CarVariantId;
   bodyHex: number;
@@ -86,6 +87,7 @@ export type SharedWorldBikeStatus = 'RIDDEN' | 'PARKED' | 'FALLEN';
 
 export interface SharedWorldBikeRecord {
   id: string;
+  fuelMl?: number;
   sourceParkedId: string | null;
   variant: BikeVariantId;
   bodyHex: number;

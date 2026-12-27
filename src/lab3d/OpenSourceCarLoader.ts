@@ -57,9 +57,10 @@ function loadSharedCarTemplate(key: CarAssetKey): Promise<THREE.Group | null> {
   return promise;
 }
 
-export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
+export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'CALYA' | 'HATCHBACK' | 'VAN';
 
 export const OPEN_SOURCE_CAR_URLS = {
+  calya: '/models/vehicles/calya.glb',
   sedan: '/models/vehicles/car-sedan.glb',
   hatchback: '/models/vehicles/car-hatchback.glb',
   suv: '/models/vehicles/car-suv.glb',
@@ -132,6 +133,19 @@ export const CAR_VARIANT_PROFILES: Record<OpenSourceCarVariant, CarAssetProfile>
     glassMaterialNames: ['vidrionegro', 'vidiro', 'vidrio2'],
     headlightMaterialNames: [],
     taillightMaterialNames: [],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
+  },
+  CALYA: {
+    key: 'calya',
+    alignYaw: 0,
+    defaultLength: 4.07,
+    widthFactor: 1,
+    heightFactor: 1,
+    paintMaterialNames: ['Ruby'],
+    glassMaterialNames: ['Tint'],
+    headlightMaterialNames: ['Headlight'],
+    taillightMaterialNames: ['Taillight'],
     rimMaterialNames: [],
     darkTrimMaterialNames: [],
   },
@@ -1044,7 +1058,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const wheelRootPivots: THREE.Object3D[] = [];
     const splitSpinPivotSet = new Set<THREE.Object3D>();
     const dynamicWheelNodes = new Set<THREE.Object3D>();
-    if (slot.onWheelsReady || slot.onFrontSteerPivotsReady) {
+    if (slot.variant === 'CALYA' || slot.onWheelsReady || slot.onFrontSteerPivotsReady) {
       holder.updateMatrixWorld(true);
       const wheelTargets: THREE.Object3D[] = [];
       const wheelGroupPattern =
@@ -1180,6 +1194,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     }
     if (wheelSpinPivots.length > 0) {
       for (const spinPivot of wheelSpinPivots) {
+        // Calya uses one shared, axle-centred mesh per wheel. Rebatching it
+        // would strip the baked tire, rim and spoke colours.
+        if (slot.variant === 'CALYA') continue;
         const wBatch = batchStaticMeshes(spinPivot, {
           includeNamedMeshes: true,
           batchNamePrefix: 'CarWheelBatch',
@@ -1388,7 +1405,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           fallbackGroup: slot.fallbackGroup,
           variant: slot.variant,
           halfLength: len * 0.49,
-          halfWidth: 0.92,
+          halfWidth: slot.variant === 'CALYA' ? 0.825 : 0.92,
           isTraffic: Boolean(slot.isTraffic),
           bodyGeos: [],
           fallbackGeos: [],
@@ -1534,6 +1551,7 @@ export function createDrivableCarVisual(
   const fallbackGroup = new THREE.Group();
   const profile = CAR_VARIANT_PROFILES[variant];
   const len = opts?.targetLength ?? profile.defaultLength;
+  const halfWidth = variant === 'CALYA' ? 0.825 : 0.92;
   const halfLen = len * 0.49;
   const bodyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.24, metalness: 0.45 })
@@ -1661,17 +1679,17 @@ export function createDrivableCarVisual(
       glbBodyGeos = geos;
       // Replay any crash dents, broken lamp detachments & popped hood that occurred before the GLB finished streaming in
       for (const imp of recordedImpacts) {
-        deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, 0.92);
+        deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, halfWidth);
       }
       if (recordedImpacts.length > 0) {
-        applyBrokenLampDetachment(glbBodyGeos, damageState, halfLen, 0.92);
+        applyBrokenLampDetachment(glbBodyGeos, damageState, halfLen, halfWidth);
       }
       if (damageState.hoodOpenRatio > 0) {
         applyHoodOpenDeformation(
           glbBodyGeos,
           Math.max(crashFx.getHoodAngleRad(), damageState.hoodOpenRatio * 0.48),
           halfLen,
-          0.92
+          halfWidth
         );
         const bounds = extractHoodBounds(glbBodyGeos);
         if (bounds) crashFx.syncHoodBounds(bounds);
@@ -1693,8 +1711,8 @@ export function createDrivableCarVisual(
     damageState = evalRes.nextState;
     recordedImpacts.push({ zone, localOffsetX, impactSpeed, dentStrength: evalRes.dentStrength });
     const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
-    deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
-    applyBrokenLampDetachment(activeGeos, damageState, halfLen, 0.92);
+    deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, halfWidth);
+    applyBrokenLampDetachment(activeGeos, damageState, halfLen, halfWidth);
     syncWheelDamageVisuals();
     if (emitBurst) {
       crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
@@ -1708,7 +1726,7 @@ export function createDrivableCarVisual(
         activeGeos,
         Math.max(crashFx.getHoodAngleRad(), damageState.hoodOpenRatio * 0.25),
         halfLen,
-        0.92
+        halfWidth
       );
       const bounds = extractHoodBounds(activeGeos);
       if (bounds) crashFx.syncHoodBounds(bounds);
@@ -1757,7 +1775,7 @@ export function createDrivableCarVisual(
       const hoodAngle = crashFx.update(dtSec, carSpeed);
       if (damageState.hoodOpenRatio > 0 || hoodAngle > 0.006) {
         const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
-        applyHoodOpenDeformation(activeGeos, hoodAngle, halfLen, 0.92);
+        applyHoodOpenDeformation(activeGeos, hoodAngle, halfLen, halfWidth);
       }
     },
     getDamageState: () => damageState,

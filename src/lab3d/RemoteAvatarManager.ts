@@ -1,3 +1,4 @@
+import { fitFuelUniform } from './FuelAttendantUniform';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -1047,6 +1048,9 @@ export class RemoteAvatarManager {
   private readonly parentGroup = new THREE.Group();
   private readonly avatars = new Map<string, AvatarEntry>();
   private localAvatar: AvatarEntry | null = null;
+  private attendant: AvatarEntry | null = null;
+  private disposeUniform?: () => void;
+  private readonly reachPoint = new THREE.Vector3();
   private readonly templates = new Map<AvatarVariant, PreparedAvatarTemplate>();
   private readonly loader = new GLTFLoader();
   private lastHiddenSeatedPcId: WorkstationId | null = null;
@@ -1186,6 +1190,10 @@ export class RemoteAvatarManager {
       if (entry.variant === variant && !entry.rigged) {
         this.attachRealisticModel(entry, prepared);
       }
+    }
+    if (this.attendant && this.attendant.variant === variant && !this.attendant.rigged) {
+      this.attachRealisticModel(this.attendant, prepared);
+      this.disposeUniform = fitFuelUniform(this.attendant.rigged!.model);
     }
     if (this.localAvatar && this.localAvatar.variant === variant && !this.localAvatar.rigged) {
       this.attachRealisticModel(this.localAvatar, prepared);
@@ -1350,8 +1358,7 @@ export class RemoteAvatarManager {
     entry.labelSprite.position.y = initialState === 'seated' ? 1.54 : 1.98;
   }
 
-  private createAvatar(playerId: string, colorHex: string): AvatarEntry {
-    const variant = pickAvatarVariant(playerId);
+  private createAvatar(playerId: string, colorHex: string, variant = pickAvatarVariant(playerId)): AvatarEntry {
     const root = new THREE.Group();
     root.name = `remote-avatar-${playerId}`;
 
@@ -2101,6 +2108,62 @@ export class RemoteAvatarManager {
       params.punch ?? null,
       params.hitRecoil ?? 0
     );
+  }
+
+  // One lazily cloned employee shares the already loaded character and motion clips.
+  public updateFuelAttendant(position: THREE.Vector3, yaw: number, walking: boolean, dt: number) {
+    if (!this.attendant) {
+      const npc = this.createAvatar('pertamina', '#c81725', 'male');
+      npc.root.name = 'PertaminaAttendant';
+      npc.labelSprite.visible = false;
+      npc.floorRingMat.visible = false;
+      if (npc.rigged) this.disposeUniform = fitFuelUniform(npc.rigged.model);
+      this.attendant = npc;
+    }
+    const npc = this.attendant;
+    npc.root.visible = true;
+    npc.root.position.copy(position);
+    npc.targetPos.copy(position);
+    npc.root.rotation.y = yaw;
+    npc.animationState = walking ? 'walk' : 'idle';
+    this.animateAvatarEntry(npc, dt, 1 - Math.exp(-16 * dt), false, 0);
+  }
+
+  public hideFuelAttendant() {
+    if (this.attendant) this.attendant.root.visible = false;
+  }
+
+  // Resolve the grip after the normal walk/idle mixer so the prop can follow the real palm.
+  public reachForFuelProp(actor: 'player' | 'attendant', target: THREE.Vector3,
+    weight: number, palmOut: THREE.Vector3, lean = 0, left = false) {
+    const entry = actor === 'player' ? this.localAvatar : this.attendant;
+    const rig = entry?.rigged;
+    if (!entry || !rig) {
+      if (entry?.fallback) (left ? entry.fallback.leftArm : entry.fallback.rightArm).rotation.x = -weight * 1.32;
+      palmOut.copy(target);
+      return;
+    }
+    const { model, bones } = rig;
+    const palm = left ? (bones.leftPalm ?? bones.leftHand) : (bones.rightPalm ?? bones.rightHand);
+    if (!palm) { palmOut.copy(target); return; }
+    if (actor === 'player' && bones.head) {
+      bones.head.rotation.y *= 1 - weight;
+      bones.head.rotation.x = THREE.MathUtils.lerp(bones.head.rotation.x, -0.09, weight);
+    }
+    if (lean > 0) {
+      if (bones.spine) bones.spine.rotation.x = lean * 0.34;
+      if (bones.spine1) bones.spine1.rotation.x = lean * 0.28;
+      if (bones.head) bones.head.rotation.x = lean * 0.23;
+    }
+    palm.getWorldPosition(palmOut);
+    if (weight <= 0) return;
+    model.worldToLocal(this.reachPoint.lerpVectors(palmOut, target, weight));
+    solveArmToGripInModelSpace(model, left ? bones.leftArm : bones.rightArm,
+      left ? bones.leftForeArm : bones.rightForeArm, left ? bones.leftHand : bones.rightHand,
+      this.reachPoint, left ? 1 : -1, palm, left ? bones.leftFingers : bones.rightFingers, weight * 0.55);
+    const hand = left ? bones.leftHand : bones.rightHand;
+    if (hand && (actor === 'player' || left)) hand.rotation.x -= 0.52 * weight;
+    palm.getWorldPosition(palmOut);
   }
 
   private animateAvatarEntry(
@@ -3679,6 +3742,11 @@ export class RemoteAvatarManager {
       this.disposeEntry(entry);
     }
     this.avatars.clear();
+    if (this.attendant) {
+      this.disposeUniform?.();
+      this.disposeEntry(this.attendant);
+      this.attendant = null;
+    }
     if (this.localAvatar) {
       this.disposeEntry(this.localAvatar);
       this.localAvatar = null;

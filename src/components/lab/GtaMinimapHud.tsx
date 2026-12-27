@@ -1,3 +1,4 @@
+import { PERTAMINA_PUMPS } from '../../lab3d/fuelStations';
 import { getDipatiUkurStorefrontLots } from '../../lab3d/dipatiUkurStorefrontLayout';
 import { roadHalfWidthAt, DU_FORK_HALF_WIDTH } from '../../lab3d/bandungRoadPaths';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,6 +52,7 @@ import {
 } from '../../lab3d/BandungRoadNetwork';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
+import { useFuelStore } from '../../store/useFuelStore';
 import {
   drawGtaBlipSprite,
   getGtaBlipUrl,
@@ -202,6 +204,24 @@ const CATEGORY_VISUALS: Readonly<
   KULINER: { color: '#b45309', shape: 'circle', label: 'Kuliner' },
   LAYANAN: { color: '#0f766e', shape: 'diamond', label: 'Layanan' },
 };
+
+// End each route in the drive aisle, clear of the dispenser and canopy posts.
+const FUEL_STOPS: MapLegendItem[] = PERTAMINA_PUMPS.filter(p => p.number === 1).map(p => {
+  const across = p.station === 'Sekeloa' ? -3.3 : 2.65;
+  return {
+    id: 'spbu-' + p.station.toLowerCase(),
+    x: p.x + Math.cos(p.yaw) * across,
+    z: p.z - Math.sin(p.yaw) * across,
+    label: 'BBM',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: 'diamond',
+    sprite: 'radar_fuel',
+    tint: '#fbbf24',
+    title: 'SPBU Pertamina ' + p.station,
+    subtitle: 'Isi bensin motor dan mobil',
+    category: 'LAYANAN',
+  };
+});
 
 const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   {
@@ -361,6 +381,19 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     category: 'LAYANAN',
   },
   {
+    id: 'calya-spg',
+    x: -51 + DIPATI_UKUR_SHIFT_X,
+    z: -11,
+    label: 'C',
+    color: '#ef4444',
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
+    sprite: 'radar_level',
+    tint: '#ef4444',
+    title: 'Toyota Calya Merah',
+    subtitle: 'Parkir awal · Gerbang Warung Nasi SPG',
+    category: 'LAYANAN',
+  },
+  {
     id: 'unikommart',
     x: -23.9,
     z: -4.3,
@@ -425,6 +458,7 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     subtitle: 'Teleport ke Warmindo Betuah & Club',
     category: 'LAYANAN',
   },
+  ...FUEL_STOPS,
   ...BANDUNG_LANDMARKS.map((lm) => {
     const hospital = ['rs-borromeus', 'rs-pasundan', 'rsgm-unpad'].includes(lm.id);
     const sprite: GtaBlipSpriteId = hospital
@@ -644,6 +678,7 @@ export function getMinimapZoneLabel(
 }
 
 const LAB_MAP_BLIPS: readonly RadarBlip[] = [
+  ...FUEL_STOPS,
   { x: 0, z: 0, label: 'PC', color: CATEGORY_VISUALS.KAMPUS.color, shape: 'square', sprite: 'radar_laptop', tint: '#60a5fa', clampToEdge: true },
   { x: -11.4, z: 32.8, label: 'B', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond', sprite: 'radar_bat_club_property', tint: '#c084fc' },
   { x: -16.6, z: 18.2, label: 'R', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond', sprite: 'radar_music_studio', tint: '#fde047' },
@@ -1427,7 +1462,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     cam.targetZoom = Math.max(0.22, Math.min(3.0, cam.targetZoom * multiplier));
   }, []);
 
+  const servicing = useFuelStore(s => !!s.service);
   const visible =
+    !servicing &&
     (interactionMode === 'ROAMING' ||
       interactionMode === 'BETUAH_SEAT' ||
       interactionMode === 'KOST_SLEEP') &&

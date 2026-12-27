@@ -3,6 +3,7 @@ import { Footprints, Hand, Swords } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { useLabStore } from '../../store';
+import { useFuelStore } from '../../store/useFuelStore';
 import { CompactVoiceMicButton } from './VoiceControlWidget';
 
 export interface MobileTouchControlsProps {
@@ -40,7 +41,9 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const chatOpen = useLabStore((s) => s.chatOpen);
 
+  const servicing = useFuelStore(s => !!s.service);
   const visible =
+    !servicing &&
     showTouchControls &&
     interactionMode === 'ROAMING' &&
     !playerWasted &&

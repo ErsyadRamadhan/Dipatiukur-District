@@ -8,13 +8,14 @@ import {
 import { batchStaticMeshes } from './scenePerfUtils';
 
 describe('OpenSourceCarLoader', () => {
-  it('exposes all 4 open-source vehicle GLB URLs and valid alignment profiles', () => {
+  it('exposes vehicle GLB URLs and valid alignment profiles', () => {
+    expect(OPEN_SOURCE_CAR_URLS.calya).toBe('/models/vehicles/calya.glb');
     expect(OPEN_SOURCE_CAR_URLS.sedan).toBe('/models/vehicles/car-sedan.glb');
     expect(OPEN_SOURCE_CAR_URLS.hatchback).toBe('/models/vehicles/car-hatchback.glb');
     expect(OPEN_SOURCE_CAR_URLS.suv).toBe('/models/vehicles/car-suv.glb');
     expect(OPEN_SOURCE_CAR_URLS.van).toBe('/models/vehicles/car-van.glb');
 
-    for (const variant of ['SEDAN', 'HATCHBACK', 'SUV', 'MPV', 'VAN'] as const) {
+    for (const variant of ['SEDAN', 'HATCHBACK', 'SUV', 'MPV', 'CALYA', 'VAN'] as const) {
       const profile = CAR_VARIANT_PROFILES[variant];
       expect(profile.defaultLength).toBeGreaterThan(3.0);
       expect(profile.paintMaterialNames.length).toBeGreaterThan(0);
