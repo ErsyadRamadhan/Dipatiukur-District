@@ -1,3 +1,4 @@
+import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW } from './sekeloaJunctionLayout';
 import * as THREE from 'three';
 import type {
   NorthToBetuahBikeSlot,
@@ -286,6 +287,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     carSlots.push({ carRoot, fallbackGroup, variant, bodyHex, targetLength });
   };
 
+  const bikePaints = new Map<number, THREE.MeshStandardMaterial>();
   const addBikeSlot = (
     x: number,
     z: number,
@@ -298,7 +300,9 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     bikeRoot.position.set(x, 0.02, z);
     bikeRoot.rotation.y = rotY;
     const fallbackGroup = new THREE.Group();
-    const fbMat = trackMat(new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.42, metalness: 0.3 }));
+    const fbMat = bikePaints.get(bodyHex) ??
+      trackMat(new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.42, metalness: 0.3 }));
+    bikePaints.set(bodyHex, fbMat);
     addBox(fallbackGroup, 0.42, 0.52, 1.45, 0, 0.54, 0, fbMat);
     bikeRoot.add(fallbackGroup);
     zone.add(bikeRoot);
@@ -631,38 +635,171 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(sekeloaCorner, 1.4, 3.2, 0.72, -2.2, 1.6, -145.9, bluePillarMat, true);
   addBikeSlot(-1.45, -137.4, -Math.PI / 2 + 0.16, 'MATIC', 0x18181b, 0.08);
 
-  // 3C. SOUTH CORNER OF JL. SEKELOA JUNCTION (-159.5 .. -166.0, cleanly south of Jl. Sekeloa road!, Photos 8-9)
-  // Retain the existing tarp, stall, stools and banyan together on the raised island.
-  const vendorIsland = new THREE.Group();
-  vendorIsland.name = 'SekeloaIslandWarung';
-  vendorIsland.position.set(1.25, 0, 4.0);
-  sekeloaCorner.add(vendorIsland);
-  // Raised stone plinth + Corner Warung under Blue Tarp + Red Table & Plastic Stools
-  addBox(vendorIsland, 5.4, 0.48, 5.8, -6.2, 0.24, -162.8, stonePlinthMat, true);
-  addBox(vendorIsland, 3.8, 2.4, 4.6, -6.8, 1.68, -162.8, darkWoodMat, true);
-  const blueTarpRoof = addBox(vendorIsland, 5.8, 0.1, 6.2, -5.8, 3.05, -162.8, blueTarpMat, true);
-  blueTarpRoof.rotation.z = -0.18;
-  addBox(vendorIsland, 1.1, 0.72, 1.6, -4.4, 0.84, -162.4, redPlasticMat);
-  addBox(vendorIsland, 0.36, 0.45, 0.36, -3.7, 0.7, -161.9, bluePlasticMat);
-  addBox(vendorIsland, 0.36, 0.45, 0.36, -3.7, 0.7, -162.9, dishubOrangeMat);
-  // Massive iconic spreading Bandung Banyan / Trembesi Shade Tree overlooking Jl. Sekeloa corner (Photo 9!)
-  addCyl(vendorIsland, 0.55, 0.85, 4.6, 8, -7.8, 2.3, -163.4, trunkMat, true);
-  const banyanSpecs: Array<[number, number, number, number]> = [
-    [-6.6, 5.8, -162.2, 3.4],
-    [-8.2, 6.2, -164.2, 3.2],
-    [-5.2, 5.4, -160.8, 2.8],
-    [-7.4, 6.8, -161.8, 2.6],
-  ];
-  banyanSpecs.forEach(([bx, by, bz, r], idx) => {
-    const crown = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(r, 1)),
-      idx % 2 === 0 ? leafDarkMat : leafMidMat
-    );
-    crown.position.set(bx, by, bz);
-    crown.scale.set(1.25, 0.68, 1.25);
-    crown.castShadow = true;
-    vendorIsland.add(crown);
+  // Sekeloa fork. Local -X descends into the neighbourhood, -Z follows DU south.
+  const refuge = new THREE.Group();
+  refuge.name = 'SekeloaIslandWarung';
+  const origin = sekeloaPoint(0, 0);
+  refuge.position.copy(zone.worldToLocal(new THREE.Vector3(origin.x, SW_Y, origin.z)));
+  refuge.rotation.y = SEKELOA_YAW - DU_SEKELOA_ROT_Y;
+  sekeloaCorner.add(refuge);
+
+  const label = (title: string, detail: string, bg: string, ink = '#fff6da') =>
+    signAtlas.addTile(384, 128, (ctx, w, h) => {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.font = '900 46px Arial';
+      ctx.fillText(title, w / 2, 62, w - 28);
+      ctx.font = 'bold 24px Arial';
+      ctx.fillText(detail, w / 2, 101, w - 24);
+    });
+
+  // Stone courses on the high, downhill faces of the retaining wall.
+  islandEdge.forEach(([s, q], i) => {
+    const [endS, endQ] = islandEdge[(i + 1) % islandEdge.length];
+    const count = Math.ceil(Math.hypot(endS - s, endQ - q) / 0.41);
+    const yaw = Math.atan2(endQ - q, s - endS);
+    for (let j = 0; j < count; j++) {
+      const t = (j + 0.5) / count;
+      const x = s + (endS - s) * t, z = q + (endQ - q) * t;
+      const rows = Math.floor((islandRise(x) + 0.05) / 0.2);
+      for (let k = 0; k < rows; k++) {
+        const stone = addBox(refuge, Math.hypot(endS-s, endQ-q)/count - 0.018,
+          0.18, 0.085, -x, islandRise(x) - 0.14 - k * 0.2, -z,
+          (j + 2*k) % 3 ? stonePlinthMat : darkGraniteMat);
+        stone.rotation.y = yaw;
+      }
+    }
   });
+
+  const yellow = trackMat(new THREE.MeshStandardMaterial({color: 0xf6ca4a}));
+  const pink = trackMat(new THREE.MeshStandardMaterial({color: 0xe55371}));
+  const carts = [
+    ['KING CRYSTAL GUAVA', 'FRESH & CHILLED', '#fff0ce', '#68492d', whiteConcreteMat],
+    ['WARUNG SEDUH', 'KELILING   •   Rp 3.000', '#d92c53', '#fff6de', pink],
+    ['CIMOL    CIRENG', 'PISANG GORENG   •   BESTIE', '#39732c', '#ffe374', leafMidMat],
+    ['GORENGAN', 'Panas • Gurih • Renyah', '#35332c', '#ffe5a2', silverCorrugMat],
+  ] as const;
+  carts.forEach(([name, detail, bg, ink, paint], i) => {
+    const cart = new THREE.Group();
+    cart.name = name;
+    cart.position.set(-9.78, islandRise(9.78), -3.22 - i * 2.03);
+    refuge.add(cart);
+    addBox(cart, 0.93, 0.72, 1.68, 0, 0.63, 0, paint, true);
+    addBox(cart, 1, 0.055, 1.76, 0, 1, 0, silverAlumMat);
+    addSignPlane(cart, 1.62, 0.6, 0.472, 0.66, 0, label(name, detail, bg, ink));
+    for (const z of [-0.68,0.68]) {
+      const wheel = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.27,0.032,5,18)), darkSteelMat);
+      wheel.rotation.y = Math.PI/2;
+      wheel.position.set(0.49,0.302,z);
+      cart.add(wheel);
+      for (let j=0;j<6;j++) {
+        addBox(cart,0.018,0.53,0.014,0.49,0.302,z,silverAlumMat).rotation.x = j*Math.PI/6;
+      }
+      addCyl(cart,0.025,0.025,0.32,6,-0.35,0.16,z,darkSteelMat);
+    }
+    if (!i) {
+      addCyl(cart,0.027,0.027,1.53,8,-0.26,1.76,0,silverAlumMat);
+      for (let j=0;j<8;j++) {
+        const panel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(
+          0.055,1.17,0.55,4,1,true,j*Math.PI/4,Math.PI/4
+        )), [yellow,redPlasticMat,bluePlasticMat,whiteConcreteMat][j%4]);
+        panel.position.set(-0.26,2.29,0);
+        cart.add(panel);
+      }
+      for (let j=0;j<10;j++) {
+        const fruit = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(0.09,0)),leafMidMat);
+        fruit.position.set(0.13+(j%2)*0.16,1.11,-0.66+Math.floor(j/2)*0.18);
+        cart.add(fruit);
+      }
+      addBox(cart,0.55,0.37,0.98,0.1,1.21,-0.3,shopGlassMat);
+    } else {
+      for (const z of [-0.8,0.8]) for (const x of [-0.41,0.41])
+        addBox(cart,0.045,1.03,0.045,x,1.51,z,i===1 ? redPlasticMat : silverAlumMat);
+      addBox(cart,0.84,0.84,1.55,0,1.46,0,shopGlassMat);
+      if (i===1) {
+        for (let j=0;j<12;j++) {
+          const stripe = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(
+            0.61,0.61,0.162,10,1,true,-Math.PI/2,Math.PI
+          )),j%2 ? redPlasticMat : whiteConcreteMat);
+          stripe.rotation.x = -Math.PI/2;
+          stripe.position.set(0,1.91,(j-5.5)*0.162);
+          cart.add(stripe);
+          for (let k=0;k<3;k++) addBox(cart,0.024,0.16,0.11,0.418,1.8-k*0.18,(j-5.5)*0.125,
+            [yellow,pink,bluePlasticMat,whiteConcreteMat][(k+j)%4]);
+        }
+      } else {
+        addBox(cart,2.28,0.07,2.03,-0.42,2.13,0,blueTarpMat,true).rotation.z = -0.18;
+        addSignPlane(cart,1.54,0.41,0.43,1.7,0,label(i===2?'CIMOL  •  CIRENG':'GORENGAN','Rp 5.000','#b34421'));
+      }
+    }
+  });
+
+  // Multiple twisted aerial roots and radiating limbs silhouette the banyan above the tarps.
+  const tree = new THREE.Group();
+  tree.name = 'Beringin Sekeloa';
+  tree.position.set(-13.85,islandRise(13.85),-5.9);
+  refuge.add(tree);
+  addCyl(tree,0.72,1.04,5.7,12,0,2.85,0,trunkMat,true);
+  for (let j=0;j<15;j++) {
+    const a = j*Math.PI*2/15;
+    const point = (r:number,y:number,twist:number) =>
+      new THREE.Vector3(r*Math.cos(a+twist),y,r*Math.sin(a+twist));
+    const path = new THREE.CatmullRomCurve3([
+      point(1.22,-0.1,0),point(0.91,1.9,0.3),point(0.8,3.6,-0.13),point(0.5,5,0.4),
+    ]);
+    tree.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(path,9,0.09+(j%3)*0.04,5)),j%3?trunkMat:plywoodMat));
+    if (j%2) continue;
+    const tip = point(3.4+j%3,6.3+j%4,0);
+    const limb = tip.clone().sub(new THREE.Vector3(0,3.3,0));
+    const branch = addCyl(tree,0.15,0.43,limb.length(),7,tip.x/2,(tip.y+3.3)/2,tip.z/2,trunkMat);
+    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),limb.normalize());
+    const crown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(3.65,1)),j%4?leafDarkMat:leafMidMat);
+    crown.position.copy(tip);
+    crown.scale.y = 0.63;
+    crown.castShadow = true;
+    tree.add(crown);
+  }
+
+  // Kiosks face the descending lane. Keep their foundations below the sloped pavement.
+  addBox(refuge,12,0.34,2.25,-17,-0.18,5.22,greyConcreteMat);
+  addBox(refuge,12,3.24,5,-17,1.25,8.35,greyConcreteMat,true);
+  addBox(refuge,12.5,0.16,6,-17,2.9,8.1,silverCorrugMat,true);
+  addSignPlane(refuge,3.72,1.6,-13.1,1.62,5.83,
+    label('BIG FAMILY SEKELOA','MIKANYA’AH DAERAH','#211d24'),Math.PI);
+  for (const s of [16.9,20.9]) {
+    addBox(refuge,3.74,2.54,0.16,-s,1.12,5.8,darkWoodMat);
+    addBox(refuge,3.62,1.35,0.18,-s,1.51,5.68,shopGlassMat);
+    addBox(refuge,3.8,0.79,0.62,-s,0.33,5.48,bluePillarMat);
+  }
+  for (const [s,q,title] of [[25,8.4,'PANGKAS RAMBUT'],[30,5.6,'WARUNG NASI'],[35,5.6,'SOTO AYAM']] as const) {
+    addBox(refuge,4.99,0.34,1.65,-s,-0.18,-q+0.63,greyConcreteMat);
+    addBox(refuge,4.96,3.45,5,-s,1.36,-q-2.5,champagneMat,true);
+    addBox(refuge,4.54,2.68,0.12,-s,1.08,-q,darkWoodMat);
+    addBox(refuge,2.7,1.8,0.12,-s+0.79,1.29,-q+0.07,shopGlassMat);
+    addBox(refuge,5.03,0.14,6.4,-s,3.12,-q-1.88,silverCorrugMat,true).rotation.x=0.09;
+    addSignPlane(refuge,4.52,0.77,-s,2.49,-q+0.16,label(title,
+      s===25?'✂   PRIA   •   ANAK':'SEKELOA',s===25?'#c39b4c':'#b84921',s===25?'#241c19':'#fff6d3'),0);
+    for (const x of [-2.27,2.27]) addBox(refuge,0.12,3.2,0.12,-s+x,1.27,-q+0.47,darkSteelMat);
+  }
+  const parked = sekeloaPoint(25.7,7.46);
+  const bikeLocal = zone.worldToLocal(new THREE.Vector3(parked.x, SW_Y, parked.z));
+  addBikeSlot(bikeLocal.x,bikeLocal.z,SEKELOA_YAW-DU_SEKELOA_ROT_Y+1.44,'MATIC',0x18181b,0.08);
+  for (const [s,q,angle,entry] of [[15.4,8.1,0.4,false],[19.3,2.3,-Math.PI/2,true]] as const) {
+    const pole = new THREE.Group();
+    pole.position.set(-s,islandRise(s),-q);
+    pole.rotation.y = angle;
+    refuge.add(pole);
+    addCyl(pole,0.035,0.04,2.3,7,0,1.15,0,silverAlumMat);
+    addCyl(pole,0.335,0.335,0.05,20,0,2.21,0.04,entry?redPlasticMat:bluePlasticMat).rotation.x=Math.PI/2;
+    addBox(pole,0.49,0.092,0.02,0,2.21,0.074,whiteConcreteMat).rotation.z=entry?0:Math.PI/4;
+    if (!entry) for (const angle of [0,Math.PI/2])
+      addBox(pole,0.25,0.075,0.02,angle? -0.16:-0.07,angle?2.14:2.05,0.074,whiteConcreteMat).rotation.z=angle;
+  }
   // Dishub Kota Bandung orange/black road barriers neatly parked along the south curb edge (Photo 9)
   const dishubMat = signAtlas.addTile(
     256,
@@ -680,10 +817,11 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     },
     { doubleSide: true }
   );
-  addBox(vendorIsland, 0.45, 0.88, 1.35, -1.9, 0.44, -160.8, dishubOrangeMat, true);
-  addSignPlane(vendorIsland, 1.28, 0.78, -1.66, 0.44, -160.8, dishubMat);
-  addBox(vendorIsland, 0.45, 0.88, 1.35, -2.05, 0.44, -162.4, darkSteelMat, true);
 
+  for (const q of [3,5,7,9]) {
+    addBox(refuge,0.4,0.74,1.45,-6.9,0.3,-q,dishubOrangeMat,true);
+    addSignPlane(refuge,1.36,0.68,-6.69,0.3,-q,dishubMat);
+  }
   zone.add(sekeloaCorner);
   signAtlas.finalize();
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS, SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_POS_GATUR,
-  SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES,
+  SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES, SIMPANG_DAGO_TRIM,
 } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -979,9 +979,8 @@ export function buildSimpangDagoIntersection(
   const duNorthIn = computeBasis(SD.x, SD.z, BANDUNG_NODES.DU_CURVE_N2.x, BANDUNG_NODES.DU_CURVE_N2.z);
   const juandaSouth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_KAMPUS.x, BANDUNG_NODES.JUANDA_KAMPUS.z);
   const juandaNorth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_NORTH_END.x, BANDUNG_NODES.JUANDA_NORTH_END.z);
-  const tubagusWest = computeBasis(SD.x, SD.z, BANDUNG_NODES.TUBAGUS_ISMAIL_END.x, BANDUNG_NODES.TUBAGUS_ISMAIL_END.z);
-  const sumurEnd = BANDUNG_NODES.SUMUR_BANDUNG_END;
-  const sumurBandung = computeBasis(SD.x, SD.z, sumurEnd.x, sumurEnd.z);
+  const westBend = BANDUNG_NODES.SILIWANGI_BEND;
+  const siliwangi = computeBasis(SD.x, SD.z, westBend.x, westBend.z);
 
   // =========================================================================
   // 1. EAST / NE QUADRANT: DAGO SUITES 16-STORY TOWER + McDONALD'S + NE VIDEOTRON + RASA GARPIT
@@ -1061,14 +1060,18 @@ export function buildSimpangDagoIntersection(
   }
 
   // Keep the street mouth and the driveway behind the restaurant clear.
-  addRoyalPalm(neGroup, 75.2, 135.0, 9.6, false);
-  addRoyalPalm(neGroup, 75.5, 140.5, 10.4, false);
-  addRoyalPalm(neGroup, 75.2, 147.0, 9.2, false);
-  addRoyalPalm(neGroup, 75.1, 154.0, 10.0, false);
-  addTropicalTree(neGroup, 60.2, 150.9, 8.6, 3.0, true);
-  addTropicalTree(neGroup, 65.0, 154.5, 9.4, 3.2, false);
+  for (const [i, [x, z, height]] of SIMPANG_DAGO_TREES.entries()) {
+    if (i < 4) addRoyalPalm(neGroup, x, z, height, false);
+    else addTropicalTree(neGroup, x, z, height, height * 0.36);
+  }
 
-  // McDonald's sits on the north corner of the open Sumur Bandung arm.
+  // McDonald's forecourt and short bays beside the driveway.
+  addBox(neGroup, 16.8, 0.18, 21, 60.1, roadY - 0.085, 148.8, weatheredConcreteMat);
+  for (let i = 0; i < 6; i++) {
+    addBox(neGroup, 0.09, 0.01, 4.2, 55 + i * 2.5, roadY + 0.018, 140.4, roadPaintWhiteMat);
+  }
+
+  // McDonald's sits on the north corner of the open Siliwangi arm.
   const mcdGroup = new THREE.Group();
   mcdGroup.name = 'McDonaldsSimpangDago';
   mcdGroup.position.set(SIMPANG_DAGO_MCDONALDS.x, sidewalkY, SIMPANG_DAGO_MCDONALDS.z);
@@ -1114,7 +1117,8 @@ export function buildSimpangDagoIntersection(
   const mcdCurvedCanopy = addCyl(mcdGroup, 4.15, 4.15, 0.34, 14, -2.1, 1.2 + 2.95, -0.4, weatheredWhiteMat);
   mcdCurvedCanopy.scale.set(0.75, 1, 1.28);
   const mcdCurvedRoof = addCyl(mcdGroup, 4.35, 4.35, 0.52, 14, -2.1, 1.2 + 5.15, -0.4, darkCharcoalMat, true);
-  mcdCurvedRoof.scale.set(0.78, 1, 1.32);
+  mcdCurvedRoof.scale.set(0.88, 1, 1.32);
+  mcdCurvedRoof.position.y = 6.86;
   // Floor-to-ceiling tinted glass dining frontage + warm interior soffit glow
   addBox(mcdGroup, 0.16, 3.6, 9.8, -3.52, 1.2 + 1.85, 0, darkGlassMat);
   addBox(mcdGroup, 0.4, 0.1, 9.2, -3.1, 1.2 + 3.45, 0, warmLampGlowMat);
@@ -1342,7 +1346,7 @@ export function buildSimpangDagoIntersection(
   group.add(swGroup);
 
   const swVideo = new THREE.Group();
-  swVideo.position.set(35.0, sidewalkY, 114.5);
+  swVideo.position.set(35.0, sidewalkY, 111.5);
   swVideo.rotation.y = Math.PI * 0.22; // Faces NE toward Simpang Dago & Jl. Ir. H. Juanda (Photos 3 & 6)
   swGroup.add(swVideo);
 
@@ -1500,6 +1504,36 @@ export function buildSimpangDagoIntersection(
     }
   }
 
+  // Follow the actual tangents of each approach, including the skewed western arm.
+  // The reverse side of an outgoing arm meets the positive side of the next arm.
+  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, 7], [duNorthIn, 6.4], [juandaSouth, 7]];
+  function curbEnd(b: SegmentBasis, offset: number) {
+    return new THREE.Vector2(b.tx * SIMPANG_DAGO_TRIM + b.rx * offset,
+      b.tz * SIMPANG_DAGO_TRIM + b.rz * offset);
+  }
+  for (let i = 0; i < arms.length; i++) {
+    const [a, aw] = arms[i];
+    const [b, bw] = arms[(i + 1) % arms.length];
+    const start = curbEnd(a, -aw);
+    const end = curbEnd(b, bw);
+    const control = start.clone().add(end).setLength(10.4);
+    const points = new THREE.QuadraticBezierCurve(start, control, end).getPoints(10);
+    for (let j = 1; j < points.length; j++) {
+      const prev = points[j - 1], next = points[j];
+      const mid = prev.clone().lerp(next, 0.5);
+      const normal = new THREE.Vector2(next.y - prev.y, prev.x - next.x).normalize();
+      const yaw = Math.atan2(prev.y - next.y, next.x - prev.x);
+      const length = prev.distanceTo(next);
+      for (const curb of [false, true]) {
+        const center = mid.clone().addScaledVector(normal, curb ? 0.08 : 0.97);
+        const mat = curb ? (j % 2 ? weatheredWhiteMat : darkCharcoalMat) : weatheredConcreteMat;
+        const height = sidewalkY - roadY + 0.22;
+        addBox(hwGroup, length + (curb ? 0.02 : 0.25), height, curb ? 0.18 : 1.64,
+          SD.x + center.x, sidewalkY - height / 2, SD.z + center.y, mat).rotation.y = yaw;
+      }
+    }
+  }
+
   // --- 5A. 4-Way White Zebra Crosswalks flush on asphalt (y = roadY + 0.016) ---
   const stripeGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.012, 3.1));
   const addZebraCrosswalk = (basis: SegmentBasis, distFromCenter: number, roadWidth: number) => {
@@ -1529,8 +1563,7 @@ export function buildSimpangDagoIntersection(
   addZebraCrosswalk(duNorthIn, 11.8, 12.8); // Dipati Ukur approach
   addZebraCrosswalk(juandaSouth, 12.2, 14.0); // Jl. Ir. H. Juanda South
   addZebraCrosswalk(juandaNorth, 12.2, 14.0); // Jl. Ir. H. Juanda North
-  addZebraCrosswalk(tubagusWest, 11.5, 10.6); // Jl. Tubagus Ismail West
-  addZebraCrosswalk(sumurBandung, 12.2, 9.6); // Jl. Sumur Bandung beside McDonald's
+  addZebraCrosswalk(siliwangi, 12.2, 9.6); // Jl. Siliwangi beside McDonald's
 
   // --- 5B. 3 Cantilever Traffic-Light Mast Arms (NW, NE, SE corners) ---
   // (Complementing Lintas Shuttle's existing SW corner cantilever mast arm!)
@@ -1667,6 +1700,16 @@ export function buildSimpangDagoIntersection(
   };
 
   // 2 lamps along Jl. Ir. H. Juanda North (z ≈ 144, 156)
+  const island = new THREE.Group();
+  island.name = 'JuandaNorthMedian';
+  island.position.set(SD.x, roadY, SD.z);
+  island.rotation.y = juandaNorth.rotY;
+  hwGroup.add(island);
+  addBox(island, 0.68, 0.18, 32, 0, 0.09, 30, weatheredConcreteMat);
+  addCyl(island, 0.34, 0.34, 0.18, 12, 0, 0.09, 14, weatheredConcreteMat);
+  for (let i = 0; i < 32; i++) {
+    addBox(island, 0.7, 0.04, 1, 0, 0.2, 14.5 + i, i % 2 ? weatheredWhiteMat : darkCharcoalMat);
+  }
   addOrnateDagoLamp(juandaNorth, 18.5);
   addOrnateDagoLamp(juandaNorth, 31.0);
   // 3 lamps along Jl. Ir. H. Juanda South leading up to Gapura Jl. Dago (Photos 2, 3, 4)

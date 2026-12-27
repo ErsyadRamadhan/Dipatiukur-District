@@ -6,6 +6,18 @@ const dx = -25.62, dz = -83.02, len = Math.hypot(dx, dz);
 const southX = dx / len, southZ = dz / len;
 const intoX = southZ, intoZ = -southX;
 export const SEKELOA_SOUTH_MOUTH_M = 15;
+export const SEKELOA_YAW = Math.atan2(-southX, -southZ);
+export const islandRise = (s: number) => (s - 8.8) * 0.068;
+export const islandEdge = [
+  [8.8, 2.5], [8.8, 10.2], [9.4, 10.85], [14.9, 9.55],
+  [16.1, 8.5], [20.3, 2.6], [20.55, 1.55], [20, 1.2], [11, 1.55],
+] as const;
+
+export function inSekeloaFrontage(x: number, z: number) {
+  const s = (x - DU_X) * intoX + (z - DU_Z) * intoZ;
+  const q = (x - DU_X) * southX + (z - DU_Z) * southZ;
+  return s >= 7 && s <= 41 && q >= -16 && q <= 15;
+}
 
 export function sekeloaPoint(inward: number, south: number) {
   return { x: DU_X + inward * intoX + south * southX, z: DU_Z + inward * intoZ + south * southZ };

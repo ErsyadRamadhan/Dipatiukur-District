@@ -4,6 +4,7 @@ import type {
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
+import { sekeloaPoint } from './sekeloaJunctionLayout';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
@@ -439,8 +440,10 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   const serviceHp = new THREE.Group();
   serviceHp.name = 'ServiceHpDokterGadgetRow';
 
-  // Red/white circular no-entry street sign post at slip-lane corner (-14.3, Photo 2)
-  addCyl(serviceHp, 0.04, 0.04, 2.55, 8, -1.65, 1.28, -14.3, silverSteelMat);
+  // No-entry sign next to the banyan, facing drivers at the outgoing mouth.
+  const exitSign = sekeloaPoint(10.2, 9.3);
+  const signLocal = zone.worldToLocal(new THREE.Vector3(exitSign.x, SW_Y, exitSign.z));
+  addCyl(serviceHp, 0.04, 0.04, 1.89, 8, signLocal.x, 0.945, signLocal.z, silverSteelMat);
   const noEntryMat = makeBannerMat(
     128,
     128,
@@ -456,7 +459,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     { doubleSide: true }
   );
   const noEntryDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.28, 18)), noEntryMat);
-  noEntryDisc.position.set(-1.65, 2.38, -14.28);
+  noEntryDisc.position.set(signLocal.x + 0.046, 1.76, signLocal.z);
   noEntryDisc.rotation.y = Math.PI / 2;
   serviceHp.add(noEntryDisc);
 

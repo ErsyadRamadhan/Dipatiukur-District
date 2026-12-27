@@ -244,7 +244,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
   it('keeps district buildings solid and their street entrances and parks clear', () => {
     const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
     expect(sites.map(b => b.id)).toEqual(expect.arrayContaining([
-      'ojk-jabar', 'likmi', 'rsgm-unpad', 'rs-pasundan', 'kyomi', 'third-space',
+      'hokben-dago', 'ojk-jabar', 'likmi', 'rsgm-unpad', 'rs-pasundan', 'kyomi', 'third-space',
     ]));
     expect(DISTRICT_DRIVEWAYS).toHaveLength(sites.length);
     expect(BANDUNG_DUMMY_BUILDINGS.filter(b => b.id.startsWith('osm-district-')).length).toBeGreaterThan(1000);
@@ -944,6 +944,22 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
   });
 
+  it('keeps a vehicle corridor clear on both sides of the Sekeloa banyan', () => {
+    expect(BANDUNG_CITY_COLLIDERS.some(c => c.id.startsWith('col-sekeloa-vendor-'))).toBe(true);
+    for (const id of ['sekeloa-down', 'sekeloa-up']) {
+      const nodes = BANDUNG_ROADS.find(road => road.id === id)!.nodeIds;
+      for (let i = 1; i < nodes.length; i++) {
+        const a = BANDUNG_NODES[nodes[i-1]], b = BANDUNG_NODES[nodes[i]];
+        for (let j = 0; j <= 32; j++) {
+          const x = a.x + (b.x-a.x)*j/32, z = a.z + (b.z-a.z)*j/32;
+          const hit = BANDUNG_CITY_COLLIDERS.find(c =>
+            x > c.minX-1 && x < c.maxX+1 && z > c.minZ-1 && z < c.maxZ+1);
+          expect(hit?.id, id).toBeUndefined();
+        }
+      }
+    }
+  });
+
   it('registers Simpang Sekeloa landmark, excludes OSM/filler blocks from the Zero Scale -> Pasteur Trans -> Sekeloa strip, and emits non-road-blocking colliders', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'sekeloa-dipati-ukur');
     expect(lm).toBeDefined();
@@ -1243,6 +1259,12 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(multiMaterialMeshCount).toBe(0);
     expect(mats.size).toBeLessThanOrEqual(22);
     expect(indo.group.getObjectByName('IndomaretRoadsidePoleSign')).toBeTruthy();
+    const facade = indo.group.getObjectByName('Indomaret80Blender')!;
+    const bounds = new THREE.Box3().setFromObject(facade);
+    expect(bounds.max.x).toBeLessThan(-3.75);
+    expect(bounds.max.y).toBeCloseTo(9.12, 1);
+    expect(bounds.min.z).toBeGreaterThan(-22.6);
+    expect(bounds.max.z).toBeLessThan(-7.9);
     expect(() => indo.dispose()).not.toThrow();
 
     const row = buildIthbToMakaroniNgeheRow({ groundY: 0 });
@@ -1616,21 +1638,33 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     inspectRow(westSouth, 'SimpangDagoWestSouthRow');
   });
 
-  it('keeps both Sumur Bandung lanes and the McDonald’s side entrance drivable', () => {
-    const { x, z } = BANDUNG_NODES.SIMPANG_DAGO;
-    for (const laneZ of [z - 2.2, z + 2.2]) {
-      for (let cx = x + 5; cx < x + 63; cx += 0.8) {
-        expect(queryBandungRoadSurface(cx, laneZ).onRoad).toBe(true);
-        const floor = getCourtyardGroundY(cx, laneZ);
-        const move = resolveCarMovement3Circle(cx, laneZ, cx + 0.8, laneZ, -Math.PI / 2,
-          'SUV', floor, false, []);
-        expect(move.blocked, `Sumur Bandung at ${cx.toFixed(1)}, ${laneZ}`).toBe(false);
+  it('keeps all four Simpang Dago approaches and the McDonald’s side entrance drivable', () => {
+    const { z } = BANDUNG_NODES.SIMPANG_DAGO;
+    const arms = BANDUNG_ROAD_SEGMENTS.filter(s =>
+      s.fromNodeId === 'SIMPANG_DAGO' || s.toNodeId === 'SIMPANG_DAGO');
+    expect(arms.map(s => s.roadId).sort()).toEqual([
+      'dipati-ukur-north', 'ir-h-juanda', 'ir-h-juanda-north-cap', 'siliwangi',
+    ]);
+    const west = BANDUNG_ROAD_SEGMENTS.find(s => s.toNodeId === 'SILIWANGI_END')!;
+    for (const seg of [...arms, west]) {
+      const offset = seg.halfWidth / 2;
+      for (const lane of [-offset, offset]) {
+        // Allow room for the SUV nose before the end-of-map barrier.
+        const end = seg === west ? seg.length - 10 : Math.min(seg.length, 46);
+        for (let d = 0; d < end; d += 0.8) {
+          const cx = seg.ax + seg.dirX * d + seg.normX * lane;
+          const cz = seg.az + seg.dirZ * d + seg.normZ * lane;
+          expect(queryBandungRoadSurface(cx, cz).onRoad).toBe(true);
+          const move = resolveCarMovement3Circle(cx, cz, cx + seg.dirX * 0.8, cz + seg.dirZ * 0.8,
+            Math.atan2(-seg.dirX, -seg.dirZ), 'SUV', getCourtyardGroundY(cx, cz), false, []);
+          expect(move.blocked, `${seg.roadId} at ${cx}, ${cz}`).toBe(false);
+        }
       }
     }
 
     const access = SIMPANG_DAGO_MCD_ACCESS;
     const accessX = (access.minX + access.maxX) / 2;
-    for (let cz = z + 2; cz < access.maxZ - 1; cz += 0.6) {
+    for (let cz = z + 7; cz < access.maxZ - 1; cz += 0.6) {
       const floor = getCourtyardGroundY(accessX, cz);
       const move = resolveCarMovement3Circle(accessX, cz, accessX, cz + 0.6, Math.PI,
         'SUV', floor, false, []);
@@ -1645,7 +1679,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(hub.group.getObjectByName('McDonaldsSideAccess')).toBeDefined();
     expect(hub.group.getObjectByName('UnikomPascasarjanaJuandaFrontage')).toBeDefined();
     expect(hub.group.getObjectByName('JuandaApproachCycleMarkings')).toBeDefined();
-    const road = BANDUNG_ROAD_SEGMENTS.find((segment) => segment.roadId === 'sumur-bandung')!;
+    const road = BANDUNG_ROAD_SEGMENTS.find((segment) => segment.roadId === 'siliwangi')!;
     const roadEdgeZ = BANDUNG_NODES.SIMPANG_DAGO.z + road.halfWidth;
     for (const name of ['McDonaldsSimpangDago', 'DagoSuitesHighRiseTower']) {
       const landmark = hub.group.getObjectByName(name)!;
@@ -1705,7 +1739,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         s.roadId === 'dipati-ukur-north' ||
         s.roadId === 'ir-h-juanda' ||
         s.roadId === 'ir-h-juanda-north-cap' ||
-        s.roadId === 'tubagus-ismail-east' || s.roadId === 'sumur-bandung'
+        s.roadId === 'tubagus-ismail-east' || s.roadId === 'siliwangi'
     );
     expect(fourArms.length).toBeGreaterThanOrEqual(4);
 

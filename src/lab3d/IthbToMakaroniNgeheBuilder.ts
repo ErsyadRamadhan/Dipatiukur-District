@@ -1,3 +1,4 @@
+import { rowX as ROW_ORIGIN_X, rowZ as ROW_ORIGIN_Z, rowYaw as DU_SEKELOA_ROT_Y } from './ithbFrontage';
 import gokilMesh from './gokilMesh.json';
 import vilourMesh from './vilourMesh.json';
 import * as THREE from 'three';
@@ -25,9 +26,9 @@ export interface IthbToMakaroniHandle {
 }
 
 // Exact yaw aligning local -Z along DU_MULTATULI (-34.16, -375.72) -> DU_SEKELOA (-62.94, -489.84)
-const DU_SEKELOA_ROT_Y = 0.24704;
-const ROW_ORIGIN_X = -42.5;
-const ROW_ORIGIN_Z = -373.62;
+
+
+
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;

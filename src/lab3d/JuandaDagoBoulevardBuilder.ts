@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BANDUNG_NODES, type BandungNodeId } from './BandungRoadNetwork';
+import { BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface JuandaDagoBoulevardOptions {
@@ -482,7 +482,8 @@ export function buildJuandaDagoBoulevard(
     // Ornate Bandung double-scroll heritage lamps every ~36m + median planter pots between them
     const lampStep = 36.0;
     for (let s = startS + 14.0; s < endS - 10.0; s += lampStep) {
-      addHeritageLamp(targetZone, basis, s);
+      const nearGapura = segIdx === 0 && Math.abs(s - JUANDA_GAPURA_LAYOUT.station) < 8;
+      if (!nearGapura) addHeritageLamp(targetZone, basis, s);
       if (s + lampStep * 0.5 < endS - 8.0) {
         addMedianPlanter(targetZone, basis, s + lampStep * 0.5);
       }

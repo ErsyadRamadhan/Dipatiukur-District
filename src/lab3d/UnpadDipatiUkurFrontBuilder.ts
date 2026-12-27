@@ -1680,23 +1680,52 @@ export function buildUnpadDipatiUkurFront(
   // =========================================================================
   // 4. CAMPUS ASPHALT FORECOURT, ROUNDABOUT LOOP & SIDE LAWNS
   // =========================================================================
-  // Seamless campus asphalt plaza strictly West of Jl. Dipati Ukur West sidewalk back edge
-  addPlane(75.6, 118.0, asphaltDriveMat, 4.0, 0.018, 0.0, {
+  // The satellite reference is oriented with the street at the bottom.
+  // Register it to the fountain and the two ends of the Gedung 1 wings.
+  const fromReference = (x: number, y: number): [number, number] => [
+    2.5 + (y - 437) * (y < 437 ? 0.425 : 0.52),
+    (x - 434) * 0.34,
+  ];
+  const loopPixels = [
+    [239, 337], [252, 320], [276, 311], [345, 310], [475, 312],
+    [580, 312], [643, 305], [680, 305], [704, 311], [720, 322],
+    [700, 374], [680, 427], [667, 453], [652, 461], [614, 463],
+    [532, 466], [438, 471], [345, 474], [312, 471], [280, 462],
+    [263, 448], [247, 428], [240, 402], [235, 367],
+  ] as const;
+  const accessLoop = loopPixels.map(([x, y]) => fromReference(x, y));
+
+  addPlane(77, 161, grassLawnMat, -13, 0.018, 13, {
     rx: -Math.PI / 2,
     repeatX: 11,
-    repeatY: 16,
+    repeatY: 23,
     castShadow: false,
     receiveShadow: true,
   });
-  // Road-aligned eastern asphalt apron strip hugging the exact fence line (East face >= 8.65m West of road center)
-  addPlane(4.2, 119.0, asphaltDriveMat, fenceEAtS(0) - 1.7, 0.02, 0.0, {
-    rx: -Math.PI / 2,
-    ry: fenceAngleY,
-    repeatX: 1,
-    repeatY: 16,
-    castShadow: false,
-    receiveShadow: true,
-  });
+  pushGeo(
+    createCurbLoopGeometry(accessLoop, 4.4, 0.012, 0.054, 4.4),
+    asphaltDriveMat, 0, 0, 0,
+    { castShadow: false, receiveShadow: true }
+  );
+
+  const addAccessLink = (start: [number, number], end: [number, number], width: number) => {
+    const de = end[0] - start[0];
+    const ds = end[1] - start[1];
+    addPlane(Math.hypot(de, ds), width, asphaltDriveMat,
+      (start[0] + end[0]) / 2, 0.067, (start[1] + end[1]) / 2, {
+        rx: -Math.PI / 2,
+        ry: Math.atan2(-ds, de),
+        repeatX: Math.hypot(de, ds) / 4,
+        castShadow: false,
+        receiveShadow: true,
+      });
+  };
+  const entrance = fromReference(438, 471);
+  addAccessLink(entrance, [fenceEAtS(entrance[1]), entrance[1]], 5.7);
+  const westLink = [fromReference(252, 320), fromReference(209, 348), fromReference(168, 378)];
+  for (let i = 1; i < westLink.length; i += 1) {
+    addAccessLink(westLink[i - 1], westLink[i], 3.8);
+  }
 
   // Twin Lush North & South Front Lawns framed by yellow-and-black striped curbs (Photos 1, 3, 4, 6)
   const addRectLawnWithCurb = (minE: number, maxE: number, minS: number, maxS: number) => {
@@ -1726,8 +1755,8 @@ export function buildUnpadDipatiUkurFront(
       { castShadow: false, receiveShadow: true }
     );
   };
-  addRectLawnWithCurb(-24.0, 27.0, -56.5, -26.2); // North front lawn (Royal Palms & 79 Billboard)
-  addRectLawnWithCurb(-24.0, 27.0, 26.2, 56.5); // South front lawn
+  addRectLawnWithCurb(-24.0, 15.0, -55.0, -26.2); // North front lawn (Royal Palms & 79 Billboard)
+  addRectLawnWithCurb(-24.0, 14.0, 26.2, 56.5); // South front lawn
 
   // Narrow lush planting beds hugging Gedung 1 North & South wing facades
   for (const side of [-1, 1]) {

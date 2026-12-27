@@ -1,3 +1,4 @@
+import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
 import {
   getMonjuGroundOffset,
@@ -341,7 +342,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const roadSurf = queryBandungRoadSurface(x, z);
     if (roadSurf.onRoad) return COURTYARD_UPPER_Y + elevDelta;
     // Monumen Perjuangan: stepped mound with two stair flights up to the 6m plaza
-    return COURTYARD_UPPER_Y + 0.08 + elevDelta + getMonjuGroundOffset(x, z);
+    return COURTYARD_UPPER_Y + 0.08 + elevDelta + ithbStepHeight(x, z) + getMonjuGroundOffset(x, z);
   }
 
   // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
