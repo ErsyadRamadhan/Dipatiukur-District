@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
-import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
 
-import { getDipatiUkurStorefrontLots, sekeloaWest } from './dipatiUkurStorefrontLayout';
+import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
 import { batchStaticMeshes } from './scenePerfUtils';
 
 export function buildDipatiUkurStorefronts(groundY: number) {
@@ -36,8 +36,7 @@ export function buildDipatiUkurStorefronts(groundY: number) {
   for (const { name, width, x, z, yaw } of getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS)) {
     const lot = new THREE.Group();
     lot.name = name;
-    const followGrade = sekeloaWest.some(([id]) => id === name);
-    lot.position.set(x, groundY + (followGrade ? 0 : getBandungElevationDeltaY(x, z)), z);
+    lot.position.set(x, groundY, z);
     lot.rotation.y = yaw;
     group.add(lot);
     if (typeof window === 'undefined' || import.meta.env.MODE === 'test') continue;
@@ -57,6 +56,8 @@ export function buildDipatiUkurStorefronts(groundY: number) {
         if (name === 'SPBU-Sekeloa') {
           // Forecourt slab spans X ±11, Z -31..7. Tree crowns overhang the lot.
           scene.position.z = -7;
+        } else if (name === 'Ruko-Depan-SPBU') {
+          scene.position.z = -6; // Preserve the Blender scale and shop sign offsets.
         } else {
           const scale = width / (bounds.max.x - bounds.min.x);
           scene.scale.x = scale;
@@ -64,7 +65,7 @@ export function buildDipatiUkurStorefronts(groundY: number) {
           scene.position.z = -bounds.max.z;
         }
         lot.add(scene);
-        if (followGrade) applyBandungElevationToObject(lot);
+        applyBandungElevationToObject(lot);
         scene.traverse((object) => {
           if (object instanceof THREE.Mesh) object.receiveShadow = true;
         });

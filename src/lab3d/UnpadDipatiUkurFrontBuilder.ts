@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   BANDUNG_NODES,
   MONJU_FRAME,
-  UNPAD_FOUNTAIN_POS,
+  UNPAD_FOUNTAIN_POS, UNPAD_FORK_FENCE,
 } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -2264,20 +2264,22 @@ export function buildUnpadDipatiUkurFront(
     width: number,
     height: number,
     insetWestM = 0,
-    castShadow = false
+    castShadow = false,
+    at = fenceWorldPos,
+    angle = fenceAngleY
   ) => {
-    const [px, pz] = fenceWorldPos(s, insetWestM);
+    const [px, pz] = at(s, insetWestM);
     addBox(width + 0.08, 0.14, width + 0.08, creamStuccoMat, px, 0.07, pz, {
-      ry: fenceAngleY,
+      ry: angle,
       castShadow,
     });
     addBox(width, height, width, creamStuccoMat, px, height * 0.5, pz, {
-      ry: fenceAngleY,
+      ry: angle,
       castShadow,
       tileUV: 2.5,
     });
     addBox(width + 0.12, 0.1, width + 0.12, whiteConcreteMat, px, height + 0.05, pz, {
-      ry: fenceAngleY,
+      ry: angle,
       castShadow,
     });
     pushGeo(
@@ -2286,12 +2288,13 @@ export function buildUnpadDipatiUkurFront(
       px,
       height + 0.22,
       pz,
-      { ry: fenceAngleY + Math.PI * 0.25, castShadow }
+      { ry: angle + Math.PI * 0.25, castShadow }
     );
   };
 
   /** Ornate cream plinth + black wrought-iron fence stretch */
-  const addPerimeterFenceStretch = (sStart: number, sEnd: number, bayTarget = 3.85) => {
+  const addPerimeterFenceStretch = (sStart: number, sEnd: number, bayTarget = 3.85,
+    at = fenceWorldPos, angle = fenceAngleY, skipFirst = false) => {
     const span = sEnd - sStart;
     if (span <= 0.2) return;
     const bays = Math.max(1, Math.round(span / bayTarget));
@@ -2305,36 +2308,44 @@ export function buildUnpadDipatiUkurFront(
       const sb = sa + step;
       const sm = (sa + sb) * 0.5;
       const bayLen = sb - sa;
-      const [mx, mz] = fenceWorldPos(sm);
+      const [mx, mz] = at(sm);
 
       // Cream concrete plinth & stepped white coping
       addBox(0.32, plinthH + foundationDepth, bayLen, creamStuccoMat, mx, (plinthH - foundationDepth) * 0.5, mz, {
-        ry: fenceAngleY,
+        ry: angle,
         tileUV: 3,
       });
       addBox(0.38, 0.08, bayLen, whiteConcreteMat, mx, plinthH + 0.04, mz, {
-        ry: fenceAngleY,
+        ry: angle,
       });
 
       // Ornate black wrought-iron grille panel (alphaTest: 0.45)
       addPlane(bayLen - 0.36, ironH, wroughtIronFenceMat, mx, plinthH + 0.08 + ironH * 0.5, mz, {
-        ry: fenceAngleY + Math.PI / 2,
+        ry: angle + Math.PI / 2,
         repeatX: Math.max(1, Math.round(bayLen / 1.85)),
         repeatY: 1,
         castShadow: false,
       });
 
       if (i > 0) {
-        addFencePillar(sa, 0.44, 2.26, 0, false);
+        addFencePillar(sa, 0.44, 2.26, 0, false, at, angle);
       }
     }
-    addFencePillar(sStart, 0.48, 2.34, 0, true);
-    addFencePillar(sEnd, 0.48, 2.34, 0, true);
+    if (!skipFirst) addFencePillar(sStart, 0.48, 2.34, 0, true, at, angle);
+    addFencePillar(sEnd, 0.48, 2.34, 0, true, at, angle);
   };
 
   // Perimeter fence stretches North & South of the main entrance wing walls
   addPerimeterFenceStretch(-60.0, -10.2, 3.85);
   addPerimeterFenceStretch(10.2, 60.0, 3.85);
+
+  const corner = UNPAD_FORK_FENCE.map(p => worldToLocalES(p.x, p.z));
+  for (let i = 1; i < corner.length; i++) {
+    const a = corner[i - 1], b = corner[i];
+    const de = b.e - a.e, ds = b.s - a.s, length = Math.hypot(de, ds);
+    const at = (m: number): [number, number] => [a.e + de * m / length, a.s + ds * m / length];
+    addPerimeterFenceStretch(0, length, 3.85, at, Math.atan2(de, ds), i > 1);
+  }
 
   // --- Main Entrance Gate Piers, Fluted Wing Walls & Folded Open Double Gate Leaves (Photo 5) ---
   // Main gate opening is strictly s = -6.5 .. +6.5m (13.0m clear!)
@@ -2810,6 +2821,13 @@ export function buildUnpadDipatiUkurFront(
     const [tx, tz] = fenceWorldPos(ts, 5.8 + hash01(seed) * 2.4);
     addShadeTree(tx, tz, trH, canR, seed, [0.22, 0.42, 0.17]);
   }
+
+  // Shade the bend behind the railings, leaving the paved shoulders clear.
+  for (let i = 0; i < corner.length - 1; i++) {
+    const p = corner[i];
+    addShadeTree(p.e - 2.5, p.s + 2.6, 6.5, 6.1, 120 + i, [0.22, 0.42, 0.17]);
+  }
+  addShadeTree(-6, corner[0].s + 2.6, 6.3, 6, 129, [0.22, 0.42, 0.17]);
 
   // Wide Spreading Ornamental Campus Trees framing Gedung 1 North & South Wings (Photo 1 & 6)
   addShadeTree(-21.0, -29.5, 4.4, 4.4, 201, [0.28, 0.47, 0.21]);

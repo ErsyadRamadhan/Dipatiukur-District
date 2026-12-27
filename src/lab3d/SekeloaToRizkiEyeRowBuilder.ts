@@ -4,9 +4,8 @@ import type {
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
-import { sekeloaPoint } from './sekeloaJunctionLayout';
+import { GRAHA_CENTER_M, SEKELOA_YAW, SPBU_CENTER_M, sekeloaPoint } from './sekeloaJunctionLayout';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
-import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 export interface SekeloaToRizkiEyeHandle {
@@ -16,11 +15,6 @@ export interface SekeloaToRizkiEyeHandle {
   cullZones: NorthToBetuahCullZone[];
   dispose: () => void;
 }
-
-// Exact alignment along DU_SEKELOA (-71.74, -524.74) -> DU_MID_CURVE (-97.36, -607.76)
-const DU_SEK_MID_ROT_Y = 0.29933;
-const ROW_ORIGIN_X = -79.96;
-const ROW_ORIGIN_Z = -522.2;
 
 function makeCanvas(
   w: number,
@@ -62,10 +56,8 @@ function makeTex(
  *     and JAWARA GROUP Ayam & Bebek Asap (red/yellow/green banner, white SPESIAL gerobak, 3 stacked round signs)
  *  3. PrintCopyAndYakinikuNokiRow (-38.5 .. -49.5): 2-story teal EPSON / Canon NP PHOTO COPY shophouse,
  *     cobalt-blue rolling shutter + 70% promo banner, Yakiniku Noki sakura fascia & red/white BIKIN KUNCI booth
- *  4. Graha68OrinsComplex (-49.5 .. -62.5): 2-story royal-blue & white GRAHA 68 building with triangular gable,
- *     Orins mascot blade sign, Warmindo Anak Medan, magenta Martabak Pizza Orins Outlet #115, Warunx KD,
- *     Cloud Laundry Express Lantai 2 + silver MPV parked out front
- *  5. VapebossOptikRizkiEyeBlock (-62.5 .. -75.5): Twin blue/red & iron exterior stairs, 3-tier stacked
+ *  4. Graha 68 (-49.5 .. -67.5) uses the Blender building in DipatiUkurStorefronts.
+ *  5. VapebossOptikRizkiEyeBlock, 3-tier stacked
  *     Gadai / JNE Express / Cloud Laundry lightboxes, matte-black VAPEBOSS 24 Jam gable storefront,
  *     Optik Rizki Eye+ with pink/white graffiti folding doors, RGB Rumah Gadai Bandung Lantai 2,
  *     and tall dark-steel billboard truss tower + curb gerobak cart.
@@ -318,9 +310,6 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   const redPaintMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.48, metalness: 0.14 })
   );
-  const maroonShutterMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.56, metalness: 0.28 })
-  );
   const orangeConeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.08 })
   );
@@ -364,9 +353,6 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
       opacity: 0.78,
     })
   );
-  const redPlasticMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 })
-  );
   const blueDrumMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.48 })
   );
@@ -380,34 +366,13 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   // Aligned street zone along DU_SEKELOA -> DU_MID_CURVE
   const zone = new THREE.Group();
   zone.name = 'SekeloaToRizkiEyeZone';
-  zone.position.set(ROW_ORIGIN_X, SW_Y, ROW_ORIGIN_Z);
-  zone.rotation.y = DU_SEK_MID_ROT_Y;
+  const origin = sekeloaPoint(8.6, 0);
+  zone.position.set(origin.x, SW_Y, origin.z);
+  zone.rotation.y = SEKELOA_YAW;
   group.add(zone);
 
   const carSlots: NorthToBetuahCarSlot[] = [];
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
-
-  const addCarSlot = (
-    lx: number,
-    lz: number,
-    rotY: number,
-    variant: OpenSourceCarVariant,
-    bodyHex: number,
-    targetLength: number
-  ) => {
-    const carRoot = new THREE.Group();
-    carRoot.position.set(lx, 0.04, lz);
-    carRoot.rotation.y = rotY;
-    const fallbackGroup = new THREE.Group();
-    const paint = trackMat(
-      new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.32 })
-    );
-    addBox(fallbackGroup, 1.78, 0.7, targetLength * 0.9, 0, 0.56, 0, paint);
-    addBox(fallbackGroup, 1.54, 0.56, targetLength * 0.54, 0, 1.16, -0.1, paint);
-    carRoot.add(fallbackGroup);
-    zone.add(carRoot);
-    carSlots.push({ carRoot, fallbackGroup, variant, bodyHex, targetLength });
-  };
 
   const addBikeSlot = (
     lx: number,
@@ -431,8 +396,72 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     bikeSlots.push({ bikeRoot, fallbackGroup, variant, bodyHex, leanZ });
   };
 
-  // Continuous concrete front apron/sidewalk shoulder (-14.2 .. -75.5)
-  addBox(zone, 6.4, 0.08, 61.3, -3.2, 0.02, -44.85, pavementMat);
+  // Graha has its own concrete slab, with steps at either end.
+  for (const [a, b] of [[14.2, GRAHA_CENTER_M - 9], [GRAHA_CENTER_M + 9, 78.2]]) {
+    addBox(zone, 6.4, .08, b - a, -3.2, .02, -(a + b) / 2, pavementMat);
+  }
+
+  // West curb seen from Graha. Local +X crosses the street, -Z follows DU south.
+  const curb = new THREE.Group();
+  curb.name = 'PertaminaStreetFront';
+  curb.position.set(16.1, 0, -SPBU_CENTER_M);
+  zone.add(curb);
+  const tube = (points: number[][], radius: number, mat: THREE.Material) => {
+    const path = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const geo = trackGeo(new THREE.TubeGeometry(path, 12, radius, 5, false));
+    curb.add(new THREE.Mesh(geo, mat));
+  };
+  // Streetlight and the smaller blue ornamental pole at the Alfamart corner.
+  const brass = trackMat(new THREE.MeshStandardMaterial({ color: 0xb88b4f, metalness: .4 }));
+  tube([[0, 0, 12], [0, 6.9, 12], [-.55, 8, 12], [-2.9, 8.45, 12]], .068, silverSteelMat);
+  addBox(curb, .68, .14, .31, -3, 8.45, 12, darkSteelMat);
+  addBox(curb, .56, .04, .26, -3, 8.37, 12, whiteTileMat);
+  addCyl(curb, .055, .088, 5.8, 10, .22, 2.9, 13.1, cobaltShutterMat);
+  for (const side of [-1, 1]) {
+    const arch = Array.from({ length: 11 }, (_, i) => {
+      const a = Math.PI * i / 10;
+      return [.22 + side * .78 * (1 - Math.cos(a)), 5.7 + .88 * Math.sin(a), 13.1];
+    });
+    tube(arch, .036, darkSteelMat);
+    for (const [x, y, z] of arch.slice(1, -1)) addCyl(curb, .026, .064, .12, 5, x, y - .09, z, brass);
+    addCyl(curb, .075, .22, .14, 10, .22 + side * 1.56, 5.66, 13.1, brass);
+  }
+  // Bundled utility lines sag between poles, staying clear of both driveways.
+  for (const z of [11, -12]) {
+    addCyl(curb, .092, .128, 8.7, 10, .61, 4.35, z, darkWoodMat);
+    addBox(curb, .95, .09, .1, .61, 8.15, z, darkSteelMat);
+    addBox(curb, .32, .63, .35, .42, 4.25, z, concreteMat);
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = .25 + i * .115, y = 8.16 - (i % 3) * .12;
+    tube([[x, y, 11], [x, y - .68 - .13 * (i % 4), -.5], [x, y, -12]], i === 0 ? .055 : .017, matteBlackMat);
+  }
+  const noStop = makeBannerMat(128, 128, (ctx) => {
+    ctx.fillStyle = '#c02322';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#faf9ed';
+    ctx.beginPath();
+    ctx.arc(64, 64, 53, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#13161c';
+    ctx.font = 'bold 88px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('S', 64, 95);
+    ctx.strokeStyle = '#c02322';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(21, 21);
+    ctx.lineTo(107, 107);
+    ctx.stroke();
+  }, { doubleSide: true });
+  addCyl(curb, .037, .043, 2.42, 8, 0, 1.21, 1, redPaintMat);
+  const disc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(.345, 32)), noStop);
+  disc.position.set(-.06, 2.18, 1.06);
+  disc.rotation.y = -.76;
+  curb.add(disc);
+  addCyl(curb, .047, .058, 3.85, 8, .36, 1.925, 1.55, redPaintMat);
+  addBox(curb, 1.4, .064, .065, -.3, 3.8, 1.55, redPaintMat);
+  addCyl(curb, .095, .11, .22, 10, -.94, 3.94, 1.55, orangeConeMat);
 
   // =========================================================================
   // 1. SEKELOA SLIP-LANE & SERVICE HP DISINI / DOKTER GADGET (-14.2 .. -27.5, Photos 1-2)
@@ -913,45 +942,17 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBikeSlot(-3.2, -44.6, -Math.PI / 2 - 0.14, 'SCOOPY_RETRO', 0xf1f5f9, 0.08);
 
   // =========================================================================
-  // 4. GRAHA 68 — 2-STORY BLUE & WHITE BUILDING (ORINS, WARMINDO, CLOUD LAUNDRY, WARUNX KD) (-49.5 .. -62.5, Photos 7-8)
+  // 4. GRAHA 68 — 2-STORY BLUE & WHITE BUILDING (ORINS, WARMINDO, CLOUD LAUNDRY, WARUNX KD) (-49.5 .. -67.5, Photos 7-8)
   // =========================================================================
   const graha68 = new THREE.Group();
   graha68.name = 'Graha68OrinsComplex';
-
-  // Main 2-story white stucco massing (-49.5 .. -62.5, depth 12.2m)
-  addBox(graha68, 12.2, 7.6, 13.0, -12.3, 3.8, -56.0, whiteStuccoMat, true);
-  // Iconic royal-blue concrete vertical structural columns framing the 3 bays
-  for (const colZ of [-49.75, -53.6, -58.35, -62.25]) {
-    addBox(graha68, 0.56, 7.65, 0.48, -6.15, 3.825, colZ, royalBlueMat, true);
-  }
-  // Horizontal blue parapet & slab bands
-  addBox(graha68, 0.58, 0.36, 13.0, -6.15, 3.92, -56.0, royalBlueMat);
-  addBox(graha68, 0.58, 0.42, 13.0, -6.15, 7.58, -56.0, royalBlueMat);
-  // Iconic stepped triangular blue-trimmed central gable parapet with GRAHA 68 crest (Photo 7!)
-  addBox(graha68, 0.48, 1.35, 4.6, -6.35, 8.28, -56.0, whiteStuccoMat, true);
-  const gableCrestMat = signAtlas.addTile(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e8edf2';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.beginPath();
-    ctx.ellipse(w / 2, 46, 36, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 22px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('68', w / 2, 54);
-    ctx.fillStyle = '#1e3a8a';
-    ctx.font = '900 28px Georgia, serif';
-    ctx.fillText('GRAHA 68', w / 2, 102);
-  });
-  addSignPlane(graha68, 3.2, 1.25, -6.09, 8.28, -56.0, gableCrestMat);
-
   // Left protruding circular orange ORINS cartoon chef mascot blade sign (-49.7, y = 3.8m, Photos 6-7)
   const orinsCircleMat = makeBannerMat(
     256,
     256,
     (ctx, w, h) => {
       ctx.fillStyle = '#ea580c';
+      ctx.fillRect(0, 0, w, h);
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, 118, 0, Math.PI * 2);
       ctx.fill();
@@ -971,167 +972,25 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     },
     { emissive: 0x431407, emissiveIntensity: 0.25, doubleSide: true }
   );
-  addCyl(graha68, 0.05, 0.05, 4.6, 8, -4.35, 2.3, -49.7, darkSteelMat);
-  const orinsDisc = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.92, 0.92, 0.22, 20)),
-    orinsCircleMat
-  );
+  addCyl(graha68, 0.05, 0.05, 4.6, 8, -1.12, 2.3, -49.7, darkSteelMat);
+  const orinsDisc = addCyl(graha68, .83, .83, .22, 32, -1.04, 3.85, -49.7, creamWallMat);
   orinsDisc.rotation.z = Math.PI / 2;
-  orinsDisc.position.set(-4.1, 3.85, -49.7);
-  graha68.add(orinsDisc);
+  const badge = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(.83, 32)), orinsCircleMat);
+  badge.position.set(-.925, 3.85, -49.7);
+  badge.rotation.y = Math.PI / 2;
+  graha68.add(badge);
 
-  // Ground Bay 1 (-49.5 .. -53.2): WARMINDO ANAK MEDAN
-  const warmindoMedanMat = signAtlas.addTile(384, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 48px Impact, Arial, sans-serif';
-    ctx.fillText('WARMINDO', 22, 74);
-    ctx.fillStyle = '#facc15';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.fillText('ANAK MEDAN', 22, 118);
-    ctx.fillStyle = '#fef2f2';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.fillText('NASI GORENG - INDOMIE - LONTONG MEDAN', 16, 162);
-  });
-  addBox(graha68, 0.26, 1.5, 3.55, -5.65, 3.1, -51.45, redPaintMat, true);
-  addSignPlane(graha68, 3.48, 1.42, -5.5, 3.1, -51.45, warmindoMedanMat);
-  // Open dining table + 2 red stools
-  addBox(graha68, 0.85, 0.72, 1.4, -5.6, 0.36, -52.4, darkWoodMat);
-  addBox(graha68, 0.34, 0.44, 0.34, -5.0, 0.22, -52.1, redPlasticMat);
-  addBox(graha68, 0.34, 0.44, 0.34, -5.0, 0.22, -52.7, redPlasticMat);
-
-  // Ground Bay 2 (-53.2 .. -58.2): MARTABAK PIZZA ORINS Outlet #115 (Signature Magenta Fascia, Photo 7!)
-  const orinsMagentaMat = signAtlas.addTile(640, 240, (ctx, w, h) => {
-    ctx.fillStyle = '#be185d';
-    ctx.fillRect(0, 0, w, h);
-    // Corrugated vertical ribs texture
-    for (let x = 0; x < w; x += 14) {
-      ctx.fillStyle = 'rgba(0,0,0,0.12)';
-      ctx.fillRect(x, 0, 4, h);
-    }
-    ctx.fillStyle = '#fde047';
-    ctx.font = '900 58px Arial, sans-serif';
-    ctx.fillText('MARTABAK', 34, 82);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.fillText('PIZZA ORINS', 34, 144);
-    ctx.fillStyle = '#fce7f3';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('Outlet #115  Dipati Ukur - Bandung', 36, 198);
-    // Chef mascot badge right
-    ctx.fillStyle = '#ea580c';
-    ctx.beginPath();
-    ctx.arc(544, 118, 60, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'italic 900 32px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Orins', 544, 130);
-  });
-  addBox(graha68, 0.34, 2.0, 4.95, -5.62, 3.45, -55.85, matteBlackMat, true);
-  addSignPlane(graha68, 4.88, 1.92, -5.43, 3.45, -55.85, orinsMagentaMat);
-  // Green/cream JAPAN SERIES hanging valance below Orins
-  const japanSeriesMat = signAtlas.addTile(512, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#bef264';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(16, 10, w - 32, h - 20);
-    ctx.fillStyle = '#991b1b';
-    ctx.font = '900 40px Georgia, serif';
-    ctx.fillText('JAPAN SERIES', 34, 62);
-    ctx.fillStyle = '#15803d';
-    ctx.font = '800 24px Arial, sans-serif';
-    ctx.fillText('#OrderGaPakeRibet', 300, 58);
-  });
-  addSignPlane(graha68, 4.75, 0.64, -5.4, 2.1, -55.85, japanSeriesMat);
-  addBox(graha68, 0.22, 2.15, 4.4, -6.22, 1.08, -55.85, maroonShutterMat);
-
-  // Ground Bay 3 (-58.2 .. -62.5): WARUNX KD
-  const warunxKdMat = signAtlas.addTile(512, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#c2410c';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(0, 0, w, 62);
-    ctx.fillStyle = '#facc15';
-    ctx.font = '900 44px Impact, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('WARUNX KD', w / 2, 48);
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '800 22px Arial, sans-serif';
-    ctx.fillText('ENAKNYA NAMPOL, MINUMANNYA SEGAR POLL', w / 2, 174);
-  });
-  addBox(graha68, 0.24, 1.45, 4.05, -5.75, 2.75, -60.35, darkSteelMat, true);
-  addSignPlane(graha68, 3.98, 1.38, -5.61, 2.75, -60.35, warunxKdMat);
-  addBox(graha68, 0.2, 2.05, 3.6, -6.22, 1.025, -60.35, darkGreyWallMat);
-
-  // 2nd Floor of Graha 68: D.U. 68 MUSIK (left), TELAH HADIR (center), CLOUD LAUNDRY EXPRESS (right)
-  const du68MusikMat = signAtlas.addTile(256, 112, (ctx, w, h) => {
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '900 34px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('D.U. 68 MUSIK', w / 2, 68);
-  });
-  addSignPlane(graha68, 3.3, 1.25, -6.02, 6.2, -51.65, du68MusikMat);
-
-  const cloudLaundryMat = signAtlas.addTile(384, 288, (ctx, w, h) => {
-    ctx.fillStyle = '#dbeafe';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.font = '900 58px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CLOUD', w / 2, 92);
-    ctx.fillText('LAUNDRY', w / 2, 154);
-    ctx.font = '700 26px Arial, sans-serif';
-    ctx.fillText('EXPRESS', w / 2, 192);
-    ctx.fillStyle = '#1e40af';
-    ctx.fillRect(0, 214, w, 74);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.fillText('LANTAI 2 / TEKAN BELL DI TANGGA KANAN', w / 2, 256);
-  });
-  addBox(graha68, 0.24, 2.35, 3.8, -5.98, 6.55, -60.35, whiteStuccoMat, true);
-  addSignPlane(graha68, 3.72, 2.28, -5.84, 6.55, -60.35, cloudLaundryMat);
-  const fourHourMat = signAtlas.addTile(320, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 28px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('4 JAM SELESAI', w / 2, 42);
-    ctx.fillStyle = '#fde047';
-    ctx.font = '800 22px Arial, sans-serif';
-    ctx.fillText('FREE DELIVERY', w / 2, 76);
-  });
-  addSignPlane(graha68, 3.6, 0.88, -5.9, 4.35, -60.35, fourHourMat);
+  // The Blender shop has both exterior stairs. Leave the Orins counter visible.
   zone.add(graha68);
+  for (const [i, offset] of [0, 1.05, 2.1, 3.15].entries()) {
+    addBikeSlot(-3.05, -GRAHA_CENTER_M - offset, -Math.PI / 2 + .18 + i * .04,
+      i === 2 ? 'MAXI' : 'MATIC', i === 0 ? 0x52525b : 0x18181b, .08);
+  }
 
-  // Drivable GLB Silver MPV parked in front of Graha 68 (Photo 7!) + 2 scooters
-  addCarSlot(-2.85, -57.6, -0.06, 'MPV', 0xd4d8de, 4.45);
-  addBikeSlot(-3.45, -61.0, -Math.PI / 2 + 0.2, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(-3.45, -61.9, -Math.PI / 2 + 0.16, 'MATIC', 0x7f1d1d, -0.07);
-
-  // =========================================================================
-  // 5. TWIN STAIRS + STACKED BLADE SIGNS + VAPEBOSS 24 JAM + OPTIK RIZKI EYE+ + BILLBOARD TRUSS (-62.5 .. -75.5, Photos 8-9)
-  // =========================================================================
   const vapebossRizki = new THREE.Group();
   vapebossRizki.name = 'VapebossOptikRizkiEyeBlock';
-
-  // 5A. Twin Exterior Staircases & 3-Tier Stacked Blade Signs (-62.5 .. -64.8, Photo 8!)
-  // Left blue/red painted concrete stair stringer & right matte-black iron staircase
-  const stairBlue = addBox(vapebossRizki, 3.8, 0.28, 0.9, -4.65, 1.95, -63.1, royalBlueMat, true);
-  stairBlue.rotation.z = -0.68;
-  const stairRedRail = addBox(vapebossRizki, 3.8, 0.12, 0.08, -4.5, 2.65, -62.72, redPaintMat);
-  stairRedRail.rotation.z = -0.68;
-  const stairIron = addBox(vapebossRizki, 3.8, 0.24, 0.92, -4.65, 1.92, -64.25, matteBlackMat, true);
-  stairIron.rotation.z = -0.68;
-  const stairIronRail = addBox(vapebossRizki, 3.8, 0.1, 0.08, -4.5, 2.62, -64.68, darkSteelMat);
-  stairIronRail.rotation.z = -0.68;
+  const shift = GRAHA_CENTER_M + 9 - 64.8;
+  vapebossRizki.position.z = -shift;
 
   // Tall steel mast at -63.35 carrying 3 protruding perpendicular double-sided lightboxes (GADAI / JNE / CLOUD LAUNDRY)
   addCyl(vapebossRizki, 0.07, 0.08, 6.8, 8, -3.55, 3.4, -63.35, darkSteelMat, true);
@@ -1419,11 +1278,11 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   signAtlas.finalize();
 
   // 5 parked Bandung scooters lined up nose-in along Vapeboss & Optik Rizki Eye+ (Photos 8-9!)
-  addBikeSlot(-3.45, -67.8, -Math.PI / 2 + 0.14, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(-3.45, -68.9, -Math.PI / 2 + 0.12, 'MATIC', 0x334155, -0.07);
-  addBikeSlot(-3.45, -70.1, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0x1e293b, 0.08);
-  addBikeSlot(-3.45, -71.3, -Math.PI / 2 + 0.1, 'MAXI', 0x111827, -0.07);
-  addBikeSlot(-3.45, -72.5, -Math.PI / 2 + 0.18, 'MATIC', 0x1e3a8a, 0.08);
+  addBikeSlot(-3.45, -67.8 - shift, -Math.PI / 2 + 0.14, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(-3.45, -68.9 - shift, -Math.PI / 2 + 0.12, 'MATIC', 0x334155, -0.07);
+  addBikeSlot(-3.45, -70.1 - shift, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0x1e293b, 0.08);
+  addBikeSlot(-3.45, -71.3 - shift, -Math.PI / 2 + 0.1, 'MAXI', 0x111827, -0.07);
+  addBikeSlot(-3.45, -72.5 - shift, -Math.PI / 2 + 0.18, 'MATIC', 0x1e3a8a, 0.08);
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone, minZ: -600.0, maxZ: -528.0, name: 'SekeloaToRizkiEyeZone' },

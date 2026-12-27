@@ -1,6 +1,7 @@
+import { buildSegmentRibbonGeo, pathSlice, roadFrameAt, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SEKELOA_SOUTH_MOUTH_M } from './sekeloaJunctionLayout';
+import { GRAHA_CENTER_M, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 import { BANDUNG_NODES, type BandungNodeId } from './BandungRoadNetwork';
 
 export type SidewalkClassType =
@@ -206,7 +207,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     obstructions: 'dBestO / Graha 68 driveway cuts, parked scooters',
     accessibility: 'Moderate; interrupted at Graha 68 entrance',
     confidence: 'ESTIMATED (Street View)',
-    interruptions: [{ startM: 38.0 - SEKELOA_SOUTH_MOUTH_M, endM: 48.0 - SEKELOA_SOUTH_MOUTH_M, reason: 'Graha 68 / Optik Rizki Parking Driveway' }],
+    interruptions: [{ startM: GRAHA_CENTER_M - 6 - SEKELOA_SOUTH_MOUTH_M, endM: GRAHA_CENTER_M + 6 - SEKELOA_SOUTH_MOUTH_M, reason: 'Graha 68 / Optik Rizki Parking Driveway' }],
   },
   {
     id: 'sw-sekeloa-mid-east',
@@ -215,7 +216,7 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     toNodeId: 'DU_MID_CURVE',
     side: 'EAST',
     exists: true,
-    classification: 'TYPE_B_NARROW',
+    classification: 'TYPE_C_INTERRUPTED',
     widthM: 1.45,
     clearPathM: 1.0,
     curbHeightM: 0.1,
@@ -226,7 +227,13 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     obstructions: 'Trees, utility poles',
     accessibility: 'Moderate',
     confidence: 'ESTIMATED (Street View)',
-    interruptions: [],
+    // Positive road normal on this southbound segment is the SPBU side.
+    interruptions: [
+      { startM: SPBU_CENTER_M - 24 - SEKELOA_SOUTH_MOUTH_M, endM: SPBU_CENTER_M - 14 - SEKELOA_SOUTH_MOUTH_M, reason: 'Alfamart' },
+      { startM: SPBU_CENTER_M - 10.5 - SEKELOA_SOUTH_MOUTH_M, endM: SPBU_CENTER_M - 4 - SEKELOA_SOUTH_MOUTH_M, reason: 'Pertamina KELUAR' },
+      { startM: SPBU_INLET_M - 4.125 - SEKELOA_SOUTH_MOUTH_M, endM: SPBU_INLET_M + 4.125 - SEKELOA_SOUTH_MOUTH_M, reason: 'Pertamina MASUK' },
+      { startM: SPBU_CENTER_M + 14 - SEKELOA_SOUTH_MOUTH_M, endM: SPBU_CENTER_M + 23 - SEKELOA_SOUTH_MOUTH_M, reason: 'Cititrans' },
+    ],
   },
 
   // =========================================================================
@@ -459,6 +466,7 @@ export interface SidewalkSpan {
 }
 
 export interface DipatiUkurSidewalkSection {
+  path: readonly RoadFrame[];
   record: DipatiUkurSidewalkRecord;
   spans: readonly SidewalkSpan[];
   halfWidth: number;
@@ -617,49 +625,39 @@ export function buildDipatiUkurSidewalkDetails(
   const grateGeometry = trackGeo(mergeGeometries(grateBars));
   grateBars.forEach((bar) => bar.dispose());
 
-  for (const { record: rec, spans, halfWidth, lateralSign } of sections) {
-    const nA = BANDUNG_NODES[rec.fromNodeId];
-    const nB = BANDUNG_NODES[rec.toNodeId];
-    const dx = nB.x - nA.x;
-    const dz = nB.z - nA.z;
-    const segGrp = new THREE.Group();
-    segGrp.position.set(nA.x, roadY, nA.z);
-    segGrp.rotation.y = Math.atan2(dx, dz);
-    group.add(segGrp);
+  for (const { record: rec, spans, path, halfWidth, lateralSign } of sections) {
+    function place(mesh: THREE.Mesh, m: number, lateral: number, height: number) {
+      const f = roadFrameAt(path, m);
+      mesh.position.set(f.x + lateral * f.nx, roadY + height, f.z + lateral * f.nz);
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.y = Math.atan2(f.nz, -f.nx);
+      group.add(mesh);
+    }
 
-    // Local +X is opposite the road builder's positive lateral normal.
-    const sideLocalSign = -lateralSign;
-
-    // 1. Yellow 0.30 m tactile guiding strip on institutional sidewalks (UNPAD & MONJU)
+    // 1. Follow the same cross sections as the paving, including at each bend.
     if (rec.hasTactilePaving) {
-      const tacX = sideLocalSign * (halfWidth + Math.min(1.05, rec.widthM * 0.45));
+      const lat = lateralSign * (halfWidth + Math.min(1.05, rec.widthM * 0.45));
       for (const sp of spans) {
-        const spLen = sp.endM - sp.startM;
-        const subSegs = Math.max(1, Math.ceil(spLen / 10));
-        const subStep = spLen / subSegs;
-        for (let k = 0; k < subSegs; k += 1) {
-          const m = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.3, 0.012, subStep - 0.04)), tactileYellowMat);
-          m.position.set(tacX, rec.curbHeightM + 0.008, sp.startM + (k + 0.5) * subStep);
-          segGrp.add(m);
-        }
+        const strip = buildSegmentRibbonGeo(pathSlice(path, sp.startM, sp.endM),
+          lat - .15, lat + .15, roadY + rec.curbHeightM + .014);
+        group.add(new THREE.Mesh(trackGeo(strip), tactileYellowMat));
       }
     }
 
     // 2. Cast-iron roadside drainage grates flush at curb gutter every ~22 m
     if (rec.hasDrainageGrates) {
-      const grateX = sideLocalSign * (halfWidth - 0.28);
+      const grateX = lateralSign * (halfWidth - 0.28);
       for (const sp of spans) {
         for (let d = sp.startM + 6.0; d < sp.endM - 4.0; d += 22.0) {
           const grate = new THREE.Mesh(grateGeometry, grateIronMat);
-          grate.position.set(grateX, 0.009, d);
-          segGrp.add(grate);
+          place(grate, d, grateX, 0.009);
         }
       }
     }
 
     // 3. Sloped concrete pedestrian/driveway transition ramps at each TYPE C interruption edge
     for (const cut of rec.interruptions) {
-      const rampX = sideLocalSign * (halfWidth + rec.widthM * 0.5);
+      const rampX = lateralSign * (halfWidth + rec.widthM * 0.5);
       const rampLength = Math.min(0.95, (cut.endM - cut.startM) * 0.5);
       for (const [edge, pitchSign, joinsSidewalk] of [
         [cut.startM, 1, spans.some((span) => span.endM === cut.startM)],
@@ -668,10 +666,9 @@ export function buildDipatiUkurSidewalkDetails(
         if (!joinsSidewalk) continue;
         const slopeLength = Math.hypot(rampLength, rec.curbHeightM);
         const ramp = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(rec.widthM, slopeLength)), rampConcreteMat);
-        ramp.position.set(rampX, rec.curbHeightM * 0.5 + 0.002, edge + pitchSign * rampLength * 0.5);
+        place(ramp, edge + pitchSign * rampLength * 0.5, rampX, rec.curbHeightM * 0.5 + 0.002);
         ramp.rotation.x = -Math.PI / 2 + pitchSign * Math.atan2(rec.curbHeightM, rampLength);
         ramp.receiveShadow = true;
-        segGrp.add(ramp);
       }
     }
   }

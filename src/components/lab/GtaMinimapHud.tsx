@@ -1,3 +1,5 @@
+import { getDipatiUkurStorefrontLots } from '../../lab3d/dipatiUkurStorefrontLayout';
+import { roadHalfWidthAt, DU_FORK_HALF_WIDTH } from '../../lab3d/bandungRoadPaths';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
@@ -27,7 +29,8 @@ import {
   BANDUNG_DUMMY_BUILDINGS,
   BANDUNG_LANDMARKS,
   BANDUNG_NODES,
-  BANDUNG_ROADS,
+  SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_RADIUS,
+  BANDUNG_ROADS, BANDUNG_ROAD_SEGMENTS, BANDUNG_ROAD_PATHS,
   BORROMEUS_COMPOUND_ZONES,
   DISTRICT_DRIVEWAYS,
   DISTRICT_GARDENS,
@@ -55,6 +58,10 @@ import {
   type GtaBlipSpriteId,
 } from './gtaBlipSprites';
 import { LocationRevealCard } from './LocationRevealCard';
+
+const duLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
+const forkSegments = BANDUNG_ROAD_SEGMENTS.filter(seg => seg.roadId === 'dipati-ukur-south' &&
+  (seg.fromNodeId === 'DU_BEBEK_ALI' || seg.toNodeId === 'DU_BEBEK_ALI'));
 
 export const RADAR_TILT_PERSPECTIVE_PX = 340;
 export const RADAR_TILT_DEG = 22;
@@ -848,6 +855,11 @@ function drawLabWorldLayer(
     ctx.restore();
   }
 
+  const tower = SIMPANG_DAGO_TOWER;
+  const mcd = SIMPANG_DAGO_MCDONALDS;
+  drawWorldBuilding(ctx, tower.x - 8, tower.z - 14, tower.x + 8, tower.z + 14, '#393c41');
+  drawWorldBuilding(ctx, mcd.x - 5.6, mcd.z - 7.2, mcd.x + 5.6, mcd.z + 7.2, '#393c41');
+
   // 1:1 Detailed Akhbar-to-ITHB Jl. Dipati Ukur strip footprints (Dokter Gigi -> Gadai -> OXVA -> Pecenongan 78 -> ITHB Campus)
   if (!cull || (Math.abs(-54 - cull.x) <= cull.radius + 32 && Math.abs(-312 - cull.z) <= cull.radius + 70)) {
     // Segment 1 straight row (Dokter Gigi, Baso Aci Tulang Muda, Es Teler 88, Gadai Elektronik)
@@ -950,6 +962,41 @@ function drawLabWorldLayer(
     ctx.restore();
   }
 
+  for (const lot of duLots) {
+    if (cull && Math.hypot(lot.x - cull.x, lot.z - cull.z) > cull.radius + lot.depth + lot.width) continue;
+    ctx.save();
+    ctx.translate(lot.x, lot.z);
+    ctx.rotate(-lot.yaw);
+    ctx.fillStyle = '#333840';
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = .55;
+    ctx.fillRect(-lot.width / 2, -lot.depth, lot.width, lot.depth);
+    ctx.strokeRect(-lot.width / 2, -lot.depth, lot.width, lot.depth);
+    ctx.restore();
+  }
+
+  function drawTeukuUmarFork(color: string, sidewalk: boolean, border = 0) {
+    ctx.fillStyle = color;
+    for (const seg of forkSegments) {
+      const path = BANDUNG_ROAD_PATHS.paths.get(seg)!;
+      const extra = border + (sidewalk ? seg.sidewalkWidth : 0);
+      ctx.beginPath();
+      for (const side of [1, -1]) {
+        for (let i = 0; i < path.length; i++) {
+          const p = path[side > 0 ? i : path.length - 1 - i];
+          const offset = side * (roadHalfWidthAt(seg, p.m) + extra);
+          ctx.lineTo(p.x + p.nx * offset, p.z + p.nz * offset);
+        }
+      }
+      ctx.fill();
+      if (seg.toNodeId === 'DU_BEBEK_ALI') {
+        ctx.beginPath();
+        ctx.arc(seg.bx, seg.bz, DU_FORK_HALF_WIDTH + extra, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -967,6 +1014,8 @@ function drawLabWorldLayer(
     ctx.stroke();
   }
 
+  drawTeukuUmarFork('#070809', true, 1.2);
+
   // Pass 2: Dark neutral sidewalk/shoulder band
   for (const road of BANDUNG_ROADS) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
@@ -981,6 +1030,8 @@ function drawLabWorldLayer(
     ctx.lineWidth = road.width + road.sidewalkWidth * 2;
     ctx.stroke();
   }
+
+  drawTeukuUmarFork('#2d2e30', true);
 
   // Pass 3: Signature GTA V high-contrast light-gray asphalt
   for (const road of BANDUNG_ROADS) {
@@ -1001,6 +1052,12 @@ function drawLabWorldLayer(
     ctx.lineWidth = road.width;
     ctx.stroke();
   }
+
+  drawTeukuUmarFork('#9e9e9e', false);
+  ctx.beginPath();
+  ctx.arc(BANDUNG_NODES.SIMPANG_DAGO.x, BANDUNG_NODES.SIMPANG_DAGO.z, SIMPANG_DAGO_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fill();
 
   // Pass 4: Subtle GTA V dual-carriageway center median split on major arterials
   for (const road of BANDUNG_ROADS) {
@@ -1806,6 +1863,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             drawRoadLabelBetween('JL. KYAI GEDE UTAMA', BANDUNG_NODES.KYAI_GEDE_N, BANDUNG_NODES.DU_KYAI_GEDE, minorFont);
             drawRoadLabelBetween('JL. PAGER GUNUNG', BANDUNG_NODES.HASAN_PAGER, BANDUNG_NODES.DU_PAGER_GUNUNG, minorFont);
             drawRoadLabelBetween('JL. KYAI LUHUR', BANDUNG_NODES.HASAN_KYAI_LUHUR, BANDUNG_NODES.DU_KYAI_LUHUR, minorFont);
+            drawRoadLabelBetween('JL. SILIWANGI', BANDUNG_NODES.SILIWANGI_END, BANDUNG_NODES.SIMPANG_DAGO, minorFont);
             drawRoadLabelBetween('JL. SEKELOA', BANDUNG_NODES.DU_SEKELOA, BANDUNG_NODES.KUBANG_VII, minorFont, 'rgba(203, 213, 225, 0.78)');
             drawRoadLabelBetween('JL. SINGAPERBANGSA', BANDUNG_NODES.SINGA_END, BANDUNG_NODES.WIRAYUDA_SINGA, minorFont);
             drawRoadLabelBetween('JL. IMAM BONJOL', BANDUNG_NODES.TU_MID_W, BANDUNG_NODES.HASAN_MID, minorFont);

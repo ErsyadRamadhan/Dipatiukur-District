@@ -6,6 +6,11 @@ const dx = -25.62, dz = -83.02, len = Math.hypot(dx, dz);
 const southX = dx / len, southZ = dz / len;
 const intoX = southZ, intoZ = -southX;
 export const SEKELOA_SOUTH_MOUTH_M = 15;
+// Chainages south of DU_SEKELOA. In Blender +X runs south at Graha and
+// north at Pertamina. Align the two shop signs with the inlet grate, not the canopy.
+export const GRAHA_CENTER_M = 49.5 + 9;
+export const SPBU_INLET_M = GRAHA_CENTER_M + (-2.35 + 1.78) / 2;
+export const SPBU_CENTER_M = SPBU_INLET_M - 5.9;
 export const SEKELOA_YAW = Math.atan2(-southX, -southZ);
 export const islandRise = (s: number) => (s - 8.8) * 0.068;
 export const islandEdge = [

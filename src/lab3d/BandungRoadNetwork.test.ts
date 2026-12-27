@@ -7,6 +7,7 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
+  BANDUNG_ROAD_PATHS,
   BANDUNG_ROAD_SEGMENTS,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
@@ -79,6 +80,35 @@ import {
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
 describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
+  it('rounds gentle bends without cutting through junctions or sharp turns', () => {
+    const { rounded, paths } = BANDUNG_ROAD_PATHS;
+    for (const id of ['DU_CURVE_N1', 'DU_MID_CURVE', 'JUANDA_KAMPUS', 'SILIWANGI_BEND'] as const) {
+      expect(rounded.has(id), id).toBe(true);
+    }
+    for (const id of ['SIMPANG_DAGO', 'DU_SEKELOA', 'WIRAYUDA_MONJU', 'KUBANG_UTARA'] as const) {
+      expect(rounded.has(id), id).toBe(false);
+    }
+    for (const id of rounded) {
+      const before = BANDUNG_ROAD_SEGMENTS.find(s => s.toNodeId === id)!;
+      const after = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === id)!;
+      const a = paths.get(before)!, b = paths.get(after)!;
+      const end = a[a.length - 1];
+      expect({ ...end, m: 0 }).toEqual(b[0]);
+      const offset = Math.hypot(end.x - before.bx, end.z - before.bz);
+      expect(offset).toBeLessThanOrEqual(1.00001);
+      if (id === 'DU_CURVE_N1') expect(offset).toBeGreaterThan(0.5);
+      expect(queryBandungRoadSurface(end.x, end.z).distToCenter).toBeCloseTo(0);
+      expect(snapPointToRoadSegment(end.x, end.z)?.distToSegment).toBeCloseTo(0);
+      for (const path of [a, b]) {
+        for (let i = 1; i < path.length; i++) {
+          const p = path[i - 1], q = path[i];
+          expect(q.m).toBeGreaterThan(p.m);
+          expect(p.nx * q.nx + p.nz * q.nz).toBeGreaterThan(Math.cos(3 * Math.PI / 180));
+        }
+      }
+    }
+  });
+
   it('maintains 1:1 real-life Bandung scale and exact orthogonal North-Up projection round-trip', () => {
     const unikom = BANDUNG_NODES.DU_UNIKOM;
     const betuah = BANDUNG_NODES.DU_BETUAH;

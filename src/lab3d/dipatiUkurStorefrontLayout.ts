@@ -1,4 +1,6 @@
+import { DU_FORK_HALF_WIDTH, DU_FORK_APPROACH_M } from './bandungRoadPaths';
 import type { BandungRoadSegment, BandungDummyBuilding } from './BandungRoadNetwork';
+import { GRAHA_CENTER_M, SPBU_CENTER_M } from './sekeloaJunctionLayout';
 import depths from './dipatiUkurStorefrontDepths.json';
 const storefronts = [
   ['Gang-Kubang-Selatan-Warkop-Suka-Rasa-DU', 6],
@@ -26,12 +28,11 @@ const storefronts = [
   ['Gerobak-Billboard-DU', 17.8],
 ] as const;
 
-// Metres measured south from the northern Sekeloa mouth. Keep both turns
-// opposite the shared building and use the native Blender slab widths.
+// Fit Cititrans between the SPBU and the next bend at DU_MID_CURVE.
 export const sekeloaWest = [
   ['Alfamart-Piercing-DU', 30],
   ['SPBU-Sekeloa', 22],
-  ['Cititrans-DU53', 27],
+  ['Cititrans-DU53', 84 - (SPBU_CENTER_M + 11)],
 ] as const;
 
 const oppositeStorefronts = [
@@ -52,77 +53,68 @@ const oppositeStorefronts = [
   ['Nasgor-Madura-DU', 4],
   ['Sambal-Mang-Ujang-DU', 7],
   ['Lontong-Medan-Ka-Zahra-DU', 5],
-  ['Fotokopi-Gugum-DU', 7],
+  ['Fotokopi-Gugum-DU', 14.9],
 ] as const;
 
 export function getDipatiUkurStorefrontLots(segments: readonly BandungRoadSegment[]) {
   const lots: Array<{ name: keyof typeof depths; width: number; depth: number; x: number; z: number; yaw: number }> = [];
-  const segmentStarts = ['DU_MID_CURVE', 'DU_BEBEK_ALI'] as const;
-  const roads = segmentStarts
-    .map((id) => segments.find((road) =>
-      road.roadId === 'dipati-ukur-south' && road.fromNodeId === id))
-    .filter((road) => road !== undefined);
-  for (const [side, row] of [[1, storefronts], [-1, oppositeStorefronts]] as const) {
-    let roadIndex = 0;
-    // Register the opposite row to the pharmacy instead of independently packing from the junction.
-    const pharmacy = lots.find((lot) => lot.name === 'Apotek-DU');
-    const anchorRoad = roads[1];
-    const oppositeAnchor = pharmacy && anchorRoad
-      ? (pharmacy.x - anchorRoad.ax) * anchorRoad.dirX + (pharmacy.z - anchorRoad.az) * anchorRoad.dirZ
-      : undefined;
-    const indomaretHalfWidth = oppositeStorefronts.find(([name]) => name === 'Indomaret-Gang-Cabang-DU')![1] / 2;
-    const setback = (index: number) => {
-      if (side === 1) return index === 0 ? 5.5 : 6.5;
-      if (index === 0) return 3.8;
-      return (oppositeAnchor ?? 13.5) - indomaretHalfWidth;
-    };
-    let station = setback(roadIndex);
-    for (const [name, width] of row) {
-      if (name === 'Indomaret-Gang-Cabang-DU') {
-        roadIndex = 1;
-        station = setback(roadIndex);
+  const approach = segments.find(s => s.fromNodeId === 'DU_MID_CURVE' && s.toNodeId === 'DU_BEBEK_ALI');
+  const exit = segments.find(s => s.fromNodeId === 'DU_BEBEK_ALI' && s.toNodeId === 'DU_UNPAD_NE');
+  if (approach && exit) {
+    type Shop = (typeof storefronts | typeof oppositeStorefronts)[number];
+    const sum = (shops: readonly Shop[]) => shops.reduce((total, [, width]) => total + width, 0);
+    const edge = approach.halfWidth + approach.sidewalkWidth;
+    const westAnchor = oppositeStorefronts.findIndex(([name]) => name === 'Indomaret-Gang-Cabang-DU');
+    const eastAnchor = storefronts.findIndex(([name]) => name === 'Apotek-DU');
+    // Gugum's south wall faces the diagonal Teuku Umar approach. Keep the
+    // native widths from Indomaret onward and fit only the northern shops.
+    const corner = approach.length - DU_FORK_APPROACH_M;
+    const anchor = corner - sum(oppositeStorefronts.slice(westAnchor)) + oppositeStorefronts[westAnchor][1] / 2;
+    for (const [side, row, split] of [[1, storefronts, eastAnchor], [-1, oppositeStorefronts, westAnchor]] as const) {
+      let station = side === 1 ? 5.5 : 3.8;
+      const fit = (anchor - row[split][1] / 2 - station) / sum(row.slice(0, split));
+      let offset = edge;
+      for (const [i, [name, nativeWidth]] of row.entries()) {
+        const width = nativeWidth * (i < split ? fit : 1);
+        if (name === 'Gerobak-Billboard-DU') {
+          // Pivot at the end of A.Boy, keeping the carts parallel to the new shoulder.
+          lots.push({ name, width, depth: depths[name], yaw: Math.atan2(-exit.dirZ, exit.dirX),
+            x: approach.ax + station * approach.dirX + offset * approach.dirZ + exit.dirX * width / 2,
+            z: approach.az + station * approach.dirZ - offset * approach.dirX + exit.dirZ * width / 2 });
+          continue;
+        }
+        // Rotate the three connected fronts together as the east shoulder opens.
+        const angle = side === 1 && i >= storefronts.length - 4
+          ? Math.asin((DU_FORK_HALF_WIDTH - approach.halfWidth) / sum(storefronts.slice(-4, -1))) : 0;
+        const run = width * Math.cos(angle), rise = width * Math.sin(angle);
+        const along = station + run / 2;
+        const lateral = side * (offset + rise / 2);
+        lots.push({ name, width, depth: depths[name],
+          x: approach.ax + along * approach.dirX + lateral * approach.dirZ,
+          z: approach.az + along * approach.dirZ - lateral * approach.dirX,
+          yaw: Math.atan2(-side * approach.dirZ, side * approach.dirX) + angle });
+        offset += rise;
+        station += run;
       }
-      while (roads[roadIndex] && station + width > roads[roadIndex].length - setback(roadIndex)) {
-        roadIndex++;
-        station = setback(roadIndex);
-      }
-      const road = roads[roadIndex];
-      if (!road) break;
-      const along = station + width / 2;
-      station += width;
-      const offset = road.halfWidth + road.sidewalkWidth;
-      const x = road.ax + along * road.dirX + side * offset * road.dirZ;
-      const z = road.az + along * road.dirZ - side * offset * road.dirX;
-      lots.push({ name, width, depth: depths[name], x, z, yaw: Math.atan2(-side * road.dirZ, side * road.dirX) });
     }
   }
-  // The screenshot places the vendor row between Teuku Umar and the UNPAD frontage.
-  // Use the southern frontage edge as the tie point for both sides of the street.
-  const finalRoad = roads[1];
-  const vendorLot = lots.find((lot) => lot.name === 'Gerobak-Billboard-DU');
-  if (finalRoad && vendorLot) {
-    const stationOf = (lot: (typeof lots)[number]) =>
-      (lot.x - finalRoad.ax) * finalRoad.dirX + (lot.z - finalRoad.az) * finalRoad.dirZ;
-    const start = 6.5;
-    const targetEnd = finalRoad.length - 32;
-    const sourceEnd = stationOf(vendorLot) + vendorLot.width / 2;
-    const scale = (targetEnd - start) / (sourceEnd - start);
-    if (scale > 0 && scale < 1) {
-      for (const lot of lots) {
-        const station = stationOf(lot);
-        if (station <= start) continue;
-        const delta = (station - start) * (scale - 1);
-        lot.x += delta * finalRoad.dirX;
-        lot.z += delta * finalRoad.dirZ;
-        lot.width *= scale;
-      }
-    }
+  const teuku = segments.find(s => s.fromNodeId === 'TU_CAMPUS_E' && s.toNodeId === 'DU_BEBEK_ALI');
+  if (teuku) {
+    // Return frontage across the fork, on the north curb of Teuku Umar.
+    const setback = teuku.halfWidth + 4.3;
+    lots.push({ name: 'Teuku-Umar-Corner', width: 20.1, depth: depths['Teuku-Umar-Corner'],
+      yaw: Math.atan2(-teuku.dirZ, teuku.dirX),
+      x: teuku.ax + teuku.dirX * 8.95 - teuku.normX * setback,
+      z: teuku.az + teuku.dirZ * 8.95 - teuku.normZ * setback });
   }
   const junction = segments.find((s) => s.fromNodeId === 'DU_SEKELOA' && s.toNodeId === 'SEKELOA_UPPER_S');
   if (junction) {
     const { ax, az, dirX, dirZ, halfWidth, sidewalkWidth } = junction;
     const edge = halfWidth + sidewalkWidth;
-    let south = -6;
+    lots.push({ name: 'Ruko-Depan-SPBU', width: 18, depth: depths['Ruko-Depan-SPBU'],
+      yaw: Math.atan2(-dirZ, dirX),
+      x: ax + GRAHA_CENTER_M * dirX + edge * dirZ, z: az + GRAHA_CENTER_M * dirZ - edge * dirX });
+    let south = SPBU_CENTER_M - sekeloaWest[1][1] / 2 - sekeloaWest[0][1];
     for (const [name, width] of sekeloaWest) {
       const mid = south + width / 2;
       lots.push({ name, width, depth: depths[name], yaw: Math.atan2(dirZ, -dirX),

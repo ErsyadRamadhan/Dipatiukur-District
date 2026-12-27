@@ -1,4 +1,5 @@
-import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront, sekeloaWest } from './dipatiUkurStorefrontLayout';
+import { buildRoadPaths, DU_FORK_HALF_WIDTH, roadHalfWidthAt } from './bandungRoadPaths';
+import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { ithbFrontageColliders } from './ithbFrontage';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
 import { createDistrictLots } from './bandungDistrictLots';
@@ -12,7 +13,7 @@ import { AKHBAR_GADAI_COLLIDERS } from './akhbarToGadaiLayout';
 import { ithbKioskColliders } from './kiosKiriIthbLayout';
 import { MONJU_COLLIDER_SQUARES, MONJU_PLAN, monjuLocalGroundOffset } from './monjuLayout';
 
-import { inSekeloaFrontage, sekeloaPoint, SEKELOA_SOUTH_MOUTH_M } from './sekeloaJunctionLayout';
+import { inSekeloaFrontage, sekeloaPoint, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M } from './sekeloaJunctionLayout';
 
 export interface BandungAabb2D {
   id: string;
@@ -172,6 +173,8 @@ export type BandungNodeId =
   | 'ANGKASA_BEND'
   | 'RP_TEUKU_UMAR'
   | 'TU_MID_W'
+  | 'TU_CAMPUS_N'
+  | 'TU_CAMPUS_E'
   | 'TU_ANGKASA'
   | 'SURYA_BORROMEUS'
   | 'KYAI_GEDE_N'
@@ -258,7 +261,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   SEKELOA_FORK: makeNode('SEKELOA_FORK', sekeloaPoint(28, 0.4)),
   SEKELOA_END: makeNode('SEKELOA_END', { x: -155.25, z: -488.34 }),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
-  DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(324, 464), 'Bebek Ali Borme'),
+  DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(340, 489.5), 'Simpang Teuku Umar'),
   DU_UNPAD_NE: makeNode('DU_UNPAD_NE', pxToGame(356, 515)),
   DU_UNPAD_SE: makeNode('DU_UNPAD_SE', pxToGame(358, 594)),
   DU_HASANUDIN: makeNode('DU_HASANUDIN', pxToGame(314, 650)),
@@ -280,6 +283,8 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   ANGKASA_BEND: makeNode('ANGKASA_BEND', pxToGame(238, 428)),
   RP_TEUKU_UMAR: makeNode('RP_TEUKU_UMAR', pxToGame(122, 436)),
   TU_MID_W: makeNode('TU_MID_W', pxToGame(178, 444)),
+  TU_CAMPUS_N: makeNode('TU_CAMPUS_N', pxToGame(282, 460)),
+  TU_CAMPUS_E: makeNode('TU_CAMPUS_E', pxToGame(312, 489.5)),
   TU_ANGKASA: makeNode('TU_ANGKASA', pxToGame(230, 454)),
   SURYA_BORROMEUS: makeNode('SURYA_BORROMEUS', pxToGame(117, 544)),
   KYAI_GEDE_N: makeNode('KYAI_GEDE_N', pxToGame(94, 652)),
@@ -506,7 +511,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 9.6,
     sidewalkWidth: 1.8,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['JUANDA_TU', 'RP_TEUKU_UMAR', 'TU_MID_W', 'TU_ANGKASA', 'DU_BEBEK_ALI'],
+    nodeIds: ['JUANDA_TU', 'RP_TEUKU_UMAR', 'TU_MID_W', 'TU_ANGKASA', 'TU_CAMPUS_N', 'TU_CAMPUS_E', 'DU_BEBEK_ALI'],
   },
   {
     id: 'surya-kencana',
@@ -906,9 +911,22 @@ function spatialKey(cx: number, cz: number): string {
   return `${cx},${cz}`;
 }
 
-const roadSegmentsByCell = new Map<string, BandungRoadSegment[]>();
-for (const seg of BANDUNG_ROAD_SEGMENTS) {
-  const pad = seg.halfWidth + seg.sidewalkWidth + 4.0;
+export const BANDUNG_ROAD_PATHS = buildRoadPaths(BANDUNG_ROAD_SEGMENTS);
+
+// Index just the short chords at bends, retaining one entry per straight.
+// The routing graph and its node IDs stay unchanged.
+const surfaceChords = BANDUNG_ROAD_SEGMENTS.flatMap(source => {
+  const path = BANDUNG_ROAD_PATHS.paths.get(source)!;
+  return path.slice(1).map((b, i) => {
+    const a = path[i];
+    const halfWidth = roadHalfWidthAt(source, a.m), endWidth = roadHalfWidthAt(source, b.m);
+    return { source, ax: a.x, az: a.z, bx: b.x, bz: b.z, start: a.m, end: b.m,
+      halfWidth, endWidth, sidewalkWidth: source.sidewalkWidth };
+  });
+});
+const roadSegmentsByCell = new Map<string, typeof surfaceChords>();
+for (const seg of surfaceChords) {
+  const pad = Math.max(seg.halfWidth, seg.endWidth) + seg.sidewalkWidth + 4.0;
   const x0 = Math.floor((Math.min(seg.ax, seg.bx) - pad) / SPATIAL_CELL);
   const x1 = Math.floor((Math.max(seg.ax, seg.bx) + pad) / SPATIAL_CELL);
   const z0 = Math.floor((Math.min(seg.az, seg.bz) - pad) / SPATIAL_CELL);
@@ -956,16 +974,22 @@ export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfac
   for (let i = 0; i < list.length; i += 1) {
     const seg = list[i];
     const hit = pointToSegmentDistSq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
+    // Caps on each 1 m slice would leak the widest cross section onto the taper.
+    if (seg.halfWidth !== seg.endWidth && (hit.t === 0 || hit.t === 1)) {
+      const along = (x - seg.source.ax) * seg.source.dirX + (z - seg.source.az) * seg.source.dirZ;
+      if (along < seg.start - .001 || along > seg.end + .001) continue;
+    }
     const dist = Math.sqrt(hit.distSq);
-    if (dist <= seg.halfWidth + 0.15) {
+    const halfWidth = seg.halfWidth + (seg.endWidth - seg.halfWidth) * hit.t;
+    if (dist <= halfWidth + 0.15) {
       onRoad = true;
-    } else if (dist <= seg.halfWidth + seg.sidewalkWidth + 0.15) {
+    } else if (dist <= halfWidth + seg.sidewalkWidth + 0.15) {
       onSidewalk = true;
     }
     if (dist < bestDist) {
       bestDist = dist;
-      bestRoadId = seg.roadId;
-      bestRoadName = seg.roadName;
+      bestRoadId = seg.source.roadId;
+      bestRoadName = seg.source.roadName;
     }
   }
 
@@ -1144,6 +1168,13 @@ export const UNPAD_COMPOUND_BOUNDS_PX = {
 
 export const UNPAD_FOUNTAIN_POS: BandungPoint2D = pxToGame(325, 555);
 
+// Continue the campus fence around the wide shoulder to the south curb of Teuku Umar.
+// Both the visual bays and the collision strips use this centreline.
+export const UNPAD_FORK_FENCE = [
+  pxToGame(312, 495), pxToGame(331, 495), pxToGame(336, 503),
+  pxToGame(341, 509), pxToGame(348, 514), pxToGame(350.1, 518.65),
+];
+
 export function isPointInsideUnpadCompound(x: number, z: number): boolean {
   const { mx, mz } = worldToNorthUpMap(x, z);
   const px = ANCHOR_UNIKOM_PX + mx / BANDUNG_MAP_SCALE_M_PER_PX;
@@ -1151,6 +1182,8 @@ export function isPointInsideUnpadCompound(x: number, z: number): boolean {
   if (py < UNPAD_COMPOUND_BOUNDS_PX.minPy || py > UNPAD_COMPOUND_BOUNDS_PX.maxPy) {
     return false;
   }
+  // The campus starts on the far side of Teuku Umar, behind the corner shops.
+  if (px > 282 && py < 464 + Math.min(1, (px - 282) / 30) * 29.5) return false;
   const eastLimitPx =
     py < 515
       ? 324 + 32 * ((py - 464) / 51) - 5.5
@@ -1175,7 +1208,7 @@ export const UNPAD_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() => {
   };
   return [
     // Paved campus parking plazas & internal circulation spine
-    mk('unpad-north-parking', 'PARKING', 302, 496, 50, 38),
+    mk('unpad-north-parking', 'PARKING', 296, 502, 44, 25),
     mk('unpad-fountain-plaza', 'PARKING', 326, 555, 36, 20),
     mk('unpad-south-parking', 'PARKING', 307, 614, 34, 34),
     mk('unpad-inner-spine-drive', 'PARKING', 286, 575, 14, 105),
@@ -1693,7 +1726,7 @@ function isPointClearOfAllRoads(x: number, z: number, extraMargin: number): bool
       if (!list) continue;
       for (let i = 0; i < list.length; i += 1) {
         const seg = list[i];
-        const minClear = seg.halfWidth + seg.sidewalkWidth + extraMargin;
+        const minClear = Math.max(seg.halfWidth, seg.endWidth) + seg.sidewalkWidth + extraMargin;
         const hit = pointToSegmentDistSq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
         if (hit.distSq < minClear * minClear) return false;
       }
@@ -1711,7 +1744,7 @@ function isPointClearOfRoadAsphalt(x: number, z: number, extraMargin: number): b
       if (!list) continue;
       for (let i = 0; i < list.length; i += 1) {
         const seg = list[i];
-        const minClear = seg.halfWidth + extraMargin;
+        const minClear = Math.max(seg.halfWidth, seg.endWidth) + extraMargin;
         const hit = pointToSegmentDistSq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
         if (hit.distSq < minClear * minClear) return false;
       }
@@ -1829,7 +1862,6 @@ const TILE_COLORS = [0x914b35, 0x754638, 0x865237, 0x995940, 0x655851, 0x665348]
 const districtDriveways: BorromeusCompoundZone[] = [];
 
 const storefrontLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
-const westLots = storefrontLots.filter(lot => sekeloaWest.some(([id]) => id === lot.name));
 
 export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   const rng = createSeededRng(20261209);
@@ -2105,6 +2137,15 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   }
 
   const lots = createDistrictLots(BANDUNG_ROAD_SEGMENTS, [...out, ...DISTRICT_GARDENS, ...detailedBlocks]);
+  for (const seg of BANDUNG_ROAD_SEGMENTS) {
+    if (seg.roadId !== 'dipati-ukur-south') continue;
+    const entering = seg.toNodeId === 'DU_BEBEK_ALI';
+    if (!entering && seg.fromNodeId !== 'DU_BEBEK_ALI') continue;
+    const depth = entering ? 20 : seg.length;
+    const along = entering ? seg.length - depth / 2 : depth / 2;
+    lots.reserve({ cx: seg.ax + along * seg.dirX, cz: seg.az + along * seg.dirZ,
+      width: 2 * (DU_FORK_HALF_WIDTH + seg.sidewalkWidth), depth, rotY: Math.atan2(seg.dirX, seg.dirZ) });
+  }
   function place(building: BandungDummyBuilding, scales: readonly number[]): boolean {
     for (const scale of scales) {
       const width = building.width * scale;
@@ -2419,7 +2460,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
       (s) => !s.isExistingDetailed && (s.fromNodeId === spec.nodeId || s.toNodeId === spec.nodeId)
     );
     if (!seg) continue;
-    const distOut = seg.halfWidth + seg.sidewalkWidth * 0.65;
+    const distOut = (spec.nodeId === 'DU_BEBEK_ALI' ? DU_FORK_HALF_WIDTH : seg.halfWidth) + seg.sidewalkWidth * 0.65;
     signPositions.push({
       x: n.x + seg.normX * spec.offsetSign * distOut + seg.dirX * (seg.halfWidth + 2.0),
       z: n.z + seg.normZ * spec.offsetSign * distOut + seg.dirZ * (seg.halfWidth + 2.0),
@@ -2442,7 +2483,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
 
     for (let d = startTrim; d < seg.length - endTrim; d += lampSpacing) {
       const side = Math.floor(d / lampSpacing) % 2 === 0 ? 1 : -1;
-      const lat = seg.halfWidth + seg.sidewalkWidth * 0.45;
+      const lat = roadHalfWidthAt(seg, d) + seg.sidewalkWidth * 0.45;
       lampTransforms.push({
         x: seg.ax + seg.dirX * d + seg.normX * side * lat,
         z: seg.az + seg.dirZ * d + seg.normZ * side * lat,
@@ -2450,9 +2491,11 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
       });
     }
 
+    // Keep the return shopfronts visible. The UNPAD builder supplies the shade trees opposite.
+    if (seg.fromNodeId === 'TU_CAMPUS_E') continue;
     for (let d = startTrim + 8; d < seg.length - endTrim; d += treeSpacing) {
       for (const side of [-1, 1] as const) {
-        const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
+        const lat = roadHalfWidthAt(seg, d) + seg.sidewalkWidth * 0.72;
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
         if (
@@ -2595,7 +2638,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
   }
 
   function clearOfDriveways({ x, z }: BandungPoint2D): boolean {
-    for (const lot of westLots) {
+    for (const lot of storefrontLots) {
       const dx = x - lot.x, dz = z - lot.z;
       const along = dx * Math.cos(lot.yaw) - dz * Math.sin(lot.yaw);
       const back = -dx * Math.sin(lot.yaw) - dz * Math.cos(lot.yaw);
@@ -2615,7 +2658,12 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
     // a carriageway, omit the prop before building both visual and collision data.
     signPositions: signPositions.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
     lampTransforms: lampTransforms.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.25)),
-    treeTransforms: treeTransforms.filter(clearOfDriveways).filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.82)),
+    treeTransforms: [
+      ...treeTransforms.filter(clearOfDriveways),
+      { ...sekeloaPoint(-8.05, SPBU_CENTER_M - 2.6), scale: 1.9 },
+      { ...sekeloaPoint(-8.1, SPBU_CENTER_M + 11.35), scale: 1.7 },
+      { ...sekeloaPoint(-9.8, 12.4), scale: 2.1 },
+    ].filter(({ x, z }) => isPointClearOfRoadAsphalt(x, z, 0.82)),
   };
 })();
 
@@ -2636,20 +2684,47 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
   // previous grid of inset squares left walkable gaps in long, narrow houses.
   const solids = BANDUNG_DUMMY_BUILDINGS.map(({id, cx, cz, width, depth, rotY}) =>
     ({id, cx, cz, width, depth, rotY}));
-  for (const lot of westLots) {
+  for (const lot of storefrontLots) {
     const addSolid = (id: string, across: number, back: number, width: number, depth: number) => {
       const cos = Math.cos(lot.yaw), sin = Math.sin(lot.yaw);
       solids.push({ id, width, depth, rotY: lot.yaw,
         cx: lot.x + across * cos - back * sin, cz: lot.z - across * sin - back * cos });
     };
-    if (lot.name === 'Alfamart-Piercing-DU') addSolid('alfamart-piercing', 0, 18, 29, 20);
+    if (lot.name === 'Fotokopi-Gugum-DU') {
+      // The 14.9 m Blender lot includes an L-shaped apron. Keep both sidewalks open.
+      addSolid('gugum-shop', .55, 8.1, 9.82, 5.8);
+    }
+    if (lot.name === 'Teuku-Umar-Corner') addSolid('teuku-umar-corner', 0, 3.45, lot.width, 4.7);
+    if (lot.name === 'Alfamart-Piercing-DU') {
+      // Blender +Y is distance back from the edge of the parking apron.
+      addSolid('alfamart-piercing', -1.35, 21.3, 26.9, 13.4);
+      addSolid('alfamart-stairs', 13.39, 18, 2.51, 20);
+      addSolid('alfamart-cabinets', -14.52, 12.07, .82, 4.94);
+      addSolid('alfamart-pylon', -13.18, 2.48, .53, .61);
+      for (const x of [10.15, 14.82]) addSolid('alfamart-rail-' + x, x, 7.99, .1, 8.8);
+      addSolid('alfamart-med-sign', 12.62, 4.75, 2.98, .18);
+      addSolid('alfamart-scooters', -8.2, 11.62, 9.24, 1.86);
+      addSolid('med-scooters', 2.36, 11.62, 3.59, 1.86);
+      [4.42, 4.23, 4.48, 4.02].forEach((length, i) =>
+        addSolid('alfamart-car-' + i, -5.25 + 3 * i, 6.67, 1.86, length));
+    }
+    if (lot.name === 'Ruko-Depan-SPBU') {
+      addSolid('graha68-facade', 0, 10.95, 15, 10.3);
+      for (const x of [-8.2, 8.2]) addSolid('graha68-stairs-' + x, x, 4, 1.4, 6.5);
+    }
     if (lot.name === 'SPBU-Sekeloa') {
+      addSolid('spbu-island', 1.25, 2.52, 5.14, 4.5);
       // Local distances from the front of the Blender forecourt, leaving both drive aisles open.
       for (const back of [11, 19, 27]) addSolid('spbu-pump-' + back, 0, back, 4.6, 1);
       for (const side of [-10.9, 10.9]) addSolid('spbu-wall-' + side, side, 19, .2, 38);
       addSolid('spbu-office', -4, 34.5, 13.5, 5);
       addSolid('spbu-rear', 0, 37, 22, 1.9);
     }
+  }
+  for (let i = 1; i < UNPAD_FORK_FENCE.length; i++) {
+    const a = UNPAD_FORK_FENCE[i - 1], b = UNPAD_FORK_FENCE[i];
+    solids.push({ id: 'unpad-fork-fence-' + i, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2,
+      width: .38, depth: Math.hypot(b.x - a.x, b.z - a.z), rotY: Math.atan2(b.x - a.x, b.z - a.z) });
   }
   for (const b of solids) {
     const corners = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY).slice(1, 5);
@@ -2944,7 +3019,9 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     const sLeftZ = -sDirX;
     for (let i = 0; i < 12; i += 1) {
       const along = 17.0 + i * 5.4;
-      for (const lat of [11.4, 17.0]) {
+      // The imported Graha 68 has its own facade and stairs, with a clear apron.
+      if (along > 47 && along < 70) continue;
+      for (const lat of [17.8, 23.4]) {
         const cx = sk.x + sDirX * along + sLeftX * lat;
         const cz = sk.z + sDirZ * along + sLeftZ * lat;
         pushAsphaltSafeAabb(`col-sekeloa-rizki-${i}-${lat}`, cx - 2.9, cx + 2.9, cz - 2.9, cz + 2.9);
@@ -3702,32 +3779,24 @@ export function snapPointToRoadSegment(x: number, z: number): RoadSegmentSnap | 
   let best: RoadSegmentSnap | null = null;
   let bestScore = Infinity;
 
-  for (let i = 0; i < BANDUNG_ROAD_SEGMENTS.length; i += 1) {
-    const seg = BANDUNG_ROAD_SEGMENTS[i];
-    const abx = seg.bx - seg.ax;
-    const abz = seg.bz - seg.az;
-    const lenSq = abx * abx + abz * abz;
-    if (lenSq < 1e-6) continue;
-
-    const rawT = ((x - seg.ax) * abx + (z - seg.az) * abz) / lenSq;
-    const t = Math.max(0, Math.min(1, rawT));
-    const projX = seg.ax + abx * t;
-    const projZ = seg.az + abz * t;
-    const distToSegment = Math.hypot(x - projX, z - projZ);
+  for (const chord of surfaceChords) {
+    const seg = chord.source;
+    const hit = pointToSegmentDistSq(x, z, chord.ax, chord.az, chord.bx, chord.bz);
+    const distToSegment = Math.sqrt(hit.distSq);
     const stubPenalty = seg.category === 'STUB' && seg.roadId !== 'siliwangi' && seg.roadId !== 'ir-h-juanda-north-cap' ? 14 : 0;
     const score = distToSegment + stubPenalty;
 
     if (score < bestScore) {
       bestScore = score;
-      const len = Math.sqrt(lenSq);
+      const station = chord.start + hit.t * (chord.end - chord.start);
       best = {
         seg,
-        projX,
-        projZ,
-        t,
+        projX: hit.cx,
+        projZ: hit.cz,
+        t: station / seg.length,
         distToSegment,
-        distToFrom: t * len,
-        distToTo: (1 - t) * len,
+        distToFrom: station,
+        distToTo: seg.length - station,
       };
     }
   }
