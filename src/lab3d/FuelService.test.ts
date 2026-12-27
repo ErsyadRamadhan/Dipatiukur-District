@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyFuelView, useFuelStore } from '../store/useFuelStore';
 import { FuelService, type FuelVehicle } from './FuelService';
 import { FUEL_SPECS, fuelCost, FuelOrder, FuelTank, liters, parseLiters, type FuelVariant } from './vehicleFuel';
-import { nearestFuelPump, onDagoForecourt, PERTAMINA_PUMPS } from './fuelStations';
-import { getCourtyardGroundY } from './labLayout';
+import { nearestFuelPump, onDagoForecourt, PERTAMINA_PUMPS, sekeloaDrivewayAcrossRanges, sekeloaSpbuSurfaceY, SPBU_SEKELOA_RISE_M } from './fuelStations';
+import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
+import { getBandungElevationDeltaY } from './bandungElevationProfile';
+import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
+import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { sanitizeWorldBikeRecord } from '../multiplayer/bikeSync';
 import { sanitizeWorldCarRecord } from '../multiplayer/carSync';
 
@@ -31,6 +34,50 @@ describe('Pertamina forecourts', () => {
       if (p.station === 'Dago') expect(onDagoForecourt(x, z)).toBe(true);
     }
     expect(nearestFuelPump(0, 0)).toBeNull();
+  });
+
+  it('raises the Sekeloa MASUK and KELUAR ramps onto the higher forecourt', () => {
+    const lot = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS).find(l => l.name === 'SPBU-Sekeloa')!;
+    const roadY = COURTYARD_UPPER_Y;
+    const sidewalkY = COURTYARD_UPPER_Y + 0.08;
+    const padY = sidewalkY + SPBU_SEKELOA_RISE_M;
+    const point = (across: number, back: number) => ({
+      x: lot.x + across * Math.cos(lot.yaw) - back * Math.sin(lot.yaw),
+      z: lot.z - across * Math.sin(lot.yaw) - back * Math.cos(lot.yaw),
+    });
+    const forecourt = point(0, 6);
+    expect(sekeloaSpbuSurfaceY(forecourt.x, forecourt.z, roadY, sidewalkY)).toBeCloseTo(padY);
+    expect(getCourtyardGroundY(forecourt.x, forecourt.z)).toBeCloseTo(
+      padY + getBandungElevationDeltaY(forecourt.x, forecourt.z)
+    );
+
+    const road = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'SEKELOA_UPPER_S' && s.toNodeId === 'DU_MID_CURVE')!;
+    const side = Math.sign(
+      (lot.x - road.ax) * road.dirZ - (lot.z - road.az) * road.dirX
+    ) || 1;
+    const station = (lot.x - road.ax) * road.dirX + (lot.z - road.az) * road.dirZ;
+    for (const along of [station - 7.2, station + 5.9]) {
+      const ramp = {
+        x: road.ax + road.dirX * along + road.dirZ * side * (road.halfWidth + road.sidewalkWidth * 0.5),
+        z: road.az + road.dirZ * along - road.dirX * side * (road.halfWidth + road.sidewalkWidth * 0.5),
+      };
+      const y = sekeloaSpbuSurfaceY(ramp.x, ramp.z, roadY, sidewalkY);
+      expect(y).not.toBeNull();
+      expect(y!).toBeGreaterThan(roadY + 0.04);
+      expect(y!).toBeLessThan(padY);
+    }
+    const beside = {
+      x: road.ax + road.dirX * (station + 12) + road.dirZ * side * (road.halfWidth + 0.4),
+      z: road.az + road.dirZ * (station + 12) - road.dirX * side * (road.halfWidth + 0.4),
+    };
+    expect(sekeloaSpbuSurfaceY(beside.x, beside.z, roadY, sidewalkY)).toBeNull();
+    const gaps = sekeloaDrivewayAcrossRanges();
+    expect(gaps).toHaveLength(2);
+    for (const [a, b] of gaps) {
+      expect(b - a).toBeGreaterThan(4);
+      expect(a).toBeGreaterThan(-11.2);
+      expect(b).toBeLessThan(11.2);
+    }
   });
 
   it('requires a stopped, mounted and available vehicle at a pump', () => {

@@ -2,6 +2,7 @@ import { createPropCuller } from './roadsidePropCulling';
 import { DU_FORK_HALF_WIDTH, roadHalfWidthAt, buildSegmentRibbonGeo, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW, SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
+import { isPertaminaDrivewayCut, SPBU_SEKELOA_RISE_M } from './fuelStations';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BANDUNG_DIPATI_ANGLE_RAD,
@@ -449,6 +450,44 @@ function gradeSamples(path: readonly RoadFrame[]) {
   return result;
 }
 
+/** Close the raised Pertamina ramp sides so the slope does not float above the sidewalk. */
+function buildRaisedRampSideWalls(
+  path: readonly RoadFrame[],
+  latA: number,
+  latB: number,
+  roadY: number,
+  outerY: number,
+  sidewalkY: number
+): THREE.BufferGeometry[] {
+  if (path.length < 2) return [];
+  const walls: THREE.BufferGeometry[] = [];
+  for (const frame of [path[0], path[path.length - 1]]) {
+    const steps = 4;
+    const positions: number[] = [];
+    for (let i = 0; i < steps; i += 1) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const lat0 = latA + (latB - latA) * t0;
+      const lat1 = latA + (latB - latA) * t1;
+      const top0 = roadY + (outerY - roadY) * t0;
+      const top1 = roadY + (outerY - roadY) * t1;
+      const bot0 = Math.min(top0, sidewalkY) - 0.03;
+      const bot1 = Math.min(top1, sidewalkY) - 0.03;
+      const x0 = frame.x + frame.nx * lat0, z0 = frame.z + frame.nz * lat0;
+      const x1 = frame.x + frame.nx * lat1, z1 = frame.z + frame.nz * lat1;
+      positions.push(
+        x0, bot0, z0, x1, bot1, z1, x1, top1, z1,
+        x0, bot0, z0, x1, top1, z1, x0, top0, z0
+      );
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.computeVertexNormals();
+    walls.push(geo);
+  }
+  return walls;
+}
+
 /**
  * Builds separate sidewalk paving top geometry and road-facing kanstin curb skirt geometry
  * so top paving tiles and black-and-white Bandung curbs each get dedicated metric textures.
@@ -869,13 +908,18 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
           if (atPertamina && record) {
             // Slope the driveway from the asphalt up to the imported slab.
+            // Pertamina MASUK/KELUAR meet the raised forecourt, a little above the sidewalk.
             for (const cut of record.interruptions) {
               const section = pathSlice(path, cut.startM, cut.endM);
               const ramp = buildSegmentRibbonGeo(section, side * hw, side * (hw + sw), ROAD_Y, 5);
               const pos = ramp.getAttribute('position'), uv = ramp.getAttribute('uv');
-              for (let i = 0; i < pos.count; i++) pos.setY(i, uv.getX(i) ? SIDEWALK_Y : ROAD_Y);
+              const outerY = SIDEWALK_Y + (isPertaminaDrivewayCut(cut.reason) ? SPBU_SEKELOA_RISE_M : 0);
+              for (let i = 0; i < pos.count; i++) pos.setY(i, uv.getX(i) ? outerY : ROAD_Y);
               ramp.computeVertexNormals();
               asphaltParts.push(ramp);
+              if (isPertaminaDrivewayCut(cut.reason)) {
+                sidewalkCurbParts.push(...buildRaisedRampSideWalls(section, side * hw, side * (hw + sw), ROAD_Y, outerY, SIDEWALK_Y));
+              }
             }
           }
           for (const sp of spans) {

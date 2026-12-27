@@ -1,4 +1,4 @@
-import { onDagoForecourt } from './fuelStations';
+import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
 import {
@@ -337,6 +337,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   if (outsideExistingCorridor) {
     const elevDelta = getBandungElevationDeltaY(x, z);
     if (onDagoForecourt(x, z)) return COURTYARD_UPPER_Y + 0.24 + elevDelta;
+    const sekeloaSpbuY = sekeloaSpbuSurfaceY(x, z, COURTYARD_UPPER_Y, COURTYARD_UPPER_Y + 0.08);
+    if (sekeloaSpbuY != null) return sekeloaSpbuY + elevDelta;
     const access = SIMPANG_DAGO_MCD_ACCESS;
     if (x >= access.minX && x <= access.maxX && z >= access.minZ && z <= access.maxZ) {
       return COURTYARD_UPPER_Y + elevDelta + access.surfaceOffset;

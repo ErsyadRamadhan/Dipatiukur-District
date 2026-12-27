@@ -1,5 +1,6 @@
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
+import { SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 
 export interface FuelPump {
   station: 'Sekeloa' | 'Dago';
@@ -44,6 +45,63 @@ export const PERTAMINA_PUMPS: readonly FuelPump[] = (() => {
   add('Dago', 2, dago, -1.8, 2.4);
   return pumps;
 })();
+
+/** Sekeloa forecourt and its MASUK/KELUAR ramps sit above the sidewalk. */
+export const SPBU_SEKELOA_RISE_M = 0.6;
+
+const sekeloaLot = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS).find(l => l.name === 'SPBU-Sekeloa')!;
+const sekeloaRoad = BANDUNG_ROAD_SEGMENTS.find(s =>
+  s.fromNodeId === 'SEKELOA_UPPER_S' && s.toNodeId === 'DU_MID_CURVE'
+)!;
+const SEKELOA_DRIVEWAYS = [
+  [SPBU_CENTER_M - 10.5 - SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M - 4 - SEKELOA_SOUTH_MOUTH_M],
+  [SPBU_INLET_M - 4.125 - SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M + 4.125 - SEKELOA_SOUTH_MOUTH_M],
+] as const;
+
+export function isPertaminaDrivewayCut(reason: string): boolean {
+  return reason === 'Pertamina MASUK' || reason === 'Pertamina KELUAR';
+}
+
+/** Driveway mouths in SPBU lot space: +across follows local X, front edge is local Z 0. */
+export function sekeloaDrivewayAcrossRanges(): Array<readonly [number, number]> {
+  const cos = Math.cos(sekeloaLot.yaw), sin = Math.sin(sekeloaLot.yaw);
+  return SEKELOA_DRIVEWAYS.map(([startM, endM]) => {
+    const edge = sekeloaRoad.halfWidth + sekeloaRoad.sidewalkWidth;
+    const side = Math.sign(
+      (sekeloaLot.x - sekeloaRoad.ax) * sekeloaRoad.dirZ - (sekeloaLot.z - sekeloaRoad.az) * sekeloaRoad.dirX
+    ) || 1;
+    const point = (along: number) => {
+      const x = sekeloaRoad.ax + sekeloaRoad.dirX * along + sekeloaRoad.dirZ * side * edge;
+      const z = sekeloaRoad.az + sekeloaRoad.dirZ * along - sekeloaRoad.dirX * side * edge;
+      return (x - sekeloaLot.x) * cos - (z - sekeloaLot.z) * sin;
+    };
+    const a = point(startM), b = point(endM);
+    return [Math.min(a, b) - 0.15, Math.max(a, b) + 0.15] as const;
+  });
+}
+
+/** Raised Sekeloa pad, or the sloped MASUK/KELUAR ramp. Null outside those surfaces. */
+export function sekeloaSpbuSurfaceY(x: number, z: number, roadY: number, sidewalkY: number): number | null {
+  const cos = Math.cos(sekeloaLot.yaw), sin = Math.sin(sekeloaLot.yaw);
+  const dx = x - sekeloaLot.x, dz = z - sekeloaLot.z;
+  const across = dx * cos - dz * sin;
+  const back = -dx * sin - dz * cos;
+  const padY = sidewalkY + SPBU_SEKELOA_RISE_M;
+  if (back >= -0.05 && back <= 38 && Math.abs(across) <= 11.1) return padY;
+
+  const along = (x - sekeloaRoad.ax) * sekeloaRoad.dirX + (z - sekeloaRoad.az) * sekeloaRoad.dirZ;
+  const lat = (x - sekeloaRoad.ax) * sekeloaRoad.dirZ - (z - sekeloaRoad.az) * sekeloaRoad.dirX;
+  const side = Math.sign(
+    (sekeloaLot.x - sekeloaRoad.ax) * sekeloaRoad.dirZ - (sekeloaLot.z - sekeloaRoad.az) * sekeloaRoad.dirX
+  ) || 1;
+  const dist = lat * side;
+  const inner = sekeloaRoad.halfWidth;
+  const outer = inner + sekeloaRoad.sidewalkWidth;
+  if (dist < inner - 0.05 || dist > outer + 0.08) return null;
+  if (!SEKELOA_DRIVEWAYS.some(([a, b]) => along >= a && along <= b)) return null;
+  const t = Math.min(1, Math.max(0, (dist - inner) / Math.max(0.01, outer - inner)));
+  return roadY + (padY - roadY) * t;
+}
 
 export function nearestFuelPump(x: number, z: number): FuelPump | null {
   let nearest: FuelPump | null = null;

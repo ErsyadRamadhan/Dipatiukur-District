@@ -4,6 +4,7 @@ import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
 import { frontageEdges, getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
+import { sekeloaDrivewayAcrossRanges, SPBU_SEKELOA_RISE_M } from './fuelStations';
 import { batchStaticMeshes } from './scenePerfUtils';
 
 // Palette IDs from the DU Blender exports. Keep graphic textures and custom maps intact.
@@ -18,6 +19,42 @@ const surfaces = new Map<string, [number, number]>([
   // Glazing
   ['DU 44534c', [0.16, 0]], ['DU 4b5b54', [0.16, 0]], ['DU d3e7ec', [0.18, 0]],
 ]);
+
+function addSekeloaForecourtSkirt(lot: THREE.Group) {
+  const rise = SPBU_SEKELOA_RISE_M;
+  const bottom = -rise - 0.08;
+  const top = 0.01;
+  const height = top - bottom;
+  const centerY = (top + bottom) * 0.5;
+  const half = 11.08;
+  const rear = -38.1;
+  const front = 0.12;
+  const thick = 0.22;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8f8b84, roughness: 0.94, metalness: 0.02 });
+  const skirt = new THREE.Group();
+  skirt.name = 'SpbuSekeloaSkirt';
+  const addWall = (w: number, d: number, x: number, z: number) => {
+    if (w < 0.08 || d < 0.08) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), mat);
+    mesh.position.set(x, centerY, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    skirt.add(mesh);
+  };
+  addWall(thick, front - rear, -half, (front + rear) * 0.5);
+  addWall(thick, front - rear, half, (front + rear) * 0.5);
+  addWall(half * 2 + thick, thick, 0, rear);
+  const gaps = sekeloaDrivewayAcrossRanges().sort((a, b) => a[0] - b[0]);
+  let cursor = -half;
+  for (const [gap0, gap1] of gaps) {
+    const start = Math.max(-half, gap0);
+    const end = Math.min(half, gap1);
+    if (start > cursor + 0.08) addWall(start - cursor, thick, (cursor + start) * 0.5, front);
+    cursor = Math.max(cursor, end);
+  }
+  if (half > cursor + 0.08) addWall(half - cursor, thick, (cursor + half) * 0.5, front);
+  lot.add(skirt);
+}
 
 function tuneSurface(material: THREE.Material) {
   if (!(material instanceof THREE.MeshStandardMaterial) || material.map ||
@@ -56,7 +93,7 @@ export function buildDipatiUkurStorefronts(groundY: number) {
   for (const { name, width, x, z, yaw } of getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS)) {
     const lot = new THREE.Group();
     lot.name = name;
-    lot.position.set(x, groundY, z);
+    lot.position.set(x, name === 'SPBU-Sekeloa' ? groundY + SPBU_SEKELOA_RISE_M : groundY, z);
     lot.rotation.y = yaw;
     group.add(lot);
     if (typeof window === 'undefined' || import.meta.env.MODE === 'test') continue;
@@ -99,6 +136,21 @@ export function buildDipatiUkurStorefronts(groundY: number) {
           scene.position.z = -bounds.max.z;
         }
         lot.add(scene);
+        if (name === 'SPBU-Sekeloa') {
+          addSekeloaForecourtSkirt(lot);
+          disposeBatches.push(() => {
+            const skirt = lot.getObjectByName('SpbuSekeloaSkirt');
+            const materials = new Set<THREE.Material>();
+            skirt?.traverse((object) => {
+              if (!(object instanceof THREE.Mesh)) return;
+              object.geometry.dispose();
+              const material = object.material;
+              if (Array.isArray(material)) material.forEach((entry) => materials.add(entry));
+              else materials.add(material);
+            });
+            materials.forEach((material) => material.dispose());
+          });
+        }
         applyBandungElevationToObject(lot);
         scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
