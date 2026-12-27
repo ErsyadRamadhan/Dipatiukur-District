@@ -3,8 +3,28 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
-import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
+import { frontageEdges, getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
 import { batchStaticMeshes } from './scenePerfUtils';
+
+// Palette IDs from the DU Blender exports. Keep graphic textures and custom maps intact.
+// The static batch stores these two PBR factors per vertex without extra material passes.
+const surfaces = new Map<string, [number, number]>([
+  // Plaster and concrete
+  ['DU e7e1cc', [0.82, 0]], ['DU ece6d8', [0.8, 0]], ['DU d2cbc0', [0.84, 0]],
+  ['DU eee9da', [0.78, 0]], ['DU aeaaa1', [0.86, 0]], ['DU 938577', [0.87, 0]],
+  // Aluminium trim, dark slats and enamel
+  ['DU b8baba', [0.34, 0.52]], ['DU 949b9b', [0.39, 0.36]],
+  ['DU 242626', [0.42, 0.16]], ['DU 282a2a', [0.4, 0.18]], ['DU 19366e', [0.36, 0]],
+  // Glazing
+  ['DU 44534c', [0.16, 0]], ['DU 4b5b54', [0.16, 0]], ['DU d3e7ec', [0.18, 0]],
+]);
+
+function tuneSurface(material: THREE.Material) {
+  if (!(material instanceof THREE.MeshStandardMaterial) || material.map ||
+      material.roughnessMap || material.metalnessMap) return;
+  const factors = surfaces.get(material.name);
+  if (factors) [material.roughness, material.metalness] = factors;
+}
 
 export function buildDipatiUkurStorefronts(groundY: number) {
   const group = new THREE.Group();
@@ -59,19 +79,37 @@ export function buildDipatiUkurStorefronts(groundY: number) {
         } else if (name === 'Ruko-Depan-SPBU') {
           scene.position.z = -6; // Preserve the Blender scale and shop sign offsets.
         } else {
-          const scale = width / (bounds.max.x - bounds.min.x);
-          scene.scale.x = scale;
-          scene.position.x = -(bounds.min.x + bounds.max.x) * scale / 2;
+          const edges = frontageEdges[name];
+          const [left, right] = edges ?? [bounds.min.x, bounds.max.x];
+          if (edges) {
+            // These Blender exports use axis-aligned unit boxes for the paving.
+            // Clip only the base slabs so adjacent forecourts never fight for depth.
+            for (const slab of scene.children) {
+              if (!slab.name.startsWith('box') || slab.position.y > 0 || slab.scale.x < 1) continue;
+              const start = Math.max(left, slab.position.x - slab.scale.x / 2);
+              const end = Math.min(right, slab.position.x + slab.scale.x / 2);
+              if (end > start) {
+                slab.position.x = (start + end) / 2;
+                slab.scale.x = end - start;
+              }
+            }
+          }
+          scene.scale.x = width / (right - left);
+          scene.position.x = -(left + right) * scene.scale.x / 2;
           scene.position.z = -bounds.max.z;
         }
         lot.add(scene);
         applyBandungElevationToObject(lot);
         scene.traverse((object) => {
-          if (object instanceof THREE.Mesh) object.receiveShadow = true;
+          if (!(object instanceof THREE.Mesh)) return;
+          object.receiveShadow = true;
+          if (Array.isArray(object.material)) object.material.forEach(tuneSurface);
+          else tuneSurface(object.material);
         });
         const batch = batchStaticMeshes(scene, {
           includeNamedMeshes: true,
           mergeByColor: true,
+          preserveIndices: true,
           reversible: true,
         });
         disposeBatches.push(() => {

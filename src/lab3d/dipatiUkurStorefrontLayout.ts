@@ -32,23 +32,53 @@ const storefronts = [
 export const sekeloaWest = [
   ['Alfamart-Piercing-DU', 30],
   ['SPBU-Sekeloa', 22],
-  ['Cititrans-DU53', 84 - (SPBU_CENTER_M + 11)],
+  ['Cititrans-DU53', 88.25 - (SPBU_CENTER_M + 11)],
 ] as const;
 
+// Wall lines measured in the Blender assets. Sidewalk lips, trees and projecting
+// signs can extend beyond these bounds. Include the passages beside the shops.
+export const frontageEdges: Partial<Record<keyof typeof depths, readonly [number, number]>> = {
+  'Cititrans-DU53': [-13.2, 13.2],
+  'Sambal-Lalap-DU': [-6.45, 6.45],
+  'Faus-Store-DU': [-5.04, 5.04],
+  'Sunrise-Gang-Bunga-DU': [-5.05, 5.05],
+  'Ayam-Bang-Dava-Gang-Putik-DU': [-3.46, 3.64],
+  'Sampono-Perfumery-DU': [-2.71, 2.71],
+  'Sneakers-One-DU': [-4.18, 4.18],
+  'Zack-Store-DU': [-3.17, 3.28],
+  'Steak-Warjo-DU': [-2.8, 2.8],
+  'Belikopi-DU': [-2.24, 2.24],
+  'Gang-Ranting-DU': [-1.38, 1.38],
+  'TB-Sumber-Rezeki-DU': [-5.29, 5.29],
+  'TB-Tasik-Muda-DU': [-4.1, 4.1],
+  'Indomaret-Gang-Cabang-DU': [-5.2, 5.5],
+  'Nasgor-Mafia-Haus-DU': [-5.34, 5.36],
+  'Nasgor-Madura-DU': [-2.9, 2.9],
+  'Sambal-Mang-Ujang-DU': [-4.47, 4.1],
+  'Lontong-Medan-Ka-Zahra-DU': [-3.12, 3.12],
+  'Ayam-Gepuk-Pak-Gembus-DU': [-3, 3],
+  'Ruko-Sebelah-Pak-Gembus-DU': [-4.82, 4.82],
+  'Blackshoes-Kickflip-Atar-Jaya-DU': [-7.64, 7.64],
+  'Ayam-Bakar-Al-Farizi-DU': [-5.3, 5],
+  'Ruko-Abuy-Project-DU': [-4.8, 4.8],
+  'MRT-Minuman-Rempah-DU': [-1.9, 1.9],
+  'Apotek-DU': [-1.65, 1.65],
+};
+
 const oppositeStorefronts = [
-  ['Sambal-Lalap-DU', 9],
-  ['Faus-Store-DU', 9],
-  ['Sunrise-Gang-Bunga-DU', 8],
-  ['Ayam-Bang-Dava-Gang-Putik-DU', 7],
-  ['Sampono-Perfumery-DU', 5],
-  ['Sneakers-One-DU', 6],
+  ['Sambal-Lalap-DU', 11.9],
+  ['Faus-Store-DU', 9.4],
+  ['Sunrise-Gang-Bunga-DU', 9.5],
+  ['Ayam-Bang-Dava-Gang-Putik-DU', 6.7],
+  ['Sampono-Perfumery-DU', 5.65],
+  ['Sneakers-One-DU', 8.1],
   ['Zack-Store-DU', 6],
-  ['Steak-Warjo-DU', 6],
-  ['Belikopi-DU', 4],
+  ['Steak-Warjo-DU', 5.7],
+  ['Belikopi-DU', 4.55],
   ['Gang-Ranting-DU', 2],
-  ['TB-Sumber-Rezeki-DU', 10],
-  ['TB-Tasik-Muda-DU', 8],
-  ['Indomaret-Gang-Cabang-DU', 9],
+  ['TB-Sumber-Rezeki-DU', 10.45],
+  ['TB-Tasik-Muda-DU', 8.35],
+  ['Indomaret-Gang-Cabang-DU', 10.8],
   ['Nasgor-Mafia-Haus-DU', 10],
   ['Nasgor-Madura-DU', 4],
   ['Sambal-Mang-Ujang-DU', 7],
@@ -71,7 +101,7 @@ export function getDipatiUkurStorefrontLots(segments: readonly BandungRoadSegmen
     const corner = approach.length - DU_FORK_APPROACH_M;
     const anchor = corner - sum(oppositeStorefronts.slice(westAnchor)) + oppositeStorefronts[westAnchor][1] / 2;
     for (const [side, row, split] of [[1, storefronts, eastAnchor], [-1, oppositeStorefronts, westAnchor]] as const) {
-      let station = side === 1 ? 5.5 : 3.8;
+      let station = side === 1 ? 5.5 : 0;
       const fit = (anchor - row[split][1] / 2 - station) / sum(row.slice(0, split));
       let offset = edge;
       for (const [i, [name, nativeWidth]] of row.entries()) {

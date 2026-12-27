@@ -1,3 +1,4 @@
+import { createPropCuller } from './roadsidePropCulling';
 import { DU_FORK_HALF_WIDTH, roadHalfWidthAt, buildSegmentRibbonGeo, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW, SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
@@ -2025,9 +2026,23 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     minOccludeDist: 28,
   }));
 
+  const propFrustum = new THREE.Frustum();
+  const propProjection = new THREE.Matrix4();
+  const localEye = new THREE.Vector3();
+  let lowTrees = false;
+  const propCullers = group.children
+    .filter((obj): obj is THREE.InstancedMesh => obj instanceof THREE.InstancedMesh &&
+      /^(BandungRoadsideTree|BandungStreetLamp|BandungStreetSignPoles)/.test(obj.name))
+    .map(mesh => {
+      const cull = createPropCuller(mesh);
+      extraDisposers.push(() => mesh.dispose());
+      return (view: THREE.Frustum | null) => cull(view, localEye,
+        lowTrees && (mesh === treeTrunkInst || mesh === treeCrownInst) ? nearLowTreeCount : undefined);
+    });
   let forceAllLandmarksVisible = false;
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }): void => {
     forceAllLandmarksVisible = forceAll;
+    if (forceAll) for (const cull of propCullers) cull(null);
     if (forceAll) {
       for (let i = 0; i < culledLandmarks.length; i += 1) {
         culledLandmarks[i].object.visible = true;
@@ -2096,11 +2111,17 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const updateViewCulling = (camera: THREE.Camera): void => {
     if (forceAllLandmarksVisible) return;
     viewCuller.update(camera, buildingChunkTargets);
+    propProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(group.matrixWorld);
+    propFrustum.setFromProjectionMatrix(propProjection, camera.coordinateSystem);
+    localEye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(propProjection.copy(group.matrixWorld).invert());
+    for (const cull of propCullers) cull(propFrustum);
     viewCuller.update(camera, landmarkTargets);
   };
 
   const applyQuality = (quality: GraphicsQuality): void => {
     if (!treeTrunkInst || !treeCrownInst || !treePlanterInst) return;
+    lowTrees = quality === 'LOW';
+    for (const cull of propCullers) cull(null);
     if (quality === 'LOW') {
       treeCrownInst.count = nearLowTreeCount;
       treeTrunkInst.count = nearLowTreeCount;

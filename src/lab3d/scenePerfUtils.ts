@@ -14,6 +14,8 @@ export interface StaticBatchOptions {
   reversible?: boolean;
   /** Minimum meshes per material bucket to bake/merge into root-local space (defaults to 2; set 1 for GLB cars so single-mesh panels are baked too) */
   minBucketSize?: number;
+  /** Keep shared vertices in dense indexed GLBs instead of expanding every triangle. */
+  preserveIndices?: boolean;
   /** When true, also normalize/bake transparent materials into root-local space (grouped by material & renderOrder) */
   includeTransparent?: boolean;
   /**
@@ -164,12 +166,16 @@ function toFloat32Attribute(
 function normalizeGeometryForMerge(
   src: THREE.BufferGeometry,
   worldMatrix: THREE.Matrix4,
-  needsUv: boolean
+  needsUv: boolean,
+  preserveIndices = false
 ): THREE.BufferGeometry | null {
   const posAttr = src.getAttribute('position');
   if (!posAttr) return null;
 
-  const working = src.index ? src.toNonIndexed() : src.clone();
+  // Missing normals need flat per-face normals. Mirrored geometry uses the winding fix below.
+  const mirrored = worldMatrix.determinant() < 0;
+  const keepIndex = preserveIndices && !mirrored && src.hasAttribute('normal');
+  const working = src.index && !keepIndex ? src.toNonIndexed() : src.clone();
   // Strip extra attributes (tangent, uv1, color, skinIndex, etc.) so mergeGeometries never fails on schema mismatch
   const attrNames = Object.keys(working.attributes);
   for (let i = 0; i < attrNames.length; i += 1) {
@@ -198,7 +204,7 @@ function normalizeGeometryForMerge(
   }
   working.applyMatrix4(worldMatrix);
   // Negative-determinant mirror transforms invert triangle winding: swap (v1, v2) per triangle so FrontSide culling stays outward!
-  if (worldMatrix.determinant() < 0) {
+  if (mirrored) {
     const pos = working.getAttribute('position');
     const norm = working.getAttribute('normal');
     const uv = working.getAttribute('uv');
@@ -246,6 +252,13 @@ function normalizeGeometryForMerge(
   }
   // Reset morph attributes if any
   working.morphAttributes = {};
+  // mergeGeometries requires all inputs to have the same indexing scheme.
+  if (preserveIndices && !working.index) {
+    const count = working.getAttribute('position').count;
+    const indices = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+    for (let i = 0; i < count; i++) indices[i] = i;
+    working.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
   return working;
 }
 
@@ -553,7 +566,7 @@ export function batchStaticMeshes(
     for (let i = 0; i < bucket.meshes.length; i += 1) {
       const mesh = bucket.meshes[i];
       relMatrix.multiplyMatrices(invRootMatrix, mesh.matrixWorld);
-      const norm = normalizeGeometryForMerge(mesh.geometry, relMatrix, bucket.needsUv);
+      const norm = normalizeGeometryForMerge(mesh.geometry, relMatrix, bucket.needsUv, options.preserveIndices);
       if (norm) {
         prepared.push(norm);
         mergedSourceMeshes.push(mesh);
@@ -634,7 +647,7 @@ export function batchStaticMeshes(
       const srcStd = bucket.material as THREE.MeshStandardMaterial;
       for (const mesh of bucket.meshes) {
         relMatrix.multiplyMatrices(invRootMatrix, mesh.matrixWorld);
-        const norm = normalizeGeometryForMerge(mesh.geometry, relMatrix, base.needsUv);
+        const norm = normalizeGeometryForMerge(mesh.geometry, relMatrix, base.needsUv, options.preserveIndices);
         if (!norm || !mesh.parent) {
           norm?.dispose();
           continue;

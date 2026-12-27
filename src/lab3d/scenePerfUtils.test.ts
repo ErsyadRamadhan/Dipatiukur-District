@@ -10,6 +10,24 @@ import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import { createAtmosphericSkyDome } from './GraphicsEnvironment';
 
 describe('scenePerfUtils', () => {
+  it('keeps indexed PBR vertices and mixes flat and mirrored triangles without losing faces', () => {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.3 });
+    const other = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    const plane = new THREE.PlaneGeometry();
+    const mirrored = new THREE.Mesh(plane, other);
+    mirrored.scale.x = -1;
+    root.add(new THREE.Mesh(plane, mat), new THREE.Mesh(plane.toNonIndexed(), mat), mirrored);
+    const batch = batchStaticMeshes(root, { preserveIndices: true, mergeByColor: true });
+    expect(root.children).toHaveLength(1);
+    const geo = (root.children[0] as THREE.Mesh).geometry;
+    expect(geo.index?.count).toBe(18);
+    expect(geo.attributes.position.count).toBe(16);
+    expect(geo.attributes.rmAttr.getX(0)).toBeCloseTo(0.3);
+    expect(geo.attributes.rmAttr.getX(15)).toBeCloseTo(0.8);
+    batch.dispose();
+  });
+
   it('merges static unnamed opaque meshes sharing material and shadow flags while preserving exclusions', () => {
     const root = new THREE.Group();
     const sharedMat = new THREE.MeshStandardMaterial({ color: 0x336699 });
