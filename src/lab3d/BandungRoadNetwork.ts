@@ -48,13 +48,13 @@ export const SIMPANG_DAGO_TREES = [
   [36, 200, 12.7], [33, 211, 10.5], [82, 173, 11.3], [93, 175, 9.7],
   [70, 170, 10.9], [63, 164, 8.8],
 ] as const;
-export const SIMPANG_DAGO_POS_GATUR = { x: 57, z: 158.0, width: 3.0, depth: 4.4 };
+export const SIMPANG_DAGO_POS_GATUR = { x: 57.5, z: 158.0, width: 3.0, depth: 4.4 };
 export const SIMPANG_DAGO_MCDONALDS = { x: 54, z: 199 };
 export const SIMPANG_DAGO_TOWER = { x: 73, z: 222 };
 export const SIMPANG_DAGO_MCD_ACCESS = { minX: 61.15, maxX: 66.05, minZ: 182, maxZ: 205, surfaceOffset: 0.008 };
 export const SIMPANG_DAGO_SIGNS = {
   pylon: [51, 181], video: [47, 180.1], promo: [48, 186], garpit: [39, 194],
-  south: [32.5, 150], baic: [16.8, 178],
+  south: [31.5, 150], baic: [16.8, 178],
 } as const;
 
 // Midpoint of the transverse white roof at 6°53′09.7″S. Fit the Blender
@@ -442,7 +442,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     name: 'JL. IR. H. JUANDA (DAGO)',
     shortName: 'Jl. Ir. H. Juanda',
     category: 'STUB',
-    width: 14.0,
+    width: DU_BOULEVARD.half * 2,
     sidewalkWidth: 2.3,
     dividerStyle: 'DOUBLE_YELLOW',
     nodeIds: ['SIMPANG_DAGO', 'JUANDA_NORTH_END', 'JUANDA_NORTH_BEND', 'JUANDA_UPPER_END'],
@@ -475,7 +475,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     name: 'JL. IR. H. JUANDA (DAGO)',
     shortName: 'Jl. Ir. H. Juanda',
     category: 'ARTERIAL',
-    width: 14.0,
+    width: DU_BOULEVARD.half * 2,
     sidewalkWidth: 2.3,
     dividerStyle: 'DOUBLE_YELLOW',
     nodeIds: [
@@ -495,7 +495,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     name: 'JL. IR. H. JUANDA (DAGO)',
     shortName: 'Jl. Ir. H. Juanda',
     category: 'STUB',
-    width: 14.0,
+    width: DU_BOULEVARD.half * 2,
     sidewalkWidth: 2.3,
     dividerStyle: 'DOUBLE_YELLOW',
     nodeIds: ['SIMPANG_DU_SEL', 'JUANDA_SOUTH_END'],

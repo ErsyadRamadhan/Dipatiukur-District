@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { JUANDA_APPROACH_END } from './bandungRoadPaths';
+import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
 import { BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -399,11 +399,12 @@ export function buildJuandaDagoBoulevard(
 
     for (const side of [-1, 1]) {
       if (segIdx >= 4) {
-        addBox(segGroup, 1.15, .012, spanLen, side * 6.15, .012, 0, bikeLaneGreenMat);
+        addBox(segGroup, 1.15, .012, spanLen, side * (DU_BOULEVARD.half - .85), .012, 0, bikeLaneGreenMat);
         continue;
       }
-      // Follow the taper from the wider gateway approach.
-      const offset = (s: number) => side * (6.15 + (segIdx ? 0 : THREE.MathUtils.smoothstep(145 - s, 0, 30)));
+      const offset = (s: number) => side * ((segIdx ? DU_BOULEVARD.half :
+        THREE.MathUtils.lerp(JUANDA_GATE_HALF_WIDTH, DU_BOULEVARD.half,
+          THREE.MathUtils.smoothstep(s, JUANDA_APPROACH_END, JUANDA_APPROACH_END + 30))) - .85);
       for (let s = startS + .7; s < endS; s += 2.8) {
         addBox(segGroup, .1, .008, 1.25, offset(s) - side * .63, .018, s - midS, crispWhiteMat);
       }
@@ -500,29 +501,29 @@ export function buildJuandaDagoBoulevard(
     zoneSouth.add(g);
 
     // Red painted `ZONA SELAMAT SEKOLAH (ZoSS)` asphalt carpet + white zebra stripes across both lanes (frame_140!)
-    addBox(g, 13.6, 0.012, 9.5, 0, 0.015, 0, zossRedPaintMat);
-    for (let sx = -5.8; sx <= 5.8; sx += 1.15) {
+    addBox(g, DU_BOULEVARD.half * 2 - .4, 0.012, 9.5, 0, 0.015, 0, zossRedPaintMat);
+    for (let sx = -8.05; sx <= 8.06; sx += 1.15) {
       if (Math.abs(sx) < 0.75) continue;
       addBox(g, 0.52, 0.014, 3.0, sx, 0.02, 0, crispWhiteMat);
     }
 
     // West sidewalk: Iconic blue `SMA NEGERI 1 BANDUNG` sign on pole (frame_140!)
-    addCyl(g, 0.07, 0.09, 4.8, 8, 8.8, 2.4, -2.5, darkCharcoalMat, true);
-    addBox(g, 0.18, 1.48, 3.2, 8.8, 4.15, -2.5, darkCharcoalMat, true);
-    addSignPlane(g, 3.08, 1.38, 8.69, 4.15, -2.5, sman1SignTile, -Math.PI / 2);
-    addSignPlane(g, 3.08, 1.38, 8.91, 4.15, -2.5, sman1SignTile, Math.PI / 2);
+    addCyl(g, 0.07, 0.09, 4.8, 8, 11.30, 2.4, -2.5, darkCharcoalMat, true);
+    addBox(g, 0.18, 1.48, 3.2, 11.30, 4.15, -2.5, darkCharcoalMat, true);
+    addSignPlane(g, 3.08, 1.38, 11.19, 4.15, -2.5, sman1SignTile, -Math.PI / 2);
+    addSignPlane(g, 3.08, 1.38, 11.41, 4.15, -2.5, sman1SignTile, Math.PI / 2);
 
     // Colonial white masonry piers + black wrought-iron fence along SMAN 1 frontage (x = +10.8m)
-    addBox(g, 0.35, 0.95, 22.0, 10.8, 0.55, -8.0, crispWhiteMat, true);
+    addBox(g, 0.35, 0.95, 22.0, 13.30, 0.55, -8.0, crispWhiteMat, true);
     for (let pz = -18.5; pz <= 2.5; pz += 3.5) {
-      addBox(g, 0.52, 2.35, 0.52, 10.8, 1.25, pz, crispWhiteMat, true);
+      addBox(g, 0.52, 2.35, 0.52, 13.30, 1.25, pz, crispWhiteMat, true);
     }
-    addBox(g, 0.1, 1.15, 21.5, 10.8, 1.62, -8.0, darkCharcoalMat);
+    addBox(g, 0.1, 1.15, 21.5, 13.30, 1.62, -8.0, darkCharcoalMat);
 
     // Adjacent weathered rust-orange corrugated zinc construction fence South of SMAN 1 (Video 02:30-02:42!)
-    addBox(g, 0.14, 2.6, 36.0, 10.8, 1.38, 22.0, rustZincMat, true);
+    addBox(g, 0.14, 2.6, 36.0, 13.30, 1.38, 22.0, rustZincMat, true);
     for (let fz = 6.0; fz <= 38.0; fz += 4.0) {
-      addBox(g, 0.22, 2.68, 0.14, 10.72, 1.4, fz, concreteDarkMat);
+      addBox(g, 0.22, 2.68, 0.14, 13.22, 1.4, fz, concreteDarkMat);
     }
   }
 

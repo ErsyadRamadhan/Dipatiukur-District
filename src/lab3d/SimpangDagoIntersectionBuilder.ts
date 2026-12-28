@@ -4,7 +4,7 @@ import {
   BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS, SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_POS_GATUR,
   SIMPANG_DAGO_SIGNS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES, SIMPANG_DAGO_TRIM,
 } from './BandungRoadNetwork';
-import { JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
+import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
 import { createJuandaGate } from './JuandaGate';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -1328,7 +1328,7 @@ export function buildSimpangDagoIntersection(
 
   // Follow the actual tangents of each approach, including the skewed western arm.
   // The reverse side of an outgoing arm meets the positive side of the next arm.
-  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, 7], [duNorthIn, 6.4], [juandaSouth, JUANDA_GATE_HALF_WIDTH]];
+  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, DU_BOULEVARD.half], [duNorthIn, 6.4], [juandaSouth, JUANDA_GATE_HALF_WIDTH]];
   function curbEnd(b: SegmentBasis, offset: number) {
     return new THREE.Vector2(b.tx * SIMPANG_DAGO_TRIM + b.rx * offset,
       b.tz * SIMPANG_DAGO_TRIM + b.rz * offset);
@@ -1383,7 +1383,7 @@ export function buildSimpangDagoIntersection(
 
   addZebraCrosswalk(duNorthIn, 11.8, 12.8); // Dipati Ukur approach
   addZebraCrosswalk(juandaSouth, 12.2, 2 * JUANDA_GATE_HALF_WIDTH); // Jl. Ir. H. Juanda South
-  addZebraCrosswalk(juandaNorth, 12.2, 14.0); // Jl. Ir. H. Juanda North
+  addZebraCrosswalk(juandaNorth, 12.2, DU_BOULEVARD.half * 2); // Jl. Ir. H. Juanda North
   addZebraCrosswalk(siliwangi, 12.2, 9.6); // Jl. Siliwangi beside McDonald's
 
   // --- 5C. Ornate Black Double-Scroll Dago Street Lamps w/ Hanging Flower Baskets ---
