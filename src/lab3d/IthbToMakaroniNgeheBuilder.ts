@@ -1,5 +1,9 @@
 import { createBranchSpray, treeFoliage } from './TreeAssets';
-import { rowX as ROW_ORIGIN_X, rowZ as ROW_ORIGIN_Z, rowYaw as DU_SEKELOA_ROT_Y } from './ithbFrontage';
+import { coffeeBawaOffset, ndowerChainage, ndowerDepth,
+  rowX as ROW_ORIGIN_X, rowZ as ROW_ORIGIN_Z, rowYaw as DU_SEKELOA_ROT_Y } from './ithbFrontage';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
+import { loadDuBuilding } from './loadDuBuilding';
 import gokilMesh from './gokilMesh.json';
 import vilourMesh from './vilourMesh.json';
 import * as THREE from 'three';
@@ -16,6 +20,8 @@ import { createSignAtlas } from './signAtlas';
 export interface IthbToMakaroniOptions {
   groundY: number;
   renderer?: THREE.WebGLRenderer;
+  loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
 }
 
 export interface IthbToMakaroniHandle {
@@ -24,6 +30,8 @@ export interface IthbToMakaroniHandle {
   bikeSlots: NorthToBetuahBikeSlot[];
   cullZones: NorthToBetuahCullZone[];
   northCornerHedge: THREE.Group;
+  ndower: THREE.Group;
+  assetsReady: Promise<void>;
   dispose: () => void;
 }
 
@@ -690,20 +698,27 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   placeVilourSign(multatuliCorners, 4.1, 2.2, 16.95, 3.65, -37.0, elifBillboardTile, -Math.PI / 2);
   placeVilourSign(multatuliCorners, 4.1, 2.2, 17.25, 3.65, -37.0, elifBillboardTile, Math.PI / 2);
 
-  // Iconic 1:1 "Sambal Ndower" Crimson-Red Restaurant (South corner of Jl. Multatuli, Photos 1, 2, 3, 4)
+  const ndower = new THREE.Group();
+  ndower.name = 'SambalNdowerMultatuli';
+  const ndowerFallback = new THREE.Group();
+  ndowerFallback.name = 'SambalNdowerFallback';
+  ndowerFallback.position.z = -(ndowerChainage - 40.05);
+  ndower.add(ndowerFallback);
+  multatuliCorners.add(ndower);
+  // Lightweight fallback when the GLB is unavailable.
   // Left/South wing: red fascia signboard "Sambal Ndower" + crimson rolling shutter over brick plinth
-  addBox(multatuliCorners, 7.6, 3.25, 11.4, 22.4, 1.62, -40.6, redAwningMat, true);
+  addBox(ndowerFallback, 7.6, 3.25, 11.4, 22.4, 1.62, -40.6, redAwningMat, true);
   // Crimson rolling shutter bay + lower brick plinth (South side of entrance, Photo 1)
-  addBox(multatuliCorners, 0.22, 1.1, 4.6, 18.58, 0.55, -43.4, vilourRedBrickMat);
-  addBox(multatuliCorners, 0.16, 1.55, 4.6, 18.56, 1.85, -43.4, redAwningMat);
+  addBox(ndowerFallback, 0.22, 1.1, 4.6, 18.58, 0.55, -43.4, vilourRedBrickMat);
+  addBox(ndowerFallback, 0.16, 1.55, 4.6, 18.56, 1.85, -43.4, redAwningMat);
   // Large crimson-red "Sambal Ndower" fascia board above shutter bay (Photos 1 & 3)
-  addBox(multatuliCorners, 0.2, 1.5, 5.2, 18.48, 3.35, -43.2, redAwningMat, true);
-  placeVilourSign(multatuliCorners, 5.05, 1.38, 18.36, 3.35, -43.2, sambalNdowerFasciaTile, -Math.PI / 2);
+  addBox(ndowerFallback, 0.2, 1.5, 5.2, 18.48, 3.35, -43.2, redAwningMat, true);
+  placeVilourSign(ndowerFallback, 5.05, 1.38, 18.36, 3.35, -43.2, sambalNdowerFasciaTile, -Math.PI / 2);
 
   // Center steep dark-wood triangular gable entrance porch + black double glass doors (Photo 1 & 2)
-  addBox(multatuliCorners, 0.16, 2.55, 1.85, 18.52, 1.32, -39.5, shopGlassMat);
+  addBox(ndowerFallback, 0.16, 2.55, 1.85, 18.52, 1.32, -39.5, shopGlassMat);
   for (const dz of [-40.42, -39.5, -38.58]) {
-    addBox(multatuliCorners, 0.2, 2.58, 0.08, 18.48, 1.32, dz, darkSteelMat);
+    addBox(ndowerFallback, 0.2, 2.58, 0.08, 18.48, 1.32, dz, darkSteelMat);
   }
   const ndowerGableShape = new THREE.Shape();
   ndowerGableShape.moveTo(-1.35, 0);
@@ -715,15 +730,15 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   const ndowerGableMesh = new THREE.Mesh(ndowerGableGeo, darkWoodMat);
   ndowerGableMesh.position.set(19.05, 2.75, -39.5);
   ndowerGableMesh.castShadow = true;
-  multatuliCorners.add(ndowerGableMesh);
+  ndowerFallback.add(ndowerGableMesh);
 
   // North/Right corner dining glass pavilion w/ red steel mullions & "SIAP MENERIMA PESANAN 8.000 BOX/JAM" banner (Photo 1 & 2)
-  addBox(multatuliCorners, 0.16, 2.65, 3.85, 18.54, 1.45, -36.8, shopGlassMat);
+  addBox(ndowerFallback, 0.16, 2.65, 3.85, 18.54, 1.45, -36.8, shopGlassMat);
   for (const mz of [-38.45, -37.2, -35.95, -34.9]) {
-    addBox(multatuliCorners, 0.2, 2.7, 0.08, 18.48, 1.45, mz, redAwningMat);
+    addBox(ndowerFallback, 0.2, 2.7, 0.08, 18.48, 1.45, mz, redAwningMat);
   }
-  addBox(multatuliCorners, 0.24, 0.12, 4.1, 18.46, 2.82, -36.8, redAwningMat);
-  placeVilourSign(multatuliCorners, 3.85, 0.86, 18.38, 0.72, -36.8, sambalWallTile, -Math.PI / 2);
+  addBox(ndowerFallback, 0.24, 0.12, 4.1, 18.46, 2.82, -36.8, redAwningMat);
+  placeVilourSign(ndowerFallback, 3.85, 0.86, 18.38, 0.72, -36.8, sambalWallTile, -Math.PI / 2);
 
   // Dark weathered brown hipped roof over Sambal Ndower (Photos 1 & 2)
   const restRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(8.4, 2.35, 4)), darkWoodMat);
@@ -731,35 +746,39 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   restRoof.scale.set(0.95, 1.0, 1.32);
   restRoof.position.set(22.2, 4.35, -40.2);
   restRoof.castShadow = true;
-  multatuliCorners.add(restRoof);
+  ndowerFallback.add(restRoof);
 
+  const coffeeBawa = new THREE.Group();
+  coffeeBawa.name = 'CoffeeBawa';
+  coffeeBawa.position.z = -coffeeBawaOffset;
+  multatuliCorners.add(coffeeBawa);
   // 1:1 Minimalist White Heritage Cafe "coffee bawa" immediately South of Sambal Ndower (localZ = -46.4 .. -55.0, Photo 4)
-  addBox(multatuliCorners, 8.2, 0.08, 8.8, 20.6, -0.02, -50.6, concreteFloorMat);
-  addBox(multatuliCorners, 6.8, 3.1, 8.4, 23.4, 1.55, -50.6, whiteWallMat, true);
-  addBox(multatuliCorners, 0.16, 2.5, 6.8, 19.98, 1.35, -50.6, shopGlassMat);
+  addBox(coffeeBawa, 8.2, 0.08, 8.8, 20.6, -0.02, -50.6, concreteFloorMat);
+  addBox(coffeeBawa, 6.8, 3.1, 8.4, 23.4, 1.55, -50.6, whiteWallMat, true);
+  addBox(coffeeBawa, 0.16, 2.5, 6.8, 19.98, 1.35, -50.6, shopGlassMat);
   // Crisp white veranda fascia & slender round white columns (Photo 4)
-  addBox(multatuliCorners, 2.6, 0.26, 8.6, 19.2, 3.05, -50.6, whiteTrimMat, true);
+  addBox(coffeeBawa, 2.6, 0.26, 8.6, 19.2, 3.05, -50.6, whiteTrimMat, true);
   for (const cz of [-46.8, -49.3, -51.9, -54.4]) {
-    addCyl(multatuliCorners, 0.08, 0.08, 2.95, 10, 18.05, 1.48, cz, whiteTrimMat);
+    addCyl(coffeeBawa, 0.08, 0.08, 2.95, 10, 18.05, 1.48, cz, whiteTrimMat);
   }
   // Low white concrete planter bench w/ crisp black "coffee bawa" typography
-  addBox(multatuliCorners, 0.55, 0.56, 7.6, 18.2, 0.28, -50.6, whiteTrimMat);
-  placeVilourSign(multatuliCorners, 2.8, 0.52, 17.91, 0.3, -50.6, coffeeBawaTile, -Math.PI / 2);
+  addBox(coffeeBawa, 0.55, 0.56, 7.6, 18.2, 0.28, -50.6, whiteTrimMat);
+  placeVilourSign(coffeeBawa, 2.8, 0.52, 17.91, 0.3, -50.6, coffeeBawaTile, -Math.PI / 2);
   // Warm terracotta pitched roof over coffee bawa (Photo 4)
   const cbRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(6.8, 2.25, 4)), copperMat);
   cbRoof.rotation.y = Math.PI / 4;
   cbRoof.scale.set(0.95, 1.0, 1.25);
   cbRoof.position.set(22.4, 4.25, -50.6);
   cbRoof.castShadow = true;
-  multatuliCorners.add(cbRoof);
+  coffeeBawa.add(cbRoof);
 
   // Roadside "SUSU MURNI" parked box-pickup (Photo 1 & 4) & "SERPIS RADIATOR / TAMBAL BAN" cart (Photo 4)
   addBox(multatuliCorners, 1.45, 1.35, 2.35, 16.25, 1.08, -42.6, whiteWallMat, true);
   addBox(multatuliCorners, 1.38, 1.1, 1.15, 16.25, 0.92, -40.9, darkSteelMat);
   placeVilourSign(multatuliCorners, 2.2, 0.68, 15.51, 1.02, -42.6, susuMurniTile, -Math.PI / 2);
   // Small blue/yellow Tambal Ban cart + stone bollard at Sambal Ndower / coffee bawa border (Photo 4)
-  addBox(multatuliCorners, 0.82, 0.95, 1.25, 16.45, 0.55, -46.8, whiteTileMat);
-  placeVilourSign(multatuliCorners, 1.2, 0.82, 16.03, 1.22, -46.8, tambalBanTile, -Math.PI / 2);
+  addBox(multatuliCorners, 0.82, 0.95, 1.25, 16.45, 0.55, -46.8 - coffeeBawaOffset, whiteTileMat);
+  placeVilourSign(multatuliCorners, 1.2, 0.82, 16.03, 1.22, -46.8 - coffeeBawaOffset, tambalBanTile, -Math.PI / 2);
   const cbSphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 12, 10)), concreteFloorMat);
   cbSphere.position.set(16.65, 0.28, -45.5);
   multatuliCorners.add(cbSphere);
@@ -907,7 +926,29 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
     { group: zone2, minZ: -433.0, maxZ: -394.0, name: 'VilourToMakaroniNgeheRow' },
   ];
 
+  let disposed = false;
+  const assetsReady = options.loadExternalModels ? (async () => {
+    const model = new THREE.Group();
+    model.name = 'Sambal-Ndower.glb';
+    model.position.set(ndowerDepth, 0, -ndowerChainage);
+    model.rotation.y = -Math.PI / 2;
+    try {
+      await loadDuBuilding(model, 'Sambal-Ndower.glb', {
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
+      });
+      if (disposed) return;
+      ndower.add(model);
+      model.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(model)) trackGeo(geometry);
+      ndowerFallback.visible = false;
+    } catch (error) {
+      model.removeFromParent();
+      if (!disposed) console.warn('Keeping Sambal Ndower fallback', error);
+    }
+  })() : Promise.resolve();
+
   const dispose = () => {
+    disposed = true;
     indomaret80Result.dispose();
     vilourSignAtlas.dispose();
     geometries.forEach((g) => g.dispose());
@@ -915,5 +956,5 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, carSlots, bikeSlots, cullZones, northCornerHedge, dispose };
+  return { group, carSlots, bikeSlots, cullZones, northCornerHedge, ndower, assetsReady, dispose };
 }

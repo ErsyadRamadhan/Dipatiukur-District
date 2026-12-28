@@ -4985,7 +4985,9 @@ export function buildDagoToUnikomStreetCorridor(
   staticGroup.add(brotherChangRow.group);
 
   // --- WORLD-SPACE CONTINUATION FROM ITHB SOUTH END TO INDOMARET 80A, VILOUR 76A & MAKARONI NGEHE (world z = -370 .. -432) ---
-  const ithbToMakaroniRow = buildIthbToMakaroniNgeheRow({ groundY: SW_Y });
+  const ithbToMakaroniRow = buildIthbToMakaroniNgeheRow({
+    groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail,
+  });
   staticGroup.add(ithbToMakaroniRow.group);
 
   // --- WORLD-SPACE HOTEL NEO DIPATIUKUR (by ASTON) IMMEDIATELY SOUTH OF MAKARONI NGEHE (world z = -424 .. -479) ---
@@ -5716,7 +5718,8 @@ export function buildDagoToUnikomStreetCorridor(
   splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
   splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
   const pendingStorefronts = loadExternalModels
-    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak, ithbToMakaroniRow.northCornerHedge]
+    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak,
+      ithbToMakaroniRow.northCornerHedge, ithbToMakaroniRow.ndower]
     : dynamicSubtrees;
   for (const zone of culledBuildingZones) {
     const excludeList =
@@ -5941,6 +5944,7 @@ export function buildDagoToUnikomStreetCorridor(
         unikommart.startLoadingInteriorAssets(),
         richeeseFactory.assetsReady,
         brotherChangRow.assetsReady,
+        ithbToMakaroniRow.assetsReady,
         neoToSekeloaRow.assetsReady,
         loadShop(indomaretDipatiUkur, 'Indomaret-DU95.glb', -19.4, -153.2),
         loadShop(tomoroCoffee, 'Tomoro-DU95.glb', -29.74, -184.7),

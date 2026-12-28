@@ -61,6 +61,7 @@ import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
 import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
 import { foreHousePoint } from './brotherChangFrontage';
+import { isInsideNdowerLot, ndowerPoint } from './ithbFrontage';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIthbNeoclassicalMain } from './IthbNeoclassicalBuilder';
 import { buildIthbGreenGlassTower } from './IthbGlassTowerBuilder';
@@ -1355,6 +1356,27 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         garden.x >= c.minX && garden.x <= c.maxX && garden.z >= c.minZ && garden.z <= c.maxZ)).toBe(false);
     } finally {
       root.dispose();
+    }
+  });
+
+  it('fits Sambal Ndower on the south corner without blocking either road', () => {
+    const row = buildIthbToMakaroniNgeheRow({ groundY: 0 });
+    try {
+      expect(row.ndower.getObjectByName('SambalNdowerFallback')).toBeDefined();
+      const corners = [[7.55, -1.2], [7.55, 14.4], [-6.58, -1.2], [-6.58, 14.4], [8.01, 9.31]];
+      for (const [across, inland] of corners) {
+        const point = ndowerPoint(across, inland);
+        expect(queryBandungRoadSurface(point.x, point.z).onRoad).toBe(false);
+        expect(isInsideNdowerLot(point.x, point.z)).toBe(true);
+      }
+      expect(BANDUNG_DUMMY_BUILDINGS.some(b => isInsideNdowerLot(b.cx, b.cz))).toBe(false);
+      const walls = BANDUNG_CITY_COLLIDERS.filter(c => c.id.startsWith('col-sambal-ndower-'));
+      expect(walls.length).toBeGreaterThan(5);
+      const hall = ndowerPoint(0, 6);
+      expect(walls.some(c => hall.x > c.minX && hall.x < c.maxX &&
+        hall.z > c.minZ && hall.z < c.maxZ)).toBe(true);
+    } finally {
+      row.dispose();
     }
   });
 

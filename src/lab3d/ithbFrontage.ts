@@ -2,10 +2,25 @@
 export const rowX = -42.5;
 export const rowZ = -373.62;
 export const rowYaw = 0.24704;
+export const ndowerDepth = 18.75;
+export const ndowerChainage = 41.9;
+export const coffeeBawaOffset = 1.9;
 const c = Math.cos(rowYaw), s = Math.sin(rowYaw);
 
 export function ithbPoint(depth: number, along: number) {
   return { x: rowX - c * depth - s * along, z: rowZ + s * depth - c * along };
+}
+
+export function ndowerPoint(across: number, inland: number) {
+  return ithbPoint(-(ndowerDepth + inland), ndowerChainage - across);
+}
+
+export function isInsideNdowerLot(x: number, z: number) {
+  const dx = x - rowX;
+  const dz = z - rowZ;
+  const across = ndowerChainage + s * dx + c * dz;
+  const inland = c * dx - s * dz - ndowerDepth;
+  return across >= -6.6 && across <= 8.12 && inland >= -1.22 && inland <= 14.42;
 }
 
 export function ithbStepHeight(x: number, z: number) {
@@ -54,6 +69,11 @@ export function ithbFrontageColliders() {
   for (const a of [44.21,48.91,51.17,56.19]) wall(row+'post-'+a,5.82,6.75,a-.095,a+.095);
   wall(row+'fence',2.85,6,48.78,48.88);
   wall(row+'pylon',2.09,2.31,56,56.2);
+  wall('sambal-ndower-main', -ndowerDepth - 13.9, -ndowerDepth - 0.12,
+    ndowerChainage - 5.9, ndowerChainage + 5.9);
+  wall('sambal-ndower-pole', -ndowerDepth - 9.41, -ndowerDepth - 9.21,
+    ndowerChainage - 8.1, ndowerChainage - 7.92);
+  wall('coffee-bawa-frontage', -26.8, -19.9, 46.6 + coffeeBawaOffset, 54.4 + coffeeBawaOffset);
   wall('neo-hotel-retail',6.12,20.8,56.5,83.2);
   wall('neo-hotel-planter',3.9,16,83.2,87.2);
   wall('neo-hotel-lobby',6.55,20.8,91.2,104.4);

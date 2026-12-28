@@ -2,7 +2,7 @@ import { getDagoLots } from './dagoLayout';
 import { buildRoadPaths, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
-import { ithbFrontageColliders } from './ithbFrontage';
+import { isInsideNdowerLot, ithbFrontageColliders } from './ithbFrontage';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
 import { createDistrictLots } from './bandungDistrictLots';
 import {
@@ -1697,7 +1697,7 @@ function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
     isPointInsideMonjuOuterPerimeterStrip(x, z) ||
     isPointInsideAkhbarToIthbStrip(x, z) ||
     isPointInsideYamahaOppositeStrip(x, z) ||
-    isPointInsideIthbToMakaroniStrip(x, z) ||
+    isPointInsideIthbToMakaroniStrip(x, z) || isInsideNdowerLot(x, z) ||
     isPointInsideNeoHotelStrip(x, z) ||
     isPointInsideNeoToSekeloaStrip(x, z) ||
     inSekeloaFrontage(x, z) ||
@@ -2525,7 +2525,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
         if (
           isPointInsideExistingDetailedZone(tx, tz) ||
           isPointInsideYamahaOppositeStrip(tx, tz) ||
-          isPointInsideIthbToMakaroniStrip(tx, tz) ||
+          isPointInsideIthbToMakaroniStrip(tx, tz) || isInsideNdowerLot(tx, tz) ||
           isPointInsideSimpangDagoHub(tx, tz) ||
           isPointInsideSimpangDagoEastStrip(tx, tz) ||
           isPointInsideSimpangDagoWestStrip(tx, tz) ||
@@ -3018,19 +3018,9 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       // Jl. Multatuli South-East corner: Elif AIR MINUM billboard posts
       pushMultatuliLocal('col-multatuli-elif-billboard', 17.15, -37.0, 0.75);
 
-      // 1:1 Sambal Ndower Crimson-Red Restaurant (strictly South of Jl. Multatuli junction, localZ = -36.2..-46.3)
-      for (const [idx, lz] of [-39.0, -42.0, -44.8].entries()) {
-        pushMultatuliLocal(`col-sambal-ndower-${idx}`, 22.8, lz, 2.5);
-      }
-
-      // 1:1 coffee bawa Minimalist White Cafe immediately South of Sambal Ndower (localX = 19.9..26.8, localZ = -46.4..-54.8)
-      for (const [idx, lz] of [-48.6, -52.6].entries()) {
-        pushMultatuliLocal(`col-coffee-bawa-${idx}`, 23.4, lz, 3.2);
-      }
-
       // Roadside SUSU MURNI parked box-pickup & SERPIS RADIATOR / TAMBAL BAN cart
       pushMultatuliLocal('col-multatuli-susu-murni', 16.25, -42.1, 1.05);
-      pushMultatuliLocal('col-multatuli-tambal-ban', 16.45, -46.8, 0.65);
+      pushMultatuliLocal('col-multatuli-tambal-ban', 16.45, -48.7, 0.65);
     }
 
     // 7. Zero Scale + Pasteur Trans Glass Arcade solid building colliders (along = 104..134m, safely clear of Jl. Sekeloa)
