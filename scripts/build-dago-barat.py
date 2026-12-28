@@ -319,17 +319,33 @@ for key,a,b in [('dago155',326,357),('dago153',357,375),('taman-ix',385,406)]:
 lane('jl-ix',406,417,'Jl. IX',6,39)
 
 site('ftl',417,452,'FTL Gym Dago',36,-14,[-12,6,14],-9,-2)
-mass(0,19,32,13.82,'c6c7c7',15)
+mass(0,19,32,13.82,'928f87',15)
 panes(0,19,2.45,31.54,4.56,14,1,K)
 for x in row(0,32,4):
     block(x,18.41,2.4,.4,1.23,4.82,W)
-for u in row(0,31,23):
-    block(u,18.97,9.48,.04,.1,8.43,H)
-for offset in [-16,-5.4,4.9]:
-    for z,col in [(4.8,'175cc4'),(6.36,W)]:
-        path=[(offset,z),(offset+4,z),(offset+11,z+3.34),(offset+11,z+4.86),(offset+4,z+1.52),(offset,z+1.52)]
-        graphic('Blue wave',18.63,path,col)
-letters('FTL GYM',9,18.61,11.81,10.28,1.45,W,shear=.27,resolution=3)
+# Warm satin cladding, with narrow recessed joints between sheets.
+for i,x in enumerate(row(0,32,24)):
+    for j,z in enumerate(row(9.31,9.02,4)):
+        shade=('a39f95','aca89f','b5b1a9','c2bfb6')[j]
+        panel('Aluminium',x,18.94,z,32/24-.022,2.23,shade,'Satin')
+        block(x-.61,18.91,z+1.04,.044,.035,.044,'e0ddd5')
+
+# Separate tapered strokes with a blue return below the raised white faces.
+def ftl_stripe(points,white):
+    graphic('Stripe return',18.80,[(x+.08,z-.27) for x,z in points],
+            '184b91' if white else '193e78')
+    graphic('Stripe',18.72,points,'f7f8f9' if white else '205eb7')
+
+ftl_stripe([(-16,7.14),(-13.9,7.14),(-5.9,9.86),(-3.6,9.86),(.8,11.25),
+            (-5.9,11.25),(-13.9,8.54),(-16,8.54)],True)
+ftl_stripe([(-16,4.99),(-13.9,4.99),(-6.1,7.72),(-3.8,7.72),(-.15,9.1),
+            (-6.1,9.1),(-13.9,6.39),(-16,6.39)],False)
+ftl_stripe([(-10.7,5.05),(-6.1,6.49),(-4.6,6.49),(2,8.06),(4.4,8.06),(10.2,10.79),
+            (16,10.79),(16,9.36),(10.2,9.36),(4.4,6.63),(2,6.63),
+            (-4.6,5.05)],True)
+ftl_stripe([(-2.6,4.99),(2,6.04),(4.4,6.04),(10.2,8.75),(16,8.75),
+            (16,7.32),(10.2,7.32),(5.2,4.99)],False)
+letters('FTL GYM',10.66,18.78,12.35,9.42,1.43,'fffaf0',depth=.29,shear=.22,resolution=3)
 park(row(0,28,10),12.7)
 park(row(1,23,8),2.34)
 mass(1,.33,23,.51,B,.46)
