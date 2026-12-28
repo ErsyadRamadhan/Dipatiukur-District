@@ -10,6 +10,7 @@ import {
   type TrafficPlayerInput,
   type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
+import { integrateTrafficSpeed, trafficSpeedForGap } from './trafficBraking';
 
 type StationId = FuelPump['station'];
 type GateId = 'MASUK' | 'KELUAR';
@@ -243,10 +244,12 @@ function advance(agent: TrafficAgent, agents: readonly TrafficAgent[], dt: numbe
     }
   }
   const turn = wrapAngle(yaw - agent.root.rotation.y);
-  const speed = Math.min(4.4 / (1 + 1.8 * Math.abs(turn)), Math.sqrt(5 * clear));
-  agent.currentSpeed = Math.max(agent.currentSpeed - dt * 3.8, Math.min(speed, agent.currentSpeed + dt * 2.1));
-  const step = Math.min(agent.currentSpeed * dt, clear, remaining);
-  if (step < 1e-6) { agent.currentSpeed = 0; return; }
+  const speed = agent.currentSpeed;
+  const target = Math.min(4.4 / (1 + 1.8 * Math.abs(turn)), trafficSpeedForGap(clear, speed, 0, dt, 2.5));
+  const motion = integrateTrafficSpeed(speed, target, dt, 2.1, 2.5, clear);
+  const step = Math.min(motion.distance, remaining);
+  agent.currentSpeed = motion.speed;
+  if (step < 1e-6) return;
   stop.distance += step;
   path.getPointAt(Math.min(1, progress + step / length), point);
   agent.root.rotation.y += Math.max(-1.65 * dt, Math.min(1.65 * dt, turn));

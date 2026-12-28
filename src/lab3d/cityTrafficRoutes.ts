@@ -16,6 +16,7 @@ import {
 import { signalAt, signalSetback } from './cityTrafficSignals';
 import { getCourtyardGroundY } from './labLayout';
 import { updatePertaminaFuelQueue } from './pertaminaFuelQueue';
+import { integrateTrafficSpeed, trafficSpeedForGap } from './trafficBraking';
 
 export interface CityTrafficRoute {
   segIndex: number;
@@ -352,6 +353,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   const signal = signalAt(node, seg.roadId, seconds);
   const line = room - signalSetback(seg.length, node) - agent.halfLength;
   const speed = agent.currentSpeed;
+  const deceleration = agent.kind === 'MOTOR' ? 2.7 : 2.45;
   const mustStop = !route.turn && line >= -0.01 &&
     (signal === 'red' || (signal === 'amber' && line >= speed * speed / 9));
   let limit = mustStop ? Math.max(0, line) : Infinity;
@@ -371,8 +373,13 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     if (other === agent || isTrafficAgentInactive(other)) continue;
     const dx = other.root.position.x - pose.x, dz = other.root.position.z - pose.z;
     const ahead = dx * dirX + dz * dirZ;
-    if (ahead <= 0 || ahead > 65 || Math.abs(dx * dirZ - dz * dirX) >= agent.halfWidth + other.halfWidth + 0.22) continue;
-    const distance = ahead - agent.halfLength - other.halfLength;
+    if (ahead <= 0 || ahead > 100) continue;
+    const side = Math.abs(dx * dirZ - dz * dirX);
+    if (side > agent.halfWidth + other.halfLength + 0.4) continue;
+    const angle = other.root.rotation.y - pose.yaw;
+    const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+    if (side >= agent.halfWidth + other.halfWidth * cos + other.halfLength * sin + 0.22) continue;
+    const distance = ahead - agent.halfLength - (other.halfLength * cos + other.halfWidth * sin);
     if (distance < gap) { gap = distance; leader = other; }
   }
   function obstacle(x: number, z: number, width: number, length: number) {
@@ -392,7 +399,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   if (pedestrians) for (const p of pedestrians) obstacle(p.x, p.z, p.radius ?? 0.42, p.radius ?? 0.42);
   if (obstacles) for (const o of obstacles) {
     if (o.isPlayerOccupied || Math.abs(o.y - agent.root.position.y) > 1.8 ||
-        Math.abs(o.x - pose.x) > 65 || Math.abs(o.z - pose.z) > 65) continue;
+        Math.abs(o.x - pose.x) > 100 || Math.abs(o.z - pose.z) > 100) continue;
     const a = o.yaw - pose.yaw, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     obstacle(o.x, o.z, c * o.halfWidth + s * o.halfLength, s * o.halfWidth + c * o.halfLength);
   }
@@ -421,18 +428,26 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
       }
     }
   }
-  target = Math.min(target, Math.sqrt(8 * limit));
+  let stoppingGap = limit;
+  let pace = 0;
   if (leader) {
     const alongSpeed = Math.max(0, leader.currentSpeed * Math.cos(leader.root.rotation.y - pose.yaw));
     const space = Math.max(0, gap - 0.85);
-
-    limit = Math.min(limit, space + alongSpeed * dt);
-    target = Math.min(target, Math.sqrt(alongSpeed ** 2 + 8 * space),
-      Math.max(0, alongSpeed + (space - speed * 0.88) * 0.8));
+    if (space + alongSpeed * dt < stoppingGap) {
+      stoppingGap = space;
+      pace = alongSpeed;
+    }
+    target = Math.min(target, trafficSpeedForGap(space, speed, alongSpeed, dt, deceleration));
+    if (alongSpeed > 0.2) {
+      // Match moving traffic with a speed-dependent following distance.
+      target = Math.min(target, Math.max(0, alongSpeed + (space - speed * 0.88) * 0.8));
+    }
   }
-  agent.currentSpeed = Math.max(0, Math.min(speed + dt * 3.4, Math.max(speed - dt * 5.5, target)));
+  target = Math.min(target, trafficSpeedForGap(limit, speed, 0, dt, deceleration));
+  const motion = integrateTrafficSpeed(speed, target, dt, 3.4, deceleration, stoppingGap, pace);
+  agent.currentSpeed = motion.speed;
   if (next && room <= trim + 0.001 && !route.turn && !mustStop) startTurn(route, next, trim);
-  const step = Math.min(limit, agent.currentSpeed * dt);
+  const step = motion.distance;
   const lane = route.passLane ?? home;
   const lateralStep = Math.min(1.3 * dt, step * 0.42, Math.abs(lane - route.laneOffset) * (1 - Math.exp(-5 * dt)));
   const shift = Math.max(-lateralStep, Math.min(lateralStep, lane - route.laneOffset));
@@ -462,7 +477,6 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     bend.distance += step;
     if (bend.distance >= bend.length) agent.cityRoute = bend.next;
   }
-  if (step < 0.0001 && limit < 0.001) agent.currentSpeed = 0;
   root.position.x = candidate.x;
   root.position.z = candidate.z;
   root.rotation.y = yaw;

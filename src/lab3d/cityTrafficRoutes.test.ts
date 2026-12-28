@@ -138,23 +138,74 @@ describe('city traffic control', () => {
   });
 
   it('stops at the painted line, lights brakes and only rolls wheels while moving', () => {
-    const car = juandaCar('red-stop', 30);
+    const approachDistance = 52;
+    const car = juandaCar('red-stop', approachDistance);
+    car.currentSpeed = 15;
     const wheel = new THREE.Group(), brake = new THREE.Group();
     car.wheels = [wheel];
     car.brakeLights = [brake];
-    for (let i = 0; i < 150; i++) stepCityTraffic([car], 0.05, undefined, 0.5, 24 + i * 0.05);
+    for (let i = 0; i < 160; i++) {
+      const speed = car.currentSpeed;
+      stepCityTraffic([car], 0.05, undefined, 0.25, 24 + i * 0.05);
+      expect(speed - car.currentSpeed).toBeLessThanOrEqual(9 * 0.05 + 0.001);
+    }
     const route = car.cityRoute!;
     const length = BANDUNG_ROAD_SEGMENTS[route.segIndex].length;
     expect(length - route.dist - car.halfLength).toBeCloseTo(signalSetback(length, 'SIMPANG_DAGO'), 2);
     expect(car.currentSpeed).toBe(0);
     expect(brake.visible).toBe(true);
-    expect(wheel.rotation.x * 0.33).toBeCloseTo(30 - signalSetback(length, 'SIMPANG_DAGO') - car.halfLength, 2);
+    expect(wheel.rotation.x * 0.33).toBeCloseTo(
+      approachDistance - signalSetback(length, 'SIMPANG_DAGO') - car.halfLength, 2
+    );
     const stopped = wheel.rotation.x;
     stepCityTraffic([car], 0.05, undefined, 0.5, 44);
     expect(wheel.rotation.x).toBe(stopped);
     stepCityTraffic([car], 0.05, undefined, 0.5, 46);
     expect(wheel.rotation.x).toBeGreaterThan(stopped);
     expect(car.currentSpeed).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { kind: 'CAR', dt: 1 / 30 },
+    { kind: 'MOTOR', dt: 1 / 60 },
+  ] as const)('brakes over multiple frames behind a stopped vehicle ($kind)', ({ kind, dt }) => {
+    const vehicle = juandaCar('braking', 110);
+    vehicle.kind = kind;
+    if (kind === 'MOTOR') {
+      vehicle.halfWidth = 0.34;
+      vehicle.halfLength = 0.98;
+    }
+    vehicle.currentSpeed = 16;
+    const stopped = juandaCar('queue-tail', 82);
+    stopped.roamCity = false;
+    stopped.currentSpeed = 0;
+    const route = vehicle.cityRoute!;
+    if (kind === 'MOTOR') {
+      route.laneOffset = BANDUNG_ROAD_SEGMENTS[route.segIndex].halfWidth * 0.55;
+      stopped.cityRoute!.laneOffset = route.laneOffset;
+    }
+    for (const agent of [vehicle, stopped]) {
+      const pose = cityRoutePose(agent.cityRoute!);
+      agent.root.position.x = pose.x;
+      agent.root.position.z = pose.z;
+    }
+    let brakingFrames = 0;
+    let speed = vehicle.currentSpeed;
+    for (let i = 0; i < 8 / dt; i++) {
+      const before = vehicle.root.position.clone();
+      stepCityTraffic([vehicle, stopped], dt, undefined, 0.25, 1);
+      if (vehicle.currentSpeed < speed) brakingFrames++;
+      expect(speed - vehicle.currentSpeed).toBeLessThanOrEqual(9 * dt + 0.001);
+      expect(Math.hypot(vehicle.root.position.x - before.x, vehicle.root.position.z - before.z)).toBeLessThanOrEqual(
+        (speed + vehicle.currentSpeed) * dt * 0.5 + 0.004
+      );
+      speed = vehicle.currentSpeed;
+    }
+    expect(brakingFrames).toBeGreaterThan(30);
+    expect(speed).toBe(0);
+    const gap = Math.hypot(vehicle.root.position.x - stopped.root.position.x,
+      vehicle.root.position.z - stopped.root.position.z) - vehicle.halfLength - stopped.halfLength;
+    expect(gap).toBeCloseTo(0.85, 2);
   });
 
   it('passes a stopped car in congestion, stays on its side and merges back', () => {
