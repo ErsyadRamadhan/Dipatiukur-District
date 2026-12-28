@@ -102,8 +102,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const boulevard = BANDUNG_ROAD_SEGMENTS.find((s) => s.fromNodeId === 'DU_UNPAD_NE' && s.toNodeId === 'DU_UNPAD_SE')!;
     expect(roadHalfWidthAt(fork, 0) * 2).toBeCloseTo(18, 5);
     expect(roadHalfWidthAt(fork, 20) * 2).toBeCloseTo(18, 5);
-    expect(roadHalfWidthAt(fork, fork.length) * 2).toBeCloseTo(18, 5);
-    expect(roadHalfWidthAt(boulevard, boulevard.length * 0.5) * 2).toBeCloseTo(18, 5);
+    expect(roadHalfWidthAt(fork, fork.length)).toBe(boulevard.halfWidth);
+    expect(roadHalfWidthAt(boulevard, boulevard.length * 0.5) * 2).toBeCloseTo(19, 5);
     const south = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'DU_UNPAD_SE')!;
     expect(roadHalfWidthAt(south, 0)).toBe(boulevard.halfWidth);
     expect(roadHalfWidthAt(south, 36) * 2).toBeCloseTo(12.8);

@@ -20,7 +20,7 @@ export interface UnpadMonjuBoulevardResult {
  * 1:1 Photorealistic UNPAD Dipatiukur <-> Monumen Perjuangan (MONJU) Divided Boulevard
  * ("Jalan Dipati Ukur — Jalan Tipe 3" per ITB study & Aug/Jun 2024 Street View photos):
  *  - Wide divided boulevard along `DU_UNPAD_NE -> DU_UNPAD_SE` (130.5 m) with two physically
- *    separated vehicle carriageways (West UNPAD side & East MONJU side, 7.87 m each)
+ *    separated vehicle carriageways (West UNPAD side & East MONJU side, about 8.4 m each)
  *  - Substantial 2.2 m raised landscaped central median split cleanly at the UNPAD Main Gate
  *    crossover (`lz = 56..74 m`) with rounded semicircular black-and-white curbed noses,
  *    dark soil beds, variegated *lili paris* / butterfly-leaf (*Bauhinia*) groundcover,

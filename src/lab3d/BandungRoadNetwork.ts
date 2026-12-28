@@ -899,8 +899,9 @@ export const BANDUNG_ROAD_SEGMENTS: readonly BandungRoadSegment[] = (() => {
       if (length < 1e-4) continue;
       const dirX = dx / length;
       const dirZ = dz / length;
-      const width = (a.id === 'DU_BEBEK_ALI' && b.id === 'DU_UNPAD_NE') ||
-        (a.id === 'DU_UNPAD_NE' && b.id === 'DU_UNPAD_SE') ? DU_BOULEVARD.half * 2 : road.width;
+      let width = road.width;
+      if (a.id === 'DU_BEBEK_ALI' && b.id === 'DU_UNPAD_NE') width = DU_FORK_HALF_WIDTH * 2;
+      if (a.id === 'DU_UNPAD_NE' && b.id === 'DU_UNPAD_SE') width = DU_BOULEVARD.half * 2;
       segs.push({
         roadId: road.id,
         roadName: road.name,
