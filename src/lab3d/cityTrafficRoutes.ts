@@ -5,6 +5,7 @@ import {
   type BandungNodeId,
   type BandungRoadSegment,
 } from './BandungRoadNetwork';
+import { isSekeloaApproach, roadHalfWidthAt } from './bandungRoadPaths';
 import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 import {
   isTrafficAgentInactive,
@@ -96,8 +97,12 @@ function edgeDir(edge: CityEdge): { dirX: number; dirZ: number } {
     : { dirX: -seg.dirX, dirZ: -seg.dirZ };
 }
 
+function laneHalfWidth(seg: BandungRoadSegment): number {
+  return isSekeloaApproach(seg) ? roadHalfWidthAt(seg, 0) : seg.halfWidth;
+}
+
 function laneOffsetFor(agent: TrafficAgent, segIndex: number): number {
-  const half = BANDUNG_ROAD_SEGMENTS[segIndex].halfWidth;
+  const half = laneHalfWidth(BANDUNG_ROAD_SEGMENTS[segIndex]);
   const wanted = agent.kind === 'MOTOR' ? half * 0.55 : half * 0.42;
   return Math.max(0.7, Math.min(wanted, half - agent.halfWidth - 0.25));
 }
@@ -616,8 +621,9 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     const deadStop = speed < 1.3 && blocker.speed < 0.9;
     const clearance = blocker.halfWidth + agent.halfWidth + 0.38;
     const margin = agent.halfWidth + 0.28;
-    const min = seg.oneWay ? -seg.halfWidth + margin : margin;
-    const max = seg.halfWidth - margin;
+    const half = laneHalfWidth(seg);
+    const min = seg.oneWay ? -half + margin : margin;
+    const max = half - margin;
     const preferOuter = motor && hash01(`filter:${agent.id}:${route.visits}`) > 0.5;
     const preferred = preferOuter ? 1 : -1;
     for (const direction of [preferred, -preferred]) {

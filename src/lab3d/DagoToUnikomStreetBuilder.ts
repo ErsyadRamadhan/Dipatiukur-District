@@ -4999,7 +4999,9 @@ export function buildDagoToUnikomStreetCorridor(
   staticGroup.add(neoToSekeloaRow.group);
 
   // --- WORLD-SPACE JL. SEKELOA TO GRAHA 68, VAPEBOSS & OPTIK RIZKI EYE+ (world z = -528 .. -600) ---
-  const sekeloaToRizkiEyeRow = buildSekeloaToRizkiEyeRow({ groundY: SW_Y });
+  const sekeloaToRizkiEyeRow = buildSekeloaToRizkiEyeRow({
+    groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail,
+  });
   staticGroup.add(sekeloaToRizkiEyeRow.group);
 
   // --- WORLD-SPACE SIMPANG DAGO EAST CURVE: HERITAGE HOUSE, ALMAZ FRIED CHICKEN, DAYTRANS & WARUNG KOPI ABAH ---
@@ -5719,7 +5721,7 @@ export function buildDagoToUnikomStreetCorridor(
   splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
   const pendingStorefronts = loadExternalModels
     ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak,
-      ithbToMakaroniRow.northCornerHedge, ithbToMakaroniRow.ndower]
+      ithbToMakaroniRow.northCornerHedge, ithbToMakaroniRow.ndower, sekeloaToRizkiEyeRow.shops]
     : dynamicSubtrees;
   for (const zone of culledBuildingZones) {
     const excludeList =
@@ -5946,6 +5948,7 @@ export function buildDagoToUnikomStreetCorridor(
         brotherChangRow.assetsReady,
         ithbToMakaroniRow.assetsReady,
         neoToSekeloaRow.assetsReady,
+        sekeloaToRizkiEyeRow.assetsReady,
         loadShop(indomaretDipatiUkur, 'Indomaret-DU95.glb', -19.4, -153.2),
         loadShop(tomoroCoffee, 'Tomoro-DU95.glb', -29.74, -184.7),
         oppositeSmartBlock.assetsReady,

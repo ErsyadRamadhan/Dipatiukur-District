@@ -2,7 +2,7 @@ import { createTreeTrunk, createTreeCrown, createTreeMaterial } from './TreeAsse
 import { createDagoAirParticles, createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildDagoFrontages } from './DagoFrontages';
 import { createPropCuller } from './roadsidePropCulling';
-import { DU_FORK_HALF_WIDTH, isJuandaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
+import { DU_FORK_HALF_WIDTH, isJuandaApproach, isSekeloaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW, SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 import { isPertaminaDrivewayCut, SPBU_SEKELOA_RISE_M } from './fuelStations';
@@ -958,7 +958,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     pushArm(seg.toNodeId, false);
   }
   // Pave the shoulders around the triangular island, below the two traffic ribbons.
-  for (const [s0,s1,q0,q1] of [[5,16,-4,15], [16,21,-4,11], [21,28,-4,5]]) {
+  for (const [s0,s1,q0,q1] of [[5,10,-4.4,15.2], [10,16,-4.4,14], [16,21,-4.4,9.2], [21,28,-3.2,4.8]]) {
     const a = sekeloaPoint(s0,0), b = sekeloaPoint(s1,0);
     asphaltParts.push(buildSegmentRibbonGeo(straightPath(a.x,a.z,b.x,b.z,-Math.sin(SEKELOA_YAW),
       -Math.cos(SEKELOA_YAW)),q0,q1,ROAD_Y-0.014,12,12));
@@ -978,10 +978,12 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       const nA = BANDUNG_NODES[seg.fromNodeId], nB = BANDUNG_NODES[seg.toNodeId];
       const { length: len, dirX, normX } = seg;
       const gateway = isJuandaApproach(seg);
-      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway ? 2 : 8);
+      const sekeloa = isSekeloaApproach(seg);
+      const steepApproach = sekeloa || road.id === 'sekeloa-up' || road.id === 'sekeloa-down';
+      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway || steepApproach ? 2 : 8);
       const hw = road.width * 0.5;
       const fork = road.id === 'dipati-ukur-south' && (nA.id === 'DU_BEBEK_ALI' || nB.id === 'DU_BEBEK_ALI');
-      const variableWidth = fork || gateway;
+      const variableWidth = fork || gateway || sekeloa;
       const asphaltPath = variableWidth ? path.map(p => {
         const scale = roadHalfWidthAt(seg, p.m) / hw;
         return { ...p, nx: p.nx * scale, nz: p.nz * scale };
@@ -1131,7 +1133,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           yellowLineParts.push(buildSegmentRibbonGeo(marked, -0.22, -0.07, markY, 8),
             buildSegmentRibbonGeo(marked, 0.07, 0.22, markY, 8));
         }
-        if (!atPertamina && !fork && (doubleYellow || dashed || road.width >= 7)) {
+        if (!atPertamina && !fork && !sekeloa && (doubleYellow || dashed || road.width >= 7)) {
           const inner = hw - (doubleYellow ? .35 : dashed ? .28 : .26);
           const outer = hw - (doubleYellow ? .2 : dashed ? .16 : .15);
           whiteLineParts.push(buildSegmentRibbonGeo(marked, inner, outer, markY, 8),

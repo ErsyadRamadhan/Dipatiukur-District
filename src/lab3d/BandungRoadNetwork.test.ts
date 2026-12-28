@@ -50,7 +50,7 @@ import {
   type BandungNodeId,
 } from './BandungRoadNetwork';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
-import { junctionCornerGaps, roadHalfWidthAt } from './bandungRoadPaths';
+import { junctionCornerGaps, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { getDipatiUkurSidewalkSpans } from './dipatiUkurSidewalkProfile';
 import { ThirdPersonCameraController } from './ThirdPersonCameraController';
 import { resolveCarMovement3Circle, resolveMotorcycleMovementObb } from './DrivableCarController';
@@ -62,6 +62,7 @@ import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
 import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
 import { foreHousePoint } from './brotherChangFrontage';
 import { isInsideNdowerLot, ndowerPoint } from './ithbFrontage';
+import { inSekeloaShops, sekeloaShopFootprints, sekeloaShopPoint } from './sekeloaJunctionLayout';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIthbNeoclassicalMain } from './IthbNeoclassicalBuilder';
 import { buildIthbGreenGlassTower } from './IthbGlassTowerBuilder';
@@ -1078,17 +1079,51 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
 
   it('keeps a vehicle corridor clear on both sides of the Sekeloa banyan', () => {
     expect(BANDUNG_CITY_COLLIDERS.some(c => c.id.startsWith('col-sekeloa-vendor-'))).toBe(true);
-    for (const id of ['sekeloa-down', 'sekeloa-up']) {
-      const nodes = BANDUNG_ROADS.find(road => road.id === id)!.nodeIds;
-      for (let i = 1; i < nodes.length; i++) {
-        const a = BANDUNG_NODES[nodes[i-1]], b = BANDUNG_NODES[nodes[i]];
-        for (let j = 0; j <= 32; j++) {
-          const x = a.x + (b.x-a.x)*j/32, z = a.z + (b.z-a.z)*j/32;
-          const hit = BANDUNG_CITY_COLLIDERS.find(c =>
-            x > c.minX-1 && x < c.maxX+1 && z > c.minZ-1 && z < c.maxZ+1);
-          expect(hit?.id, id).toBeUndefined();
+    const approaches = BANDUNG_ROAD_SEGMENTS.filter(s => s.roadId === 'sekeloa-up' || s.roadId === 'sekeloa-down');
+    for (const seg of approaches) {
+      expect(seg.width).toBeLessThan(4.5);
+      const path = BANDUNG_ROAD_PATHS.paths.get(seg)!;
+      for (let j = 0; j <= 32; j++) {
+        const { x, z, nx, nz } = roadFrameAt(path, seg.length * j / 32);
+        for (const offset of [-1, 0, 1]) {
+          const px = x + nx * offset, pz = z + nz * offset;
+          expect(queryBandungRoadSurface(px, pz).onRoad).toBe(true);
+          const hit = BANDUNG_CITY_COLLIDERS.find(c => px > c.minX && px < c.maxX && pz > c.minZ && pz < c.maxZ);
+          expect(hit?.id, seg.roadId).toBeUndefined();
         }
       }
+    }
+    const fork = BANDUNG_NODES.SEKELOA_FORK;
+    for (const id of ['DU_SEKELOA', 'SEKELOA_UPPER_S'] as const) {
+      const top = BANDUNG_NODES[id];
+      const drop = getBandungElevationDeltaY(top.x, top.z) - getBandungElevationDeltaY(fork.x, fork.z);
+      expect(drop).toBeGreaterThan(1.4);
+      expect(drop).toBeLessThan(2.2);
+    }
+    const continuation = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'SEKELOA_FORK' && s.toNodeId === 'SEKELOA_END')!;
+    expect(roadHalfWidthAt(continuation, 0) * 2).toBeCloseTo(6.2);
+    expect(roadHalfWidthAt(continuation, 32) * 2).toBeCloseTo(8.4);
+  });
+
+  it('fits the Sekeloa shops at Blender scale on the inside street frontage', () => {
+    const row = buildSekeloaToRizkiEyeRow({ groundY: 0 });
+    try {
+      const edge = row.shops.localToWorld(new THREE.Vector3(-7.06, 0, 0.31));
+      const expected = sekeloaShopPoint(-7.06, -0.31);
+      expect(edge.x).toBeCloseTo(expected.x);
+      expect(edge.z).toBeCloseTo(expected.z);
+      expect(BANDUNG_DUMMY_BUILDINGS.some(b => inSekeloaShops(b.cx, b.cz))).toBe(false);
+      for (const [index, [left, right, front, rear]] of sekeloaShopFootprints.entries()) {
+        for (const x of [left, right]) {
+          const point = sekeloaShopPoint(x, front - 0.5);
+          expect(queryBandungRoadSurface(point.x, point.z).onRoad).toBe(false);
+        }
+        const point = sekeloaShopPoint((left + right) / 2, (front + rear) / 2);
+        expect(BANDUNG_CITY_COLLIDERS.some(c => c.id.startsWith(`col-sekeloa-shops-${index}-`) &&
+          point.x >= c.minX && point.x <= c.maxX && point.z >= c.minZ && point.z <= c.maxZ)).toBe(true);
+      }
+    } finally {
+      row.dispose();
     }
   });
 

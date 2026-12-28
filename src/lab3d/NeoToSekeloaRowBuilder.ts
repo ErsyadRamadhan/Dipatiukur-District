@@ -783,17 +783,16 @@ export function buildNeoToSekeloaRow(options: { groundY: number; loadExternalMod
     addBox(refuge,3.62,1.35,0.18,-s,1.51,5.68,shopGlassMat);
     addBox(refuge,3.8,0.79,0.62,-s,0.33,5.48,bluePillarMat);
   }
-  for (const [s,q,title] of [[25,8.4,'PANGKAS RAMBUT'],[30,5.6,'WARUNG NASI'],[35,5.6,'SOTO AYAM']] as const) {
+  for (const [s,q,title] of [[30,7.5,'WARUNG NASI'],[35,7.5,'SOTO AYAM']] as const) {
     addBox(refuge,4.99,0.34,1.65,-s,-0.18,-q+0.63,greyConcreteMat);
     addBox(refuge,4.96,3.45,5,-s,1.36,-q-2.5,champagneMat,true);
     addBox(refuge,4.54,2.68,0.12,-s,1.08,-q,darkWoodMat);
     addBox(refuge,2.7,1.8,0.12,-s+0.79,1.29,-q+0.07,shopGlassMat);
     addBox(refuge,5.03,0.14,6.4,-s,3.12,-q-1.88,silverCorrugMat,true).rotation.x=0.09;
-    addSignPlane(refuge,4.52,0.77,-s,2.49,-q+0.16,label(title,
-      s===25?'✂   PRIA   •   ANAK':'SEKELOA',s===25?'#c39b4c':'#b84921',s===25?'#241c19':'#fff6d3'),0);
+    addSignPlane(refuge,4.52,0.77,-s,2.49,-q+0.16,label(title,'SEKELOA','#b84921'),0);
     for (const x of [-2.27,2.27]) addBox(refuge,0.12,3.2,0.12,-s+x,1.27,-q+0.47,darkSteelMat);
   }
-  const parked = sekeloaPoint(25.7,7.46);
+  const parked = sekeloaPoint(30,6.8);
   const bikeLocal = zone.worldToLocal(new THREE.Vector3(parked.x, SW_Y, parked.z));
   addBikeSlot(bikeLocal.x,bikeLocal.z,SEKELOA_YAW-DU_SEKELOA_ROT_Y+1.44,'MATIC',0x18181b,0.08);
   for (const [s,q,angle,entry] of [[15.4,8.1,0.4,false],[19.3,2.3,-Math.PI/2,true]] as const) {

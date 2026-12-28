@@ -1,10 +1,14 @@
 import * as THREE from 'three';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
+import { loadDuBuilding } from './loadDuBuilding';
 import type {
   NorthToBetuahBikeSlot,
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
-import { GRAHA_CENTER_M, SEKELOA_YAW, SPBU_CENTER_M, sekeloaPoint } from './sekeloaJunctionLayout';
+import { GRAHA_CENTER_M, SEKELOA_SHOPS_YAW, SEKELOA_YAW, SPBU_CENTER_M,
+  sekeloaPoint, sekeloaShopFootprints, sekeloaShopPoint } from './sekeloaJunctionLayout';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -13,6 +17,8 @@ export interface SekeloaToRizkiEyeHandle {
   carSlots: NorthToBetuahCarSlot[];
   bikeSlots: NorthToBetuahBikeSlot[];
   cullZones: NorthToBetuahCullZone[];
+  shops: THREE.Group;
+  assetsReady: Promise<void>;
   dispose: () => void;
 }
 
@@ -62,7 +68,11 @@ function makeTex(
  *     Optik Rizki Eye+ with pink/white graffiti folding doors, RGB Rumah Gadai Bandung Lantai 2,
  *     and tall dark-steel billboard truss tower + curb gerobak cart.
  */
-export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): SekeloaToRizkiEyeHandle {
+export function buildSekeloaToRizkiEyeRow(options: {
+  groundY: number;
+  loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
+}): SekeloaToRizkiEyeHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
   group.name = 'DipatiUkurSekeloaToRizkiEyeRow';
@@ -464,15 +474,26 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addCyl(curb, .095, .11, .22, 10, -.94, 3.94, 1.55, orangeConeMat);
 
   // =========================================================================
-  // 1. SEKELOA SLIP-LANE & SERVICE HP DISINI / DOKTER GADGET (-14.2 .. -27.5, Photos 1-2)
+  // 1. SERVICE HP, CASTROL & PANGKAS RAMBUT ON THE SEKELOA SLIP LANE
   // =========================================================================
+  const shops = new THREE.Group();
+  shops.name = 'ServiceHpDokterGadgetRow';
+  const frontage = sekeloaShopPoint(0, 0);
+  shops.position.copy(zone.worldToLocal(new THREE.Vector3(frontage.x, SW_Y, frontage.z)));
+  shops.rotation.y = SEKELOA_SHOPS_YAW;
+  zone.add(shops);
+  const apron = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(14.25, 0.34, 6.76, 12, 1, 4)), pavementMat);
+  apron.position.set(-0.1, -0.176, -2.17);
+  apron.receiveShadow = true;
+  shops.add(apron);
   const serviceHp = new THREE.Group();
-  serviceHp.name = 'ServiceHpDokterGadgetRow';
+  serviceHp.name = 'SekeloaShopsFallback';
+  shops.add(serviceHp);
 
   // No-entry sign next to the banyan, facing drivers at the outgoing mouth.
   const exitSign = sekeloaPoint(10.2, 9.3);
   const signLocal = zone.worldToLocal(new THREE.Vector3(exitSign.x, SW_Y, exitSign.z));
-  addCyl(serviceHp, 0.04, 0.04, 1.89, 8, signLocal.x, 0.945, signLocal.z, silverSteelMat);
+  addCyl(zone, 0.04, 0.04, 1.89, 8, signLocal.x, 0.945, signLocal.z, silverSteelMat);
   const noEntryMat = makeBannerMat(
     128,
     128,
@@ -490,16 +511,19 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   const noEntryDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.28, 18)), noEntryMat);
   noEntryDisc.position.set(signLocal.x + 0.046, 1.76, signLocal.z);
   noEntryDisc.rotation.y = Math.PI / 2;
-  serviceHp.add(noEntryDisc);
+  zone.add(noEntryDisc);
 
-  // 1-story weathered asbestos-roof row (-17.5 .. -27.5)
-  addBox(serviceHp, 9.2, 3.25, 10.0, -10.8, 1.625, -22.5, creamWallMat, true);
-  // Sloped corrugated leaf-strewn asbestos roof
-  const shpRoof = addBox(serviceHp, 10.6, 0.16, 10.3, -10.1, 3.85, -22.5, asbestosRoofMat, true);
-  shpRoof.rotation.z = -0.22;
-  // Front corrugated awning overhang
-  const shpAwning = addBox(serviceHp, 2.6, 0.08, 10.1, -5.0, 2.75, -22.5, asbestosRoofMat, true);
-  shpAwning.rotation.z = -0.18;
+  const storefrontHeights = [2.72, 3.16, 3.72];
+  for (const [index, [left, right, front, rear]] of sekeloaShopFootprints.entries()) {
+    const height = storefrontHeights[index];
+    const x = (left + right) / 2;
+    addBox(serviceHp, right - left, height, rear - front, x, height / 2,
+      -(front + rear) / 2, creamWallMat, true);
+    const roof = addBox(serviceHp, right - left + 0.17, 0.11, rear + 1.1, x, height + 0.23,
+      -(rear - 0.9) / 2, asbestosRoofMat, true);
+    roof.rotation.x = 0.15;
+  }
+  addBox(serviceHp, 3.03, 2.28, 0.16, -5.24, 1.16, -0.81, darkInteriorMat);
 
   // Left bay (-17.5 .. -21.5): small kiosk + oil banner + graffiti rolling shutter
   const oilBannerMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
@@ -514,20 +538,17 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     ctx.font = '900 32px Arial, sans-serif';
     ctx.fillText('Makin NgeGAS!', 124, 104);
   });
-  addSignPlane(serviceHp, 2.8, 0.96, -5.45, 2.55, -19.2, oilBannerMat);
-  addBox(serviceHp, 0.24, 2.45, 2.4, -6.15, 1.24, -20.2, graffitiShutterMat);
+  addSignPlane(serviceHp, 3.28, 0.83, -1.65, 2.65, -0.02, oilBannerMat, 0);
+  addBox(serviceHp, 3.2, 2.25, 0.14, -1.64, 1.14, -0.48, graffitiShutterMat);
 
   // Main bay (-21.5 .. -27.5): SERVICE HP DISINI / Dokter Gadget
-  addBox(serviceHp, 1.2, 2.55, 5.7, -6.6, 1.28, -24.5, darkInteriorMat);
+  addBox(serviceHp, 6.25, 2.55, 0.12, 3.45, 1.28, -0.34, darkInteriorMat);
   // Glass display counter inside + 3 dark chairs
-  addBox(serviceHp, 0.72, 1.05, 4.6, -6.35, 0.54, -24.5, whiteTileMat);
-  addBox(serviceHp, 0.74, 0.56, 4.5, -6.32, 0.78, -24.5, shopGlassMat);
-  for (const cz of [-23.0, -24.5, -26.0]) {
-    addBox(serviceHp, 0.42, 0.48, 0.42, -5.4, 0.24, cz, darkSteelMat);
-  }
+  addBox(serviceHp, 4.6, 0.53, 0.72, 3.48, 0.28, 0.07, whiteTileMat);
+  addBox(serviceHp, 4.5, 0.52, 0.69, 3.48, 0.8, 0.07, shopGlassMat);
   // Thin weathered front awning support posts
-  addCyl(serviceHp, 0.04, 0.04, 2.7, 6, -4.3, 1.35, -21.5, darkSteelMat);
-  addCyl(serviceHp, 0.04, 0.04, 2.7, 6, -4.3, 1.35, -27.3, darkSteelMat);
+  addCyl(serviceHp, 0.04, 0.04, 3.1, 6, 0.22, 1.55, 0.84, darkSteelMat);
+  addCyl(serviceHp, 0.04, 0.04, 3.1, 6, 6.68, 1.55, 0.84, darkSteelMat);
 
   // Big crisp white/green-bordered "SERVICE HP DISINI" + "Dokter Gadget" banner (Photo 1!)
   const serviceHpBannerMat = signAtlas.addTile(768, 224, (ctx, w, h) => {
@@ -572,12 +593,14 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     ctx.fill();
     ctx.fillRect(w * 0.913, 98, 44, 40);
   });
-  addSignPlane(serviceHp, 5.9, 1.38, -4.18, 2.38, -24.45, serviceHpBannerMat);
-  zone.add(serviceHp);
+  addSignPlane(serviceHp, 6.48, 1.23, 3.45, 2.92, 0.74, serviceHpBannerMat, 0);
 
   // Parked motorcycles at Service HP (Photo 1)
-  addBikeSlot(-3.4, -21.8, -Math.PI / 2 + 0.18, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(-3.1, -26.5, -Math.PI / 2 - 0.16, 'MAXI', 0xf1f5f9, -0.07);
+  for (const [x, variant, color] of [[-5.3, 'MATIC', 0x18181b], [4.7, 'MAXI', 0xf1f5f9]] as const) {
+    const point = sekeloaShopPoint(x, -0.65);
+    const parked = zone.worldToLocal(new THREE.Vector3(point.x, SW_Y, point.z));
+    addBikeSlot(parked.x, parked.z, SEKELOA_SHOPS_YAW + Math.PI * 0.45, variant, color, 0.08);
+  }
 
   // =========================================================================
   // 2. d'BestO CHICKEN & BURGER + JAWARA GROUP AYAM & BEBEK ASAP (-27.5 .. -38.5, Photos 3-6)
@@ -1288,12 +1311,32 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     { group: zone, minZ: -600.0, maxZ: -528.0, name: 'SekeloaToRizkiEyeZone' },
   ];
 
+  let disposed = false;
+  const assetsReady = options.loadExternalModels ? (async () => {
+    const model = new THREE.Group();
+    model.name = 'Sekeloa-Shops.glb';
+    try {
+      await loadDuBuilding(model, 'Sekeloa-Shops.glb', {
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
+      });
+      if (disposed) return;
+      shops.add(model);
+      model.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(model)) trackGeo(geometry);
+      serviceHp.visible = false;
+    } catch (error) {
+      model.removeFromParent();
+      if (!disposed) console.warn('Keeping Sekeloa shops fallback', error);
+    }
+  })() : Promise.resolve();
+
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
     signAtlas.dispose();
   };
 
-  return { group, carSlots, bikeSlots, cullZones, dispose };
+  return { group, carSlots, bikeSlots, cullZones, shops, assetsReady, dispose };
 }

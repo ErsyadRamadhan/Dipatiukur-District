@@ -15,7 +15,7 @@ import { AKHBAR_GADAI_COLLIDERS } from './akhbarToGadaiLayout';
 import { ithbKioskColliders } from './kiosKiriIthbLayout';
 import { MONJU_COLLIDER_SQUARES, MONJU_PLAN, monjuLocalGroundOffset } from './monjuLayout';
 
-import { inSekeloaFrontage, sekeloaPoint, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M } from './sekeloaJunctionLayout';
+import { inSekeloaFrontage, sekeloaPoint, sekeloaShopFootprints, sekeloaShopPoint, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M } from './sekeloaJunctionLayout';
 
 export interface BandungAabb2D {
   id: string;
@@ -172,7 +172,9 @@ export type BandungNodeId =
   | 'DU_SEKELOA'
   | 'SEKELOA_END'
   | 'SEKELOA_UPPER_S'
+  | 'SEKELOA_IN_MOUTH'
   | 'SEKELOA_IN_BEND'
+  | 'SEKELOA_OUT_MOUTH'
   | 'SEKELOA_OUT_BEND'
   | 'SEKELOA_FORK'
   | 'DU_MID_CURVE'
@@ -279,9 +281,11 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   DU_SEKELOA: makeNode('DU_SEKELOA', { x: -71.74, z: -524.74 }),
   // Two DU contacts enclose the raised vendor island; the legs meet at the downhill apex.
   SEKELOA_UPPER_S: makeNode('SEKELOA_UPPER_S', sekeloaPoint(0, SEKELOA_SOUTH_MOUTH_M)),
-  SEKELOA_IN_BEND: makeNode('SEKELOA_IN_BEND', sekeloaPoint(13.5, -2.4)),
-  SEKELOA_OUT_BEND: makeNode('SEKELOA_OUT_BEND', sekeloaPoint(16.5, 14.2)),
-  SEKELOA_FORK: makeNode('SEKELOA_FORK', sekeloaPoint(28, 0.4)),
+  SEKELOA_IN_MOUTH: makeNode('SEKELOA_IN_MOUTH', sekeloaPoint(8, -2.5)),
+  SEKELOA_IN_BEND: makeNode('SEKELOA_IN_BEND', sekeloaPoint(19.5, -2.3)),
+  SEKELOA_OUT_MOUTH: makeNode('SEKELOA_OUT_MOUTH', sekeloaPoint(8, 15.2)),
+  SEKELOA_OUT_BEND: makeNode('SEKELOA_OUT_BEND', sekeloaPoint(16, 13.2)),
+  SEKELOA_FORK: makeNode('SEKELOA_FORK', sekeloaPoint(28, 2.1)),
   SEKELOA_END: makeNode('SEKELOA_END', { x: -155.25, z: -488.34 }),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
   DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(340, 489.5), 'Simpang Teuku Umar'),
@@ -649,13 +653,13 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
   // Distinct one-way mouths; from the lower street the left-hand exit climbs to DU.
   {
     id: 'sekeloa-down', name: 'JL. SEKELOA', shortName: 'Jl. Sekeloa',
-    category: 'LOCAL', width: 4.8, sidewalkWidth: 0.6, dividerStyle: 'NONE', oneWay: true,
-    nodeIds: ['DU_SEKELOA', 'SEKELOA_IN_BEND', 'SEKELOA_FORK'],
+    category: 'LOCAL', width: 4.1, sidewalkWidth: 0.45, dividerStyle: 'NONE', oneWay: true,
+    nodeIds: ['DU_SEKELOA', 'SEKELOA_IN_MOUTH', 'SEKELOA_IN_BEND', 'SEKELOA_FORK'],
   },
   {
     id: 'sekeloa-up', name: 'JL. SEKELOA', shortName: 'Jl. Sekeloa',
-    category: 'LOCAL', width: 4.8, sidewalkWidth: 0.6, dividerStyle: 'NONE', oneWay: true,
-    nodeIds: ['SEKELOA_FORK', 'SEKELOA_OUT_BEND', 'SEKELOA_UPPER_S'],
+    category: 'LOCAL', width: 4.2, sidewalkWidth: 0.45, dividerStyle: 'NONE', oneWay: true,
+    nodeIds: ['SEKELOA_FORK', 'SEKELOA_OUT_BEND', 'SEKELOA_OUT_MOUTH', 'SEKELOA_UPPER_S'],
   },
   // Sekeloa neighbourhood and the southern grid around Japati.
   {
@@ -2849,10 +2853,22 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     for (const [s, q, r] of [
       [10, 3.2, 0.86], [10, 5.3, 1], [10, 7.4, 1], [10, 9.4, 0.85],
       [12, 4, 1.25], [12, 7, 1.35], [14, 5.5, 1.55], [16, 3.8, 1.3], [18.5, 2.8, 0.85],
-      [13,-8,2], [17,-8,2], [21,-8,2], [26,10,2], [30,8,2], [34,8,2], [38,8,2],
+      [13,-8,2], [17,-8,2], [21,-8,2], [30,8,2], [34,8,2], [38,8,2],
     ]) {
       const p = sekeloaPoint(s, q);
       pushAsphaltSafeAabb(`col-sekeloa-vendor-${s}-${q}`, p.x-r, p.x+r, p.z-r, p.z+r);
+    }
+    for (const [index, [left, right, front, rear]] of sekeloaShopFootprints.entries()) {
+      // Overlapping boxes follow the diagonal walls while leaving the apron clear.
+      const columns = Math.ceil((right - left) / 1.35);
+      const rows = Math.ceil((rear - front) / 1.35);
+      for (let col = 0; col < columns; col++) {
+        for (let row = 0; row < rows; row++) {
+          const p = sekeloaShopPoint(left + (col + 0.5) * (right - left) / columns,
+            front + (row + 0.5) * (rear - front) / rows);
+          pushAsphaltSafeAabb(`col-sekeloa-shops-${index}-${col}-${row}`, p.x - 0.78, p.x + 0.78, p.z - 0.78, p.z + 0.78);
+        }
+      }
     }
 
     // Dokter Gigi -> Baso Aci -> juice kiosk + stair building -> Gadai Elektronik (z = -252.8 .. -282.0):
@@ -3074,7 +3090,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     const sDirZ = sdz / slen;
     const sLeftX = sDirZ;
     const sLeftZ = -sDirX;
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 2; i < 12; i += 1) {
       const along = 17.0 + i * 5.4;
       // The imported Graha 68 has its own facade and stairs, with a clear apron.
       if (along > 47 && along < 70) continue;

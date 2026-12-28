@@ -17,7 +17,15 @@ export function isJuandaApproach(seg: BandungRoadSegment) {
   return seg.fromNodeId === 'SIMPANG_DAGO' && seg.toNodeId === 'JUANDA_KAMPUS';
 }
 
+export function isSekeloaApproach(seg: BandungRoadSegment) {
+  return seg.fromNodeId === 'SEKELOA_FORK' && seg.toNodeId === 'SEKELOA_END';
+}
+
 export function roadHalfWidthAt(seg: BandungRoadSegment, m: number) {
+  if (isSekeloaApproach(seg)) {
+    const t = Math.min(1, Math.max(0, (m - 8) / 24));
+    return 3.1 + (seg.halfWidth - 3.1) * t * t * (3 - 2 * t);
+  }
   if (isJuandaApproach(seg)) {
     const t = Math.min(1, Math.max(0, (m - JUANDA_APPROACH_END) / JUANDA_TAPER_LENGTH));
     return JUANDA_GATE_HALF_WIDTH + (seg.halfWidth - JUANDA_GATE_HALF_WIDTH) * t * t * (3 - 2 * t);
@@ -113,6 +121,12 @@ export function buildRoadPaths(segments: readonly BandungRoadSegment[]) {
       }
       if (reach < path[1].m) frames.push(roadFrameAt(path, reach));
       path.splice(0, 1, ...frames);
+    }
+    if (isSekeloaApproach(seg)) {
+      const original = path.slice();
+      for (let m = 8; m <= 32; m += 2) path.push(roadFrameAt(original, m));
+      path.sort((a, b) => a.m - b.m);
+      continue;
     }
     const gateway = isJuandaApproach(seg);
     const entering = seg.toNodeId === 'DU_BEBEK_ALI';
