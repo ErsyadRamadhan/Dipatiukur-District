@@ -1,4 +1,5 @@
 import { fitFuelUniform } from './FuelAttendantUniform';
+import type { FuelPump } from './fuelStations';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -1048,8 +1049,7 @@ export class RemoteAvatarManager {
   private readonly parentGroup = new THREE.Group();
   private readonly avatars = new Map<string, AvatarEntry>();
   private localAvatar: AvatarEntry | null = null;
-  private attendant: AvatarEntry | null = null;
-  private disposeUniform?: () => void;
+  private readonly attendants = new Map<FuelPump, { entry: AvatarEntry; disposeUniform?: () => void }>();
   private readonly reachPoint = new THREE.Vector3();
   private readonly templates = new Map<AvatarVariant, PreparedAvatarTemplate>();
   private readonly loader = new GLTFLoader();
@@ -1191,9 +1191,12 @@ export class RemoteAvatarManager {
         this.attachRealisticModel(entry, prepared);
       }
     }
-    if (this.attendant && this.attendant.variant === variant && !this.attendant.rigged) {
-      this.attachRealisticModel(this.attendant, prepared);
-      this.disposeUniform = fitFuelUniform(this.attendant.rigged!.model);
+    for (const attendant of this.attendants.values()) {
+      const { entry } = attendant;
+      if (entry.variant === variant && !entry.rigged) {
+        this.attachRealisticModel(entry, prepared);
+        attendant.disposeUniform = fitFuelUniform(entry.rigged!.model);
+      }
     }
     if (this.localAvatar && this.localAvatar.variant === variant && !this.localAvatar.rigged) {
       this.attachRealisticModel(this.localAvatar, prepared);
@@ -2110,17 +2113,19 @@ export class RemoteAvatarManager {
     );
   }
 
-  // One lazily cloned employee shares the already loaded character and motion clips.
-  public updateFuelAttendant(position: THREE.Vector3, yaw: number, walking: boolean, dt: number) {
-    if (!this.attendant) {
-      const npc = this.createAvatar('pertamina', '#c81725', 'male');
-      npc.root.name = 'PertaminaAttendant';
-      npc.labelSprite.visible = false;
-      npc.floorRingMat.visible = false;
-      if (npc.rigged) this.disposeUniform = fitFuelUniform(npc.rigged.model);
-      this.attendant = npc;
+  // Each pump has its own skeleton and mixer, sharing the loaded model and clips.
+  public updateFuelAttendant(pump: FuelPump, position: THREE.Vector3, yaw: number, walking: boolean, dt: number) {
+    let attendant = this.attendants.get(pump);
+    if (!attendant) {
+      const id = `${pump.station}-${pump.number}`;
+      const entry = this.createAvatar(`pertamina-${id}`, '#c81725', 'male');
+      entry.root.name = `PertaminaAttendant-${id}`;
+      entry.labelSprite.visible = false;
+      entry.floorRingMat.visible = false;
+      attendant = { entry, disposeUniform: entry.rigged ? fitFuelUniform(entry.rigged.model) : undefined };
+      this.attendants.set(pump, attendant);
     }
-    const npc = this.attendant;
+    const { entry: npc } = attendant;
     npc.root.visible = true;
     npc.root.position.copy(position);
     npc.targetPos.copy(position);
@@ -2129,14 +2134,14 @@ export class RemoteAvatarManager {
     this.animateAvatarEntry(npc, dt, 1 - Math.exp(-16 * dt), false, 0);
   }
 
-  public hideFuelAttendant() {
-    if (this.attendant) this.attendant.root.visible = false;
+  public hideFuelAttendants() {
+    for (const { entry } of this.attendants.values()) entry.root.visible = false;
   }
 
   // Resolve the grip after the normal walk/idle mixer so the prop can follow the real palm.
-  public reachForFuelProp(actor: 'player' | 'attendant', target: THREE.Vector3,
+  public reachForFuelProp(actor: 'player' | FuelPump, target: THREE.Vector3,
     weight: number, palmOut: THREE.Vector3, lean = 0, left = false) {
-    const entry = actor === 'player' ? this.localAvatar : this.attendant;
+    const entry = actor === 'player' ? this.localAvatar : this.attendants.get(actor)?.entry;
     const rig = entry?.rigged;
     if (!entry || !rig) {
       if (entry?.fallback) (left ? entry.fallback.leftArm : entry.fallback.rightArm).rotation.x = -weight * 1.32;
@@ -3742,11 +3747,11 @@ export class RemoteAvatarManager {
       this.disposeEntry(entry);
     }
     this.avatars.clear();
-    if (this.attendant) {
-      this.disposeUniform?.();
-      this.disposeEntry(this.attendant);
-      this.attendant = null;
+    for (const { entry, disposeUniform } of this.attendants.values()) {
+      disposeUniform?.();
+      this.disposeEntry(entry);
     }
+    this.attendants.clear();
     if (this.localAvatar) {
       this.disposeEntry(this.localAvatar);
       this.localAvatar = null;

@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { FuelServiceScene } from './FuelServiceScene';
 import { queryBandungCollidersNear } from './BandungRoadNetwork';
 import { pertaminaGatePoint } from './pertaminaFuelQueue';
-import type { RemoteAvatarManager } from './RemoteAvatarManager';
+import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyFuelView, useFuelStore } from '../store/useFuelStore';
 import { FuelService, type FuelVehicle } from './FuelService';
 import { FUEL_SPECS, fuelCost, FuelOrder, FuelTank, liters, parseLiters, type FuelVariant } from './vehicleFuel';
-import { nearestFuelPump, onDagoForecourt, PERTAMINA_PUMPS, sekeloaDrivewayAcrossRanges, sekeloaSpbuSurfaceY, SPBU_SEKELOA_RISE_M } from './fuelStations';
+import { nearestFuelPump, onDagoForecourt, PERTAMINA_PUMPS, sekeloaDrivewayAcrossRanges, sekeloaSpbuSurfaceY, SPBU_SEKELOA_RISE_M, type FuelPump } from './fuelStations';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
@@ -30,51 +30,94 @@ function vehicle(variant: FuelVariant = 'MATIC', index = 0): FuelVehicle {
 afterEach(() => useFuelStore.setState(emptyFuelView));
 
 describe('Pertamina forecourts', () => {
-  it.each(['Sekeloa', 'Dago'] as const)('has one attendant at the %s entrance before a pump is in reach', station => {
+  it.each(['Sekeloa', 'Dago'] as const)('staffs every %s pump from the entrance and keeps the same employee after service', station => {
     const gate = pertaminaGatePoint(station, 'MASUK', 'mouth');
-    const poses: { position: THREE.Vector3; walking: boolean }[] = [];
+    const pumps = PERTAMINA_PUMPS.filter(p => p.station === station);
+    const poses = new Map<FuelPump, { position: THREE.Vector3; walking: boolean }>();
     const actors = {
-      updateFuelAttendant(position: THREE.Vector3, _yaw: number, walking: boolean) {
-        poses.push({ position: position.clone(), walking });
+      updateFuelAttendant(pump: FuelPump, position: THREE.Vector3, _yaw: number, walking: boolean) {
+        poses.set(pump, { position: position.clone(), walking });
       },
-      hideFuelAttendant: vi.fn(),
+      hideFuelAttendants: vi.fn(),
       updateLocalAvatar: vi.fn(),
       reachForFuelProp: vi.fn(),
     };
     const scene = new FuelServiceScene(new THREE.Scene(), actors as unknown as RemoteAvatarManager);
     expect(nearestFuelPump(gate.x, gate.z)).toBeNull();
     scene.stayNear(gate.x, gate.z, 0.016);
-    expect(poses).toHaveLength(1);
-    const start = poses[0].position;
-    expect(queryBandungCollidersNear(start.x, start.z, 2).some(c =>
-      start.x > c.minX - 0.28 && start.x < c.maxX + 0.28 &&
-      start.z > c.minZ - 0.28 && start.z < c.maxZ + 0.28)).toBe(false);
-    for (const pump of PERTAMINA_PUMPS.filter(p => p.station === station)) {
+    expect([...poses.keys()]).toEqual(pumps);
+    const standby = new Map(poses);
+    const wallAt = ({ x, z }: THREE.Vector3) => queryBandungCollidersNear(x, z, 2).find(c =>
+      x > c.minX - 0.28 && x < c.maxX + 0.28 && z > c.minZ - 0.28 && z < c.maxZ + 0.28);
+    for (const pump of pumps) {
+      const start = standby.get(pump)!.position;
+      expect(wallAt(start)?.id, `pump ${pump.number}`).toBeUndefined();
+      expect(start.y).toBeCloseTo(getCourtyardGroundY(start.x, start.z));
+      expect(Math.hypot(start.x - pump.x, start.z - pump.z)).toBeLessThan(2.6);
+      expect([...standby].filter(([other]) => other !== pump).every(([, pose]) =>
+        start.distanceTo(pose.position) > 0.7)).toBe(true);
       scene.stayNear(pump.x, pump.z, 0.016);
     }
-    for (const { position, walking } of poses) {
-      expect(position.distanceTo(start)).toBe(0);
+    for (const [pump, { position, walking }] of poses) {
+      expect(position.distanceTo(standby.get(pump)!.position)).toBe(0);
       expect(walking).toBe(false);
     }
-    const pumpIndex = PERTAMINA_PUMPS.findIndex(p => p.station === station);
-    const vehicleAtPump = vehicle('MATIC', pumpIndex);
-    const pump = PERTAMINA_PUMPS[pumpIndex];
+    const pump = pumps[pumps.length - 1];
+    const vehicleAtPump = vehicle('MATIC', PERTAMINA_PUMPS.indexOf(pump));
     const order = new FuelOrder(new FuelTank('MATIC', 1000), 500);
     scene.update(vehicleAtPump, pump, order, new THREE.PerspectiveCamera(), 'player', '#123456', 0.016);
-    const servicePosition = poses[poses.length - 1].position;
+    const servicePosition = poses.get(pump)!.position;
+    expect(actors.reachForFuelProp.mock.calls[0][0]).toBe(pump);
+    expect(wallAt(servicePosition)?.id).toBeUndefined();
+    for (const other of pumps.filter(other => other !== pump)) {
+      expect(poses.get(other)!.position.distanceTo(standby.get(other)!.position)).toBe(0);
+    }
     const { x, z } = vehicleAtPump.visual.root.position;
     scene.stayNear(x, z, 0.016);
-    expect(poses[poses.length - 1].position.distanceTo(servicePosition)).toBe(0);
-    expect(actors.hideFuelAttendant).not.toHaveBeenCalled();
-    const firstIdleFrame = poses.length;
-    for (let i = 0; i < 350; i++) scene.stayNear(gate.x, gate.z, 0.016);
-    for (let i = firstIdleFrame; i < poses.length; i++) {
-      expect(poses[i].position.distanceTo(poses[i - 1].position)).toBeLessThan(0.05);
+    expect(poses.get(pump)!.position.distanceTo(servicePosition)).toBe(0);
+    expect(actors.hideFuelAttendants).not.toHaveBeenCalled();
+    let previous = servicePosition;
+    for (let i = 0; i < 350; i++) {
+      scene.stayNear(gate.x, gate.z, 0.016);
+      const current = poses.get(pump)!.position;
+      expect(current.distanceTo(previous)).toBeLessThan(0.05);
+      expect(wallAt(current)?.id).toBeUndefined();
+      previous = current;
     }
-    expect(actors.hideFuelAttendant).not.toHaveBeenCalled();
-    scene.stayNear(gate.x + 100, gate.z, 0.016);
-    expect(actors.hideFuelAttendant).toHaveBeenCalledOnce();
+    expect(poses.get(pump)!.position.distanceTo(standby.get(pump)!.position)).toBeLessThan(0.03);
+    expect(actors.hideFuelAttendants).not.toHaveBeenCalled();
+    scene.stayNear(gate.x, gate.z - 150, 0.016);
+    expect(actors.hideFuelAttendants).toHaveBeenCalledOnce();
     scene.dispose();
+  });
+
+  it('keeps distinct employee avatars in the scene through a fueling order and another visit', () => {
+    const world = new THREE.Scene();
+    const actors = new RemoteAvatarManager(world, { autoLoadAssets: false });
+    const service = new FuelServiceScene(world, actors);
+    const gate = pertaminaGatePoint('Sekeloa', 'MASUK', 'mouth');
+    const pumps = PERTAMINA_PUMPS.filter(p => p.station === 'Sekeloa');
+    const pump = pumps[3];
+    const bike = vehicle('MATIC', PERTAMINA_PUMPS.indexOf(pump));
+    try {
+      service.stayNear(gate.x, gate.z, 0.016);
+      const roots = pumps.map(p => world.getObjectByName(`PertaminaAttendant-${p.station}-${p.number}`)!);
+      expect(roots.every(root => root?.visible)).toBe(true);
+      const initialPositions = roots.map(root => root.position.clone());
+      service.update(bike, pump, new FuelOrder(new FuelTank('MATIC', 1000), 500),
+        new THREE.PerspectiveCamera(), 'player', '#123456', 0.016);
+      expect(roots.every(root => root.visible)).toBe(true);
+      for (const [index, root] of roots.entries()) {
+        expect(root.position.equals(initialPositions[index])).toBe(pumps[index] !== pump);
+      }
+      service.stayNear(gate.x, gate.z - 150, 0.016);
+      expect(roots.every(root => !root.visible)).toBe(true);
+      service.stayNear(gate.x, gate.z, 0.016);
+      expect(roots.every(root => root.visible && world.getObjectByName(root.name) === root)).toBe(true);
+    } finally {
+      service.dispose();
+      actors.dispose();
+    }
   });
 
   it('uses the real Blender dispenser pairs, rear island and both Dago pumps', () => {
