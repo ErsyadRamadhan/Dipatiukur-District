@@ -34,8 +34,8 @@ export const UNPAD_FRONT_LAYOUT = {
 
 type Draw2D = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
-const ROAD_WEST_SIDEWALK_BACK_OFFSET_M = 8.6; // 6.4m road half-width + 2.2m West sidewalk
-const FENCE_CENTER_WEST_OFFSET_M = ROAD_WEST_SIDEWALK_BACK_OFFSET_M + 0.45; // 9.05m -> even 0.74m pier caps stay strictly >= 8.68m West of road center
+import { DU_BOULEVARD } from './bandungRoadPaths';
+const FENCE_CENTER_WEST_OFFSET_M = DU_BOULEVARD.unpadFence;
 
 function makeCanvas(
   w: number,
@@ -599,7 +599,7 @@ export function buildUnpadDipatiUkurFront(
   const westE = rawWestE * westSign;
   const westS = rawWestS * westSign;
 
-  // Offset line strictly West of the 8.6m road+sidewalk half-envelope
+  // Offset line strictly West of the sidewalk
   const fenceStartE = roadA.e + westE * FENCE_CENTER_WEST_OFFSET_M;
   const fenceStartS = roadA.s + westS * FENCE_CENTER_WEST_OFFSET_M;
   const fenceEndE = roadB.e + westE * FENCE_CENTER_WEST_OFFSET_M;

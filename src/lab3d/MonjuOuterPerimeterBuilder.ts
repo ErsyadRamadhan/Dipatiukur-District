@@ -27,7 +27,8 @@ export const MONJU_OUTER_GATES = {
 
 type Draw2D = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
-const SIDEWALK_BACK_OFFSET_M = 8.6; // 6.4m road half-width + 2.2m East sidewalk width
+import { DU_BOULEVARD } from './bandungRoadPaths';
+const SIDEWALK_BACK_OFFSET_M = DU_BOULEVARD.monjuBack;
 
 function makeCanvas(
   w: number,
@@ -290,7 +291,7 @@ export function buildMonjuOuterPerimeter(
   const nx = nAx * flipX;
   const nz = nAz * flipX;
 
-  // Root at East sidewalk back edge (6.4m road half-width + 2.2m sidewalk = 8.6m into Monju side)
+  // Root at East sidewalk back edge
   // Local +Z = (tx, tz) from DU_UNPAD_NE (lz=0) to DU_UNPAD_SE (lz~130.48)
   // Local +X = (tz, -tx) = (nx, nz) into Monju compound (when flipX === 1)
   group.position.set(A.x + nx * SIDEWALK_BACK_OFFSET_M, options.groundY, A.z + nz * SIDEWALK_BACK_OFFSET_M);

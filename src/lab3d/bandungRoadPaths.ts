@@ -1,13 +1,25 @@
 import * as THREE from 'three';
 import type { BandungNodeId, BandungRoadSegment } from './BandungRoadNetwork';
 
-// Half-width including the paved shoulders at the Teuku Umar fork.
-// The junction stays wide enough for a bus and a motorcycle, then returns
-// to the 12.8 m boulevard before the UNPAD frontage.
+// Continue the Teuku Umar width past UNPAD. Offsets from the road axis in metres.
 export const DU_FORK_HALF_WIDTH = 9.0;
+export const DU_BOULEVARD = {
+  half: DU_FORK_HALF_WIDTH,
+  medianEdge: 1.13,
+  bus: DU_FORK_HALF_WIDTH - 1.7,
+  rail: -DU_FORK_HALF_WIDTH - .25,
+  shelter: DU_FORK_HALF_WIDTH + 1.05,
+  monjuBack: DU_FORK_HALF_WIDTH + 2.2,
+  unpadFence: DU_FORK_HALF_WIDTH + 2.35 + .45,
+};
+export function isDuBoulevard(seg: BandungRoadSegment) {
+  return seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE';
+}
+export function isDuSouthTaper(seg: BandungRoadSegment) {
+  return seg.fromNodeId === 'DU_UNPAD_SE' && seg.toNodeId === 'DU_HASANUDIN';
+}
 export const DU_FORK_APPROACH_M = 19;
-const DU_FORK_EXIT_PLATEAU_M = 20;
-const DU_FORK_EXIT_CLEAR_M = 16;
+const DU_SOUTH_TAPER_M = 36;
 // The outside piers start beyond the paved cycle lanes. Ease back to the
 // ordinary boulevard section after the gateway.
 export const JUANDA_GATE_HALF_WIDTH = 8;
@@ -31,14 +43,12 @@ export function roadHalfWidthAt(seg: BandungRoadSegment, m: number) {
     return JUANDA_GATE_HALF_WIDTH + (seg.halfWidth - JUANDA_GATE_HALF_WIDTH) * t * t * (3 - 2 * t);
   }
   const approach = seg.fromNodeId === 'DU_MID_CURVE' && seg.toNodeId === 'DU_BEBEK_ALI';
-  const exit = seg.fromNodeId === 'DU_BEBEK_ALI' && seg.toNodeId === 'DU_UNPAD_NE';
-  if (!approach && !exit) return seg.halfWidth;
+  if (!approach && !isDuSouthTaper(seg)) return seg.halfWidth;
   if (approach) {
     const t = Math.min(1, Math.max(0, (m - seg.length + DU_FORK_APPROACH_M) / DU_FORK_APPROACH_M));
     return seg.halfWidth + (DU_FORK_HALF_WIDTH - seg.halfWidth) * t * t * (3 - 2 * t);
   }
-  const taper = Math.max(1, seg.length - DU_FORK_EXIT_PLATEAU_M - DU_FORK_EXIT_CLEAR_M);
-  const t = Math.min(1, Math.max(0, (seg.length - DU_FORK_EXIT_CLEAR_M - m) / taper));
+  const t = Math.min(1, Math.max(0, 1 - m / DU_SOUTH_TAPER_M));
   return seg.halfWidth + (DU_FORK_HALF_WIDTH - seg.halfWidth) * t * t * (3 - 2 * t);
 }
 
@@ -130,9 +140,9 @@ export function buildRoadPaths(segments: readonly BandungRoadSegment[]) {
     }
     const gateway = isJuandaApproach(seg);
     const entering = seg.toNodeId === 'DU_BEBEK_ALI';
-    if (!gateway && !entering && seg.fromNodeId !== 'DU_BEBEK_ALI') continue;
-    const to = gateway ? JUANDA_APPROACH_END + JUANDA_TAPER_LENGTH : entering ? seg.length : seg.length - DU_FORK_EXIT_CLEAR_M;
-    const from = gateway ? JUANDA_APPROACH_END : entering ? to - DU_FORK_APPROACH_M : Math.min(to - 1, DU_FORK_EXIT_PLATEAU_M);
+    if (!gateway && !entering && !isDuSouthTaper(seg)) continue;
+    const to = gateway ? JUANDA_APPROACH_END + JUANDA_TAPER_LENGTH : entering ? seg.length : DU_SOUTH_TAPER_M;
+    const from = gateway ? JUANDA_APPROACH_END : entering ? to - DU_FORK_APPROACH_M : 0;
     const original = path.slice();
     for (let m = from; m <= to; m += 1) {
       if (!path.some(p => Math.abs(p.m - m) < .01)) path.push(roadFrameAt(original, m));

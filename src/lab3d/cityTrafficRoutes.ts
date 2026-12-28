@@ -5,7 +5,7 @@ import {
   type BandungNodeId,
   type BandungRoadSegment,
 } from './BandungRoadNetwork';
-import { isSekeloaApproach, roadHalfWidthAt } from './bandungRoadPaths';
+import { DU_BOULEVARD, isDuBoulevard, isSekeloaApproach, roadHalfWidthAt } from './bandungRoadPaths';
 import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 import {
   isTrafficAgentInactive,
@@ -102,7 +102,12 @@ function laneHalfWidth(seg: BandungRoadSegment): number {
 }
 
 function laneOffsetFor(agent: TrafficAgent, segIndex: number): number {
-  const half = laneHalfWidth(BANDUNG_ROAD_SEGMENTS[segIndex]);
+  const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+  const half = laneHalfWidth(seg);
+  if (isDuBoulevard(seg)) {
+    // Follow the inside lane past the parked buses, leaving room for bikes.
+    return DU_BOULEVARD.medianEdge + (half - DU_BOULEVARD.medianEdge) * (agent.kind === 'MOTOR' ? .42 : .25);
+  }
   const wanted = agent.kind === 'MOTOR' ? half * 0.55 : half * 0.42;
   return Math.max(0.7, Math.min(wanted, half - agent.halfWidth - 0.25));
 }
@@ -622,7 +627,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     const clearance = blocker.halfWidth + agent.halfWidth + 0.38;
     const margin = agent.halfWidth + 0.28;
     const half = laneHalfWidth(seg);
-    const min = seg.oneWay ? -half + margin : margin;
+    const min = margin + (seg.oneWay ? -half : isDuBoulevard(seg) ? DU_BOULEVARD.medianEdge : 0);
     const max = half - margin;
     const preferOuter = motor && hash01(`filter:${agent.id}:${route.visits}`) > 0.5;
     const preferred = preferOuter ? 1 : -1;

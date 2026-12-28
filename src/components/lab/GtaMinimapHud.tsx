@@ -1,7 +1,7 @@
 import { JACKAL } from '../../lab3d/jackalLayout';
 import { PERTAMINA_PUMPS } from '../../lab3d/fuelStations';
 import { getDipatiUkurStorefrontLots } from '../../lab3d/dipatiUkurStorefrontLayout';
-import { roadHalfWidthAt, DU_FORK_HALF_WIDTH, isJuandaApproach } from '../../lab3d/bandungRoadPaths';
+import { roadHalfWidthAt, DU_FORK_HALF_WIDTH, isDuBoulevard, isDuSouthTaper, isJuandaApproach } from '../../lab3d/bandungRoadPaths';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
@@ -63,7 +63,7 @@ import {
 import { LocationRevealCard } from './LocationRevealCard';
 
 const duLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
-const variableWidthSegments = BANDUNG_ROAD_SEGMENTS.filter(seg => isJuandaApproach(seg) ||
+const variableWidthSegments = BANDUNG_ROAD_SEGMENTS.filter(seg => isJuandaApproach(seg) || isDuBoulevard(seg) || isDuSouthTaper(seg) ||
   seg.fromNodeId === 'DU_BEBEK_ALI' || seg.toNodeId === 'DU_BEBEK_ALI');
 const roadOutlines = BANDUNG_ROADS.map(road => ({
   road,

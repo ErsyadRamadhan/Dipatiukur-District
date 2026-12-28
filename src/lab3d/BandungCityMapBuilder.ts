@@ -2,7 +2,7 @@ import { createTreeTrunk, createTreeCrown, createTreeMaterial } from './TreeAsse
 import { createDagoAirParticles, createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildDagoFrontages } from './DagoFrontages';
 import { createPropCuller } from './roadsidePropCulling';
-import { DU_FORK_HALF_WIDTH, isJuandaApproach, isSekeloaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
+import { DU_BOULEVARD, DU_FORK_HALF_WIDTH, isDuBoulevard, isDuSouthTaper, isJuandaApproach, isSekeloaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW, SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 import { isPertaminaDrivewayCut, SPBU_SEKELOA_RISE_M } from './fuelStations';
@@ -981,9 +981,11 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       const sekeloa = isSekeloaApproach(seg);
       const steepApproach = sekeloa || road.id === 'sekeloa-up' || road.id === 'sekeloa-down';
       const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway || steepApproach ? 2 : 8);
-      const hw = road.width * 0.5;
+      const hw = seg.halfWidth;
+      const boulevard = isDuBoulevard(seg);
+      const taper = isDuSouthTaper(seg);
       const fork = road.id === 'dipati-ukur-south' && (nA.id === 'DU_BEBEK_ALI' || nB.id === 'DU_BEBEK_ALI');
-      const variableWidth = fork || gateway || sekeloa;
+      const variableWidth = fork || gateway || sekeloa || taper;
       const asphaltPath = variableWidth ? path.map(p => {
         const scale = roadHalfWidthAt(seg, p.m) / hw;
         return { ...p, nx: p.nx * scale, nz: p.nz * scale };
@@ -1014,8 +1016,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
 
         // Per-segment, side-independent sidewalk widths, curb heights & real driveway interruptions
         const atPertamina = nA.id === 'SEKELOA_UPPER_S' && nB.id === 'DU_MID_CURVE';
-        const posSideLabel = normX >= 0 ? 'EAST' : 'WEST';
-        const negSideLabel = normX >= 0 ? 'WEST' : 'EAST';
+        const posSideLabel = !boulevard && normX >= 0 ? 'EAST' : 'WEST';
+        const negSideLabel = posSideLabel === 'EAST' ? 'WEST' : 'EAST';
         const posSwRes = getDipatiUkurSidewalkSpans(
           nA.id,
           nB.id,
@@ -1113,11 +1115,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
 
         // Lane markings along trimmed segment (crisp multi-lane Bandung asphalt markings)
         // Skip painted DOUBLE_YELLOW centerline on DU_UNPAD_NE -> DU_UNPAD_SE (replaced by physical landscaped median!)
-        const isUnpadMonjuDividedBoulevard =
-          (nA.id === 'DU_UNPAD_NE' && nB.id === 'DU_UNPAD_SE') ||
-          (nA.id === 'DU_UNPAD_SE' && nB.id === 'DU_UNPAD_NE');
         const markY = ROAD_Y + 0.016;
-        const marked = pathSlice(gateway ? asphaltPath : path, trimA, len - trimB);
+        const marked = pathSlice(gateway || taper ? asphaltPath : path, trimA, len - trimB);
         if (atPertamina) {
           const at = SPBU_INLET_M - SEKELOA_SOUTH_MOUTH_M;
           const patch = buildSegmentRibbonGeo(pathSlice(path, at + 4, at + 7.6), hw - 1.22, hw - .12, markY, 4);
@@ -1127,7 +1126,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           cycleMark.name = 'PertaminaCycleMarking';
           group.add(cycleMark);
         }
-        const doubleYellow = road.dividerStyle === 'DOUBLE_YELLOW' && !isUnpadMonjuDividedBoulevard && !atPertamina && !variableWidth;
+        const doubleYellow = road.dividerStyle === 'DOUBLE_YELLOW' && !boulevard && !atPertamina && (!variableWidth || taper);
         const dashed = fork || atPertamina || road.dividerStyle === 'DASHED_WHITE';
         if (doubleYellow) {
           yellowLineParts.push(buildSegmentRibbonGeo(marked, -0.22, -0.07, markY, 8),
@@ -1139,10 +1138,11 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           whiteLineParts.push(buildSegmentRibbonGeo(marked, inner, outer, markY, 8),
             buildSegmentRibbonGeo(marked, -outer, -inner, markY, 8));
         }
-        if (dashed || (doubleYellow && road.width >= 11)) {
+        if (boulevard || dashed || (doubleYellow && road.width >= 11)) {
           // Carry the dash pattern around a bend, including split dashes at the seam.
           const step = 6.5, dash = 2.8;
-          const lanes = atPertamina ? [0, hw - 1.35, 1.35 - hw] : dashed ? [0] : [-hw / 2, hw / 2];
+          const divider = (hw + (boulevard ? DU_BOULEVARD.medianEdge : 0)) / 2;
+          const lanes = atPertamina ? [0, hw - 1.35, 1.35 - hw] : dashed ? [0] : [-divider, divider];
           const halfPaint = dashed ? .09 : .075;
           const continuous = BANDUNG_ROAD_PATHS.rounded.has(nB.id);
           const end = len - trimB;
@@ -1151,7 +1151,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
             if (!continuous && d + dash > end - 1.5) break;
             const from = Math.max(trimA, d), to = Math.min(end, d + dash);
             if (to - from < .001) continue;
-            const part = pathSlice(path, from, to);
+            if (boulevard && from < 74 && to > 56) continue;
+            const part = pathSlice(taper ? asphaltPath : path, from, to);
             for (const lane of lanes) {
               whiteLineParts.push(buildSegmentRibbonGeo(part, lane - halfPaint, lane + halfPaint, markY, 4));
             }

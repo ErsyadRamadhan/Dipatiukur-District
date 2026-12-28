@@ -102,8 +102,11 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const boulevard = BANDUNG_ROAD_SEGMENTS.find((s) => s.fromNodeId === 'DU_UNPAD_NE' && s.toNodeId === 'DU_UNPAD_SE')!;
     expect(roadHalfWidthAt(fork, 0) * 2).toBeCloseTo(18, 5);
     expect(roadHalfWidthAt(fork, 20) * 2).toBeCloseTo(18, 5);
-    expect(roadHalfWidthAt(fork, fork.length - 16) * 2).toBeCloseTo(12.8, 5);
-    expect(roadHalfWidthAt(boulevard, boulevard.length * 0.5) * 2).toBeCloseTo(12.8, 5);
+    expect(roadHalfWidthAt(fork, fork.length) * 2).toBeCloseTo(18, 5);
+    expect(roadHalfWidthAt(boulevard, boulevard.length * 0.5) * 2).toBeCloseTo(18, 5);
+    const south = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'DU_UNPAD_SE')!;
+    expect(roadHalfWidthAt(south, 0)).toBe(boulevard.halfWidth);
+    expect(roadHalfWidthAt(south, 36) * 2).toBeCloseTo(12.8);
     for (const id of rounded) {
       const before = BANDUNG_ROAD_SEGMENTS.find(s => s.toNodeId === id)!;
       const after = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === id)!;
@@ -279,10 +282,10 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         const baseX = seg.ax + (seg.bx - seg.ax) * t;
         const baseZ = seg.az + (seg.bz - seg.az) * t;
         for (const latOff of laneOffsets) {
-          // On UNPAD-MONJU West outer DAMRI bus bay (latOff < 0 via seg.norm), check main inner lane (-1.9)
+          // Check the centre of the through lane beside the DAMRI buses.
           const effectiveLat =
             seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE' && latOff < 0
-              ? -2.22
+              ? -3.1
               : latOff;
           const px = baseX + seg.normX * effectiveLat;
           const pz = baseZ + seg.normZ * effectiveLat;
@@ -1712,10 +1715,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(meshCount).toBeGreaterThan(0);
     expect(multiMaterialMeshCount).toBe(0);
     expect(mats.size).toBeLessThanOrEqual(22);
-    // Strictly West of Jl. Dipati Ukur asphalt (halfWidth = 6.4m; zero road/Monju overlap)
-    // and all ground-level structures (y < 3m) stay strictly West of the 8.6m West sidewalk back edge!
-    expect(minWestOffset).toBeGreaterThan(6.4);
-    expect(minGroundWestOffset).toBeGreaterThan(8.5);
+    expect(minWestOffset).toBeGreaterThan(9);
+    expect(minGroundWestOffset).toBeGreaterThan(11.25);
     expect(() => unpad.dispose()).not.toThrow();
     // Idempotent dispose must also not throw
     expect(() => unpad.dispose()).not.toThrow();

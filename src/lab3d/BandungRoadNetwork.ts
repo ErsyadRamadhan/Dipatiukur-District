@@ -1,5 +1,5 @@
 import { getDagoLots } from './dagoLayout';
-import { buildRoadPaths, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
+import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { isInsideNdowerLot, ithbFrontageColliders } from './ithbFrontage';
@@ -899,13 +899,15 @@ export const BANDUNG_ROAD_SEGMENTS: readonly BandungRoadSegment[] = (() => {
       if (length < 1e-4) continue;
       const dirX = dx / length;
       const dirZ = dz / length;
+      const width = (a.id === 'DU_BEBEK_ALI' && b.id === 'DU_UNPAD_NE') ||
+        (a.id === 'DU_UNPAD_NE' && b.id === 'DU_UNPAD_SE') ? DU_BOULEVARD.half * 2 : road.width;
       segs.push({
         roadId: road.id,
         roadName: road.name,
         oneWay: road.oneWay === true,
         category: road.category,
-        width: road.width,
-        halfWidth: road.width * 0.5,
+        width,
+        halfWidth: width * 0.5,
         sidewalkWidth: road.sidewalkWidth,
         isExistingDetailed: Boolean(road.isExistingDetailed),
         fromNodeId: a.id,
@@ -1219,7 +1221,7 @@ export const UNPAD_FOUNTAIN_POS: BandungPoint2D = pxToGame(325, 555);
 // Both the visual bays and the collision strips use this centreline.
 export const UNPAD_FORK_FENCE = [
   pxToGame(312, 495), pxToGame(331, 495), pxToGame(336, 503),
-  pxToGame(341, 509), pxToGame(348, 514), pxToGame(350.1, 518.65),
+  pxToGame(341, 509), pxToGame(347, 514), pxToGame(348.95, 518.65),
 ];
 
 export function isPointInsideUnpadCompound(x: number, z: number): boolean {
@@ -3213,6 +3215,8 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const mnx = mtz;
       const mnz = -mtx;
       const pushMonjuOuterAabb = (id: string, lz: number, lat: number, halfSize: number) => {
+        // Perimeter landmarks were surveyed from the original sidewalk back (8.6 m).
+        lat += DU_BOULEVARD.monjuBack - 8.6;
         const cx = mA.x + mtx * lz + mnx * lat;
         const cz = mA.z + mtz * lz + mnz * lat;
         pushAsphaltSafeAabb(id, cx - halfSize, cx + halfSize, cz - halfSize, cz + halfSize);
@@ -3348,10 +3352,10 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const westSign = rawWestE < 0 ? 1 : -1;
       const westE = rawWestE * westSign;
       const westS = rawWestS * westSign;
-      const fenceLineE0 = roadAEs.e + westE * 9.9;
-      const fenceLineS0 = roadAEs.s + westS * 9.9;
-      const fenceLineE1 = roadBEs.e + westE * 9.9;
-      const fenceLineS1 = roadBEs.s + westS * 9.9;
+      const fenceLineE0 = roadAEs.e + westE * DU_BOULEVARD.unpadFence;
+      const fenceLineS0 = roadAEs.s + westS * DU_BOULEVARD.unpadFence;
+      const fenceLineE1 = roadBEs.e + westE * DU_BOULEVARD.unpadFence;
+      const fenceLineS1 = roadBEs.s + westS * DU_BOULEVARD.unpadFence;
       const fenceSlope = (fenceLineE1 - fenceLineE0) / ((fenceLineS1 - fenceLineS0) || 1);
       const fenceColliderEAtS = (s: number) => fenceLineE0 + (s - fenceLineS0) * fenceSlope;
 
@@ -3595,9 +3599,6 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
 
     // 15. UNPAD <-> MONJU Divided Boulevard (`DU_UNPAD_NE -> DU_UNPAD_SE`)
-    //     - 3 Staged DAMRI Buses (`lat = +4.92m` East carriageway bay, clear of West lanes & ±3.75m traffic!)
-    //     - Halte DAMRI shelter (`lat = +7.45m` East sidewalk, `lz = 64.0`)
-    //     - UNPAD West wrought-iron sidewalk guardrail (`lat = -6.55m`, UNPAD gate `lz = 56..74` open!)
     //     - Raised Central Landscaped Median Islands (`lat = 0`, `lz = 6..56` & `74..124`, crossover `56..74` open!)
     {
       const uA = BANDUNG_NODES.DU_UNPAD_NE;
@@ -3637,20 +3638,20 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         const steps = Math.ceil((gEnd - gStart) / 1.2);
         for (let i = 0; i <= steps; i += 1) {
           const lz = gStart + (i / steps) * (gEnd - gStart);
-          pushUnpadBoulevardBox(`col-unpad-boulevard-guardrail-${gIdx}-${i}`, lz, -6.55, 0.18);
+          pushUnpadBoulevardBox(`col-unpad-boulevard-guardrail-${gIdx}-${i}`, lz, DU_BOULEVARD.rail, 0.18);
         }
       }
 
-      // Halte DAMRI shelter & bench on MONJU East sidewalk (`lx = +7.45`, `lz = 61.5..66.5`)
+      // Halte DAMRI shelter & bench on MONJU East sidewalk
       for (let i = 0; i < 4; i += 1) {
-        pushUnpadBoulevardBox(`col-unpad-boulevard-halte-${i}`, 61.8 + i * 1.45, 7.55, 0.72);
+        pushUnpadBoulevardBox(`col-unpad-boulevard-halte-${i}`, 61.8 + i * 1.45, DU_BOULEVARD.shelter + .1, 0.72);
       }
 
-      // 3 Staged DAMRI / Metro Jabar Trans Buses (`lx = +4.92`, `lz = 22.0, 36.5, 86.0`, 10.2m x 2.34m)
+      // 3 Staged DAMRI / Metro Jabar Trans Buses
       for (const [bIdx, busLz] of [22.0, 36.5, 86.0].entries()) {
         for (let i = 0; i < 5; i += 1) {
           const lz = busLz - 4.0 + i * 2.0;
-          pushUnpadBoulevardBox(`col-unpad-boulevard-damri-${bIdx}-${i}`, lz, 4.92, 1.15);
+          pushUnpadBoulevardBox(`col-unpad-boulevard-damri-${bIdx}-${i}`, lz, DU_BOULEVARD.bus, 1.15);
         }
       }
     }

@@ -1,6 +1,7 @@
 import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
+import { DU_BOULEVARD } from './bandungRoadPaths';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface UnpadMonjuBoulevardOptions {
@@ -19,7 +20,7 @@ export interface UnpadMonjuBoulevardResult {
  * 1:1 Photorealistic UNPAD Dipatiukur <-> Monumen Perjuangan (MONJU) Divided Boulevard
  * ("Jalan Dipati Ukur — Jalan Tipe 3" per ITB study & Aug/Jun 2024 Street View photos):
  *  - Wide divided boulevard along `DU_UNPAD_NE -> DU_UNPAD_SE` (130.5 m) with two physically
- *    separated vehicle carriageways (West UNPAD side & East MONJU side, 5.3 m each)
+ *    separated vehicle carriageways (West UNPAD side & East MONJU side, 7.87 m each)
  *  - Substantial 2.2 m raised landscaped central median split cleanly at the UNPAD Main Gate
  *    crossover (`lz = 56..74 m`) with rounded semicircular black-and-white curbed noses,
  *    dark soil beds, variegated *lili paris* / butterfly-leaf (*Bauhinia*) groundcover,
@@ -405,7 +406,7 @@ export function buildUnpadMonjuBoulevard(
   const buildMedianIsland = (zStart: number, zEnd: number) => {
     const islandLen = zEnd - zStart;
     const zMid = (zStart + zEnd) * 0.5;
-    const halfW = 1.05; // Total physical median width = 2.22 m including curbs
+    const halfW = DU_BOULEVARD.medianEdge - .08;
 
     // Subdivided raised dark soil planter bed (width 1.92 m, height 0.24 m — zero z-fighting with curbs)
     const bedSegs = Math.max(2, Math.ceil(islandLen / 8));
@@ -484,10 +485,12 @@ export function buildUnpadMonjuBoulevard(
   // =========================================================================
   // 2. UNPAD MAIN GATE CROSSOVER ZEBRA CROSSWALKS (BOTH CARRIAGEWAYS, PHOTOS 1 & 2)
   // =========================================================================
+  const { half, medianEdge, rail, bus, shelter } = DU_BOULEVARD;
+  const stripeStep = (half - medianEdge) / 7;
   for (const cwZ of [57.8, 72.2]) {
-    for (const laneStart of [-5.8, 1.6]) {
-      for (let i = 0; i < 4; i += 1) {
-        addBox(root, 0.56, 0.012, 2.8, laneStart + i * 1.15, 0.018, cwZ, roadWhiteMarkMat);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i += 1) {
+        addBox(root, 0.56, 0.012, 2.8, side * (medianEdge + (i + .5) * stripeStep), 0.018, cwZ, roadWhiteMarkMat);
       }
     }
   }
@@ -497,7 +500,7 @@ export function buildUnpadMonjuBoulevard(
   //    Leaves UNPAD Main Gate entrance (`lz = 56..74 m`) 100% OPEN!
   // =========================================================================
   const buildSidewalkGuardrail = (zStart: number, zEnd: number) => {
-    const railX = -6.55;
+    const railX = rail;
     const span = zEnd - zStart;
     const zMid = (zStart + zEnd) * 0.5;
     addBox(root, 0.07, 0.06, span, railX, 1.02, zMid, darkIronMat);
@@ -512,38 +515,38 @@ export function buildUnpadMonjuBoulevard(
   buildSidewalkGuardrail(4.0, 55.5);
   buildSidewalkGuardrail(74.5, 126.0);
   // Crossed-S No-Stopping pole along UNPAD curb (Photo 3)
-  addCyl(root, 0.04, 0.045, 3.2, 8, -6.75, 1.65, 32.0, silverSteelMat);
-  addSignPlane(root, 0.62, 0.62, -6.75, 2.95, 32.05, noStopTile, 0);
+  addCyl(root, 0.04, 0.045, 3.2, 8, rail - .2, 1.65, 32.0, silverSteelMat);
+  addSignPlane(root, 0.62, 0.62, rail - .2, 2.95, 32.05, noStopTile, 0);
 
   // =========================================================================
   // 4. MONJU-SIDE (EAST) DAMRI / METRO JABAR TRANS BUS STOP & 3 STAGED BUSES
   //    (Photos 1, 2, 4, 6 — cleanly leaves Monju main gate lz=104.5..111.5 open!)
   // =========================================================================
-  // Yellow painted DAMRI bus bay markings along East outer lane (`x = 3.6..6.2 m`, `lz = 14..52 m` & `76..100 m`)
+  // Yellow painted DAMRI bus bay markings along East outer lane
   for (const [bStart, bEnd] of [
     [14.0, 52.0],
     [76.0, 100.0],
   ] as const) {
     const bLen = bEnd - bStart;
     const bMid = (bStart + bEnd) * 0.5;
-    addBox(root, 0.16, 0.012, bLen, 3.65, 0.016, bMid, busBayYellowMat);
-    addBox(root, 2.55, 0.012, 0.18, 4.92, 0.016, bStart, busBayYellowMat);
-    addBox(root, 2.55, 0.012, 0.18, 4.92, 0.016, bEnd, busBayYellowMat);
+    addBox(root, 0.16, 0.012, bLen, bus - 1.35, 0.016, bMid, busBayYellowMat);
+    addBox(root, 2.7, 0.012, 0.18, bus, 0.016, bStart, busBayYellowMat);
+    addBox(root, 2.7, 0.012, 0.18, bus, 0.016, bEnd, busBayYellowMat);
   }
 
-  // Halte DAMRI shelter on MONJU East sidewalk (`x = +7.45 m`, `lz = 64.0 m`, right opposite UNPAD gate!)
-  addBox(root, 1.65, 0.14, 5.4, 7.45, 2.75, 64.0, silverSteelMat, true);
-  addBox(root, 0.12, 0.72, 4.8, 6.65, 2.75, 64.0, busBlueMat);
-  addSignPlane(root, 4.6, 0.64, 6.57, 2.75, 64.0, halteDamriTile, -Math.PI / 2);
+  // Halte DAMRI on the MONJU sidewalk opposite the UNPAD gate
+  addBox(root, 1.65, 0.14, 5.4, shelter, 2.75, 64.0, silverSteelMat, true);
+  addBox(root, 0.12, 0.72, 4.8, shelter - .8, 2.75, 64.0, busBlueMat);
+  addSignPlane(root, 4.6, 0.64, shelter - .88, 2.75, 64.0, halteDamriTile, -Math.PI / 2);
   for (const pz of [61.6, 66.4]) {
-    addCyl(root, 0.06, 0.065, 2.7, 8, 7.85, 1.4, pz, silverSteelMat);
+    addCyl(root, 0.06, 0.065, 2.7, 8, shelter + .4, 1.4, pz, silverSteelMat);
   }
-  addBox(root, 0.45, 0.45, 4.2, 7.75, 0.55, 64.0, silverSteelMat);
+  addBox(root, 0.45, 0.45, 4.2, shelter + .3, 0.55, 64.0, silverSteelMat);
 
   // 3 Iconic 1:1 Blue-and-Gold Sundanese Batik DAMRI / Metro Jabar Trans Buses (Photos 1, 4, 6!)
   const addDamriBus = (lz: number) => {
     const bg = new THREE.Group();
-    bg.position.set(4.92, 0.0, lz);
+    bg.position.set(bus, 0.0, lz);
     root.add(bg);
 
     // Main lower chassis & royal-blue body shell (2.35 m wide x 2.85 m tall x 10.2 m long)
