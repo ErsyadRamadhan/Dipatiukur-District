@@ -1132,6 +1132,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(row.bikeSlots.length).toBeGreaterThanOrEqual(6);
 
     for (const name of [
+      'WaroengSteakAndShake',
       'ZeroScaleRuko',
       'PasteurTransGlassArcade',
       'SekeloaCornerKiosksAndJunction',
@@ -1140,6 +1141,11 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     }
 
     const bounds = new THREE.Box3().setFromObject(row.group);
+    const zero = row.group.getObjectByName('ZeroScaleRuko')!;
+    expect(row.steak.parent).toBe(zero.parent);
+    expect(row.steak.position.z).toBeCloseTo(-112);
+    expect(row.steak.position.x).toBeGreaterThan(17);
+    expect(row.steak.rotation.y).toBeCloseTo(-Math.PI / 2);
     expect(bounds.max.z).toBeLessThanOrEqual(-470.0);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-545.0);
 

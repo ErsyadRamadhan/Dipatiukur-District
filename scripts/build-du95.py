@@ -72,48 +72,6 @@ def tile_material(key, color, brick=False):
     materials[key] = mat
 
 
-def mapped_batches():
-    # Keep original pieces editable. Each finish uses one UV mesh in-game.
-    for key,mat in materials.items():
-        objs = [obj for obj,kind in du.parts if kind==key]
-        if not objs:
-            continue
-        coords,faces,uvs = [], [], []
-        for obj in objs:
-            obj.data.materials[0] = mat
-            layer = obj.data.uv_layers.new()
-            corners = [v.co+obj.location for v in obj.data.vertices]
-            low = min(v.z for v in corners)
-            span = max(v.z for v in corners) - low
-            for face in obj.data.polygons:
-                normal = face.normal
-                faces.append(tuple(len(coords)+i for i in face.vertices))
-                for index in face.loop_indices:
-                    p = corners[obj.data.loops[index].vertex_index]
-                    pitch = {'Wood':1.55,'Pavers':1.64}.get(key,3.4)
-                    if abs(normal.z)>.6:
-                        uv = (p.x/pitch,p.y/pitch)
-                    else:
-                        u = p.y if abs(normal.x)>.6 else p.x
-                        uv = (u/pitch,.02+.96*(p.z-low)/max(span,.001) if key=='Wall' else p.z/pitch)
-                    layer.data[index].uv = uv
-                    uvs.append(uv)
-            coords.extend(corners)
-        mesh = bpy.data.meshes.new(key)
-        mesh.from_pydata(coords,[],faces)
-        mesh.update()
-        layer = mesh.uv_layers.new()
-        for slot,uv in zip(layer.data,uvs):
-            slot.uv = uv
-        obj = bpy.data.objects.new('DU95-'+key,mesh)
-        mesh.materials.append(mat)
-        du.scene.collection.objects.link(obj)
-        obj.hide_render = True
-        obj.hide_viewport = False
-        du.textured.append(obj)
-    du.parts[:] = [(obj,kind) for obj,kind in du.parts if kind not in materials]
-
-
 def glazing(x,y,z,w,h,n,frame=ivory):
     # Reflective panes, streetside shade, and thin aluminium sliding tracks.
     box('Recess',x,y+.12,z,w,.08,h,'151a1b')
@@ -441,7 +399,7 @@ else:
     assert name=='Tomoro'
     tomoro()
     eye,target,lens = (-.45,-14.65,2.05),(-1.48,1.1,2.28),29
-mapped_batches()
+du.mapped_batches(materials, 'DU95')
 du.export(name+'-DU95',name,eye,target,lens,20)
 bpy.ops.wm.open_mainfile(filepath=str(ROOT/(name+'-DU95.blend')),load_ui=False)
 du.scene = bpy.context.scene

@@ -280,7 +280,11 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     obstructions: 'Elif billboard posts, Susu Murni pickup, Tambal Ban cart, shade trees',
     accessibility: 'Interrupted across Jl. Multatuli T-junction mouth (23-36 m)',
     confidence: 'ESTIMATED (Street View)',
-    interruptions: [{ startM: 23.0, endM: 36.0, reason: 'Jl. Multatuli Intersection Opening' }],
+    interruptions: [
+      { startM: 23.0, endM: 36.0, reason: 'Jl. Multatuli Intersection Opening' },
+      { startM: 99.3, endM: 103.8, reason: 'Waroeng Steak OUT' },
+      { startM: 121.5, endM: 124.7, reason: 'Waroeng Steak IN' },
+    ],
   },
 
   // =========================================================================

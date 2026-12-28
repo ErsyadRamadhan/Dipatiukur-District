@@ -151,6 +151,48 @@ def artwork(name, filename, vertices, uv):
     textured.append(obj)
 
 
+def mapped_batches(materials, prefix):
+    # Keep original pieces editable. Each finish uses one UV mesh in-game.
+    for key,mat in materials.items():
+        objs = [obj for obj,kind in parts if kind==key]
+        if not objs:
+            continue
+        coords,faces,uvs = [], [], []
+        for obj in objs:
+            obj.data.materials[0] = mat
+            layer = obj.data.uv_layers.new()
+            corners = [v.co+obj.location for v in obj.data.vertices]
+            low = min(v.z for v in corners)
+            span = max(v.z for v in corners) - low
+            for face in obj.data.polygons:
+                normal = face.normal
+                faces.append(tuple(len(coords)+i for i in face.vertices))
+                for index in face.loop_indices:
+                    p = corners[obj.data.loops[index].vertex_index]
+                    pitch = {'Wood':1.55,'Pavers':1.64}.get(key,3.4)
+                    if abs(normal.z)>.6:
+                        uv = (p.x/pitch,p.y/pitch)
+                    else:
+                        u = p.y if abs(normal.x)>.6 else p.x
+                        uv = (u/pitch,.02+.96*(p.z-low)/max(span,.001) if key=='Wall' else p.z/pitch)
+                    layer.data[index].uv = uv
+                    uvs.append(uv)
+            coords.extend(corners)
+        mesh = bpy.data.meshes.new(key)
+        mesh.from_pydata(coords,[],faces)
+        mesh.update()
+        layer = mesh.uv_layers.new()
+        for slot,uv in zip(layer.data,uvs):
+            slot.uv = uv
+        obj = bpy.data.objects.new(prefix+'-'+key,mesh)
+        mesh.materials.append(mat)
+        scene.collection.objects.link(obj)
+        obj.hide_render = True
+        obj.hide_viewport = False
+        textured.append(obj)
+    parts[:] = [(obj,kind) for obj,kind in parts if kind not in materials]
+
+
 def export(name, prefix, eye, target, lens, distance, by_section=False):
     # Keep the blend editable. Bake the untextured geometry by finish in the GLB.
     for font in fonts.values():

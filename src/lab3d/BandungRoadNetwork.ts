@@ -1418,6 +1418,8 @@ export function isPointInsideNeoToSekeloaStrip(x: number, z: number): boolean {
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
   return (
+    // Waroeng Steak, east of the Zero Scale / Maujual boundary.
+    (along >= 98 && along <= 126 && lat <= -7 && lat >= -32) ||
     (along >= 104.0 && along <= 147.0 && lat >= 6.0 && lat <= 29.0) ||
     (along >= 158.0 && along <= 168.0 && lat >= 7.5 && lat <= 24.0)
   );
@@ -3031,6 +3033,32 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushAsphaltSafeAabb(`col-neo-sekeloa-${i}-${lat}`, cx - 2.9, cx + 2.9, cz - 2.9, cz + 2.9);
       }
     }
+
+    // Waroeng Steak. Tile rotated walls so the long planter doesn't block either driveway.
+    const steakWall = (name: string, x: number, y: number, width: number, depth: number) => {
+      const nx = Math.ceil(width / 2.5);
+      const ny = Math.ceil(depth / 2.5);
+      const w = width / nx;
+      const d = depth / ny;
+      const hx = (Math.abs(mDirX) * w + Math.abs(mLeftX) * d) / 2;
+      const hz = (Math.abs(mDirZ) * w + Math.abs(mLeftZ) * d) / 2;
+      for (let i = 0; i < nx; i++) {
+        for (let j = 0; j < ny; j++) {
+          const along = 112 - x + (i + 0.5) * w - width / 2;
+          const east = 8.85 + y + (j + 0.5) * d - depth / 2;
+          const cx = m.x + mDirX * along - mLeftX * east;
+          const cz = m.z + mDirZ * along - mLeftZ * east;
+          pushAsphaltSafeAabb(`col-waroeng-steak-${name}-${i}-${j}`, cx - hx, cx + hx, cz - hz, cz + hz);
+        }
+      }
+    };
+    steakWall('dining', 0.3, 17.12, 17.8, 9.76);
+    steakWall('booth', 10.92, 10.02, 3.7, 4.34);
+    steakWall('wing', 9.94, 16.09, 1.33, 7.94);
+    steakWall('sign', -0.65, 0.66, 17.6, 1.02);
+    steakWall('left', -12.9, 11, 0.2, 22);
+    steakWall('right', 12.9, 11, 0.2, 22);
+    steakWall('rear', 0, 21.9, 26, 0.2);
 
     // 8. Jl. Sekeloa south corner -> Service HP -> d'BestO -> Graha 68 -> Vapeboss -> Optik Rizki Eye+ solid building colliders
     const sk = BANDUNG_NODES.DU_SEKELOA;

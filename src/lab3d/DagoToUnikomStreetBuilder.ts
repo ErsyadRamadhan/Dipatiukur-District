@@ -4989,7 +4989,7 @@ export function buildDagoToUnikomStreetCorridor(
   staticGroup.add(neoHotel.group);
 
   // --- WORLD-SPACE ZERO SCALE, PASTEUR TRANS GLASS ARCADE & JL. SEKELOA CORNER JUNCTION (world z = -470 .. -545) ---
-  const neoToSekeloaRow = buildNeoToSekeloaRow({ groundY: SW_Y });
+  const neoToSekeloaRow = buildNeoToSekeloaRow({ groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail });
   staticGroup.add(neoToSekeloaRow.group);
 
   // --- WORLD-SPACE JL. SEKELOA TO GRAHA 68, VAPEBOSS & OPTIK RIZKI EYE+ (world z = -528 .. -600) ---
@@ -5710,13 +5710,14 @@ export function buildDagoToUnikomStreetCorridor(
   // Extruded 3D channel letters carry [face, side] material arrays, which the batcher skips: split them first
   splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
   splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
+  const pendingStorefronts = loadExternalModels
+    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak]
+    : dynamicSubtrees;
   for (const zone of culledBuildingZones) {
     const excludeList =
       zone.group === unikomBuildings.group
         ? [...dynamicSubtrees, unikomBuildings.basementGroup]
-        : loadExternalModels && zone.group === brotherChangRow.cullZones[0].group
-          ? [...dynamicSubtrees, ...brotherChangRow.storefronts]
-          : dynamicSubtrees;
+        : pendingStorefronts;
     perBuildingBatches.push(
       batchStaticMeshes(zone.group, {
         excludeSubtrees: excludeList,
@@ -5935,6 +5936,7 @@ export function buildDagoToUnikomStreetCorridor(
         unikommart.startLoadingInteriorAssets(),
         richeeseFactory.assetsReady,
         brotherChangRow.assetsReady,
+        neoToSekeloaRow.assetsReady,
         loadShop(indomaretDipatiUkur, 'Indomaret-DU95.glb', -19.4, -153.2),
         loadShop(tomoroCoffee, 'Tomoro-DU95.glb', -29.74, -184.7),
         oppositeSmartBlock.assetsReady,

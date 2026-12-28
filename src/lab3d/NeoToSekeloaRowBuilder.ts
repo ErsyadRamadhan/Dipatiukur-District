@@ -1,3 +1,6 @@
+import { loadDuBuilding } from './loadDuBuilding';
+import { applyBandungElevationToObject } from './bandungElevationProfile';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW } from './sekeloaJunctionLayout';
 import * as THREE from 'three';
@@ -15,6 +18,8 @@ export interface NeoToSekeloaHandle {
   carSlots: NorthToBetuahCarSlot[];
   bikeSlots: NorthToBetuahBikeSlot[];
   cullZones: NorthToBetuahCullZone[];
+  steak: THREE.Group;
+  assetsReady: Promise<void>;
   dispose: () => void;
 }
 
@@ -55,7 +60,7 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
  *     Cakwe Odading Sayang street carts, weathered blue corner pillar, massive Jl. Sekeloa Banyan shade tree, blue-tarp corner
  *     warung & Dishub Kota Bandung curb barriers (keeping Jl. Sekeloa stub 100% open & drivable!).
  */
-export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloaHandle {
+export function buildNeoToSekeloaRow(options: { groundY: number; loadExternalModels?: boolean; streetDetail?: StreetSurfaceDetail }): NeoToSekeloaHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
   group.name = 'DipatiUkurNeoToSekeloaRow';
@@ -825,6 +830,61 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     addSignPlane(refuge,1.36,0.68,-6.69,0.3,-q,dishubMat);
   }
   zone.add(sekeloaCorner);
+  // Opposite the seam between Zero Scale and Maujual. This row starts 8.6 m
+  // west of the centreline. In the GLB, +X points to OUT, -Z into the lot.
+  const steak = new THREE.Group();
+  steak.name = 'WaroengSteakAndShake';
+  steak.position.set(17.45, 0, -112);
+  steak.rotation.y = -Math.PI / 2;
+  zone.add(steak);
+  addBox(steak, 26, 0.18, 22, 0, -0.09, -11, greyConcreteMat);
+  addBox(steak, 17.8, 5.82, 9.36, 0.3, 2.91, -17.32, whiteConcreteMat, true);
+  addBox(steak, 15.35, 1.73, 0.36, -0.92, 4.45, -12.32, plywoodMat);
+  addBox(steak, 16, 2.95, 0.2, -0.5, 1.68, -12.47, darkGraniteMat);
+  addBox(steak, 17.55, 0.12, 2.52, -0.65, 3.45, -11.78, whiteConcreteMat);
+  addBox(steak, 3.7, 2.74, 4.34, 10.92, 1.37, -10.02, greyConcreteMat);
+  addBox(steak, 13.8, 1.17, 0.86, -0.9, 0.585, -0.6, whiteConcreteMat);
+  const steakLogo = signAtlas.addTile(512, 128, (ctx, w) => {
+    ctx.fillStyle = '#161619';
+    ctx.fillRect(0, 0, w, 128);
+    ctx.textAlign = 'center';
+    ctx.font = '900 78px Arial';
+    ctx.fillStyle = '#ffbf08';
+    ctx.fillText('WAROENG', w / 2, 75);
+    ctx.font = '900 41px Arial';
+    ctx.fillStyle = '#fffdf1';
+    ctx.fillText('STEAK & SHAKE', w / 2, 119);
+  });
+  addSignPlane(steak, 6.65, 1.66, -1.28, 2, -0.79, steakLogo, 0);
+
+  let disposed = false;
+  const assetsReady = options.loadExternalModels
+    ? loadDuBuilding(steak, 'Waroeng-Steak-DU.glb', {
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
+      }).then(() => {
+        if (!disposed) {
+          for (const geometry of applyBandungElevationToObject(steak)) trackGeo(geometry);
+        }
+      }).catch((error) => console.warn('Waroeng Steak DU', error))
+    : Promise.resolve();
+
+  // The sidewalk and parked scooters remain live when the storefront loads.
+  for (const z of [-118.85, -110.12]) {
+    addBox(zone, 1.34, 0.14, 1.66, 16.32, 0.07, z, greyConcreteMat);
+    addCyl(zone, 0.25, 0.36, 6.8, 10, 16.32, 3.4, z, trunkMat, true);
+    const crown = new THREE.Mesh(trackGeo(createTreeCrown(3.15)), canopyMat);
+    crown.position.set(16.32, 7.05, z);
+    crown.castShadow = true;
+    zone.add(crown);
+  }
+  addBox(zone, 0.62, 0.44, 1.66, 16.14, 0.22, -117.06, greyConcreteMat);
+  const bollard = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.31, 10, 8)), greyConcreteMat);
+  bollard.position.set(16.07, 0.3, -108.73);
+  zone.add(bollard);
+  addBikeSlot(23.54, -103.87, Math.PI / 2 + 0.15, 'MATIC', 0x26272c, 0.08);
+  addBikeSlot(22.35, -114.13, Math.PI / 2 - 0.15, 'SCOOPY_RETRO', 0xe7b41c, -0.08);
+
+
   signAtlas.finalize();
 
   const cullZones: NorthToBetuahCullZone[] = [
@@ -832,11 +892,12 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   ];
 
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
     signAtlas.dispose();
   };
 
-  return { group, carSlots, bikeSlots, cullZones, dispose };
+  return { group, carSlots, bikeSlots, cullZones, steak, assetsReady, dispose };
 }

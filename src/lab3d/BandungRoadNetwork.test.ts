@@ -1090,6 +1090,26 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
   });
 
+  it('keeps both Waroeng Steak driveways open opposite Zero Scale', () => {
+    const a = BANDUNG_NODES.DU_MULTATULI;
+    const b = BANDUNG_NODES.DU_SEKELOA;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const dx = (b.x - a.x) / len;
+    const dz = (b.z - a.z) / len;
+    const blockers = (along: number, east: number) => {
+      const x = a.x + dx * along - dz * east;
+      const z = a.z + dz * along + dx * east;
+      return BANDUNG_CITY_COLLIDERS.filter(c => c.minX <= x && c.maxX >= x && c.minZ <= z && c.maxZ >= z);
+    };
+    expect(blockers(112, 9.5).some(c => c.id.startsWith('col-waroeng-steak-sign'))).toBe(true);
+    expect(blockers(112, 23).some(c => c.id.startsWith('col-waroeng-steak-dining'))).toBe(true);
+    for (const along of [101.4, 122.7]) {
+      for (let east = 7; east <= 14; east++) {
+        expect(blockers(along, east).map(c => c.id)).toEqual([]);
+      }
+    }
+  });
+
   it('registers Simpang Sekeloa landmark, excludes OSM/filler blocks from the Zero Scale -> Pasteur Trans -> Sekeloa strip, and emits non-road-blocking colliders', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'sekeloa-dipati-ukur');
     expect(lm).toBeDefined();
