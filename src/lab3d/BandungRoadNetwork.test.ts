@@ -1919,7 +1919,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
   });
 
-  it('fits both Dago frontages between Simpang Dago and Teuku Umar, clear of all side streets', () => {
+  it('fits both Dago frontages past Teuku Umar, clear of all side streets', () => {
     expect(DAGO_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'trans', 'indomaret-fresh', 'pascasarjana', 'ojk-jabar', 'klinik', 'bri', 'btn',
       'evermos', 'patra', 'equity', 'ocbc', 'lounge', 'mega', 'bca',
@@ -1927,7 +1927,16 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(DAGO_WEST_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'cimb-niaga', 'dayang-sumbi', 'saisan',
       'circle-k', 'jl-ix', 'ftl', 'gacoan', 'skin', 'nike', 'spbu', 'krom', 'toyota', 'dago-panyawangan', 'russ',
+      'adf-outlet', 'asta',
     ]);
+    const row = DAGO_WEST_LOTS.slice(-7);
+    expect(row.map(lot => lot.id)).toEqual([
+      'russ', 'adf-outlet', 'dago121', 'asta', 'dago117', 'dago115', 'dago-parking',
+    ]);
+    for (let i = 1; i < row.length; i++) {
+      expect(row[i].station - row[i - 1].station).toBeCloseTo(
+        (row[i].parcel.width + row[i - 1].parcel.width) / 2);
+    }
     const gacoan = DAGO_WEST_LOTS.find(l => l.id === 'gacoan')!;
     const villa = DAGO_LOTS.find(l => l.id === 'villa-batu')!;
     expect(gacoan.station).toBe(villa.station);

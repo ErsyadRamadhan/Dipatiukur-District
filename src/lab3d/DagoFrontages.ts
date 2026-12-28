@@ -108,6 +108,7 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
         const parcel = targets.get(lot.id)!;
         carRoot.position.set(car.x, sidewalkY + getBandungElevationDeltaY(car.x, car.z), car.z)
           .sub(parcel.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -lot.rotY);
+        carRoot.rotation.y = car.yaw;
         parcel.add(carRoot);
         const fallbackGroup = new THREE.Group();
         carRoot.add(fallbackGroup);
