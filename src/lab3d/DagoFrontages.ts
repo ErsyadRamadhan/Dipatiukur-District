@@ -3,7 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS } from './BandungRoadNetwork';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
-import { applyBandungElevationToObject } from './bandungElevationProfile';
+import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
+import { createOpenSourceCarManager } from './OpenSourceCarLoader';
+import { loadIndomaretSign } from './IndomaretSign';
 
 export function buildDagoFrontages(sidewalkY: number, west = false, detail?: ReturnType<typeof createDagoSurfaceDetail>) {
   const lots = west ? DAGO_WEST_LOTS : DAGO_LOTS;
@@ -39,10 +41,12 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
   }
 
   let disposed = false;
+  const cars = createOpenSourceCarManager(model);
   const materials = new Set<THREE.MeshStandardMaterial>();
   const geometries = new Set<THREE.BufferGeometry>();
   function dispose() {
     disposed = true;
+    cars.dispose();
     if (canopy) {
       (canopy.material as THREE.Material).dispose();
       canopy.dispose();
@@ -55,7 +59,14 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
     materials.clear();
   }
   if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
-    new GLTFLoader().load(import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', ({ scene }) => {
+    new GLTFLoader().load(import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', async ({ scene }) => {
+      if (!west && !disposed) {
+        const sign = await loadIndomaretSign(58.2, 0, -14.4, 0);
+        if (sign) for (const mesh of [...sign.children]) {
+          mesh.name = 'indomaret-fresh-' + mesh.name;
+          scene.add(mesh);
+        }
+      }
       // Batch names end with the surface finish. The packed clinic sign
       // retains its local transform while the vertex-colour batches are at zero.
       for (const mesh of [...scene.children]) {
@@ -91,6 +102,22 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
       });
       group.add(canopy);
       applyBandungElevationToObject(group);
+      // Mount after the terrain pass so the shared car meshes stay rigid.
+      for (const lot of lots) for (const [i, car] of lot.cars.entries()) {
+        const carRoot = new THREE.Group();
+        const parcel = targets.get(lot.id)!;
+        carRoot.position.set(car.x, sidewalkY + getBandungElevationDeltaY(car.x, car.z), car.z)
+          .sub(parcel.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -lot.rotY);
+        parcel.add(carRoot);
+        const fallbackGroup = new THREE.Group();
+        carRoot.add(fallbackGroup);
+        cars.registerSlot({
+          carRoot, fallbackGroup, bodyHex: car.color, targetLength: car.length,
+          variant: car.length > 5 ? 'VAN' : i % 2 ? 'SUV' : 'SEDAN',
+          drivable: true, drivableId: model + '-' + lot.id + '-' + i, castShadow: false,
+        });
+      }
+      void cars.startLoading();
       transforms = new Float32Array(canopy.instanceMatrix.array);
       syncCrowns();
     }, undefined, e => console.warn(model, e));

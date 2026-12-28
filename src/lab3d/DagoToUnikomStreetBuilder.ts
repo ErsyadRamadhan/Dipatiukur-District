@@ -5315,6 +5315,7 @@ export function buildDagoToUnikomStreetCorridor(
     zoneParkedCarRoots.push(mCar.carRoot);
     curbsideCarManager.registerSlot({
       carRoot: mCar.carRoot,
+      drivable: true,
       fallbackGroup: mCar.fallbackGroup,
       variant: mCar.variant,
       bodyHex: mCar.bodyHex,

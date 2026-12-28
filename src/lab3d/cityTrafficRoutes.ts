@@ -241,7 +241,15 @@ function displaceTraffic(agent: TrafficAgent, dx: number, dz: number) {
   agent.root.position.x += dx;
   agent.root.position.z += dz;
   const route = agent.cityRoute;
-  if (!route || route.turn || agent.fuelStop || !agent.roamCity) return;
+  if (!route || agent.fuelStop || !agent.roamCity) return;
+  if (route.turn) {
+    // Preserve contact correction through a bend instead of snapping back into
+    // the same collision on every frame. Fade it out toward the exit.
+    const turn = route.turn;
+    turn.offsetX = (turn.offsetX ?? 0) + dx;
+    turn.offsetZ = (turn.offsetZ ?? 0) + dz;
+    return;
+  }
   const seg = BANDUNG_ROAD_SEGMENTS[route.segIndex];
   const sign = route.forward ? 1 : -1;
   route.dist = Math.max(0, Math.min(seg.length, route.dist + sign * (dx * seg.dirX + dz * seg.dirZ)));
@@ -312,6 +320,8 @@ function separateTrafficFromPlayer(agents: readonly TrafficAgent[], player: Traf
 
 type Pose = ReturnType<typeof cityRoutePose>;
 interface Turn {
+  offsetX?: number;
+  offsetZ?: number;
   from: Pose;
   to: Pose;
   next: CityTrafficRoute;
@@ -325,6 +335,15 @@ function planNext(agent: TrafficAgent, route: CityTrafficRoute) {
     const { segIndex, forward, visits, laneOffset } = route;
     route.next = { segIndex, forward, visits, laneOffset, dist: 0 };
     chooseNext(agent, route.next);
+  }
+  // Parallel queues must not converge on a single lane at the zebra crossing.
+  const next = route.next;
+  const from = BANDUNG_ROAD_SEGMENTS[route.segIndex], to = BANDUNG_ROAD_SEGMENTS[next.segIndex];
+  if (!route.turn && throughRoad(route) && from.dirX * to.dirX + from.dirZ * to.dirZ > .98 &&
+      isDuBoulevard(from) === isDuBoulevard(to) && from.oneWay === to.oneWay) {
+    const edge = laneHalfWidth(to) - agent.halfWidth - .15;
+    const inner = to.oneWay ? -edge : (isDuBoulevard(to) ? DU_BOULEVARD.medianEdge : 0) + agent.halfWidth;
+    next.laneOffset = Math.min(edge, Math.max(inner, route.laneOffset));
   }
   return route.next;
 }
@@ -350,7 +369,9 @@ function turnPose(bend: Turn, distance: number): Pose {
   const dx = 2 * t * u * (b.x - a.x) + h * (u * (1 - 3 * t) * a.dirX + t * (3 * t - 2) * b.dirX);
   const dz = 2 * t * u * (b.z - a.z) + h * (u * (1 - 3 * t) * a.dirZ + t * (3 * t - 2) * b.dirZ);
   const yaw = Math.atan2(dx, dz);
-  return { x, z, yaw, dirX: Math.sin(yaw), dirZ: Math.cos(yaw) };
+  const decay = Math.exp(-Math.max(0, distance - bend.distance) * .6);
+  return { x: x + (bend.offsetX ?? 0) * decay, z: z + (bend.offsetZ ?? 0) * decay,
+    yaw, dirX: Math.sin(yaw), dirZ: Math.cos(yaw) };
 }
 
 const roadPaceKmh = { ARTERIAL: 70, COLLECTOR: 48, LOCAL: 33, STUB: 40 };
@@ -608,7 +629,10 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     if (Math.abs(side) >= agent.halfWidth + width + 0.22) continue;
     if (ahead > 11 && !sameLane && other.roamCity && Math.cos(angle) < 0.72) continue;
     const distance = ahead - agent.halfLength - (other.halfLength * cos + other.halfWidth * sin);
-    if (clearBeside(Math.abs(side) - agent.halfWidth - width, distance, sin < .12)) continue;
+    // A staggered neighbour can still be angled from a merge. Its projected
+    // width already includes that angle. Keep the final swept step collision-checked.
+    const beside = sameLane && !route.turn && !other.cityRoute?.turn && distance <= 0 && cos > .94;
+    if (clearBeside(Math.abs(side) - agent.halfWidth - width, distance, beside || sin < .12)) continue;
     if (distance < gap) {
       gap = distance;
       leader = other;
@@ -745,11 +769,16 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   );
   const blocked = () => hitsPlayer() || hitsDuringLaneChange() || overlapsAny(agent, agents, candidate.x, candidate.z, yaw);
   let collision = blocked();
-  if (collision && !bend && shift !== 0 && step > 0) {
+  if (collision && !bend && shift !== 0) {
     // If merging is unsafe, keep advancing in the current gap.
     route.laneOffset = prevOffset;
     candidate = cityRoutePose(route);
     yaw = steerTo(candidate.yaw);
+    collision = blocked();
+  }
+  if (collision && !bend && step > 0 && yaw !== root.rotation.y) {
+    // Straightening can swing the tail into the next lane. Roll clear first.
+    yaw = root.rotation.y;
     collision = blocked();
   }
   if (collision) {
@@ -761,7 +790,15 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   }
   if (bend) {
     bend.distance += step;
-    if (bend.distance >= bend.length) agent.cityRoute = bend.next;
+    const decay = Math.exp(-step * .6);
+    if (bend.offsetX) bend.offsetX *= decay;
+    if (bend.offsetZ) bend.offsetZ *= decay;
+    if (bend.distance >= bend.length) {
+      agent.cityRoute = bend.next;
+      const dx = candidate.x - bend.to.x, dz = candidate.z - bend.to.z;
+      bend.next.laneOffset += dx * candidate.dirZ - dz * candidate.dirX;
+      bend.next.dist = Math.max(0, bend.next.dist + dx * candidate.dirX + dz * candidate.dirZ);
+    }
   }
   root.position.x = candidate.x;
   root.position.z = candidate.z;

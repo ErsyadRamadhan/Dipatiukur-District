@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadIndomaretSign, removeDu95Pole } from './IndomaretSign';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -18,6 +19,13 @@ export async function loadDuBuilding(
 ) {
   const url = import.meta.env.BASE_URL + 'models/street/du/' + filename;
   const { scene } = await new GLTFLoader().loadAsync(url);
+  if (filename === 'Indomaret-DU95.glb' && !resources.disposed()) {
+    const sign = await loadIndomaretSign(7.52, 0, 9.42, -Math.PI / 2);
+    if (sign) {
+      removeDu95Pole(scene);
+      scene.add(sign);
+    }
+  }
   const disposed = resources.disposed();
   const textures = new Set<THREE.Texture>();
   scene.traverse((mesh) => {

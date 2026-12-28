@@ -145,7 +145,8 @@ function drawRumahGadang(
  * Mounted directly inside `zone1` in `IthbToMakaroniNgeheBuilder.ts`, facing East (+X).
  */
 export function buildIndomaretDipatiUkur80(
-  renderer?: THREE.WebGLRenderer
+  renderer?: THREE.WebGLRenderer,
+  externalSign = false
 ): IndomaretDipatiUkur80Result {
   const group = new THREE.Group();
   group.name = 'IndomaretDipatiUkur80Complex';
@@ -1424,10 +1425,10 @@ export function buildIndomaretDipatiUkur80(
   placeSign(poleSign, 0.48, 0.48, DISC_X, 2.76, POLE_Z - 0.075, coffeeGoldTile, Math.PI);
 
   // Orange traffic cone by curb
-  addBox(poleSign, 0.32, 0.04, 0.32, -0.45, 0.02, -22.28, darkSteelMat);
-  addCyl(poleSign, 0.04, 0.14, 0.54, 10, -0.45, 0.3, -22.28, redAccentMat);
+  addBox(group, 0.32, 0.04, 0.32, -0.45, 0.02, -22.28, darkSteelMat);
+  addCyl(group, 0.04, 0.14, 0.54, 10, -0.45, 0.3, -22.28, redAccentMat);
 
-  group.add(poleSign);
+  if (!externalSign) group.add(poleSign);
 
   // =========================================================================
   // 6. SECTION D: JL. DIPATI UKUR OVERHEAD STEEL GANTRY BILLBOARD

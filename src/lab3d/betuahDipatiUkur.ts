@@ -1473,6 +1473,7 @@ export function buildBetuahDipatiUkurStreetscape(
   }
   carManager.registerSlot({
     carRoot: angkotGroup,
+    drivable: !embedded,
     fallbackGroup: angkotFallback,
     variant: 'VAN',
     bodyHex: 0x158a55,

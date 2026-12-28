@@ -279,6 +279,23 @@ describe('city traffic control', () => {
     expect(gap).toBeCloseTo(0.85, 2);
   });
 
+  it.each(['CAR', 'MOTOR'] as const)('passes an angled neighbour with clear space ahead (%s)', kind => {
+    const car = juandaCar('clear', 110);
+    const other = juandaCar('angled', 109);
+    other.kind = kind;
+    if (kind === 'MOTOR') { other.halfWidth = .34; other.halfLength = .98; }
+    const route = car.cityRoute!;
+    const { x, z, dirX, dirZ, yaw } = cityRoutePose(route);
+    const offset = car.halfWidth + other.halfWidth + other.halfLength * .16 + .04;
+    other.root.position.set(x + dirX + dirZ * offset, car.root.position.y, z + dirZ - dirX * offset);
+    other.root.rotation.y = yaw + .16;
+    other.roamCity = false;
+    car.currentSpeed = other.currentSpeed = 0;
+    const start = route.dist;
+    for (let i = 0; i < 50; i++) stepCityTraffic([car, other], .05, undefined, .85, 1);
+    expect(route.dist - start).toBeGreaterThan(2);
+  });
+
   it.each(['CAR', 'MOTOR'] as const)('keeps a %s moving between close parallel queues', kind => {
     const vehicle = juandaCar('middle', 110);
     vehicle.kind = kind;

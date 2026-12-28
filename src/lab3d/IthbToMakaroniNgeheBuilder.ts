@@ -339,7 +339,7 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   addCarSlot(zone1, -3.8, -1.45, -Math.PI / 2 - 0.08, 'HATCHBACK', 0x18181b, 3.7);
 
   // 2 & 3. WARMINDO GEDE MIMILIK + INDOMARET DIPATIUKUR 80A (L1) + RM UNI KAPAU JAYA (L2) + POLE SIGN + GANTRY
-  const indomaret80Result = buildIndomaretDipatiUkur80(options.renderer);
+  const indomaret80Result = buildIndomaretDipatiUkur80(options.renderer, options.loadExternalModels);
   zone1.add(indomaret80Result.group);
   // 8 GLB Parked Scooters on Indomaret conblock forecourt (4 left in front of stairs/Warmindo, 4 right in front of veranda cafe tables)
   addBikeSlot(zone1, -3.2, -8.8, -Math.PI / 2 + 0.16, 'MATIC', 0x18181b, 0.08);
@@ -918,7 +918,22 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   ];
 
   let disposed = false;
-  const assetsReady = options.loadExternalModels ? (async () => {
+  async function loadPoleSign() {
+    const pole = new THREE.Group();
+    pole.position.set(-1.6, 0, -22.1);
+    try {
+      await loadDuBuilding(pole, 'Indomaret-Sign.glb', {
+        disposed: () => disposed, trackGeo, trackMat, trackTex,
+      });
+      if (disposed) return;
+      zone1.add(pole);
+      pole.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(pole)) trackGeo(geometry);
+    } catch (error) {
+      if (!disposed) console.warn('Indomaret 80A sign unavailable', error);
+    }
+  }
+  const assetsReady = options.loadExternalModels ? Promise.all([loadPoleSign(), (async () => {
     const model = new THREE.Group();
     model.name = 'Sambal-Ndower.glb';
     model.position.set(ndowerDepth, 0, -ndowerChainage);
@@ -936,7 +951,7 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
       model.removeFromParent();
       if (!disposed) console.warn('Keeping Sambal Ndower fallback', error);
     }
-  })() : Promise.resolve();
+  })()]).then(() => undefined) : Promise.resolve();
 
   const dispose = () => {
     disposed = true;

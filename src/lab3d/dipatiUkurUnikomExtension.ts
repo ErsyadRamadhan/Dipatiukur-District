@@ -627,6 +627,7 @@ export function buildDipatiUkurUnikomExtension(
   }
   carManager?.registerSlot({
     carRoot: angkot2,
+    drivable: true,
     fallbackGroup: angkot2Fallback,
     variant: 'VAN',
     bodyHex: 0x158a55,

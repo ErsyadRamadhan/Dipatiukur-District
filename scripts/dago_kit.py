@@ -210,41 +210,10 @@ def tree(x,y,h=8,palm=False):
     solid(x,y,.32,.32)
 
 def car(x,y,c=W,van=False):
-    # y at front bumper
-    d=5.36 if van else 4.3
-    high=2.25 if van else 1.56
-    solid(x,y+d/2,1.81,d)
-    block(x,y+d/2,.65,1.85,d,.72,c)
-    # Sloped windscreen and tapered pillars.
-    r=.132 if van else .206
-    top=.178 if van else .341
-    back=.986 if van else .94
-    p=[pos(x+s*w,y+d*t,z) for w,l,h,z in [(.89,r,.99,.94),(.76,top,back,high)]
-       for s,t in [(-1,l),(1,l),(1,h),(-1,h)]]
-    part('Cabin',p,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],'273942','Satin')
-    block(x,y+d*(top+back)/2,high,1.59,d*(back-top),.079,c)
-    block(x,y+.01,.37,1.71,.11,.13,K)
-    block(x,y-.044,.54,1.32,.072,.056,S)
-    for q in [-1,1]:
-        for l,h in [(r,top),(.565,.565),(.99,back)]:
-            tube('Pillar',(x+q*.9,y+d*l,.94),(x+q*.77,y+d*h,high),.048,c,5)
-        block(x+q*.96,y+d*(r+.07),1.14,.23,.21,.142,c)
-        block(x+q*.918,y+d*.62,.85,.05,.22,.043,S)
-    for s in [-1,1]:
-        for a in [.2,.8]:
-            u=x+s*.91
-            v=y+a*d
-            tube('Tyre',(u-.09,v,.32),(u+.09,v,.32),.32,K,10)
-            tube('Rim',(u-.096,v,.32),(u+.096,v,.32),.185,S,8)
-        block(x+s*.64,y-.02,.82,.43,.07,.17,H)
-    block(x,y-.02,.65,.85,.07,.28,K)
-    block(x,y-.064,.737,.88,.035,.041,S)
-    block(x,y-.07,.47,.46,.042,.134,D)
-    if van:
-        block(x,y-.066,.93,1.79,.022,.105,'19a39b')
-        for s in [-1,1]:
-            box('Livery',x+s*.933,y+2.7,.73,.025,4.5,.25,B)
-        label('TRANS',x,y+.805,1.93,1,.19,W)
+    # Dynamic cars replace both the decorative mesh and its permanent collider.
+    length = 5.36 if van else 4.3
+    lots[-1].setdefault('cars', []).append(dict(x=round(x,3), back=round(y+length/2,3),
+                                             color=c, length=length))
 
 def bikes(x,y,n):
     solid(x,y,n*.87,1.58)

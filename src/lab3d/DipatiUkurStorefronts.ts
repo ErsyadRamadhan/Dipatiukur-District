@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadIndomaretSign } from './IndomaretSign';
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
@@ -125,7 +126,7 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
     const version = name === 'SPBU-Sekeloa' ? '?v=plaster-1' : '';
     loader.load(
       `${import.meta.env.BASE_URL}models/street/du/${name}.glb${version}`,
-      ({ scene }) => {
+      async ({ scene }) => {
         if (disposed) {
           release(scene);
           return;
@@ -160,6 +161,19 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
           scene.scale.x = width / (right - left);
           scene.position.x = -(left + right) * scene.scale.x / 2;
           scene.position.z = -bounds.max.z;
+        }
+        if (name === 'Indomaret-Gang-Cabang-DU') {
+          const sign = await loadIndomaretSign(3.3, 0, 2.92, Math.PI);
+          if (sign) {
+            for (const child of [...scene.children]) {
+              if (['rod', 'box227', 'Grafis_7652a8ae001'].includes(child.name)) {
+                child.removeFromParent();
+                if (child instanceof THREE.Mesh) child.geometry.dispose();
+              }
+            }
+            scene.add(sign);
+          }
+          if (disposed) { release(scene); return; }
         }
         lot.add(scene);
         if (name === 'SPBU-Sekeloa') {

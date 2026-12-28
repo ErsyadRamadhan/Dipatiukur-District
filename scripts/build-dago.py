@@ -43,10 +43,7 @@ def indo(x,y,z):
     label('Indomaret',x,y-.208,z,3.88,.88,B,'BRUSHSCI.TTF')
 indo(6.48,9.01,6.75)
 label('Fresh',7,8.72,5.16,3.37,1.15,'639839','BRUSHSCI.TTF')
-block(-11.8,.7,3.53,.24,.28,7.06,D)
 solid(-11.8,.7,.25,.29)
-indo(-10.4,.7,6.69)
-board('DRIVE THRU  >',-10.4,.65,5.13,4.98,.87,B)
 board('PARKIR GRATIS',10,.64,1.7,3,1.15,R)
 for x in [9,11]:
     block(x,.67,.67,.09,.09,1.31,K)

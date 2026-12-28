@@ -29,6 +29,9 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], west = fals
       origin: point(-sign * station, -plan.front),
       center: point(0, 2), entrance: point(lot.entry, -1.75),
       parcel: rect(0, lot.depth / 2, lot.end - lot.start, lot.depth),
+      cars: (lot.cars ?? []).map(car => ({
+        ...point(car.x, car.back), length: car.length, color: parseInt(car.color, 16),
+      })),
       crowns: (lot.crowns ?? []).map(([across, back, height, radius, vertical, yaw]) => ({
         ...point(across, back), height, radius, vertical, yaw: rotY + yaw,
       })),
