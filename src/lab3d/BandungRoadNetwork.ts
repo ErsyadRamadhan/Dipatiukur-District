@@ -1,5 +1,5 @@
 import { getDagoLots } from './dagoLayout';
-import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
+import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { isInsideNdowerLot, ithbFrontageColliders } from './ithbFrontage';
@@ -953,6 +953,30 @@ function spatialKey(cx: number, cz: number): string {
 }
 
 export const BANDUNG_ROAD_PATHS = buildRoadPaths(BANDUNG_ROAD_SEGMENTS);
+
+// Both neighbours use the same sidewalk edge and party-wall direction at a bend.
+export function simpangDagoFrontageMap(from: BandungNodeId, to: BandungNodeId) {
+  const seg = BANDUNG_ROAD_SEGMENTS.find(s =>
+    (s.fromNodeId === from && s.toNodeId === to) || (s.fromNodeId === to && s.toNodeId === from))!;
+  const path = BANDUNG_ROAD_PATHS.paths.get(seg)!;
+  const sign = seg.fromNodeId === from ? 1 : -1;
+  const first = sign === 1 ? path[0] : path[path.length - 1];
+  const last = sign === 1 ? path[path.length - 1] : path[0];
+  const origin = BANDUNG_NODES[from];
+  const tx = sign * seg.dirX, tz = sign * seg.dirZ;
+  const edge = seg.halfWidth + seg.sidewalkWidth;
+  return (depth: number, along: number) => {
+    const m = Math.max(0, Math.min(seg.length, along));
+    const frame = roadFrameAt(path, sign === 1 ? m : seg.length - m);
+    // Spread the change of wall angle over the block so deep buildings don't fold.
+    const t = m / seg.length;
+    const nx = first.nx + (last.nx - first.nx) * t;
+    const nz = first.nz + (last.nz - first.nz) * t;
+    const dx = frame.x - origin.x - sign * (edge * frame.nx + depth * nx);
+    const dz = frame.z - origin.z - sign * (edge * frame.nz + depth * nz);
+    return { x: dx * tz - dz * tx - edge, z: dx * tx + dz * tz + (along - m) };
+  };
+}
 
 // Index just the short chords at bends, retaining one entry per straight.
 // The routing graph and its node IDs stay unchanged.
@@ -3121,10 +3145,11 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const tz = sdz / slen;
       const nx = tz;
       const nz = -tx;
-      lz *= simpangDagoFrontageScale(segA.id, segB.id);
-      const lat = 8.6 + lx;
-      const cx = segA.x + tx * lz + nx * lat;
-      const cz = segA.z + tz * lz + nz * lat;
+      const map = simpangDagoFrontageMap(segA.id, segB.id);
+      const point = map(lx, lz * simpangDagoFrontageScale(segA.id, segB.id));
+      const lat = 8.6 + point.x;
+      const cx = segA.x + tx * point.z + nx * lat;
+      const cz = segA.z + tz * point.z + nz * lat;
       if (isPointClearOfAllRoads(cx, cz, 0.2)) {
         pushAsphaltSafeAabb(id, cx - halfSize, cx + halfSize, cz - halfSize, cz + halfSize);
       }
@@ -3147,6 +3172,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const nx = tz;
       const nz = -tx;
       const scale = simpangDagoFrontageScale(segA.id, segB.id);
+      const map = simpangDagoFrontageMap(segA.id, segB.id);
       lzStart *= scale;
       lzEnd *= scale;
       const zSpan = Math.max(0.2, lzEnd - lzStart);
@@ -3158,9 +3184,10 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         const lz = lzStart + ((iz + 0.5) / nzCount) * zSpan;
         for (let ix = 0; ix < nxCount; ix += 1) {
           const lx = lxStart + ((ix + 0.5) / nxCount) * xSpan;
-          const lat = 8.6 + lx;
-          const cx = segA.x + tx * lz + nx * lat;
-          const cz = segA.z + tz * lz + nz * lat;
+          const point = map(lx, lz);
+          const lat = 8.6 + point.x;
+          const cx = segA.x + tx * point.z + nx * lat;
+          const cz = segA.z + tz * point.z + nz * lat;
           const pts: Array<[number, number]> = [
             [cx - half, cz - half],
             [cx + half, cz - half],
@@ -3183,6 +3210,11 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         }
       }
     };
+
+    pushCurveBand('col-almaz-bend', BANDUNG_NODES.DU_KAMPUS_N, BANDUNG_NODES.DU_CURVE_N1, 23, 24.4, 8.8, 14.6);
+    pushCurveBand('col-daytrans-bend', BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_CURVE_N2, 0, 3.7, 10.8, 15);
+    pushCurveBand('col-circlek-bend', BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_CURVE_N2, 30.2, 31, 8.8, 13.8);
+    pushCurveBand('col-lintas-bend', BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.SIMPANG_DAGO, 0, 4.5, 8.8, 13.8);
 
     // 9A. Classic Bandung Heritage House & Warung/Almaz Fried Chicken (Segment 1)
     pushCurveBand('col-simpang-dago-heritage-house', BANDUNG_NODES.DU_KAMPUS_N, BANDUNG_NODES.DU_CURVE_N1, 9.5, 14.0, 1.4, 7.5, 2.1);
@@ -3425,10 +3457,10 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
 
     // 12B. Seg 2 (`DU_CURVE_N2 -> DU_CURVE_N1`): Villa Parfum -> Sultan Global -> Tiga Putra -> Vape -> Heritage House -> Saji Rasa / Caffé
-    pushCurveBand('col-simpang-west-seg2-bldg', BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.DU_CURVE_N1, 1.5, 30.5, 1.4, 9.5, 2.1);
+    pushCurveBand('col-simpang-west-seg2-bldg', BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.DU_CURVE_N1, 0, 31, 1.4, 9.5, 2.1);
 
     // 12C. Seg 1 (`DU_CURVE_N1 -> DU_KAMPUS_N`): Gadai Express -> Dipati Ukur Motor -> Bengkel Mizzle / Championship Parts
-    pushCurveBand('col-simpang-west-seg1-bldg', BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_KAMPUS_N, 1.5, 22.5, 1.4, 9.5, 2.1);
+    pushCurveBand('col-simpang-west-seg1-bldg', BANDUNG_NODES.DU_CURVE_N1, BANDUNG_NODES.DU_KAMPUS_N, 0, 22.5, 1.4, 9.5, 2.1);
 
     // 13. Simpang Dago 4-corner iconic landmark hub (`SimpangDagoIntersectionBuilder.ts`)
     for (const [index, [x, z]] of SIMPANG_DAGO_TREES.entries()) {

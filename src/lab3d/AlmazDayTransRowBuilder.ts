@@ -1977,10 +1977,11 @@ export function buildAlmazDayTransRow(options: AlmazDayTransRowOptions): AlmazDa
   const dayTransLot = new THREE.Group();
   dayTransLot.name = 'DayTransShuttlePool';
 
-  // Deep concrete/asphalt shuttle pool forecourt (lx = 0.0 .. 11.2, trimmed cleanly at Seg1/Seg2 miter!)
-  addBox(dayTransLot, 11.2, 0.1, 10.9, 5.6, -0.015, 8.05, asphaltPoolMat);
-  // Front wedge apron near miter corner (lx = 0..2.6, lz = 1.5..2.6)
-  addBox(dayTransLot, 2.6, 0.1, 1.2, 1.3, -0.018, 2.05, asphaltPoolMat);
+  // Join the forecourts at the shared bend while keeping the shuttle entrance open.
+  addBox(almazLot, 11.2, 0.1, 1.4, 5.6, -0.015, 23.7, asphaltPoolMat);
+  addBox(dayTransLot, 11.2, 0.1, 13.5, 5.6, -0.015, 6.75, asphaltPoolMat);
+  addBox(almazLot, 5.8, 4.8, 1.4, 11.7, 2.4, 23.7, whiteStuccoMat, true);
+  addBox(dayTransLot, 4.2, 4.8, 3.7, 12.9, 2.4, 1.85, whiteStuccoMat, true);
 
   // White adjacent masonry wall wing on left of DayTrans facade (Photo 5 left!)
   addBox(dayTransLot, 4.2, 5.3, 1.1, 12.9, 2.65, 4.25, whiteStuccoMat, true);
@@ -2206,8 +2207,8 @@ export function buildAlmazDayTransRow(options: AlmazDayTransRowOptions): AlmazDa
   // Finalize single shared sign atlas
   signAtlas.finalize();
 
-  fitSimpangDagoFrontage(zone1, 'DU_KAMPUS_N', 'DU_CURVE_N1', carSlots, bikeSlots, shuttles);
-  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
+  fitSimpangDagoFrontage(zone1, 'DU_KAMPUS_N', 'DU_CURVE_N1', carSlots, bikeSlots, geometries, shuttles);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, geometries, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone1, minZ: 74, maxZ: 120, name: 'AlmazHeritageSegment1' },
     { group: zone2, minZ: 96, maxZ: 150, name: 'DayTransKopiAbahSegment2' },

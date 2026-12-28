@@ -1001,7 +1001,7 @@ export function buildCircleKLintasSimpangDagoRow(
   group.add(zone1);
 
   // Continuous weathered forecourt concrete/asphalt apron flush with sidewalk (y = 0)
-  addBox(zone1, 13.8, 0.24, 12.6, 6.9, -0.12, 23.9, apronConcreteMat);
+  addBox(zone1, 13.8, 0.24, 13.4, 6.9, -0.12, 24.3, apronConcreteMat);
 
   // -------------------------------------------------------------------------
   // LOT 1: MIE AYAM DJADOEL GODAGO & OKE JUS (lz = 17.6 .. 22.8, Photos 8 & 9)
@@ -1278,8 +1278,9 @@ export function buildCircleKLintasSimpangDagoRow(
   zone2.rotation.y = seg3.rotY;
   group.add(zone2);
 
-  // Wide smooth concrete/asphalt shuttle terminal apron (y = -0.006 prevents z-fighting with Zone 1)
-  addBox(zone2, 16.4, 0.24, 26.2, 8.2, -0.126, 14.5, apronConcreteMat);
+  addBox(zone2, 16.4, 0.24, 27.6, 8.2, -0.12, 13.8, apronConcreteMat);
+  addBox(zone1, 5, 4.2, .8, 11.3, 2.1, 30.6, weatheredGreyMat, true);
+  addBox(zone2, 5, 4.2, 6.25, 11.3, 2.1, 3.125, weatheredGreyMat, true);
 
   // Low weathered curb edging along the inner sidewalk (lz = 1.8 .. 26.8, Photos 10 & 11)
   addBox(zone2, 0.26, 0.16, 7.6, 0.12, 0.07, 5.6, weatheredGreyMat);
@@ -1448,8 +1449,8 @@ export function buildCircleKLintasSimpangDagoRow(
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();
 
-  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
-  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N2', 'SIMPANG_DAGO', carSlots, bikeSlots, shuttles);
+  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, geometries, shuttles);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N2', 'SIMPANG_DAGO', carSlots, bikeSlots, geometries, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone1, minZ: 94, maxZ: 148, name: 'GodagoCircleKSegment2' },
     { group: zone2, minZ: 117, maxZ: 171, name: 'LintasSimpangDagoSegment3' },

@@ -1421,8 +1421,14 @@ export function buildSimpangDagoWestSouthRow(
     tarp.rotation.z = 0.14;
   }
 
-  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N2', 'DU_CURVE_N1', carSlots, bikeSlots);
-  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_KAMPUS_N', carSlots, bikeSlots);
+  // Recessed party walls and matching paving at the two outer bends.
+  for (const [zone, start, end] of [[zone1, 0, .6], [zone1, 30.2, 31], [zone2, 0, .6]] as const) {
+    const mid = (start + end) / 2;
+    addBox(zone, 6, 4.2, end - start, 5.4, SW_Y + 2.1, mid, concreteMat, true);
+    addBox(zone, 2.4, .12, end - start, 1.2, SW_Y - .06, mid, concreteMat, false);
+  }
+  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N2', 'DU_CURVE_N1', carSlots, bikeSlots, geometries);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_KAMPUS_N', carSlots, bikeSlots, geometries);
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone1, minZ: 110, maxZ: 164, name: 'VillaParfumToSajiRasaSeg2' },
     { group: zone2, minZ: 80, maxZ: 130, name: 'DipatiUkurMotorToKamdagSeg1' },

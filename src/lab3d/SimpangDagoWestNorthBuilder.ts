@@ -1342,7 +1342,7 @@ export function buildSimpangDagoWestNorthRow(
   rinduGroup.name = 'Rindu99Printing';
 
   // 2-story shophouse volume (lx = 2.2 .. 9.0, y = 0 .. 5.15)
-  addBox(rinduGroup, 6.8, 5.05, 2.6, 5.6, 2.525, 39.1, weatheredGreyMat, true);
+  addBox(rinduGroup, 6.8, 5.05, 2.8, 5.6, 2.525, 39.2, weatheredGreyMat, true);
   // Sloped corrugated roof eave
   const rinduRoof = addBox(rinduGroup, 7.1, 0.16, 2.68, 5.45, 5.12, 39.1, darkSteelMat, true);
   rinduRoof.rotation.z = 0.08;
@@ -1377,7 +1377,7 @@ export function buildSimpangDagoWestNorthRow(
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();
 
-  fitSimpangDagoFrontage(zone1, 'SIMPANG_DAGO', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
+  fitSimpangDagoFrontage(zone1, 'SIMPANG_DAGO', 'DU_CURVE_N2', carSlots, bikeSlots, geometries, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone1, minZ: 139, maxZ: 188, name: 'SimpangDagoWartegToRindu99' },
   ];
