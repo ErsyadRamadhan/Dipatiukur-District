@@ -515,6 +515,9 @@ function throughRoad(route: CityTrafficRoute) {
 function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seconds: number,
   obstacles: readonly TrafficVehicleObstacle[] | undefined) {
   const grants = new Map<BandungNodeId, { agent: TrafficAgent; priority: number }>();
+  // Keep vehicles already committed separate from the next eligible approach.
+  // A continuous stream of through traffic must eventually leave a gap.
+  const occupied = new Map<BandungNodeId, string | null>();
   const permitted = new Set<TrafficAgent>();
   const through = new Map<TrafficAgent, BandungNodeId>();
   for (const agent of agents) {
@@ -530,7 +533,8 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     // Once the nose enters the junction, keep the grant until the vehicle clears it.
     if (route.turn || room < holdingRoom - 0.06) {
       permitted.add(agent);
-      grants.set(node, { agent, priority: Infinity });
+      const corridor = throughRoad(route) ?? null;
+      occupied.set(node, occupied.has(node) && occupied.get(node) !== corridor ? null : corridor);
       continue;
     }
     const approach = room - holdingRoom;
@@ -557,11 +561,20 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     if (shared && throughRoad(route)) through.set(agent, node);
     if (!lowerPriority) grants.set(node, { agent, priority });
   }
-  for (const { agent } of grants.values()) permitted.add(agent);
+  for (const [node, { agent }] of grants) {
+    if (!occupied.has(node)) permitted.add(agent);
+  }
   // Opposing through lanes and their followers can share an unsignalled junction.
   for (const [agent, node] of through) {
     const winner = grants.get(node)?.agent;
-    if (winner && throughRoad(winner.cityRoute!) === throughRoad(agent.cityRoute!)) permitted.add(agent);
+    const corridor = throughRoad(agent.cityRoute!);
+    if (occupied.has(node)) {
+      if (occupied.get(node) !== corridor) continue;
+      // Stop admitting followers while a conflicting, exit-clear approach waits.
+      if (winner && throughRoad(winner.cityRoute!) !== corridor &&
+          (winner.cityRoute!.junctionWait ?? 0) >= 1.5) continue;
+      permitted.add(agent);
+    } else if (winner && throughRoad(winner.cityRoute!) === corridor) permitted.add(agent);
   }
   return permitted;
 }

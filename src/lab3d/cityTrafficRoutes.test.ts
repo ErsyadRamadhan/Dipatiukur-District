@@ -170,6 +170,36 @@ function juandaCar(id: string, distanceToNode: number) {
 }
 
 describe('city traffic control', () => {
+  it('leaves a gap for a waiting side road instead of renewing the through queue forever', () => {
+    const north = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'DU_RP_JUNCTION');
+    const south = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'DU_BETUAH');
+    const branch = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'RP_STUB_WEST');
+    function approaching(id: string, segIndex: number, room: number) {
+      const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+      const route = { segIndex, forward: segIndex === north, dist: seg.length - room,
+        laneOffset: seg.halfWidth * .42, visits: 0 };
+      const pose = cityRoutePose(route);
+      const car = makeAgent(pose.x, pose.z, pose.yaw);
+      car.id = id;
+      car.cityRoute = { ...route, next: { segIndex: south, forward: true, dist: 0,
+        laneOffset: BANDUNG_ROAD_SEGMENTS[south].halfWidth * .42, visits: 1 } };
+      return car;
+    }
+    const crossing = approaching('crossing', north, 8);
+    const follower = approaching('follower', north, 14.44);
+    const waiting = approaching('waiting', branch, 14.44);
+    waiting.cityRoute!.junctionWait = 2;
+    follower.currentSpeed = waiting.currentSpeed = 0;
+    const cars = [crossing, follower, waiting];
+    for (let i = 0; i < 10; i++) stepCityTraffic(cars, .05, undefined, .6, 1);
+    expect(follower.currentSpeed).toBeCloseTo(0);
+    expect(waiting.currentSpeed).toBeCloseTo(0);
+    for (let i = 0; i < 180; i++) stepCityTraffic(cars, .05, undefined, .6, 1);
+    // Either legal exit is fine if the first car is still clearing the south lane.
+    expect([north, south]).toContain(waiting.cityRoute!.segIndex);
+    expect(follower.currentSpeed).toBeGreaterThan(0);
+  });
+
   it('lets both directions of DU cross the unsigned RP junction together', () => {
     const north = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'DU_UNIKOM' && s.toNodeId === 'DU_RP_JUNCTION');
     const south = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'DU_RP_JUNCTION' && s.toNodeId === 'DU_BETUAH');
