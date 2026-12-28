@@ -4976,8 +4976,8 @@ export function buildDagoToUnikomStreetCorridor(
   const yamahaSentraRow = buildYamahaSentraAnugrahRow({ groundY: SW_Y });
   staticGroup.add(yamahaSentraRow.group);
 
-  // --- WORLD-SPACE EAST-SIDE BROTHER CHANG (NO. 73) & GARDEN HOUSE DIRECTLY ACROSS FROM ITHB ---
-  const brotherChangRow = buildBrotherChangRow({ groundY: SW_Y });
+  // --- WORLD-SPACE EAST-SIDE BROTHER CHANG (NO. 73) & FORE COFFEE DIRECTLY ACROSS FROM ITHB ---
+  const brotherChangRow = buildBrotherChangRow({ groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail });
   staticGroup.add(brotherChangRow.group);
 
   // --- WORLD-SPACE CONTINUATION FROM ITHB SOUTH END TO INDOMARET 80A, VILOUR 76A & MAKARONI NGEHE (world z = -370 .. -432) ---
@@ -5714,7 +5714,9 @@ export function buildDagoToUnikomStreetCorridor(
     const excludeList =
       zone.group === unikomBuildings.group
         ? [...dynamicSubtrees, unikomBuildings.basementGroup]
-        : dynamicSubtrees;
+        : loadExternalModels && zone.group === brotherChangRow.cullZones[0].group
+          ? [...dynamicSubtrees, ...brotherChangRow.storefronts]
+          : dynamicSubtrees;
     perBuildingBatches.push(
       batchStaticMeshes(zone.group, {
         excludeSubtrees: excludeList,
@@ -5932,6 +5934,7 @@ export function buildDagoToUnikomStreetCorridor(
         bikesReadyPromise,
         unikommart.startLoadingInteriorAssets(),
         richeeseFactory.assetsReady,
+        brotherChangRow.assetsReady,
         loadShop(indomaretDipatiUkur, 'Indomaret-DU95.glb', -19.4, -153.2),
         loadShop(tomoroCoffee, 'Tomoro-DU95.glb', -29.74, -184.7),
         oppositeSmartBlock.assetsReady,

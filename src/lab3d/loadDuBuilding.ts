@@ -35,7 +35,7 @@ export async function loadDuBuilding(
     resources.trackGeo(mesh.geometry);
     resources.trackMat(material);
     mesh.castShadow = mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Satin') ||
-      mesh.name === 'DU95-Wall' || mesh.name === 'DU95-Wood';
+      mesh.name.endsWith('-Wall') || mesh.name === 'DU95-Wood';
     if (mesh.castShadow || mesh.name.endsWith('-Glass')) {
       resources.streetDetail?.apply(material, !mesh.name.endsWith('-Matte'));
     }

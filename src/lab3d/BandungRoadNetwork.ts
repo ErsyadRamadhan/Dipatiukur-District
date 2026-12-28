@@ -1339,10 +1339,10 @@ export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
 
 /**
  * True when `(x, z)` lies inside the 1:1 photo-detailed East-side frontage opposite Martabak Mertua & ITHB
- * along DU_BETUAH_S -> DU_MULTATULI (Classic White Villa -> Black Gable -> Yamaha -> NO PORK LARD -> Brother Chang 73).
+ * along DU_BETUAH_S -> DU_MULTATULI (Classic White Villa -> Black Gable -> Yamaha -> NO PORK LARD -> Brother Chang 73 -> Fore).
  */
 export function isPointInsideYamahaOppositeStrip(x: number, z: number): boolean {
-  if (z > -276.0 || z < -354.0) return false;
+  if (z > -276.0 || z < -376.0) return false;
   const a = BANDUNG_NODES.DU_BETUAH_S;
   const b = BANDUNG_NODES.DU_MULTATULI;
   const dx = b.x - a.x;
@@ -1354,7 +1354,7 @@ export function isPointInsideYamahaOppositeStrip(x: number, z: number): boolean 
   const leftZ = -dirX;
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
-  return along >= -5.0 && along <= 70.5 && lat >= -38.0 && lat <= -8.0;
+  return along >= -5.0 && along <= 94.0 && lat >= -38.0 && lat <= -8.0;
 }
 
 /**
@@ -2937,36 +2937,32 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       pushAsphaltSafeAabb('col-yamaha-du-pos-satpam', cx - 1.25, cx + 1.25, cz - 1.65, cz + 1.65);
     }
 
-    // 4C. East-side Brother Chang (Jl. Dipati Ukur 73) & South garden house directly across from ITHB
-    for (const [i, along] of [44.2, 49.0, 53.8, 57.5].entries()) {
-      for (const eastDist of [14.8, 20.5]) {
-        const cx = a.x + dirX * along - leftX * eastDist;
-        const cz = a.z + dirZ * along - leftZ * eastDist;
-        pushAsphaltSafeAabb(`col-brother-chang-main-${i}-${eastDist}`, cx - 2.9, cx + 2.9, cz - 2.9, cz + 2.9);
+    // The Blender sites start 8.6 metres east of the road centre. Split long
+    // walls so the rotated bounds leave both driveways open.
+    const cafeWall = (id: string, front: number, back: number, start: number, end: number) => {
+      const steps = Math.ceil((end - start) / 3);
+      const step = (end - start) / steps;
+      const depth = (back - front) / 2;
+      const east = 8.6 + front + depth;
+      const hx = Math.abs(leftX) * depth + Math.abs(dirX) * step / 2;
+      const hz = Math.abs(leftZ) * depth + Math.abs(dirZ) * step / 2;
+      for (let i = 0; i < steps; i++) {
+        const along = start + (i + 0.5) * step;
+        const cx = a.x + dirX * along - leftX * east;
+        const cz = a.z + dirZ * along - leftZ * east;
+        pushAsphaltSafeAabb(i ? `${id}-${i}` : id, cx - hx, cx + hx, cz - hz, cz + hz);
       }
-    }
-    for (const [i, along] of [48.2, 55.0].entries()) {
-      const eastDist = 9.85;
-      const cx = a.x + dirX * along - leftX * eastDist;
-      const cz = a.z + dirZ * along - leftZ * eastDist;
-      pushAsphaltSafeAabb(`col-brother-chang-hedge-${i}`, cx - 0.35, cx + 0.35, cz - 3.2, cz + 3.2);
-    }
-    {
-      const cx = a.x + dirX * 64.2 - leftX * 20.2;
-      const cz = a.z + dirZ * 64.2 - leftZ * 20.2;
-      pushAsphaltSafeAabb('col-brother-chang-south-house', cx - 4.8, cx + 4.8, cz - 4.2, cz + 4.2);
-    }
-    // Fore Coffee Dipati Ukur street monolith sign & Brother Chang exit divider stone pillar/hedge
-    {
-      const cx = a.x + dirX * 66.15 - leftX * 9.8;
-      const cz = a.z + dirZ * 66.15 - leftZ * 9.8;
-      pushAsphaltSafeAabb('col-fore-coffee-monolith', cx - 0.38, cx + 0.38, cz - 1.5, cz + 1.5);
-    }
-    for (const [idx, eastDist] of [10.4, 12.6, 14.8].entries()) {
-      const cx = a.x + dirX * 60.55 - leftX * eastDist;
-      const cz = a.z + dirZ * 60.55 - leftZ * eastDist;
-      pushAsphaltSafeAabb(`col-fore-coffee-divider-${idx}`, cx - 0.9, cx + 0.9, cz - 0.45, cz + 0.45);
-    }
+    };
+    cafeWall('col-brother-chang-main', 9.2, 20, 48.2, 60.4);
+    cafeWall('col-brother-chang-wing', 10.4, 19.5, 42.4, 47.7);
+    cafeWall('col-brother-chang-post', 0, 2.84, 39.8, 42.65);
+    cafeWall('col-brother-chang-hedge', 0, 0.55, 45.8, 62.1);
+    cafeWall('col-fore-coffee-cafe', 11.85, 20.85, 69.75, 78.9);
+    cafeWall('col-fore-coffee-entrance', 12.25, 22.2, 78.9, 91.8);
+    cafeWall('col-fore-coffee-monolith', 0, 0.35, 79.1, 83.5);
+    cafeWall('col-fore-coffee-curb', 0, 0.3, 74.3, 79.1);
+    cafeWall('col-fore-coffee-border', 0, 0.3, 83.5, 93.8);
+    cafeWall('col-fore-coffee-divider', 0.45, 10.1, 66.85, 67.55);
 
     // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
     const m = BANDUNG_NODES.DU_MULTATULI;
