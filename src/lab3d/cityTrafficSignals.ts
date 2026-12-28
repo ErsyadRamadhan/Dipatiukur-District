@@ -3,8 +3,9 @@ import { BANDUNG_ROAD_SEGMENTS, type BandungNodeId } from './BandungRoadNetwork'
 import { getCourtyardGroundY } from './labLayout';
 
 const offsets: Partial<Record<BandungNodeId, number>> = {
-  SIMPANG_DAGO: 0, SIMPANG_DU_SEL: 12, DU_RP_JUNCTION: 7, DU_MULTATULI_JUNCTION: 16,
-  JUANDA_MULTATULI: 9, JUANDA_TU: 2, JUANDA_HASANUDIN: 18,
+  SIMPANG_DAGO: 0,
+  SIMPANG_DU_SEL: 12,
+  JUANDA_TU: 2,
 };
 
 export type TrafficLight = 'red' | 'amber' | 'green';
@@ -13,7 +14,7 @@ export type TrafficLight = 'red' | 'amber' | 'green';
 export function signalAt(node: BandungNodeId, road: string, seconds: number): TrafficLight | undefined {
   const offset = offsets[node];
   if (offset === undefined) return undefined;
-  const main = road.startsWith(node.startsWith('DU_') ? 'dipati-ukur' : 'ir-h-juanda');
+  const main = road.startsWith('ir-h-juanda');
   const t = (seconds + offset + (main ? 0 : 23)) % 46;
   return t < 18 ? 'green' : t < 21 ? 'amber' : 'red';
 }

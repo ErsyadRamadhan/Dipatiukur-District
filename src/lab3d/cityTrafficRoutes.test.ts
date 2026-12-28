@@ -124,6 +124,7 @@ function juandaCar(id: string, distanceToNode: number) {
 describe('city traffic control', () => {
   it('keeps conflicting lights red through amber and intersection clearance', () => {
     const signals = buildCityTrafficSignals();
+    expect(signalAt('DU_RP_JUNCTION', 'dipati-ukur-existing', 19)).toBeUndefined();
     for (let t = 0; t < 46; t++) {
       signals.update(t);
       const main = signalAt('SIMPANG_DAGO', 'ir-h-juanda', t);

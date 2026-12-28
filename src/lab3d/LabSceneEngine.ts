@@ -9886,7 +9886,7 @@ export class LabSceneEngine {
         if (this.fuel.order) {
           // The fueling shot positions the attendant beside the vehicle.
         } else if (fuelView.pump && fuelVehicle) {
-          this.fuelScene.standby(fuelVehicle, fuelView.pump, dtSec);
+          this.fuelScene.standby(fuelView.pump, dtSec);
         } else {
           this.fuelScene.stayNear(this.playerPos.x, this.playerPos.z, dtSec);
         }

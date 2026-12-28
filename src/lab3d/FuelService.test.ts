@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FuelServiceScene } from './FuelServiceScene';
+import { queryBandungCollidersNear } from './BandungRoadNetwork';
 import { pertaminaGatePoint } from './pertaminaFuelQueue';
 import type { RemoteAvatarManager } from './RemoteAvatarManager';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -31,15 +32,29 @@ afterEach(() => useFuelStore.setState(emptyFuelView));
 describe('Pertamina forecourts', () => {
   it.each(['Sekeloa', 'Dago'] as const)('has one attendant at the %s entrance before a pump is in reach', station => {
     const gate = pertaminaGatePoint(station, 'MASUK', 'mouth');
-    const actors = { updateFuelAttendant: vi.fn(), hideFuelAttendant: vi.fn() };
+    const poses: { position: THREE.Vector3; walking: boolean }[] = [];
+    const actors = {
+      updateFuelAttendant(position: THREE.Vector3, _yaw: number, walking: boolean) {
+        poses.push({ position: position.clone(), walking });
+      },
+      hideFuelAttendant: vi.fn(),
+    };
     const scene = new FuelServiceScene(new THREE.Scene(), actors as unknown as RemoteAvatarManager);
     expect(nearestFuelPump(gate.x, gate.z)).toBeNull();
     scene.stayNear(gate.x, gate.z, 0.016);
-    expect(actors.updateFuelAttendant).toHaveBeenCalledTimes(1);
-    const start = actors.updateFuelAttendant.mock.calls[0][0].clone();
-    const index = PERTAMINA_PUMPS.findIndex(p => p.station === station);
-    scene.standby(vehicle('MATIC', index), PERTAMINA_PUMPS[index], 0.016);
-    expect(actors.updateFuelAttendant.mock.calls[1][0].distanceTo(start)).toBeLessThan(0.05);
+    expect(poses).toHaveLength(1);
+    const start = poses[0].position;
+    expect(queryBandungCollidersNear(start.x, start.z, 2).some(c =>
+      start.x > c.minX - 0.28 && start.x < c.maxX + 0.28 &&
+      start.z > c.minZ - 0.28 && start.z < c.maxZ + 0.28)).toBe(false);
+    for (const pump of PERTAMINA_PUMPS.filter(p => p.station === station)) {
+      scene.stayNear(pump.x, pump.z, 0.016);
+      scene.standby(pump, 0.016);
+    }
+    for (const { position, walking } of poses) {
+      expect(position.distanceTo(start)).toBe(0);
+      expect(walking).toBe(false);
+    }
     scene.stayNear(gate.x + 100, gate.z, 0.016);
     expect(actors.hideFuelAttendant).toHaveBeenCalledOnce();
   });
