@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
+import { BANDUNG_NODES } from './BandungRoadNetwork';
 import {
   createBotanicalFoliageMaterial,
   createBotanicalLeafClusterTexture,
@@ -32,9 +34,7 @@ export interface AlmazDayTransRowResult {
 // EXACT ROAD CURVE ANCHORS FROM BandungRoadNetwork.ts (dipati-ukur-north)
 // Road width = 12.8m (half = 6.4m), sidewalkWidth = 2.2m -> inner back edge lat = +8.6m
 // ============================================================================
-const DU_KAMPUS_N = { x: -41.5, z: 86.0 } as const;
-const DU_CURVE_N1 = { x: -25.0, z: 104.0 } as const;
-const DU_CURVE_N2 = { x: 2.0, z: 119.0 } as const;
+const { DU_KAMPUS_N, DU_CURVE_N1, DU_CURVE_N2 } = BANDUNG_NODES;
 const INNER_SIDEWALK_LAT = 8.6;
 
 interface SegmentFrame {
@@ -1587,9 +1587,11 @@ export function buildAlmazDayTransRow(options: AlmazDayTransRowOptions): AlmazDa
       }
     }
 
+    shuttles.push(van);
     parent.add(van);
   };
 
+  const shuttles: THREE.Group[] = [];
   const carSlots: NorthToBetuahCarSlot[] = [];
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
 
@@ -2204,9 +2206,11 @@ export function buildAlmazDayTransRow(options: AlmazDayTransRowOptions): AlmazDa
   // Finalize single shared sign atlas
   signAtlas.finalize();
 
+  fitSimpangDagoFrontage(zone1, 'DU_KAMPUS_N', 'DU_CURVE_N1', carSlots, bikeSlots, shuttles);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
-    { group: zone1, minZ: 74, maxZ: 112, name: 'AlmazHeritageSegment1' },
-    { group: zone2, minZ: 96, maxZ: 126, name: 'DayTransKopiAbahSegment2' },
+    { group: zone1, minZ: 74, maxZ: 120, name: 'AlmazHeritageSegment1' },
+    { group: zone2, minZ: 96, maxZ: 150, name: 'DayTransKopiAbahSegment2' },
   ];
 
   const dispose = () => {

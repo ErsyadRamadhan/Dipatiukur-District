@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadDuBuilding } from './loadDuBuilding';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
@@ -21,10 +22,12 @@ export interface RicheeseBikeSlot {
 
 export interface RicheeseFactoryOptions {
   groundY: number;
+  loadExternalModels?: boolean;
 }
 
 export interface RicheeseFactoryHandle {
   group: THREE.Group;
+  assetsReady: Promise<void>;
   carSlots: RicheeseCarSlot[];
   bikeSlots: RicheeseBikeSlot[];
   dispose: () => void;
@@ -116,115 +119,6 @@ function createBandungStripedSidewalkTexture(): THREE.CanvasTexture | null {
   return configureTexture(canvas, 2, 4, true);
 }
 
-function createGreyAcpPanelTexture(): THREE.CanvasTexture | null {
-  const res = makeCanvas(512, 512);
-  if (!res) return null;
-  const { canvas, ctx } = res;
-
-  // Matte architectural silver-grey aluminum composite panels (Photos 1–7)
-  const grad = ctx.createLinearGradient(0, 0, 512, 512);
-  grad.addColorStop(0, '#858a92');
-  grad.addColorStop(0.5, '#787d86');
-  grad.addColorStop(1, '#8a8f97');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Crisp architectural panel seam grid
-  ctx.strokeStyle = 'rgba(32, 36, 42, 0.72)';
-  ctx.lineWidth = 4;
-  for (let y = 0; y <= 512; y += 128) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y);
-    ctx.stroke();
-  }
-  for (let x = 0; x <= 512; x += 256) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 512);
-    ctx.stroke();
-  }
-  // Subtle highlight bevel beside each seam
-  ctx.strokeStyle = 'rgba(220, 226, 234, 0.25)';
-  ctx.lineWidth = 2;
-  for (let y = 3; y <= 512; y += 128) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y);
-    ctx.stroke();
-  }
-  return configureTexture(canvas, 1, 2, true);
-}
-
-function drawWoodPlankBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, plankCount: number): void {
-  ctx.fillStyle = '#6b482e';
-  ctx.fillRect(0, 0, w, h);
-
-  const slatH = h / plankCount;
-  for (let idx = 0; idx < plankCount; idx += 1) {
-    const y = idx * slatH;
-    const tone = ((idx * 37) % 18) - 9;
-    ctx.fillStyle = `rgb(${120 + tone}, ${82 + Math.round(tone * 0.7)}, ${53 + Math.round(tone * 0.5)})`;
-    ctx.fillRect(0, y + 1.5, w, slatH - 2);
-
-    // Fine wood grain streaks along horizontal plank
-    ctx.fillStyle = 'rgba(42, 24, 12, 0.16)';
-    for (let g = 0; g < 3; g += 1) {
-      const gy = y + 3 + (((idx * 13 + g * 7) % 10) / 10) * Math.max(2, slatH - 5);
-      ctx.fillRect(0, gy, w, 1.2);
-    }
-    // Crisp dark shadow groove between planks
-    ctx.fillStyle = '#2d1b0e';
-    ctx.fillRect(0, y, w, 2);
-    // Warm top bevel highlight
-    ctx.fillStyle = 'rgba(228, 188, 146, 0.14)';
-    ctx.fillRect(0, y + 2, w, 1.2);
-  }
-}
-
-function createWoodSlatCladdingTexture(): THREE.CanvasTexture | null {
-  const res = makeCanvas(512, 512);
-  if (!res) return null;
-  drawWoodPlankBackdrop(res.ctx, 512, 512, 20);
-  return configureTexture(res.canvas, 2, 1, true);
-}
-
-function createDarkCorrugatedMetalTexture(): THREE.CanvasTexture | null {
-  const res = makeCanvas(512, 512);
-  if (!res) return null;
-  const { canvas, ctx } = res;
-
-  // Dark charcoal vertical corrugated metal ribbing (South facade East upper box, Photos 6 & 7)
-  ctx.fillStyle = '#23272f';
-  ctx.fillRect(0, 0, 512, 512);
-
-  const ribW = 16;
-  for (let x = 0; x < 512; x += ribW) {
-    const grad = ctx.createLinearGradient(x, 0, x + ribW, 0);
-    grad.addColorStop(0, '#16191f');
-    grad.addColorStop(0.28, '#383e48');
-    grad.addColorStop(0.55, '#2b3038');
-    grad.addColorStop(0.85, '#191c22');
-    grad.addColorStop(1, '#12151a');
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, 0, ribW, 512);
-  }
-  return configureTexture(canvas, 2, 1, true);
-}
-
-function remapUvToTile(geo: THREE.BufferGeometry, tile: SignAtlasTile): void {
-  const uvAttr = geo.attributes.uv as THREE.BufferAttribute | undefined;
-  if (!uvAttr) return;
-  const du = tile.u1 - tile.u0;
-  const dv = tile.v1 - tile.v0;
-  for (let i = 0; i < uvAttr.count; i += 1) {
-    const u = uvAttr.getX(i);
-    const v = uvAttr.getY(i);
-    uvAttr.setXY(i, tile.u0 + u * du, tile.v0 + v * dv);
-  }
-  uvAttr.needsUpdate = true;
-}
-
 export function buildRicheeseFactoryBuilding(
   options: RicheeseFactoryOptions
 ): RicheeseFactoryHandle {
@@ -268,9 +162,6 @@ export function buildRicheeseFactoryBuilding(
     return mesh;
   };
 
-  // =========================================================================
-  // 0. SHARED MATERIAL PALETTE (19 base materials + 1 SignAtlas = 20 total <= 22)
-  // =========================================================================
   const pavingTex = trackTex(createPavingBlockTexture());
   const pavingMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -287,33 +178,6 @@ export function buildRicheeseFactoryBuilding(
       roughness: 0.88,
     })
   );
-  const greyAcpTex = trackTex(createGreyAcpPanelTexture());
-  const greyAcpMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      ...(greyAcpTex ? { map: greyAcpTex } : {}),
-      roughness: 0.42,
-      metalness: 0.28,
-    })
-  );
-  const woodSlatTex = trackTex(createWoodSlatCladdingTexture());
-  const woodSlatMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      ...(woodSlatTex ? { map: woodSlatTex } : {}),
-      roughness: 0.72,
-      metalness: 0.06,
-    })
-  );
-  const corrugatedTex = trackTex(createDarkCorrugatedMetalTexture());
-  const corrugatedDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      ...(corrugatedTex ? { map: corrugatedTex } : {}),
-      roughness: 0.48,
-      metalness: 0.42,
-    })
-  );
   const darkSteelMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.42, metalness: 0.48 })
   );
@@ -322,9 +186,6 @@ export function buildRicheeseFactoryBuilding(
   );
   const concreteLightMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc9c4b8, roughness: 0.84 })
-  );
-  const darkInteriorMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x221d1a, roughness: 0.86 })
   );
   const glassCurtainMat = trackMat(
     new THREE.MeshPhysicalMaterial({
@@ -340,14 +201,6 @@ export function buildRicheeseFactoryBuilding(
   );
   const chromeSteelMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdce3ec, roughness: 0.2, metalness: 0.84 })
-  );
-  const warmGlowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xfff7ed,
-      emissive: 0xfde68a,
-      emissiveIntensity: 1.55,
-      roughness: 0.24,
-    })
   );
   const terracottaMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xa8412b, roughness: 0.76 })
@@ -368,218 +221,9 @@ export function buildRicheeseFactoryBuilding(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.46, metalness: 0.28 })
   );
 
-  // =========================================================================
-  // 0B. SINGLE PACKED 2048x2048 SIGN ATLAS FOR ALL PROCEDURAL SIGNAGE
-  // =========================================================================
-  const signAtlas = createSignAtlas(2048, 2048);
-
-  // Tile 1: "Richeese™ Factory" wordmark painted over matching wood-plank slats
-  const wordmarkTile = signAtlas.addTile(384, 192, (ctx, w, h) => {
-    drawWoodPlankBackdrop(ctx, w, h, 11);
-
-    ctx.save();
-    ctx.translate(w * 0.46, h * 0.39);
-    ctx.rotate(-0.045);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'italic 900 58px Georgia, "Times New Roman", serif';
-    ctx.fillStyle = 'rgba(20, 12, 6, 0.82)';
-    ctx.fillText('Richeese', 4, 5);
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 3.2;
-    ctx.strokeText('Richeese', 0, 0);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText('Richeese', 0, 0);
-
-    // White curved swoosh underline
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 4.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-116, 23);
-    ctx.quadraticCurveTo(0, 9, 120, 17);
-    ctx.stroke();
-
-    ctx.font = '700 11px system-ui, sans-serif';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('TM', 132, -19);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(w * 0.65, h * 0.72);
-    ctx.rotate(-0.03);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'italic 900 44px Georgia, "Times New Roman", serif';
-    ctx.fillStyle = 'rgba(28, 12, 4, 0.78)';
-    ctx.fillText('Factory', 3, 4);
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 2.4;
-    ctx.strokeText('Factory', 0, 0);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText('Factory', 0, 0);
-    ctx.restore();
-  });
-
-  // Tile 2: Circular yellow-and-white Richeese Chef Mascot medallion
-  const chefTile = signAtlas.addTile(192, 192, (ctx, w, h) => {
-    const cx = w * 0.5;
-    const cy = h * 0.5;
-    const r = w * 0.49;
-    const bg = ctx.createRadialGradient(cx, cy - 8, 14, cx, cy, r);
-    bg.addColorStop(0, '#fef08a');
-    bg.addColorStop(0.72, '#eab308');
-    bg.addColorStop(1, '#a16207');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // White chef uniform shoulders
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.ellipse(cx, h * 0.82, 54, 34, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Orange neckerchief
-    ctx.fillStyle = '#ea580c';
-    ctx.beginPath();
-    ctx.moveTo(cx - 25, h * 0.64);
-    ctx.quadraticCurveTo(cx, h * 0.74, cx + 25, h * 0.64);
-    ctx.lineTo(cx + 19, h * 0.72);
-    ctx.quadraticCurveTo(cx, h * 0.78, cx - 19, h * 0.72);
-    ctx.closePath();
-    ctx.fill();
-
-    // Smiling chef face
-    ctx.fillStyle = '#fcd5b5';
-    ctx.beginPath();
-    ctx.ellipse(cx, h * 0.49, 29, 32, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-
-    // Tall puffy white chef toque hat
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cx - 17, h * 0.24, 17, 0, Math.PI * 2);
-    ctx.arc(cx, h * 0.2, 21, 0, Math.PI * 2);
-    ctx.arc(cx + 17, h * 0.24, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(cx - 25, h * 0.26, 50, 18);
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(cx - 25, h * 0.3, 50, 10);
-
-    // Glasses & joyful eyes
-    ctx.strokeStyle = '#1f2937';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(cx - 10, h * 0.45, 7, 0, Math.PI * 2);
-    ctx.arc(cx + 10, h * 0.45, 7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#1f2937';
-    ctx.beginPath();
-    ctx.arc(cx - 10, h * 0.45, 2.5, 0, Math.PI * 2);
-    ctx.arc(cx + 10, h * 0.45, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Open joyful smile
-    ctx.fillStyle = '#7f1d1d';
-    ctx.beginPath();
-    ctx.arc(cx, h * 0.53, 13, 0, Math.PI);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx - 10, h * 0.53, 20, 4);
-
-    // Raised OK hand
-    ctx.fillStyle = '#fcd5b5';
-    ctx.beginPath();
-    ctx.arc(cx - 42, h * 0.54, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  });
-
-  // Tile 3: North pier ground-floor black-and-white checkered tile bay + mascot decal window (Photos 1, 2, 5)
-  const checkeredBayTile = signAtlas.addTile(192, 192, (ctx, w, h) => {
-    // Upper showcase window w/ mascot/ice-cream decal
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, w, h * 0.58);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(4, 4, w - 8, h * 0.58 - 8);
-
-    // Bright yellow/white mascot & soft-serve decal
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(w * 0.34, h * 0.31, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(w * 0.34, h * 0.24, 15, 0, Math.PI * 2);
-    ctx.fill();
-    // Waffle cone + swirl
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.moveTo(w * 0.62, h * 0.31);
-    ctx.lineTo(w * 0.78, h * 0.31);
-    ctx.lineTo(w * 0.7, h * 0.51);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef9c3';
-    ctx.beginPath();
-    ctx.ellipse(w * 0.7, h * 0.27, 15, 8, 0, 0, Math.PI * 2);
-    ctx.ellipse(w * 0.7, h * 0.2, 11, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Lower black-and-white checkered tile wainscot (exact match to Photos 1, 2, 5!)
-    const startY = Math.round(h * 0.58);
-    const tileSz = 24;
-    for (let r = 0; r < 4; r += 1) {
-      for (let c = 0; c < 8; c += 1) {
-        const isBlack = (r + c) % 2 === 0;
-        ctx.fillStyle = isBlack ? '#18181b' : '#f1f5f9';
-        ctx.fillRect(c * tileSz, startY + r * tileSz, tileSz - 1, tileSz - 1);
-      }
-    }
-  });
-
-  // Tile 4: Interior counter menu boards (Fire Chicken / Combo Fire / Pink Lava)
-  const menuBoardTile = signAtlas.addTile(384, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(0, 0, w, h);
-    const panels = [
-      { x: 8, bg: '#b91c1c', title: 'FIRE CHICKEN' },
-      { x: 134, bg: '#d97706', title: 'COMBO FIRE' },
-      { x: 260, bg: '#991b1b', title: 'PINK LAVA' },
-    ];
-    for (const p of panels) {
-      ctx.fillStyle = p.bg;
-      ctx.fillRect(p.x, 10, 116, h - 20);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = '900 13px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.title, p.x + 58, 32);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(p.x + 14, 44, 88, 60);
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath();
-      ctx.arc(p.x + 58, 74, 20, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-
-  // Tile 5: Black-and-red "PARKING IN ->" pylon sign (Photos 1 & 2)
+  // Only the removable street furniture uses the sign atlas. The building
+  // carries its own colour, glass, menus and raised lettering in the GLB.
+  const signAtlas = createSignAtlas(1024, 512);
   const parkingInTile = signAtlas.addTile(128, 192, (ctx, w, h) => {
     ctx.fillStyle = '#14171c';
     ctx.fillRect(0, 0, w, h);
@@ -609,7 +253,7 @@ export function buildRicheeseFactoryBuilding(
     ctx.fill();
   });
 
-  // Tile 6: Black-and-red "PARKING OUT ->" pylon sign (Photos 5, 6, 7)
+  // Black-and-red "PARKING OUT ->" pylon sign (Photos 5, 6, 7)
   const parkingOutTile = signAtlas.addTile(128, 192, (ctx, w, h) => {
     ctx.fillStyle = '#14171c';
     ctx.fillRect(0, 0, w, h);
@@ -638,7 +282,7 @@ export function buildRicheeseFactoryBuilding(
     ctx.fill();
   });
 
-  // Tile 7: Vertical "PRIA PUNYA SELERA" blue-pole street banner (Photos 1, 2, 3)
+  // Vertical "PRIA PUNYA SELERA" blue-pole street banner (Photos 1, 2, 3)
   const priaBannerTile = signAtlas.addTile(128, 192, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#1e293b');
@@ -678,7 +322,7 @@ export function buildRicheeseFactoryBuilding(
     ctx.fillRect(42, h - 28, w - 54, 16);
   });
 
-  // Tile 8: "BATAGOR SASKIA" pushcart signage (Photos 2 & 3)
+  // "BATAGOR SASKIA" pushcart signage (Photos 2 & 3)
   const batagorTile = signAtlas.addTile(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(0, 0, w, h);
@@ -699,7 +343,7 @@ export function buildRicheeseFactoryBuilding(
     ctx.fillText('SASKIA', w * 0.5, 99);
   });
 
-  // Tile 9: Counterweighted boom barrier black-and-yellow/white hazard stripes (Photos 5 & 6)
+  // Counterweighted boom barrier black-and-yellow/white hazard stripes (Photos 5 & 6)
   const boomStripeTile = signAtlas.addTile(384, 48, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
@@ -734,284 +378,45 @@ export function buildRicheeseFactoryBuilding(
     return mesh;
   };
 
-  // =========================================================================
-  // 1. CONBLOCK FORECOURT, CORNER BANDUNG SIDEWALK & PERIMETER WALLS
-  //    Main forecourt: x = -29.8..-19.2, local z = -141.0..-121.0 (world z = -145.2..-125.2)
-  //    South driveway: x = -19.2..-11.4, local z = -123.6..-121.0 (world z = -127.8..-125.2)
-  // =========================================================================
-  addBox(group, 10.6, 0.12, 20.0, -24.5, SW_Y - 0.06, -131.0, pavingMat);
-  addBox(group, 7.8, 0.12, 2.6, -15.3, SW_Y - 0.06, -122.3, pavingMat);
-
-  // Bandung red/grey striped corner sidewalk overlay wrapping West curb & SW corner (Photos 1–6)
+  // Keep the original DU frontage. The side elevation extends 17.5 m
+  // along Raden Patah to x = -2.15. All z values here precede the -4.2 m shift.
+  addBox(group, 10.6, 0.12, 20, -24.5, SW_Y - 0.06, -131, pavingMat);
+  addBox(group, 17.05, 0.12, 2.6, -10.675, SW_Y - 0.06, -122.3, pavingMat);
   addBox(group, 2.5, 0.04, 15.2, -28.85, SW_Y + 0.015, -128.6, bandungSidewalkMat);
   addBox(group, 10.3, 0.04, 1.45, -22.45, SW_Y + 0.015, -121.15, bandungSidewalkMat);
+  addBox(group, 24.35, 2.35, 0.24, -14.325, SW_Y + 1.175, -140.95, concreteSmoothMat, true);
+  addBox(group, 27.65, 0.14, 0.22, -15.975, SW_Y + 0.07, -121.02, concreteSmoothMat);
+  addBox(group, 0.26, 2.65, 2.75, -2.28, SW_Y + 1.325, -122.32, concreteSmoothMat, true);
 
-  // North boundary wall (leaves front sidewalk edge -29.8..-26.5 completely open)
-  addBox(group, 15.1, 2.35, 0.24, -18.95, SW_Y + 1.175, -140.95, concreteSmoothMat, true);
-  // Subtle low South curb bordering Jl. Raden Patah North sidewalk
-  addBox(group, 18.4, 0.14, 0.22, -20.6, SW_Y + 0.07, -121.02, concreteSmoothMat);
+  // scripts/build-richeese.py places the origin on the left edge of the
+  // frontage. Rotate the +Z glass doors towards DU and the return towards +Z.
+  const building = new THREE.Group();
+  building.name = 'RicheeseFactoryDU';
+  building.position.set(-19.65, SW_Y, -140.6);
+  building.rotation.y = -Math.PI / 2;
+  group.add(building);
 
-  // Smooth grey concrete East boundary wall enclosing South driveway (Photos 5, 6, 7)
-  addBox(group, 0.26, 2.65, 2.75, -11.53, SW_Y + 1.325, -122.32, concreteSmoothMat, true);
+  // Named meshes stay out of static batches so the shell can be replaced
+  // atomically even if loading finishes after the street has been frozen.
+  addBox(building, 17, 7.95, 17.5, 8.5, 3.975, -8.75, concreteSmoothMat, true).name = 'RF-Shell';
+  addBox(building, 6.43, 3.94, 5.4, 13.805, 5.71, -2.61, barkMat).name = 'RF-Corner';
+  addBox(building, 5.28, 6.86, 0.08, 6.45, 3.75, 0.025, darkSteelMat).name = 'RF-Entry';
 
-  // =========================================================================
-  // 2. 2-STORY STRUCTURAL SHELL & ROOF PARAPET (x = -19.65..-11.4, local z = -140.6..-123.6)
-  // =========================================================================
-  // Deep rear building core pulled back behind West/South recessed interiors (x = -14.5..-11.4, z = -140.6..-125.75)
-  addBox(group, 3.1, 8.45, 14.85, -12.95, SW_Y + 4.225, -133.175, darkInteriorMat, true);
-  // North exterior closure wall bridging ACP pier (x = -17.0) to rear core (x = -14.5)
-  addBox(group, 2.5, 8.45, 0.2, -15.75, SW_Y + 4.225, -140.5, greyAcpMat, true);
-  // Dark roof slab & parapet coping
-  addBox(group, 8.35, 0.56, 17.2, -15.525, SW_Y + 8.27, -132.1, darkSteelMat, true);
-  // L2 concrete floor slab spanning full building width
-  addBox(group, 8.1, 0.34, 16.8, -15.45, SW_Y + 4.02, -132.1, darkSteelMat);
-  // Rooftop HVAC/exhaust housings visible above parapet (Photos 6 & 7)
-  for (const hx of [-15.8, -14.6, -12.8]) {
-    addBox(group, 0.72, 0.42, 0.65, hx, SW_Y + 8.72, -125.2, concreteSmoothMat);
-  }
+  let disposed = false;
+  const assetsReady = options.loadExternalModels
+    ? loadDuBuilding(building, 'Richeese-Factory-DU.glb?chef', {
+        disposed: () => disposed, trackGeo, trackMat, trackTex,
+      }).catch((error) => console.warn('Richeese Factory DU GLB', error))
+    : Promise.resolve();
 
-  // =========================================================================
-  // 3. WEST FACADE — NORTH GREY ACP PIER, CHEF MEDALLION, ENTRANCE & L2 BALCONY
-  // =========================================================================
-  // 3A. North Grey Paneled ACP Pier (local z = -140.6..-137.4, x = -19.65..-17.0)
-  addBox(group, 2.65, 8.45, 3.2, -18.325, SW_Y + 4.225, -139.0, greyAcpMat, true);
-
-  // Smooth 48-segment 3D Circular Yellow-and-White Richeese Chef Mascot Medallion Lightbox
-  const chefGroup = new THREE.Group();
-  chefGroup.position.set(-19.72, SW_Y + 6.12, -139.0);
-  const chefDrum = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(1.22, 1.22, 0.16, 48)),
-    goldYellowMat
-  );
-  chefDrum.rotation.z = Math.PI / 2;
-  const chefBezel = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(1.22, 0.085, 14, 48)),
-    goldYellowMat
-  );
-  chefBezel.rotation.y = Math.PI / 2;
-  chefBezel.position.x = -0.05;
-  // Circular disc mapped directly onto SignAtlas frontMat (zero extra materials!)
-  const chefDiscGeo = trackGeo(new THREE.CircleGeometry(1.16, 48));
-  remapUvToTile(chefDiscGeo, chefTile);
-  const atlasRefMesh = signAtlas.createSignMesh(0.01, 0.01, chefTile);
-  const atlasFrontMat = atlasRefMesh.material as THREE.Material;
-  atlasRefMesh.geometry.dispose();
-  const chefDisc = new THREE.Mesh(chefDiscGeo, atlasFrontMat);
-  chefDisc.rotation.y = -Math.PI / 2;
-  chefDisc.position.x = -0.095;
-  chefGroup.add(chefDrum, chefBezel, chefDisc);
-  group.add(chefGroup);
-
-  // Ground-floor black-and-white checkered tiled window bay w/ mascot decal (Photos 1, 2, 5)
-  addBox(group, 0.12, 2.75, 2.52, -19.65, SW_Y + 1.48, -139.0, darkSteelMat);
-  addAtlasSign(group, 2.38, 2.6, checkeredBayTile, -19.73, SW_Y + 1.48, -139.0, -Math.PI / 2);
-  // Wall-mounted white utility meter box on NW edge (Photo 5)
-  addBox(group, 0.24, 0.56, 0.36, -19.75, SW_Y + 1.38, -140.42, concreteLightMat);
-
-  // 3B. Center Recessed Main Entrance Porch + 3 Wide Concrete Steps (local z = -137.4..-132.0)
-  for (let step = 0; step < 3; step += 1) {
-    addBox(
-      group,
-      0.38,
-      0.12,
-      5.36,
-      -19.85 + step * 0.34,
-      SW_Y + 0.06 + step * 0.12,
-      -134.7,
-      concreteLightMat
-    );
-  }
-  addBox(group, 2.0, 0.36, 5.36, -17.95, SW_Y + 0.18, -134.7, concreteLightMat);
-
-  // Recessed glass main entrance double doors (x = -17.15)
-  addBox(group, 0.08, 3.38, 5.3, -17.15, SW_Y + 2.05, -134.7, glassCurtainMat);
-  for (const mz of [-137.3, -136.0, -134.7, -133.4, -132.1]) {
-    addBox(group, 0.1, 3.4, 0.08, -17.16, SW_Y + 2.05, mz, darkSteelMat);
-  }
-  addBox(group, 0.1, 0.1, 5.36, -17.16, SW_Y + 3.74, -134.7, darkSteelMat);
-  // Chrome double-door pull handles
-  for (const hz of [-134.86, -134.54]) {
-    const handle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 12)), chromeSteelMat);
-    handle.position.set(-17.24, SW_Y + 1.48, hz);
-    group.add(handle);
-  }
-  // Glowing red/yellow Richeese counter menu boards visible through main entrance glass
-  addAtlasSign(group, 4.2, 1.12, menuBoardTile, -15.4, SW_Y + 2.58, -134.7, -Math.PI / 2);
-  // Porch ceiling downlights, stainless trash bin & cafe table
-  for (const lz of [-136.1, -134.7, -133.3]) {
-    const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 14)), warmGlowMat);
-    dl.position.set(-18.35, SW_Y + 3.84, lz);
-    group.add(dl);
-  }
-  const binMesh = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.16, 0.72, 16)), chromeSteelMat);
-  binMesh.position.set(-17.6, SW_Y + 0.72, -132.65);
-  group.add(binMesh);
-  addBox(group, 0.72, 0.05, 0.72, -18.35, SW_Y + 1.08, -136.45, barkMat);
-  addBox(group, 0.06, 0.7, 0.06, -18.35, SW_Y + 0.71, -136.45, darkSteelMat);
-
-  // 3C. Center Recessed Open-Air 2nd-Floor Balcony (local z = -137.4..-132.0, y = 4.12..7.95m)
-  addBox(group, 2.3, 0.22, 5.36, -18.1, SW_Y + 4.12, -134.7, concreteLightMat);
-  // Dark horizontal steel balcony railing (top, mid, bottom bars + stanchions — Photos 1 & 2)
-  for (const ry of [5.22, 4.82, 4.42]) {
-    addBox(group, 0.045, 0.045, 5.32, -19.15, SW_Y + ry, -134.7, darkSteelMat);
-  }
-  for (const rz of [-137.2, -135.95, -134.7, -133.45, -132.2]) {
-    addBox(group, 0.05, 1.05, 0.05, -19.15, SW_Y + 4.74, rz, darkSteelMat);
-  }
-  // L2 balcony interior depth: tables, chairs & warm recessed downlights
-  for (const tz of [-136.0, -133.4]) {
-    addBox(group, 0.78, 0.05, 0.78, -18.15, SW_Y + 4.96, tz, barkMat);
-    addBox(group, 0.06, 0.72, 0.06, -18.15, SW_Y + 4.58, tz, darkSteelMat);
-    for (const side of [-1, 1] as const) {
-      addBox(group, 0.36, 0.44, 0.36, -18.15, SW_Y + 4.45, tz + side * 0.56, darkSteelMat);
-    }
-    const l2Lamp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 14)), warmGlowMat);
-    l2Lamp.position.set(-18.15, SW_Y + 7.62, tz);
-    group.add(l2Lamp);
-  }
-  // Upper grey ACP fascia header spanning over West L2 balcony
-  addBox(group, 2.65, 0.82, 5.42, -18.325, SW_Y + 8.05, -134.7, greyAcpMat, true);
-
-  // 3D. Heavy Middle Grey Paneled ACP Structural Pier (local z = -132.0..-130.0)
-  addBox(group, 2.65, 8.45, 2.0, -18.325, SW_Y + 4.225, -131.0, greyAcpMat, true);
-
-  // =========================================================================
-  // 4. SW CORNER WARM WOOD-PLANK CLADDING BOX + WRAPAROUND CORNER DINING GLASS
-  //    Wraps cleanly from West facade (local z = -130.0..-123.6) onto South facade (x = -19.65..-16.75)!
-  // =========================================================================
-  // Upper warm horizontal teak/walnut wood-plank box (y = SW_Y + 4.10..8.00m)
-  addBox(group, 2.95, 3.9, 6.42, -18.18, SW_Y + 6.05, -126.8, woodSlatMat, true);
-  // Thin matte-black soffit canopy wrapping cleanly around SW corner (y = SW_Y + 3.84..4.10m)
-  addBox(group, 3.12, 0.26, 6.56, -18.16, SW_Y + 3.97, -126.8, darkSteelMat, true);
-  // Warm soffit downlights tucked underneath West & South corner overhang
-  for (const lz of [-129.0, -127.5, -126.0, -124.5]) {
-    const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.035, 14)), warmGlowMat);
-    dl.position.set(-19.18, SW_Y + 3.82, lz);
-    group.add(dl);
-  }
-  for (const lx of [-18.4, -17.3]) {
-    const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.035, 14)), warmGlowMat);
-    dl.position.set(lx, SW_Y + 3.82, -124.05);
-    group.add(dl);
-  }
-
-  // Prominent "Richeese™ Factory" wordmark on West wood-plank cladding (Photos 1–4)
-  addAtlasSign(group, 5.75, 2.35, wordmarkTile, -19.68, SW_Y + 6.14, -126.8, -Math.PI / 2);
-
-  // Ground-floor warm hollow interior dining room visible behind wraparound corner glass
-  addBox(group, 2.6, 0.14, 5.4, -15.85, SW_Y + 0.07, -127.15, concreteLightMat);
-  addBox(group, 0.16, 3.78, 5.4, -14.58, SW_Y + 1.89, -127.15, concreteLightMat);
-  addBox(group, 0.08, 1.45, 3.8, -14.72, SW_Y + 2.15, -127.15, terracottaMat);
-  for (const tz of [-128.4, -126.9, -125.4]) {
-    addBox(group, 0.78, 0.05, 0.78, -16.15, SW_Y + 0.78, tz, barkMat);
-    addBox(group, 0.06, 0.74, 0.06, -16.15, SW_Y + 0.38, tz, darkSteelMat);
-    const pendant = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.16, 0.2, 14)), darkSteelMat);
-    pendant.position.set(-16.15, SW_Y + 2.95, tz);
-    const pGlow = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.075, 10, 8)), warmGlowMat);
-    pGlow.position.set(-16.15, SW_Y + 2.83, tz);
-    group.add(pendant, pGlow);
-  }
-
-  // Wraparound floor-to-ceiling corner dining glass (West face at x = -17.15 + South face at z = -124.45)
-  addBox(group, 0.08, 3.55, 5.45, -17.15, SW_Y + 2.02, -127.18, glassCurtainMat);
-  for (const mz of [-129.85, -128.5, -127.18, -125.85, -124.48]) {
-    addBox(group, 0.1, 3.58, 0.075, -17.16, SW_Y + 2.02, mz, darkSteelMat);
-  }
-  addBox(group, 2.2, 3.55, 0.08, -16.05, SW_Y + 2.02, -124.45, glassCurtainMat);
-  for (const mx of [-17.15, -16.05, -14.95]) {
-    addBox(group, 0.075, 3.58, 0.1, mx, SW_Y + 2.02, -124.46, darkSteelMat);
-  }
-
-  // Slanted black steel columns framing the wraparound corner veranda (Photos 3, 4, 5!)
-  // Base positions match labLayout.ts colliders (-19.25, local z = -128.4, -125.6, -123.85)
-  const slantedCols: Array<{ x: number; z: number; tiltX: number; tiltZ: number }> = [
-    { x: -19.25, z: -128.4, tiltX: 0.065, tiltZ: 0.03 },
-    { x: -19.25, z: -125.6, tiltX: -0.055, tiltZ: 0.04 },
-    { x: -19.25, z: -123.85, tiltX: -0.06, tiltZ: -0.045 },
-    { x: -17.85, z: -123.85, tiltX: 0.035, tiltZ: 0.065 },
-  ];
-  for (const sc of slantedCols) {
-    const col = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 3.9, 0.14)), darkSteelMat);
-    col.position.set(sc.x, SW_Y + 1.93, sc.z);
-    col.rotation.set(sc.tiltX, 0, sc.tiltZ);
-    col.castShadow = true;
-    col.receiveShadow = true;
-    group.add(col);
-  }
-
-  // Low raised concrete waiting bench + low green border shrubs along corner glass base (Photos 4 & 5)
-  addBox(group, 0.78, 0.36, 5.2, -17.56, SW_Y + 0.18, -127.2, concreteLightMat, true);
-  addBox(group, 1.95, 0.28, 0.35, -16.1, SW_Y + 0.14, -124.22, foliageMat);
-
-  // =========================================================================
-  // 5. SOUTH FACADE (JL. RADEN PATAH, facing +Z at local z = -123.6, Photos 5–7!)
-  //    - West corner: wood-plank wrap (above)
-  //    - Center (x = -16.75..-13.65): Grey ACP piers + 2nd recessed open-air upper balcony + glass side entrance
-  //    - East (x = -13.65..-11.4): Dark-charcoal vertical corrugated metal upper box w/ recessed square dark-glass window over service alcove
-  // =========================================================================
-  // 5A. South Center Grey ACP Piers & Header
-  addBox(group, 0.65, 8.45, 2.2, -16.42, SW_Y + 4.225, -124.7, greyAcpMat, true);
-  addBox(group, 0.85, 8.45, 2.2, -14.08, SW_Y + 4.225, -124.7, greyAcpMat, true);
-  addBox(group, 3.1, 0.85, 2.2, -15.2, SW_Y + 8.03, -124.7, greyAcpMat, true);
-
-  // South 2nd Recessed Open-Air Upper Dining Balcony (x = -16.1..-14.5, y = 4.05..7.62m)
-  addBox(group, 1.7, 0.24, 2.1, -15.3, SW_Y + 4.05, -124.7, concreteLightMat);
-  // Interior back wall behind South L2 balcony & ground entrance vestibule (z = -125.7)
-  addBox(group, 1.9, 7.8, 0.14, -15.3, SW_Y + 3.9, -125.7, darkInteriorMat);
-  // Dark steel horizontal railing (Photos 6 & 7)
-  for (const ry of [5.15, 4.75, 4.38]) {
-    addBox(group, 1.72, 0.04, 0.04, -15.3, SW_Y + ry, -123.72, darkSteelMat);
-  }
-  for (const rx of [-16.05, -15.3, -14.55]) {
-    addBox(group, 0.05, 1.02, 0.05, rx, SW_Y + 4.68, -123.72, darkSteelMat);
-  }
-  // 2 Warm pendant lights + upper balcony dining table visible from Jl. Raden Patah (Photos 6 & 7)
-  for (const px of [-15.65, -14.95]) {
-    addBox(group, 0.025, 0.95, 0.025, px, SW_Y + 7.12, -124.3, darkSteelMat);
-    const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.085, 10, 8)), warmGlowMat);
-    bulb.position.set(px, SW_Y + 6.62, -124.3);
-    group.add(bulb);
-  }
-  addBox(group, 0.72, 0.05, 0.62, -15.3, SW_Y + 4.85, -124.5, barkMat);
-
-  // South Ground-Floor Glass Side Entrance below balcony (x = -16.1..-14.5)
-  addBox(group, 1.72, 3.5, 0.08, -15.3, SW_Y + 1.82, -124.25, glassCurtainMat);
-  for (const mx of [-16.08, -15.3, -14.52]) {
-    addBox(group, 0.08, 3.55, 0.1, mx, SW_Y + 1.82, -124.24, darkSteelMat);
-  }
-  addBox(group, 1.75, 0.12, 0.12, -15.3, SW_Y + 3.58, -124.24, darkSteelMat);
-  const southHandle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 10)), chromeSteelMat);
-  southHandle.position.set(-15.14, SW_Y + 1.38, -124.16);
-  group.add(southHandle);
-
-  // 5B. South East Dramatic Dark-Charcoal Vertical Corrugated Metal Upper Box (x = -13.65..-11.4, Photos 6 & 7!)
-  addBox(group, 2.28, 4.48, 2.35, -12.52, SW_Y + 6.22, -124.72, corrugatedDarkMat, true);
-  // Thick protruding matte-black surround framing the recessed square dark-glass window
-  addBox(group, 1.62, 0.12, 0.24, -12.52, SW_Y + 7.42, -123.56, darkSteelMat);
-  addBox(group, 1.62, 0.12, 0.24, -12.52, SW_Y + 5.22, -123.56, darkSteelMat);
-  addBox(group, 0.12, 2.28, 0.24, -13.27, SW_Y + 6.32, -123.56, darkSteelMat);
-  addBox(group, 0.12, 2.28, 0.24, -11.77, SW_Y + 6.32, -123.56, darkSteelMat);
-  // Recessed dark-glass window + dark backing + inner mullion sitting cleanly in front of corrugated face (-123.545) inside rim (-123.44)
-  addBox(group, 1.44, 2.08, 0.02, -12.52, SW_Y + 6.32, -123.53, darkInteriorMat);
-  addBox(group, 1.44, 2.08, 0.03, -12.52, SW_Y + 6.32, -123.5, glassCurtainMat);
-  addBox(group, 0.06, 2.08, 0.04, -12.52, SW_Y + 6.32, -123.48, darkSteelMat);
-
-  // Ground-floor service entrance alcove below corrugated box (Photos 6 & 7)
-  addBox(group, 2.22, 3.92, 0.14, -12.52, SW_Y + 1.96, -125.55, concreteLightMat);
-  addBox(group, 0.92, 2.15, 0.1, -12.65, SW_Y + 1.08, -125.45, darkSteelMat);
-  addBox(group, 0.85, 0.72, 0.52, -11.88, SW_Y + 0.36, -124.65, barkMat);
-
-  // =========================================================================
-  // 5C. EAST BOUNDARY DUMPSTER, "PARKING OUT ->" & NEIGHBORING BANDUNG HOUSE ROOF (Photos 5–7)
-  // =========================================================================
-  // Green wheeled dumpster bin with yellow lid
-  addBox(group, 0.95, 0.88, 0.72, -12.25, SW_Y + 0.56, -122.45, greenBinMat, true);
-  addBox(group, 1.02, 0.12, 0.78, -12.25, SW_Y + 1.04, -122.45, goldYellowMat);
+  // Keep the service area against the east boundary, clear of the side entrance.
+  addBox(group, 0.95, 0.88, 0.72, -3.0, SW_Y + 0.56, -122.45, greenBinMat, true);
+  addBox(group, 1.02, 0.12, 0.78, -3.0, SW_Y + 1.04, -122.45, goldYellowMat);
   for (const [wx, wz] of [
-    [-12.58, -122.72],
-    [-11.92, -122.72],
-    [-12.58, -122.18],
-    [-11.92, -122.18],
+    [-3.33, -122.72],
+    [-2.67, -122.72],
+    [-3.33, -122.18],
+    [-2.67, -122.18],
   ] as const) {
     const wh = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12)), darkSteelMat);
     wh.rotation.x = Math.PI / 2;
@@ -1020,14 +425,14 @@ export function buildRicheeseFactoryBuilding(
   }
 
   // Black-and-red "PARKING OUT ->" upright pylon sign at South-East exit (Photos 5, 6, 7)
-  addBox(group, 0.52, 1.18, 0.14, -12.75, SW_Y + 0.59, -121.38, darkSteelMat, true);
-  addAtlasSign(group, 0.48, 1.1, parkingOutTile, -12.75, SW_Y + 0.6, -121.3, 0);
-  addAtlasSign(group, 0.48, 1.1, parkingOutTile, -12.75, SW_Y + 0.6, -121.46, Math.PI);
+  addBox(group, 0.52, 1.18, 0.14, -3.5, SW_Y + 0.59, -121.38, darkSteelMat, true);
+  addAtlasSign(group, 0.48, 1.1, parkingOutTile, -3.5, SW_Y + 0.6, -121.3, 0);
+  addAtlasSign(group, 0.48, 1.1, parkingOutTile, -3.5, SW_Y + 0.6, -121.46, Math.PI);
 
   // Neighboring Bandung house pitched terracotta clay roof peeking above East rear wall (Photo 7!)
   const neighborGroup = new THREE.Group();
   neighborGroup.name = 'NeighborBandungHouseRoof';
-  neighborGroup.position.set(-10.85, SW_Y, -125.4);
+  neighborGroup.position.set(-1.6, SW_Y, -125.4);
   addBox(neighborGroup, 1.2, 2.2, 3.6, 0.15, 4.1, 0, concreteLightMat);
   // Dark wood multi-pane house window on South gable
   addBox(neighborGroup, 0.92, 0.78, 0.08, 0.1, 4.15, 1.82, barkMat);
@@ -1108,9 +513,7 @@ export function buildRicheeseFactoryBuilding(
   hydrantGroup.add(hydBody, hydCap, hydNoz);
   group.add(hydrantGroup);
 
-  // 6E. Tall grey concrete billboard pier (Photos 2 & 3)
-  addBox(group, 1.05, 7.2, 1.32, -28.95, SW_Y + 3.6, -126.0, concreteSmoothMat, true);
-  addBox(group, 1.18, 0.28, 1.48, -28.95, SW_Y + 7.25, -126.0, concreteSmoothMat);
+  // The existing inDrive gantry supplies the concrete billboard pier.
 
   // 6F. Blue pole with "PRIA PUNYA SELERA" vertical banner (Photos 1, 2, 3)
   const poleMesh = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.085, 6.4, 12)), bluePoleMat);
@@ -1224,7 +627,7 @@ export function buildRicheeseFactoryBuilding(
 
   addAngsanaTree(-29.2, -138.85, 1.55, 2.1, 8.8, true);
   addAngsanaTree(-28.45, -129.1, 1.6, 2.95, 9.2, true);
-  addAngsanaTree(-15.75, -120.75, 1.35, 1.25, 8.4, false);
+  // The street corridor supplies the trees along the Raden Patah elevation.
 
   // 6I. Bright orange safety traffic cones with white reflective collars (Photos 1–7)
   const coneGeo = trackGeo(new THREE.ConeGeometry(0.13, 0.66, 14));
@@ -1233,8 +636,8 @@ export function buildRicheeseFactoryBuilding(
     [-21.2, -132.25],
     [-25.15, -123.25],
     [-24.55, -123.1],
-    [-12.25, -121.32],
-    [-11.88, -121.42],
+    [-3.0, -121.32],
+    [-2.63, -121.42],
   ];
   for (const [cx, cz] of coneCoords) {
     addBox(group, 0.32, 0.04, 0.32, cx, SW_Y + 0.02, cz, safetyOrangeMat);
@@ -1259,8 +662,8 @@ export function buildRicheeseFactoryBuilding(
     fbMat: THREE.Material;
   }> = [
     { x: -24.4, z: -139.2, rotY: Math.PI / 2 - 0.04, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.35, fbMat: concreteLightMat },
-    { x: -24.5, z: -136.4, rotY: Math.PI / 2 + 0.03, variant: 'HATCHBACK', bodyHex: 0xb91c1c, targetLength: 3.95, fbMat: terracottaMat },
-    { x: -24.3, z: -133.5, rotY: Math.PI / 2 - 0.05, variant: 'VAN', bodyHex: 0x26292e, targetLength: 4.4, fbMat: darkSteelMat },
+    { x: -24.5, z: -136.4, rotY: Math.PI / 2 + 0.03, variant: 'HATCHBACK', bodyHex: 0x9a9c9d, targetLength: 3.95, fbMat: concreteSmoothMat },
+    { x: -24.3, z: -133.5, rotY: Math.PI / 2 - 0.05, variant: 'SEDAN', bodyHex: 0x192132, targetLength: 4.4, fbMat: darkSteelMat },
   ];
   for (const cs of carSpecs) {
     const carRoot = new THREE.Group();
@@ -1296,7 +699,7 @@ export function buildRicheeseFactoryBuilding(
     { x: -21.65, z: -128.35, rotY: -Math.PI / 2 - 0.08, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b, leanZ: 0.08, fbMat: terracottaMat },
     { x: -19.8, z: -123.15, rotY: -Math.PI / 2 - 0.14, variant: 'MATIC', bodyHex: 0x111827, leanZ: -0.07, fbMat: darkSteelMat },
     { x: -18.5, z: -122.45, rotY: Math.PI / 2 + 0.12, variant: 'STREET', bodyHex: 0x1d4ed8, leanZ: 0.08, fbMat: bluePoleMat },
-    { x: -15.25, z: -123.2, rotY: Math.PI + 0.14, variant: 'MATIC', bodyHex: 0x18181b, leanZ: 0.07, fbMat: darkSteelMat },
+    { x: -15.25, z: -122.34, rotY: Math.PI + 0.14, variant: 'MATIC', bodyHex: 0x18181b, leanZ: 0.07, fbMat: darkSteelMat },
   ];
   for (const bs of bikeSpecs) {
     const bikeRoot = new THREE.Group();
@@ -1315,7 +718,6 @@ export function buildRicheeseFactoryBuilding(
     });
   }
 
-  let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -1327,6 +729,7 @@ export function buildRicheeseFactoryBuilding(
 
   return {
     group,
+    assetsReady,
     carSlots,
     bikeSlots,
     dispose,

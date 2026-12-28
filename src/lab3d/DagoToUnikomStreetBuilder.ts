@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
 import type { GraphicsQuality } from '../store/useLabStore';
-import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
+import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z, RADEN_PATAH_TREES } from './labLayout';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import {
   attachFoliageWindSway,
@@ -1345,6 +1345,7 @@ export function buildDagoToUnikomStreetCorridor(
       !(bz >= -17.2 && bz <= 84.5 + KZ) &&
       !(bz >= -25.8 && bz <= -18.5) &&
       !(bz >= -72.0 && bz <= -59.0) &&
+      !(bz >= -102.55 && bz <= -95.85) &&
       !(bz >= -124.5 && bz <= -114.0) &&
       !(bz >= -239.0 && bz <= -231.5)
     ) {
@@ -2254,9 +2255,9 @@ export function buildDagoToUnikomStreetCorridor(
   eastBuildings.add(sppgLebakGede.group);
 
   // 1:1 Photo-matched Opposite Smart Building Commercial Block (Jl. Dipati Ukur No. 89-93, z = -104.2 .. -67.2):
-  // Bhinneka Shuttle Blue Diagonal Building + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
+  // Jackal Holidays terminal + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
   // Keeps exact root name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
-  const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y });
+  const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y, loadExternalModels });
   oppositeSmartBlock.group.position.x = DIPATI_UKUR_SHIFT_X;
   eastBuildings.add(oppositeSmartBlock.group);
 
@@ -2545,7 +2546,7 @@ export function buildDagoToUnikomStreetCorridor(
     addPlasticStool(g, 0.92, 0, -0.45, accent);
     eastBuildings.add(g);
   };
-  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -98.0, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
+  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -108.7, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
 
   // =========================================================================
   // 2 PHOTO-EXACT 1:1 BANDUNG GEROBAKS DIRECTLY ACROSS FROM WARUNG NASI SPG (East sidewalk z = -25..-19):
@@ -3818,18 +3819,17 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (South villa z = 58+KZ..85+KZ uses its own 2 photo-matched Staghorn-fern trees in KampusDagoSouthSideBuilder;
-  //  1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
+  //  1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -90.56, Jackal -103.15, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
-    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
+    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -90.56, -103.15,
     -113.4, -125.0, -143.6, -158, -175.8, -218, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
   // Shaded Bandung Angsana tree tunnel lining both sidewalks of Jl. Raden Patah (aligned to center z = -119.2: North -125.2, South -113.2!)
-  const radenPatahTreeXs = [-22, -12, -2, 8, 18];
-  radenPatahTreeXs.forEach((tx, i) => {
-    addRealisticBandungTree(tx, -125.2, 70 + i * 2, true, false);
-    addRealisticBandungTree(tx, -113.2, 71 + i * 2, true, false);
+  RADEN_PATAH_TREES.forEach(({ north, south }, i) => {
+    addRealisticBandungTree(north, -125.2, 70 + i * 2, true, false);
+    addRealisticBandungTree(south, -113.2, 71 + i * 2, true, false);
   });
   addRealisticBandungTree(22.5, -123.7, 86, false, false);
   addRealisticBandungTree(22.5, -114.7, 87, false, false);
@@ -4808,8 +4808,8 @@ export function buildDagoToUnikomStreetCorridor(
   northHorizon.add(inDriveGantry);
 
   // Distant North Jl. Dipati Ukur Horizon Vista past Halte TMB (z = -182 — keeps Richeese & Indomaret forecourts 100% unobstructed!)
-  // 1:1 Realistic 2-Story Richeese Factory Jl. Dipati Ukur shifted -4.2m North (z = -143.2..-125.7, center -134.45) DEAD-FRONT SEJAJAR with Harald Barbershop (-136.3..-131.0)!
-  const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y });
+  // Richeese Factory fronts DU opposite Harald. The corner returns onto Raden Patah.
+  const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y, loadExternalModels });
   richeeseFactory.group.position.z = -4.2;
   northHorizon.add(richeeseFactory.group);
   // 1:1 Realistic 2-Story Indomaret Point Dipati Ukur 95 immediately North of Richeese Factory (world z = -161.2 .. -145.2)!
@@ -5222,14 +5222,14 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(radenPatahGroup, 0.44, 0.08, 0.44, px, SW_Y + 0.36, -113.45, darkSlateMat);
   }
 
-  // 5) Flanking Bandung Buildings & East Horizon Backdrop (ZERO overlap with shifted Richeese max.x = -12.6 or shifted Jackal max.x = -7.2!)
+  // Leave the first stretch of the north frontage to Richeese and its
+  // tile-roofed neighbour. The following shops still end at x = 18.5.
   const rpConcreteNorthMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c636b, roughness: 0.82, metalness: 0.06 })
   );
-  // 5A. North side modern dark-grey grooved concrete commercial facade (Photo 2 left, x = -11.0 .. +18.5, z = -132.4)
-  addBox(radenPatahGroup, 29.5, 11.4, 12.0, 3.75, SW_Y + 5.7, -132.4, rpConcreteNorthMat, undefined, true);
-  addBox(radenPatahGroup, 29.8, 0.55, 12.3, 3.75, SW_Y + 11.65, -132.4, roofDarkMat);
-  for (let wx = -8.5; wx <= 15.5; wx += 4.8) {
+  addBox(radenPatahGroup, 18.5, 11.4, 12, 9.25, SW_Y + 5.7, -132.4, rpConcreteNorthMat, undefined, true);
+  addBox(radenPatahGroup, 18.8, 0.55, 12.3, 9.25, SW_Y + 11.65, -132.4, roofDarkMat);
+  for (let wx = 2.3; wx < 18.5; wx += 4.6) {
     addBox(radenPatahGroup, 0.46, 11.2, 0.36, wx - 2.2, SW_Y + 5.6, -126.32, plainConcreteMat);
     addBox(radenPatahGroup, 3.4, 2.35, 0.14, wx, SW_Y + 2.4, -126.36, glassShopMat);
     addBox(radenPatahGroup, 3.4, 2.2, 0.14, wx, SW_Y + 6.1, -126.36, glassShopMat);
@@ -5238,12 +5238,12 @@ export function buildDagoToUnikomStreetCorridor(
 
   // 5B. (Old low white-stucco guard/kiosk wall at x = -26.2..-20.6, z = -112.9 removed — replaced 1:1 by JackalHolidaysBuilder!)
 
-  // 5C. South side tall white/cream multi-story commercial building behind Jackal Holidays (Photo 2 right, x = -5.5..+18.5, z = -106.0)
-  addBox(radenPatahGroup, 24.0, 13.2, 12.0, 6.5, SW_Y + 6.6, -106.0, whiteMat, undefined, true);
-  addBox(radenPatahGroup, 24.4, 0.65, 12.4, 6.5, SW_Y + 13.5, -106.0, roofDarkMat);
+  // 5C. South side tall white/cream multi-story commercial building behind the end of the Jackal terminal (x = 9.65..18.5)
+  addBox(radenPatahGroup, 8.85, 13.2, 12.0, 14.075, SW_Y + 6.6, -106.0, whiteMat, undefined, true);
+  addBox(radenPatahGroup, 9.25, 0.65, 12.4, 14.075, SW_Y + 13.5, -106.0, roofDarkMat);
   for (let sy = 3.2; sy <= 10.6; sy += 3.5) {
-    addBox(radenPatahGroup, 24.2, 0.24, 0.34, 6.5, SW_Y + sy - 1.4, -111.98, plainConcreteMat);
-    for (let sx = -3.0; sx <= 15.5; sx += 3.7) {
+    addBox(radenPatahGroup, 9.05, 0.24, 0.34, 14.075, SW_Y + sy - 1.4, -111.98, plainConcreteMat);
+    for (let sx = 11.9; sx <= 16.4; sx += 4.5) {
       addBox(radenPatahGroup, 2.5, 1.65, 0.12, sx, SW_Y + sy, -112.02, glassShopMat);
     }
   }
@@ -5927,6 +5927,8 @@ export function buildDagoToUnikomStreetCorridor(
         curbsideCarManager.startLoading(),
         bikesReadyPromise,
         unikommart.startLoadingInteriorAssets(),
+        richeeseFactory.assetsReady,
+        oppositeSmartBlock.assetsReady,
         glbStreetProps.ready,
       ]).then(() => undefined)
     : Promise.resolve();

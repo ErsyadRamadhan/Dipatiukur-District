@@ -1,4 +1,4 @@
-import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
+import { BANDUNG_ROAD_SEGMENTS, DAGO_WEST_LOTS } from './BandungRoadNetwork';
 import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
 import { SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 
@@ -10,21 +10,14 @@ export interface FuelPump {
   yaw: number;
 }
 
-const juanda = BANDUNG_ROAD_SEGMENTS.find(s =>
-  s.fromNodeId === 'JUANDA_RP' && s.toNodeId === 'JUANDA_MULTATULI'
-)!;
-const dago = {
-  x: juanda.ax + juanda.dirX * juanda.length * 0.55 + juanda.dirZ * 14.5,
-  z: juanda.az + juanda.dirZ * juanda.length * 0.55 - juanda.dirX * 14.5,
-  yaw: Math.atan2(juanda.dirX, juanda.dirZ),
-};
+const site = DAGO_WEST_LOTS.find(lot => lot.id === 'spbu')!;
+const dago = { ...site.center, yaw: site.rotY };
 
-// Match the raised 11 x 16 m pad in JuandaDagoBoulevardBuilder.
 export function onDagoForecourt(x: number, z: number): boolean {
   const dx = x - dago.x, dz = z - dago.z;
-  return Math.abs(dx) < 10 && Math.abs(dz) < 10 &&
-    Math.abs(dx * juanda.dirZ - dz * juanda.dirX) <= 5.5 &&
-    Math.abs(dx * juanda.dirX + dz * juanda.dirZ) <= 8;
+  const c = Math.cos(dago.yaw), s = Math.sin(dago.yaw);
+  const back = 2 - dx * s - dz * c;
+  return Math.abs(dx * c - dz * s) < site.parcel.width / 2 && back >= 0 && back < 34;
 }
 
 export const PERTAMINA_PUMPS: readonly FuelPump[] = (() => {
@@ -41,8 +34,9 @@ export const PERTAMINA_PUMPS: readonly FuelPump[] = (() => {
     for (const across of [-1.03, 1.03]) add('Sekeloa', pumps.length + 1, lot, across, -back);
   }
   add('Sekeloa', 7, lot, 6.47, -31);
-  add('Dago', 1, dago, -1.8, -2.4);
-  add('Dago', 2, dago, -1.8, 2.4);
+  // Lot centre is two metres behind the pavement. Local -Z points into the lot.
+  add('Dago', 1, dago, -1.8, 2 - 18.6);
+  add('Dago', 2, dago, -1.8, 2 - 23.4);
   return pumps;
 })();
 

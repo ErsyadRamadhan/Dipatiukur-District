@@ -1,5 +1,6 @@
+import { buildDagoFrontages } from './DagoFrontages';
 import { createPropCuller } from './roadsidePropCulling';
-import { DU_FORK_HALF_WIDTH, roadHalfWidthAt, buildSegmentRibbonGeo, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
+import { DU_FORK_HALF_WIDTH, isJuandaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW, SEKELOA_SOUTH_MOUTH_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 import { isPertaminaDrivewayCut, SPBU_SEKELOA_RISE_M } from './fuelStations';
@@ -12,15 +13,18 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BANDUNG_ROAD_PATHS,
+  snapPointToRoadSegment,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DAGO_SIDE_STREETS,
+  DAGO_WEST_LOTS,
   DISTRICT_DRIVEWAYS,
   DISTRICT_GARDENS,
   MONJU_COMPOUND_ZONES,
   MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
   SIMPANG_DAGO_MCD_ACCESS,
-  SIMPANG_DAGO_RADIUS, SIMPANG_DAGO_TRIM,
+  SIMPANG_DAGO_TRIM,
   UNPAD_COMPOUND_ZONES,
   pxToGame,
   type BandungDummyBuilding,
@@ -37,7 +41,6 @@ import {
   createBandungFlatRoofDeckTextures,
   createDistrictSignAtlas,
   createBandungFoliageTextures,
-  createBandungJunctionAsphaltTextures,
   createBandungKanstinCurbTextures,
   createBandungRoadAsphaltTextures,
   createBandungRoadPaintTexture,
@@ -63,6 +66,7 @@ import { buildMonjuMonument } from './MonjuMonumentBuilder';
 import { buildMonjuOuterPerimeter } from './MonjuOuterPerimeterBuilder';
 import { buildSimpangDagoIntersection } from './SimpangDagoIntersectionBuilder';
 import { buildDipatiUkurStorefronts } from './DipatiUkurStorefronts';
+import { getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
 import { buildJuandaDagoBoulevard } from './JuandaDagoBoulevardBuilder';
 import { buildUnpadMonjuBoulevard } from './UnpadMonjuBoulevardBuilder';
 import {
@@ -435,11 +439,11 @@ function appendFlatParapetRoof(
 }
 
 // Subdivide long straights for elevation. All layers share the curve samples.
-function gradeSamples(path: readonly RoadFrame[]) {
+function gradeSamples(path: readonly RoadFrame[], spacing = 8) {
   const result = [path[0]];
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i];
-    const count = Math.ceil((b.m - a.m) / 8);
+    const count = Math.ceil((b.m - a.m) / spacing);
     for (let j = 1; j < count; j++) {
       const t = j / count;
       result.push({ m: a.m + t * (b.m - a.m), x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z),
@@ -448,6 +452,162 @@ function gradeSamples(path: readonly RoadFrame[]) {
     result.push(b);
   }
   return result;
+}
+
+function sidewalkTileUv(x: number, z: number): [number, number] {
+  const inset = BANDUNG_SIDEWALK_ATLAS_INSET;
+  const span = 0.5 - 2 * inset;
+  const wrap = (v: number) => ((v % 1) + 1) % 1;
+  return [inset + wrap(x / 2.4) * span, inset + wrap(z / 2.4) * span];
+}
+
+function sidewalkEdgeFrame(x: number, z: number) {
+  const road = snapPointToRoadSegment(x, z);
+  if (!road) return null;
+  const path = BANDUNG_ROAD_PATHS.paths.get(road.seg);
+  if (!path) return null;
+  const frame = roadFrameAt(path, road.distToFrom);
+  const halfWidth = roadHalfWidthAt(road.seg, road.distToFrom);
+  return { road, frame, edge: halfWidth + road.seg.sidewalkWidth };
+}
+
+function buildFrontageSlab(
+  cx: number,
+  cz: number,
+  ox: number,
+  oz: number,
+  halfDepth: number,
+  halfWidth: number,
+  topY: number,
+  bottomY: number
+): THREE.BufferGeometry {
+  const tx = -oz;
+  const tz = ox;
+  const hx = ox * halfDepth;
+  const hz = oz * halfDepth;
+  const wx = tx * halfWidth;
+  const wz = tz * halfWidth;
+  const ring: Array<[number, number]> = [
+    [cx - hx - wx, cz - hz - wz],
+    [cx + hx - wx, cz + hz - wz],
+    [cx + hx + wx, cz + hz + wz],
+    [cx - hx + wx, cz - hz + wz],
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const pushTri = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    n: [number, number, number]
+  ) => {
+    for (const p of [a, b, c]) {
+      positions.push(p[0], p[1], p[2]);
+      normals.push(n[0], n[1], n[2]);
+      const uv = sidewalkTileUv(p[0], p[2]);
+      uvs.push(uv[0], uv[1]);
+    }
+  };
+  const top = ring.map(([x, z]) => [x, topY, z] as [number, number, number]);
+  const bot = ring.map(([x, z]) => [x, bottomY, z] as [number, number, number]);
+  pushTri(top[0], top[2], top[1], [0, 1, 0]);
+  pushTri(top[0], top[3], top[2], [0, 1, 0]);
+  for (let i = 0; i < 4; i += 1) {
+    const j = (i + 1) % 4;
+    const ex = ring[j][0] - ring[i][0];
+    const ez = ring[j][1] - ring[i][1];
+    const len = Math.hypot(ex, ez) || 1;
+    const n: [number, number, number] = [-ez / len, 0, ex / len];
+    pushTri(bot[i], top[j], bot[j], n);
+    pushTri(bot[i], top[i], top[j], n);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geo;
+}
+
+/** Pave the strip between the sidewalk and a street-facing building with the same trotoar. */
+function buildBuildingFrontagePad(
+  building: BandungDummyBuilding,
+  topY: number,
+  bottomY: number
+): THREE.BufferGeometry | null {
+  const edge = sidewalkEdgeFrame(building.cx, building.cz);
+  if (!edge || edge.road.seg.isExistingDetailed) return null;
+  const dx = building.cx - edge.frame.x;
+  const dz = building.cz - edge.frame.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1) return null;
+  const ox = dx / dist;
+  const oz = dz / dist;
+  const tx = -oz;
+  const tz = ox;
+  const cos = Math.cos(building.rotY);
+  const sin = Math.sin(building.rotY);
+  const hw = building.width * 0.5;
+  const hd = building.depth * 0.5;
+  const corners: Array<[number, number]> = [
+    [building.cx - hw * cos - hd * sin, building.cz + hw * sin - hd * cos],
+    [building.cx + hw * cos - hd * sin, building.cz - hw * sin - hd * cos],
+    [building.cx + hw * cos + hd * sin, building.cz - hw * sin + hd * cos],
+    [building.cx - hw * cos + hd * sin, building.cz + hw * sin + hd * cos],
+  ];
+  let front = Infinity;
+  let minT = Infinity;
+  let maxT = -Infinity;
+  for (const [x, z] of corners) {
+    front = Math.min(front, (x - edge.frame.x) * ox + (z - edge.frame.z) * oz);
+    const t = (x - building.cx) * tx + (z - building.cz) * tz;
+    minT = Math.min(minT, t);
+    maxT = Math.max(maxT, t);
+  }
+  const gap = front - edge.edge;
+  if (gap < 0.08 || gap > 18 || maxT - minT < 1.2) return null;
+  const inner = edge.edge - 0.08;
+  const outer = front + 0.24;
+  const midT = (minT + maxT) * 0.5;
+  return buildFrontageSlab(
+    edge.frame.x + ox * (inner + outer) * 0.5 + tx * midT,
+    edge.frame.z + oz * (inner + outer) * 0.5 + tz * midT,
+    ox,
+    oz,
+    (outer - inner) * 0.5,
+    (maxT - minT) * 0.5 + 0.12,
+    topY,
+    bottomY
+  );
+}
+
+function buildStorefrontFrontagePad(
+  lotX: number,
+  lotZ: number,
+  width: number,
+  topY: number,
+  bottomY: number
+): THREE.BufferGeometry | null {
+  const edge = sidewalkEdgeFrame(lotX, lotZ);
+  if (!edge) return null;
+  const dx = lotX - edge.frame.x;
+  const dz = lotZ - edge.frame.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1) return null;
+  const ox = dx / dist;
+  const oz = dz / dist;
+  const inner = edge.edge - 0.12;
+  const outer = Math.max(dist, edge.edge) + 1.6;
+  return buildFrontageSlab(
+    edge.frame.x + ox * (inner + outer) * 0.5,
+    edge.frame.z + oz * (inner + outer) * 0.5,
+    ox,
+    oz,
+    (outer - inner) * 0.5,
+    width * 0.5 + 0.08,
+    topY,
+    bottomY
+  );
 }
 
 /** Close the raised Pertamina ramp sides so the slope does not float above the sidewalk. */
@@ -483,6 +643,12 @@ function buildRaisedRampSideWalls(
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.computeVertexNormals();
+    const uv = new Float32Array((positions.length / 3) * 2);
+    for (let i = 0; i < positions.length / 3; i += 1) {
+      uv[i * 2] = positions[i * 3] / 4;
+      uv[i * 2 + 1] = positions[i * 3 + 2] / 4;
+    }
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     walls.push(geo);
   }
   return walls;
@@ -591,7 +757,7 @@ function buildLayeredTreeCanopyGeometry(): THREE.BufferGeometry {
 
 /**
  * Builds the real-life scaled Bandung Dago–Dipati Ukur road network, sidewalks,
- * black-and-white kanstin curbs, intersection aprons, Indonesian street signs,
+ * black-and-white kanstin curbs, Indonesian street signs,
  * map boundary roadblocks, streetlights, multi-lobed roadside trees, and
  * metric-UV cohesive architectural buildings (< 45 draw calls total).
  */
@@ -673,7 +839,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     const w = x1 - x0;
     const d = z1 - z0;
     const segsX = Math.max(4, Math.ceil(w / (x1 === 40 ? 6 : 48)));
-    const segsZ = Math.max(4, Math.ceil(d / (z0 === -750 ? 6 : 20)));
+    // At the flat-to-uphill transition on Juanda, a 20 m chord cuts through
+    // the asphalt, particularly beneath the northern face of the gate.
+    const segsZ = Math.max(4, Math.ceil(d / (z0 === CUT_MAX_Z ? 4 : z0 === -750 ? 6 : 20)));
     const raw = new THREE.PlaneGeometry(w, d, segsX, segsZ);
     raw.rotateX(-Math.PI / 2);
     raw.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
@@ -710,23 +878,6 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         },
         asphaltPair,
         0.028
-      )
-    )
-  );
-  const junctionPair = trackPair(createBandungJunctionAsphaltTextures());
-  const junctionMat = trackMat(
-    new THREE.MeshStandardMaterial(
-      createPbrMaterialParams(
-        {
-          color: junctionPair ? 0xffffff : 0x63645f,
-          roughness: 0.86,
-          metalness: 0.04,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        },
-        junctionPair,
-        0.045
       )
     )
   );
@@ -789,7 +940,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   island.receiveShadow = true;
   group.add(island);
 
-  // Track max road half-width meeting at each node so junction aprons & sidewalk trims fit 1:1
+  // Track max road half-width meeting at each node so sidewalk trims fit 1:1
   const nodeMaxHalfWidth = new Map<BandungNodeId, number>();
   const nodeHasNewRoad = new Set<BandungNodeId>();
   const nodeDegree = new Map<BandungNodeId, number>();
@@ -810,13 +961,30 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   const asphaltParts: THREE.BufferGeometry[] = [];
+  const junctionArms = new Map<BandungNodeId, Array<{ dx: number; dz: number; halfWidth: number }>>();
+  for (const seg of BANDUNG_ROAD_SEGMENTS) {
+    if (seg.isExistingDetailed) continue;
+    const path = BANDUNG_ROAD_PATHS.paths.get(seg)!;
+    const pushArm = (nid: BandungNodeId, fromStart: boolean) => {
+      const a = fromStart ? path[0] : path[path.length - 1];
+      const b = fromStart ? path[1] : path[path.length - 2];
+      const list = junctionArms.get(nid) ?? [];
+      list.push({
+        dx: b.x - a.x,
+        dz: b.z - a.z,
+        halfWidth: roadHalfWidthAt(seg, fromStart ? 0 : seg.length),
+      });
+      junctionArms.set(nid, list);
+    };
+    pushArm(seg.fromNodeId, true);
+    pushArm(seg.toNodeId, false);
+  }
   // Pave the shoulders around the triangular island, below the two traffic ribbons.
   for (const [s0,s1,q0,q1] of [[5,16,-4,15], [16,21,-4,11], [21,28,-4,5]]) {
     const a = sekeloaPoint(s0,0), b = sekeloaPoint(s1,0);
     asphaltParts.push(buildSegmentRibbonGeo(straightPath(a.x,a.z,b.x,b.z,-Math.sin(SEKELOA_YAW),
       -Math.cos(SEKELOA_YAW)),q0,q1,ROAD_Y-0.014,12,12));
   }
-  const apronParts: THREE.BufferGeometry[] = [];
   const sidewalkTopParts: THREE.BufferGeometry[] = [];
   const sidewalkSections: DipatiUkurSidewalkSection[] = [];
   const sidewalkCurbParts: THREE.BufferGeometry[] = [];
@@ -831,10 +999,12 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       if (seg.roadId !== road.id) continue;
       const nA = BANDUNG_NODES[seg.fromNodeId], nB = BANDUNG_NODES[seg.toNodeId];
       const { length: len, dirX, normX } = seg;
-      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!);
+      const gateway = isJuandaApproach(seg);
+      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway ? 2 : 8);
       const hw = road.width * 0.5;
       const fork = road.id === 'dipati-ukur-south' && (nA.id === 'DU_BEBEK_ALI' || nB.id === 'DU_BEBEK_ALI');
-      const asphaltPath = fork ? path.map(p => {
+      const variableWidth = fork || gateway;
+      const asphaltPath = variableWidth ? path.map(p => {
         const scale = roadHalfWidthAt(seg, p.m) / hw;
         return { ...p, nx: p.nx * scale, nz: p.nz * scale };
       }) : path;
@@ -888,12 +1058,35 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         );
 
         for (const [side, result] of [[1, posSwRes], [-1, negSwRes]] as const) {
-          const curbPath = fork ? path.map(p => {
+          const curbPath = variableWidth ? path.map(p => {
             const extra = side * (roadHalfWidthAt(seg, p.m) - hw);
             return { ...p, x: p.x + p.nx * extra, z: p.z + p.nz * extra };
           }) : path;
           const { record } = result;
           let { spans } = result;
+          if (side === 1 && road.id === 'ir-h-juanda') {
+            const cuts = DAGO_SIDE_STREETS.filter(lane => lane.segment === seg)
+              .map(lane => ({ at: lane.along, width: lane.width, ramp: false }));
+            const station = DAGO_WEST_LOTS.find(lot => lot.id === 'spbu' && lot.segment === seg);
+            if (station) {
+              cuts.push({ at: station.along + 12, width: 8, ramp: true },
+                { at: station.along - 14, width: 7, ramp: true });
+            }
+            for (const { at, width, ramp } of cuts) {
+              const start = at - width / 2, end = at + width / 2;
+              spans = spans.flatMap(span => [
+                { ...span, endM: Math.min(span.endM, start) },
+                { ...span, startM: Math.max(span.startM, end) },
+              ].filter(piece => piece.endM > piece.startM));
+              if (ramp) {
+                const apron = buildSegmentRibbonGeo(pathSlice(path, start, end), hw, hw + sw, ROAD_Y, 5);
+                const pos = apron.getAttribute('position'), uv = apron.getAttribute('uv');
+                for (let i = 0; i < pos.count; i++) if (uv.getX(i)) pos.setY(i, SIDEWALK_Y);
+                apron.computeVertexNormals();
+                asphaltParts.push(apron);
+              }
+            }
+          }
           if (road.id === 'siliwangi' && nA.id === 'SIMPANG_DAGO' && side === 1) {
             const start = (SIMPANG_DAGO_MCD_ACCESS.minX - nA.x - normX * hw) / dirX;
             const end = (SIMPANG_DAGO_MCD_ACCESS.maxX - nA.x - normX * (hw + sw)) / dirX;
@@ -944,7 +1137,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           (nA.id === 'DU_UNPAD_NE' && nB.id === 'DU_UNPAD_SE') ||
           (nA.id === 'DU_UNPAD_SE' && nB.id === 'DU_UNPAD_NE');
         const markY = ROAD_Y + 0.016;
-        const marked = pathSlice(path, trimA, len - trimB);
+        const marked = pathSlice(gateway ? asphaltPath : path, trimA, len - trimB);
         if (atPertamina) {
           const at = SPBU_INLET_M - SEKELOA_SOUTH_MOUTH_M;
           const patch = buildSegmentRibbonGeo(pathSlice(path, at + 4, at + 7.6), hw - 1.22, hw - .12, markY, 4);
@@ -954,7 +1147,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           cycleMark.name = 'PertaminaCycleMarking';
           group.add(cycleMark);
         }
-        const doubleYellow = road.dividerStyle === 'DOUBLE_YELLOW' && !isUnpadMonjuDividedBoulevard && !atPertamina && !fork;
+        const doubleYellow = road.dividerStyle === 'DOUBLE_YELLOW' && !isUnpadMonjuDividedBoulevard && !atPertamina && !variableWidth;
         const dashed = fork || atPertamina || road.dividerStyle === 'DASHED_WHITE';
         if (doubleYellow) {
           yellowLineParts.push(buildSegmentRibbonGeo(marked, -0.22, -0.07, markY, 8),
@@ -991,22 +1184,13 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     }
   }
 
-  // Smooth intersection asphalt apron discs with world-space planar XZ UVs (zero radial stretching or z-fighting!)
+  // Fill the asphalt corners at turns and junctions so the ribbons meet without a circular patch.
   for (const nid of nodeHasNewRoad) {
     if (nid === 'DU_BEBEK_ALI' || BANDUNG_ROAD_PATHS.rounded.has(nid)) continue;
+    const arms = junctionArms.get(nid);
+    if (!arms || arms.length < 2) continue;
     const n = BANDUNG_NODES[nid];
-    const r = nid === 'SIMPANG_DAGO' ? SIMPANG_DAGO_RADIUS : (nodeMaxHalfWidth.get(nid) ?? 4.5) * 1.06;
-    const rawDisc = new THREE.CircleGeometry(r, 20);
-    rawDisc.rotateX(-Math.PI / 2);
-    rawDisc.translate(n.x, ROAD_Y + 0.0015, n.z);
-    const disc = rawDisc.toNonIndexed();
-    rawDisc.dispose();
-    const pos = disc.getAttribute('position');
-    const uv = disc.getAttribute('uv');
-    for (let i = 0; i < pos.count; i += 1) {
-      uv.setXY(i, pos.getX(i) / 12, pos.getZ(i) / 12);
-    }
-    apronParts.push(disc);
+    asphaltParts.push(...buildJunctionCornerFillGeos(n.x, n.z, arms, ROAD_Y - 0.005, BANDUNG_ASPHALT_REPEAT_M));
   }
 
   // Zebra crossings at major junctions
@@ -1062,13 +1246,23 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   };
 
   addMergedMesh(asphaltParts, asphaltMat, 'BandungRoadsAsphaltMesh', true);
-  addMergedMesh(apronParts, junctionMat, 'BandungJunctionApronsMesh', true);
   const sidewalkPair = trackPair(createBandungSidewalkPavingTextures());
   const sidewalkMat = trackMat(new THREE.MeshStandardMaterial(createPbrMaterialParams(
     { color: sidewalkPair ? 0xffffff : 0xa6a49c, roughness: 0.93, metalness: 0 }, sidewalkPair, 0.026
   )));
   addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh');
   addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true);
+  const frontageParts: THREE.BufferGeometry[] = [];
+  for (const building of BANDUNG_DUMMY_BUILDINGS) {
+    const pad = buildBuildingFrontagePad(building, SIDEWALK_Y, BASE_GROUND_Y - 0.02);
+    if (pad) frontageParts.push(pad);
+  }
+  for (const lot of getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS)) {
+    if (lot.name === 'SPBU-Sekeloa') continue;
+    const pad = buildStorefrontFrontagePad(lot.x, lot.z, lot.width, SIDEWALK_Y + 0.012, BASE_GROUND_Y - 0.02);
+    if (pad) frontageParts.push(pad);
+  }
+  addMergedMesh(frontageParts, sidewalkMat, 'BandungBuildingFrontageMesh', true);
   addMergedMesh(yellowLineParts, yellowLineMat, 'BandungYellowMarkingsMesh', false);
 
   // RS Santo Borromeus satellite site plan: paved parking/driveways + painted bays + inner courtyard gardens
@@ -1309,10 +1503,11 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   // 1:1 Simpang Dago Intersection & Iconic 4-Corner Landmarks (Dago Suites, McDonald's, Tomoro Coffee, Videotrons, BAIC/Dago North ruko)
+  const simpangDagoHub = buildSimpangDagoIntersection({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
   {
-    const simpangDagoHub = buildSimpangDagoIntersection({ roadY: ROAD_Y, sidewalkY: SIDEWALK_Y });
     const simpangDagoHubBatch = batchStaticMeshes(simpangDagoHub.group, {
       batchNamePrefix: 'BandungSimpangDagoHub',
+      excludeSubtrees: [simpangDagoHub.gate.group],
       includeNamedMeshes: true,
       mergeByColor: true,
     });
@@ -2023,6 +2218,11 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   // Conform all Bandung city roads, sidewalks, curbs, terrain, buildings, landmarks, lamps & trees
   // seamlessly to the real-world Dipatiukur–Simpang Dago–Juanda elevation profile!
   for (const geometry of applyBandungElevationToObject(group)) trackGeo(geometry);
+  const dagoFrontages = [buildDagoFrontages(SIDEWALK_Y), buildDagoFrontages(SIDEWALK_Y, true)];
+  for (const dago of dagoFrontages) {
+    group.add(dago.group);
+    extraDisposers.push(dago.dispose);
+  }
   const storefronts = buildDipatiUkurStorefronts(SIDEWALK_Y);
   group.add(storefronts.group);
   extraDisposers.push(storefronts.dispose);
@@ -2118,7 +2318,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     renderDistance: number,
     quality: GraphicsQuality
   ): void => {
+    simpangDagoHub.gate.updateDistance(playerPos);
     storefronts.updateVisibility(playerPos, quality === 'LOW' ? 65 : Math.min(155, renderDistance));
+    for (const dago of dagoFrontages) dago.updateVisibility(playerPos, forceAllLandmarksVisible ? Infinity : quality === 'LOW' ? 85 : Math.min(200, renderDistance));
     if (forceAllLandmarksVisible) return;
     const rawRadius = Math.max(85, Math.min(260, renderDistance + 35));
     const cullRadius =

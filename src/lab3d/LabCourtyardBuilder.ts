@@ -4463,6 +4463,35 @@ export function buildLabCourtyard(
   }
   group.add(kampusInnerGroup);
 
+  // From the Juanda side the courtyard is hidden, including the ground cutout.
+  // Keep only its exterior masses and parking yard in a single instanced draw.
+  const distantCampusBlocks: [number, number, number, number, number, number, number][] = [
+    // X, Y, Z, width, height, depth, colour
+    [11, -.22, 29.5, 78, .4, 113, 0x868377],
+    [-5.5, .53, 62, 48, 1.2, 47.9, 0x928f84],
+    [-3, .24, 19, 49, .5, 36, 0xb5afa1],
+    [-1, 2.7, 75, 40, 3.4, 9, 0xe1dcd1],
+    [-1, 4.68, 75, 41, .63, 10, 0x984b36],
+    [29, 3.52, 59, 18, 7.1, 12, 0xc4bdb1],
+    [29, 7.32, 59, 19, .54, 13, 0x999890],
+    [24, 3.52, 42, 8, 7.1, 22, 0xece8dc],
+    [24, 7.32, 42, 9, .54, 23, 0xa49e94],
+    [36, 3.4, 19, 20, 6.9, 14, 0xd4cec3],
+    [36, 7.1, 19, 21, .54, 15, 0x818483],
+    [7, 3.8, -6, 28, 7.7, 9, 0xded7cc],
+    [7, 7.95, -6, 29, .64, 10, 0x965238],
+  ];
+  const distantCampus = new THREE.InstancedMesh(trackGeo(new THREE.BoxGeometry()),
+    trackMat(new THREE.MeshStandardMaterial({ roughness: .94 })), distantCampusBlocks.length);
+  distantCampus.name = 'KampusDagoExterior';
+  distantCampus.visible = false;
+  distantCampus.receiveShadow = true;
+  distantCampusBlocks.forEach(([x, y, z, w, h, d, color], i) => {
+    distantCampus.setMatrixAt(i, new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+    distantCampus.setColorAt(i, new THREE.Color(color));
+  });
+  dagoZoneGroup.add(distantCampus);
+
   // Batch each toggleable outdoor zone separately so zone visibility culling hides 100% of its static batched meshes!
   const expansionsStaticBatch = batchStaticMeshes(expansions.staticGroup, {
     excludeObjects: interactables,
@@ -4579,6 +4608,7 @@ export function buildLabCourtyard(
       fullCulledKampusInner = false;
     }
     const wantKampusInner = !fullCulledKampusInner;
+    distantCampus.visible = !wantKampusInner && pz > -160 && pz < 250 && px > -160 && px < 235;
     if (kampusInnerGroup.visible !== wantKampusInner) {
       kampusInnerGroup.visible = wantKampusInner;
     }
@@ -4591,6 +4621,7 @@ export function buildLabCourtyard(
     if (forceAll) {
       dagoZoneGroup.visible = true;
       kampusInnerGroup.visible = true;
+      distantCampus.visible = false;
       carLotGroup.visible = true;
       bikesGroup.visible = true;
       expansions.staticGroup.visible = true;
@@ -4778,6 +4809,7 @@ export function buildLabCourtyard(
   const dispose = () => {
     disposed = true;
     scene.remove(group);
+    distantCampus.dispose();
     courtyardStaticBatch.dispose();
     expansionsStaticBatch.dispose();
     dagoStaticBatch.dispose();

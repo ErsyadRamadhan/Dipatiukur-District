@@ -249,7 +249,7 @@ export function buildDipatiUkurStreetPropPlacements(groundY: number, shiftX: num
     [westWallX + 0.35, -172.0, Math.PI / 2],
     [westWallX + 0.35, -222.0, Math.PI / 2],
     [eastWallX - 0.35, -58.0, -Math.PI / 2],
-    [eastWallX - 0.35, -96.0, -Math.PI / 2],
+    [eastWallX - 0.35, -91.98, -Math.PI / 2],
     [eastWallX - 0.35, -156.0, -Math.PI / 2],
     [eastWallX - 0.35, -188.0, -Math.PI / 2],
   ];

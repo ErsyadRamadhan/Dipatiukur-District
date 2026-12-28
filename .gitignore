@@ -7,6 +7,11 @@ dist-ssr/
 *.local
 *.tsbuildinfo
 
+# Local Blender backups, Python bytecode and temporary preview pages
+*.blend[0-9]*
+__pycache__/
+/*-temp.html
+
 # Logs
 logs
 *.log

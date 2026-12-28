@@ -1,3 +1,4 @@
+import { JACKAL, jackalSurface } from './jackalLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
@@ -39,6 +40,14 @@ export const COURTYARD_SOUTH_OFFSET = 7.0;
 export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 3.2;
 export const KAMPUS_DAGO_FRONT_SHIFT_Z = 2.0;
 export const DIPATI_UKUR_SHIFT_X = -3.0;
+// The second north tree lines up with Richeese's pier beside the side entrance.
+export const RADEN_PATAH_TREES = [
+  { north: -22, south: -22 },
+  { north: -8.1, south: -12 },
+  { north: -2, south: -2 },
+  { north: 8, south: 8 },
+  { north: 18, south: 18 },
+] as const;
 /** Shared UNIKOM Smart Building B1 Underground Basement Parking coordinates (sx = worldX - DIPATI_UKUR_SHIFT_X). */
 // Real-life B1 clear height measured from reference photos (Honda Brio 1.49m, Toyota Rush 1.70m, people ~1.68m):
 // ~4.30m floor-to-slab with ~0.75m deep beams (≈3.55m clear under beams). Slab soffit stays at SW_Y + 0.36.
@@ -324,6 +333,10 @@ export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
  * Pass optional currentGroundY to resolve multi-level blue staircase & Pasca Sarjana L2 skybridge/classroom.
  */
 export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
+  if (z >= JACKAL.exit.street && z <= JACKAL.entry.right) {
+    const ramp = jackalSurface(x - DIPATI_UKUR_SHIFT_X, z);
+    if (ramp !== undefined) return COURTYARD_UPPER_Y + 0.08 + ramp;
+  }
   // Expanded real-life Bandung Dago–Dipati Ukur city road network outside the existing Kampus Dago & UNIKOM corridor
   const outsideExistingCorridor =
     z < -282.0 ||
@@ -336,7 +349,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       !(z >= -71.8 && z <= -59.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X));
   if (outsideExistingCorridor) {
     const elevDelta = getBandungElevationDeltaY(x, z);
-    if (onDagoForecourt(x, z)) return COURTYARD_UPPER_Y + 0.24 + elevDelta;
+    if (onDagoForecourt(x, z)) return COURTYARD_UPPER_Y + 0.08 + elevDelta;
     const sekeloaSpbuY = sekeloaSpbuSurfaceY(x, z, COURTYARD_UPPER_Y, COURTYARD_UPPER_Y + 0.08);
     if (sekeloaSpbuY != null) return sekeloaSpbuY + elevDelta;
     const access = SIMPANG_DAGO_MCD_ACCESS;
@@ -607,7 +620,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   // Spacious walkable Richeese Factory & Indomaret Point Jl. Dipati Ukur paving forecourts (world z = -161.4 .. -125.0)
   if (
     x > -29.8 + DIPATI_UKUR_SHIFT_X &&
-    x <= -15.4 + DIPATI_UKUR_SHIFT_X &&
+    x <= (z < -145.2 ? -15.4 : -2.15) + DIPATI_UKUR_SHIFT_X &&
     z >= -161.4 &&
     z <= -125.0
   ) {
@@ -1175,7 +1188,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-plaza-car-hyundai', minX: -50.65 + DIPATI_UKUR_SHIFT_X, maxX: -48.45 + DIPATI_UKUR_SHIFT_X, minZ: -42.65, maxZ: -38.55 },
   { id: 'dipati-gerobak-cak-mammat', minX: -31.65 + DIPATI_UKUR_SHIFT_X, maxX: -30.55 + DIPATI_UKUR_SHIFT_X, minZ: -21.5, maxZ: -19.0 },
   { id: 'dipati-gerobak-hokiee-batagor', minX: -31.65 + DIPATI_UKUR_SHIFT_X, maxX: -30.55 + DIPATI_UKUR_SHIFT_X, minZ: -25.1, maxZ: -23.1 },
-  { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },
+  { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -109.8, maxZ: -107.6 },
   { id: 'dipati-forklik-coffee-trike', minX: -33.05 + DIPATI_UKUR_SHIFT_X, maxX: -32.05 + DIPATI_UKUR_SHIFT_X, minZ: -75.15, maxZ: -72.85 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
@@ -1202,16 +1215,14 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-driveway-north-col-line', minX: -23.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -72.4, maxZ: -71.8 },
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
-  { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
-  // Jackal Holidays building mass + Circle K shell + Forklik rear/north shear walls & undercroft columns (driveway -71.8..-65.4 open!)
-  { id: 'jackal-holidays-main-core', minX: -21.8 + DIPATI_UKUR_SHIFT_X, maxX: -8.6 + DIPATI_UKUR_SHIFT_X, minZ: -112.0, maxZ: -86.6 },
-  { id: 'jackal-holidays-front-wall-w', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: -27.5 + DIPATI_UKUR_SHIFT_X, minZ: -111.5, maxZ: -96.2 },
-  { id: 'jackal-holidays-north-wall', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: -10.4 + DIPATI_UKUR_SHIFT_X, minZ: -111.6, maxZ: -111.0 },
-  { id: 'circlek-east-rear-wall', minX: -21.5 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -89.8 },
-  { id: 'circlek-south-wall', minX: -27.2 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -90.2, maxZ: -89.7 },
-  { id: 'circlek-west-facade', minX: -27.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.5 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -89.8 },
-  { id: 'circlek-north-pier-w', minX: -27.2 + DIPATI_UKUR_SHIFT_X, maxX: -25.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.78, maxZ: -94.8 },
-  { id: 'circlek-north-pier-e', minX: -22.3 + DIPATI_UKUR_SHIFT_X, maxX: -20.8 + DIPATI_UKUR_SHIFT_X, minZ: -95.78, maxZ: -95.54 },
+  { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.entry.right, maxZ: -71.8 },
+  { id: 'jackal-vendors', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: JACKAL.entry.left },
+  { id: 'jackal-holidays-main-core', minX: JACKAL.front + DIPATI_UKUR_SHIFT_X, maxX: JACKAL.rear + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.north, maxZ: JACKAL.south },
+  { id: 'jackal-holidays-service-wall', minX: -21.8 + DIPATI_UKUR_SHIFT_X, maxX: -8.6 + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.south, maxZ: -86.6 },
+  { id: 'jackal-holidays-guard-post', minX: JACKAL.exit.right + DIPATI_UKUR_SHIFT_X, maxX: JACKAL.rear + DIPATI_UKUR_SHIFT_X, minZ: -111.3, maxZ: JACKAL.north },
+  { id: 'jackal-holidays-front-wall-w', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: JACKAL.front + DIPATI_UKUR_SHIFT_X, minZ: -111.5, maxZ: JACKAL.entry.left },
+  { id: 'jackal-holidays-north-wall', minX: -28.1 + DIPATI_UKUR_SHIFT_X, maxX: JACKAL.exit.left + DIPATI_UKUR_SHIFT_X, minZ: -111.4, maxZ: JACKAL.north },
+  { id: 'circlek-raised-floor', minX: -28.54 + DIPATI_UKUR_SHIFT_X, maxX: JACKAL.front + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.entry.right, maxZ: -89.8 },
   { id: 'forklik-rear-shear-wall', minX: -8.9 + DIPATI_UKUR_SHIFT_X, maxX: -8.2 + DIPATI_UKUR_SHIFT_X, minZ: -85.3, maxZ: -71.3 },
   { id: 'forklik-north-shear-wall', minX: -22.9 + DIPATI_UKUR_SHIFT_X, maxX: -8.3 + DIPATI_UKUR_SHIFT_X, minZ: -85.35, maxZ: -84.9 },
   { id: 'forklik-lobby-reception-core', minX: -17.1 + DIPATI_UKUR_SHIFT_X, maxX: -16.5 + DIPATI_UKUR_SHIFT_X, minZ: -81.6, maxZ: -75.2 },
@@ -1228,9 +1239,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Solid interior building masses behind Toko Buku / Tomoro Coffee / RaraySae / Betuah Opposite Estate
   { id: 'dipati-east-tomoro-to-betuah-core', minX: -28.2 + DIPATI_UKUR_SHIFT_X, maxX: -14.0 + DIPATI_UKUR_SHIFT_X, minZ: -276.0, maxZ: -161.2 },
   // Walkable spacious Richeese Factory paving forecourt & open South driveway (world z = -145.2 .. -125.2)
-  { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
-  { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
-  { id: 'richeese-factory-south-driveway-back', minX: -16.2 + DIPATI_UKUR_SHIFT_X, maxX: -15.3 + DIPATI_UKUR_SHIFT_X, minZ: -127.8, maxZ: -125.0 },
+  { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -2.15 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
+  { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -2.15 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
+  { id: 'richeese-factory-south-driveway-back', minX: -2.41 + DIPATI_UKUR_SHIFT_X, maxX: -2.15 + DIPATI_UKUR_SHIFT_X, minZ: -127.8, maxZ: -125.0 },
   { id: 'richeese-factory-parked-cars', minX: -26.6 + DIPATI_UKUR_SHIFT_X, maxX: -22.0 + DIPATI_UKUR_SHIFT_X, minZ: -144.4, maxZ: -136.7 },
   ...([-132.6, -129.8, -128.05] as const).map((cz, idx) => ({
     id: `richeese-factory-col-${idx + 1}`,
@@ -1456,7 +1467,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikommart-parked-scooters', minX: -29.1, maxX: -26.5, minZ: -10.9, maxZ: -8.7 },
   // Dipati Ukur East, West & Jl. Raden Patah Angsana street tree trunks (matches DagoToUnikomStreetBuilder exact stops)
   ...([
-    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
+    32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -90.56, -103.15,
     -113.4, -125.0, -143.6, -158, -175.8, -218, -268,
   ] as const).map((tz, idx) => ({
     id: `dipati-east-corridor-tree-${idx}`,
@@ -1472,18 +1483,18 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.26,
     maxZ: tz + 0.26,
   })),
-  ...([-22, -12, -2, 8, 18] as const).flatMap((tx, idx) => [
+  ...RADEN_PATAH_TREES.flatMap(({ north, south }, idx) => [
     {
       id: `raden-patah-tree-n-${idx}`,
-      minX: tx - 0.26 + DIPATI_UKUR_SHIFT_X,
-      maxX: tx + 0.26 + DIPATI_UKUR_SHIFT_X,
+      minX: north - 0.26 + DIPATI_UKUR_SHIFT_X,
+      maxX: north + 0.26 + DIPATI_UKUR_SHIFT_X,
       minZ: -125.46,
       maxZ: -124.94,
     },
     {
       id: `raden-patah-tree-s-${idx}`,
-      minX: tx - 0.26 + DIPATI_UKUR_SHIFT_X,
-      maxX: tx + 0.26 + DIPATI_UKUR_SHIFT_X,
+      minX: south - 0.26 + DIPATI_UKUR_SHIFT_X,
+      maxX: south + 0.26 + DIPATI_UKUR_SHIFT_X,
       minZ: -113.46,
       maxZ: -112.94,
     },

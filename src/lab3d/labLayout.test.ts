@@ -1310,6 +1310,21 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     courtyard.dispose();
   });
 
+  it('keeps the Jackal entry clear and follows the slope to the Circle K landing', () => {
+    const street = DIPATI_UKUR_SHIFT_X;
+    const sw = COURTYARD_UPPER_Y + .08;
+    for (const z of [-101, -99, -98]) {
+      const start = street - 31.25;
+      const end = street - 21.1;
+      const p = resolvePlayerMovement(start, z, end, z, PLAYER_RADIUS, LAB_COLLIDERS, true);
+      expect(p.x).toBeCloseTo(end, 3);
+      expect(getCourtyardGroundY(street - 28.6, z)).toBeCloseTo(sw + .02, 3);
+      expect(getCourtyardGroundY(street - 24.475, z)).toBeCloseTo(sw + .585, 3);
+      expect(getCourtyardGroundY(street - 20.35, z)).toBeCloseTo(sw + 1.15, 3);
+    }
+    expect(getCourtyardGroundY(street + 4.6, -110.4)).toBeCloseTo(sw + .585, 3);
+  });
+
   it('audits all corridor buildings & obstacles for zero invisible walls and solid anti-walkthrough colliders', () => {
     const sx = DIPATI_UKUR_SHIFT_X;
     // 1. Open Hits Unikom Radio parking aprons are completely walkable at street elevation including the +3m setback (no stale invisible wall!)

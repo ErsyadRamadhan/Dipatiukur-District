@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
 import type {
   NorthToBetuahBikeSlot,
@@ -853,6 +854,7 @@ export function buildSimpangDagoWestNorthRow(
   // =========================================================================
   // VEHICLE SLOT & PROP HELPERS
   // =========================================================================
+  const shuttles: THREE.Group[] = [];
   const carSlots: NorthToBetuahCarSlot[] = [];
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
 
@@ -977,6 +979,7 @@ export function buildSimpangDagoWestNorthRow(
     addSignPlane(van, 3.1, 0.86, -0.935, 0.86, -0.1, sideTile, -Math.PI / 2);
     addSignPlane(van, 3.1, 0.86, 0.935, 0.86, -0.1, sideTile, Math.PI / 2);
 
+    shuttles.push(van);
     parent.add(van);
   };
 
@@ -1372,8 +1375,9 @@ export function buildSimpangDagoWestNorthRow(
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();
 
+  fitSimpangDagoFrontage(zone1, 'SIMPANG_DAGO', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
-    { group: zone1, minZ: 110, maxZ: 150, name: 'SimpangDagoWartegToRindu99' },
+    { group: zone1, minZ: 139, maxZ: 188, name: 'SimpangDagoWartegToRindu99' },
   ];
 
   let disposed = false;

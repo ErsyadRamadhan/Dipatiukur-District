@@ -25,7 +25,7 @@ function vehicle(variant: FuelVariant = 'MATIC', index = 0): FuelVehicle {
 afterEach(() => useFuelStore.setState(emptyFuelView));
 
 describe('Pertamina forecourts', () => {
-  it('uses the real Blender dispenser pairs, rear island and both raised Dago pumps', () => {
+  it('uses the real Blender dispenser pairs, rear island and both Dago pumps', () => {
     expect(PERTAMINA_PUMPS.map(p => p.station)).toEqual([...Array(7).fill('Sekeloa'), 'Dago', 'Dago']);
     for (const [i, p] of PERTAMINA_PUMPS.entries()) {
       expect(nearestFuelPump(p.x, p.z)).toBe(p);

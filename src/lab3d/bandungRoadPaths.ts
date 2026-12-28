@@ -2,18 +2,35 @@ import * as THREE from 'three';
 import type { BandungNodeId, BandungRoadSegment } from './BandungRoadNetwork';
 
 // Half-width including the paved shoulders at the Teuku Umar fork.
-// Return to the existing divided boulevard before the UNPAD fence.
-export const DU_FORK_HALF_WIDTH = 13.5;
+// The junction stays wide enough for a bus and a motorcycle, then returns
+// to the 12.8 m boulevard before the UNPAD frontage.
+export const DU_FORK_HALF_WIDTH = 9.0;
 export const DU_FORK_APPROACH_M = 19;
-const DU_FORK_EXIT_TAPER_M = 24;
-const DU_FORK_MEDIAN_CLEARANCE_M = 5;
+const DU_FORK_EXIT_PLATEAU_M = 20;
+const DU_FORK_EXIT_CLEAR_M = 16;
+// The outside piers start beyond the paved cycle lanes. Ease back to the
+// ordinary boulevard section after the gateway.
+export const JUANDA_GATE_HALF_WIDTH = 8;
+export const JUANDA_APPROACH_END = 115;
+const JUANDA_TAPER_LENGTH = 30;
+export function isJuandaApproach(seg: BandungRoadSegment) {
+  return seg.fromNodeId === 'SIMPANG_DAGO' && seg.toNodeId === 'JUANDA_KAMPUS';
+}
+
 export function roadHalfWidthAt(seg: BandungRoadSegment, m: number) {
+  if (isJuandaApproach(seg)) {
+    const t = Math.min(1, Math.max(0, (m - JUANDA_APPROACH_END) / JUANDA_TAPER_LENGTH));
+    return JUANDA_GATE_HALF_WIDTH + (seg.halfWidth - JUANDA_GATE_HALF_WIDTH) * t * t * (3 - 2 * t);
+  }
   const approach = seg.fromNodeId === 'DU_MID_CURVE' && seg.toNodeId === 'DU_BEBEK_ALI';
   const exit = seg.fromNodeId === 'DU_BEBEK_ALI' && seg.toNodeId === 'DU_UNPAD_NE';
   if (!approach && !exit) return seg.halfWidth;
-  const t = Math.min(1, Math.max(0, approach
-    ? (m - seg.length + DU_FORK_APPROACH_M) / DU_FORK_APPROACH_M
-    : (seg.length - DU_FORK_MEDIAN_CLEARANCE_M - m) / DU_FORK_EXIT_TAPER_M));
+  if (approach) {
+    const t = Math.min(1, Math.max(0, (m - seg.length + DU_FORK_APPROACH_M) / DU_FORK_APPROACH_M));
+    return seg.halfWidth + (DU_FORK_HALF_WIDTH - seg.halfWidth) * t * t * (3 - 2 * t);
+  }
+  const taper = Math.max(1, seg.length - DU_FORK_EXIT_PLATEAU_M - DU_FORK_EXIT_CLEAR_M);
+  const t = Math.min(1, Math.max(0, (seg.length - DU_FORK_EXIT_CLEAR_M - m) / taper));
   return seg.halfWidth + (DU_FORK_HALF_WIDTH - seg.halfWidth) * t * t * (3 - 2 * t);
 }
 
@@ -83,11 +100,25 @@ export function buildRoadPaths(segments: readonly BandungRoadSegment[]) {
   }
   // Keep the same stations for the asphalt mesh, curb, minimap and driving surface.
   for (const [seg, path] of paths) {
-    if (seg.roadId !== 'dipati-ukur-south') continue;
+    // The existing UNIKOM road ends exactly at this seam, facing +Z.
+    if (seg.fromNodeId === 'DU_KAMPUS_N' && seg.toNodeId === 'DU_CURVE_N1') {
+      const reach = Math.min(15, path[1].m);
+      const frames: RoadFrame[] = [];
+      for (let i = 0; i < 40; i++) {
+        const t = i / 40, m = reach * t;
+        const dx = seg.dirX * t * (4 - 3 * t);
+        const len = Math.hypot(dx, seg.dirZ);
+        frames.push({ m, x: seg.ax + seg.dirX * m * t * (2 - t), z: seg.az + seg.dirZ * m,
+          nx: -seg.dirZ / len, nz: dx / len });
+      }
+      if (reach < path[1].m) frames.push(roadFrameAt(path, reach));
+      path.splice(0, 1, ...frames);
+    }
+    const gateway = isJuandaApproach(seg);
     const entering = seg.toNodeId === 'DU_BEBEK_ALI';
-    if (!entering && seg.fromNodeId !== 'DU_BEBEK_ALI') continue;
-    const to = entering ? seg.length : seg.length - DU_FORK_MEDIAN_CLEARANCE_M;
-    const from = to - (entering ? DU_FORK_APPROACH_M : DU_FORK_EXIT_TAPER_M);
+    if (!gateway && !entering && seg.fromNodeId !== 'DU_BEBEK_ALI') continue;
+    const to = gateway ? JUANDA_APPROACH_END + JUANDA_TAPER_LENGTH : entering ? seg.length : seg.length - DU_FORK_EXIT_CLEAR_M;
+    const from = gateway ? JUANDA_APPROACH_END : entering ? to - DU_FORK_APPROACH_M : Math.min(to - 1, DU_FORK_EXIT_PLATEAU_M);
     const original = path.slice();
     for (let m = from; m <= to; m += 1) {
       if (!path.some(p => Math.abs(p.m - m) < .01)) path.push(roadFrameAt(original, m));
@@ -170,4 +201,85 @@ export function buildSegmentRibbonGeo(
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   return geo;
+}
+
+export interface JunctionArm {
+  dx: number;
+  dz: number;
+  halfWidth: number;
+}
+
+export interface JunctionCorner {
+  ax: number;
+  az: number;
+  cx: number;
+  cz: number;
+  bx: number;
+  bz: number;
+}
+
+/** Outer corners where two road ribbons leave a gap at a turn or junction. */
+export function junctionCornerGaps(
+  nodeX: number,
+  nodeZ: number,
+  arms: readonly JunctionArm[]
+): JunctionCorner[] {
+  if (arms.length < 2) return [];
+  const sorted = arms
+    .map((arm) => {
+      const len = Math.hypot(arm.dx, arm.dz) || 1;
+      const dx = arm.dx / len;
+      const dz = arm.dz / len;
+      return { dx, dz, nx: -dz, nz: dx, halfWidth: arm.halfWidth + 0.06, angle: Math.atan2(dz, dx) };
+    })
+    .sort((a, b) => a.angle - b.angle);
+
+  const corners: JunctionCorner[] = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    const a = sorted[i];
+    const b = sorted[(i + 1) % sorted.length];
+    let turn = Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz);
+    if (turn < 0) turn += Math.PI * 2;
+    const offThrough = Math.abs(turn - Math.PI);
+    if (turn < 18 * Math.PI / 180 || offThrough < 18 * Math.PI / 180) continue;
+
+    const ax = nodeX + a.nx * a.halfWidth;
+    const az = nodeZ + a.nz * a.halfWidth;
+    const bx = nodeX - b.nx * b.halfWidth;
+    const bz = nodeZ - b.nz * b.halfWidth;
+    const denom = a.dx * b.dz - a.dz * b.dx;
+    if (Math.abs(denom) < 1e-6) continue;
+    const t = ((bx - ax) * b.dz - (bz - az) * b.dx) / denom;
+    const cx = ax + a.dx * t;
+    const cz = az + a.dz * t;
+    const reach = Math.hypot(cx - nodeX, cz - nodeZ);
+    const maxReach = Math.max(a.halfWidth, b.halfWidth) / Math.max(0.28, Math.sin(turn * 0.5));
+    if (reach < 0.2 || reach > maxReach + 0.4) continue;
+    corners.push({ ax, az, cx, cz, bx, bz });
+  }
+  return corners;
+}
+
+export function buildJunctionCornerFillGeos(
+  nodeX: number,
+  nodeZ: number,
+  arms: readonly JunctionArm[],
+  y: number,
+  uvScale = 12
+): THREE.BufferGeometry[] {
+  return junctionCornerGaps(nodeX, nodeZ, arms).map((corner) => {
+    const ny = (corner.cz - corner.az) * (corner.bx - corner.ax) - (corner.cx - corner.ax) * (corner.bz - corner.az);
+    const positions = ny >= 0
+      ? [corner.ax, y, corner.az, corner.cx, y, corner.cz, corner.bx, y, corner.bz]
+      : [corner.ax, y, corner.az, corner.bx, y, corner.bz, corner.cx, y, corner.cz];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      positions[0] / uvScale, positions[2] / uvScale,
+      positions[3] / uvScale, positions[5] / uvScale,
+      positions[6] / uvScale, positions[8] / uvScale,
+    ], 2));
+    return geo;
+  });
 }

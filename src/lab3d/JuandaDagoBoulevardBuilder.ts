@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { JUANDA_APPROACH_END } from './bandungRoadPaths';
 import { BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -21,7 +22,7 @@ interface SegBasis {
   bz: number;
   tx: number;
   tz: number;
-  /** Right-hand normal (+tz, -tx) = West side when heading South along Jl. Ir. H. Juanda */
+  /** Local +X (+tz, -tx) = East side when heading South along Jl. Ir. H. Juanda */
   rx: number;
   rz: number;
   length: number;
@@ -49,13 +50,13 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegBasis 
 }
 
 /**
- * 1:1 Photorealistic Jl. Ir. H. Juanda (Jl. Dago) Boulevard & Iconic Landmarks
+ * Jl. Ir. H. Juanda (Jl. Dago) boulevard
  * reconstructed directly from Street View corridor video (`Simpang Dago -> Flyover Pasupati`):
  *  - Continuous black-and-white curbed median w/ terracotta paver deck, ornate Bandung
  *    double-scroll heritage lamps (w/ red flower baskets) & concrete median shrub planters
  *  - Green painted bicycle lanes (`jalur sepeda`) on both outer lanes
  *  - Tall columnar Cemara / Bandung cypress trees lining both sidewalks
- *  - SPBU Pertamina Dago, Wijaya Toyota Dago showroom, RS Santo Borromeus granite monument
+ *  - RS Santo Borromeus granite monument
  *    wall & overhead green directional gantry, SMA Negeri 1 Bandung + red ZoSS school zone
  *    & corrugated construction fence, and Flyover Pasupati viaduct over Simpang DU Selatan!
  */
@@ -106,9 +107,6 @@ export function buildJuandaDagoBoulevard(
   const terracottaPaverMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x8f5d47, roughness: 0.86, metalness: 0.04 })
   );
-  const pertaminaRedMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xcc1f26, roughness: 0.86, metalness: 0.04 })
-  );
   const rustZincMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x87543a, roughness: 0.86, metalness: 0.04 })
   );
@@ -123,10 +121,6 @@ export function buildJuandaDagoBoulevard(
   );
   const flowerRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd62d55, roughness: 0.86, metalness: 0.04 })
-  );
-  // Tier C: Reflective architectural glass -> 1 merged draw call
-  const darkGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1a2a36, roughness: 0.16, metalness: 0.72 })
   );
   // Tier D: Emissive lamp globes -> 1 merged draw call
   const warmLampGlowMat = trackMat(
@@ -163,59 +157,6 @@ export function buildJuandaDagoBoulevard(
   // SINGLE SHARED SIGN ATLAS (2048x2048, auto-trimmed on finalize)
   // =========================================================================
   const signAtlas = createSignAtlas(2048, 2048, 6);
-
-  const pertaminaFasciaTile = signAtlas.addTile(384, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#cc1f26';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, h - 18, w, 18);
-    // Pertamina tri-arrow emblem on left
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(24, 18, 22, 46);
-    ctx.fillStyle = '#16a34a';
-    ctx.fillRect(50, 26, 20, 38);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 38px Arial Black, Arial, sans-serif';
-    ctx.fillText('PERTAMINA', w * 0.56, 58);
-  });
-
-  const wijayaToyotaPylonTile = signAtlas.addTile(192, 384, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#d1d5db');
-    g.addColorStop(0.5, '#e5e7eb');
-    g.addColorStop(1, '#9ca3af');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    // Silver oval Toyota emblem
-    ctx.strokeStyle = '#374151';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, 58, 44, 28, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, 58, 12, 26, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#b91c1c';
-    ctx.textAlign = 'center';
-    ctx.font = '900 28px Arial Black, Arial, sans-serif';
-    ctx.fillText('TOYOTA', w * 0.5, 118);
-    ctx.fillStyle = '#1f2937';
-    ctx.fillRect(14, 140, w - 28, 4);
-    ctx.font = '900 22px Arial, sans-serif';
-    ctx.fillText('Wijaya Toyota', w * 0.5, 182);
-    ctx.font = '700 16px Arial, sans-serif';
-    ctx.fillStyle = '#374151';
-    ctx.fillText('Penjualan', w * 0.5, 220);
-    ctx.fillText('Servis', w * 0.5, 246);
-    ctx.fillText('Suku Cadang', w * 0.5, 272);
-    ctx.fillText('Tukar Tambah', w * 0.5, 298);
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(0, h - 34, w, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 16px Arial, sans-serif';
-    ctx.fillText('DAGO · BANDUNG', w * 0.5, h - 12);
-  });
 
   const borromeusWallTile = signAtlas.addTile(512, 112, (ctx, w, h) => {
     ctx.fillStyle = '#25292d';
@@ -262,26 +203,6 @@ export function buildJuandaDagoBoulevard(
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '700 13px Arial, sans-serif';
     ctx.fillText('JL. IR. H. JUANDA NO. 93', w * 0.5, 124);
-  });
-
-  const noParkSignTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(w * 0.5, h * 0.5, 48, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.textAlign = 'center';
-    ctx.font = '900 58px Arial Black, Arial, sans-serif';
-    ctx.fillText('P', w * 0.5, h * 0.5 + 21);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(26, 26);
-    ctx.lineTo(w - 26, h - 26);
-    ctx.stroke();
   });
 
   // =========================================================================
@@ -445,12 +366,13 @@ export function buildJuandaDagoBoulevard(
     bases.push(computeBasis(a.x, a.z, b.x, b.z));
   }
 
+  const wheel = trackGeo(new THREE.RingGeometry(.148, .174, 16).rotateX(-Math.PI / 2));
   for (let segIdx = 0; segIdx < bases.length; segIdx += 1) {
     const basis = bases[segIdx];
     const targetZone = segIdx <= 1 ? zoneNorth : segIdx <= 4 ? zoneMid : zoneSouth;
 
-    // On segment 0 (SIMPANG_DAGO -> JUANDA_KAMPUS), SimpangDagoIntersectionBuilder covers s = 0..59m!
-    const startS = segIdx === 0 ? 60.0 : 14.0;
+    // On segment 0 (SIMPANG_DAGO -> JUANDA_KAMPUS), SimpangDagoIntersectionBuilder covers the gateway approach.
+    const startS = segIdx === 0 ? JUANDA_APPROACH_END : 14.0;
     const endS = basis.length - 14.0;
     if (endS <= startS + 6.0) continue;
 
@@ -475,9 +397,32 @@ export function buildJuandaDagoBoulevard(
       addBox(segGroup, 0.12, 0.19, actualStep * 0.96, 0.4, 0.095, cz, mat);
     }
 
-    // Green painted bicycle lanes (`jalur sepeda`) flush along both outer lanes (x = ±6.15m)
-    addBox(segGroup, 1.15, 0.012, spanLen, -6.15, 0.012, 0, bikeLaneGreenMat);
-    addBox(segGroup, 1.15, 0.012, spanLen, 6.15, 0.012, 0, bikeLaneGreenMat);
+    for (const side of [-1, 1]) {
+      if (segIdx >= 4) {
+        addBox(segGroup, 1.15, .012, spanLen, side * 6.15, .012, 0, bikeLaneGreenMat);
+        continue;
+      }
+      // Follow the taper from the wider gateway approach.
+      const offset = (s: number) => side * (6.15 + (segIdx ? 0 : THREE.MathUtils.smoothstep(145 - s, 0, 30)));
+      for (let s = startS + .7; s < endS; s += 2.8) {
+        addBox(segGroup, .1, .008, 1.25, offset(s) - side * .63, .018, s - midS, crispWhiteMat);
+      }
+      for (let s = startS + 8; s < endS - 2; s += 22) {
+        const mark = new THREE.Group();
+        mark.position.set(offset(s), .013, s - midS);
+        mark.rotation.y = side > 0 ? Math.PI : 0;
+        segGroup.add(mark);
+        addBox(mark, 1.12, .008, 2.4, 0, 0, 0, bikeLaneGreenMat);
+        for (const z of [-.27, .27]) {
+          const mesh = new THREE.Mesh(wheel, crispWhiteMat);
+          mesh.position.set(0, .01, z);
+          mark.add(mesh);
+        }
+        for (const [ax, az, bx, bz] of [[-.13,-.14,.11,.1],[.11,.1,0,.27],[-.13,-.14,0,-.27],[-.13,-.14,0,.27]]) {
+          addBeam(mark, new THREE.Vector3(ax,.014,az), new THREE.Vector3(bx,.014,bz), .022, crispWhiteMat);
+        }
+      }
+    }
 
     // Ornate Bandung double-scroll heritage lamps every ~36m + median planter pots between them
     const lampStep = 36.0;
@@ -489,26 +434,21 @@ export function buildJuandaDagoBoulevard(
       }
     }
 
-    // Tall columnar Cemara / Cypress trees along both sidewalks (offset ±10.6m, every ~24m)
-    // Skip West-side trees directly inside SPBU Pertamina (seg 2) & Wijaya Toyota (seg 3) forecourts!
+    // Both Dago strips include their own sidewalk trees.
+    if (segIdx < 4) continue;
     for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
       const hW = 13.5 + ((segIdx * 7 + Math.floor(s)) % 4) * 1.1;
       const hE = 14.0 + ((segIdx * 5 + Math.floor(s)) % 4) * 1.0;
-      const skipWest =
-        (segIdx === 2 && Math.abs(s - basis.length * 0.55) < 12.0) ||
-        (segIdx === 3 && Math.abs(s - basis.length * 0.48) < 13.0);
-      if (!skipWest) {
-        addCemaraTree(
-          targetZone,
-          basis.ax + basis.tx * s + basis.rx * 10.6,
-          basis.az + basis.tz * s + basis.rz * 10.6,
-          hW
-        );
-      }
       addCemaraTree(
         targetZone,
         basis.ax + basis.tx * s - basis.rx * 10.6,
         basis.az + basis.tz * s - basis.rz * 10.6,
+        hW
+      );
+      addCemaraTree(
+        targetZone,
+        basis.ax + basis.tx * s + basis.rx * 10.6,
+        basis.az + basis.tz * s + basis.rz * 10.6,
         hE
       );
     }
@@ -517,68 +457,6 @@ export function buildJuandaDagoBoulevard(
   // =========================================================================
   // 2. ICONIC VIDEO LANDMARKS ALONG JL. IR. H. JUANDA
   // =========================================================================
-
-  // --- 2A. SPBU Pertamina Dago (Video 01:06-01:08, West side of seg 2: JUANDA_RP -> JUANDA_MULTATULI) ---
-  {
-    const b = bases[2];
-    const s = b.length * 0.55;
-    const g = new THREE.Group();
-    g.name = 'SpbuPertaminaDago';
-    g.position.set(b.ax + b.tx * s + b.rx * 14.5, sidewalkY, b.az + b.tz * s + b.rz * 14.5);
-    g.rotation.y = b.rotY;
-    zoneMid.add(g);
-
-    // Concrete forecourt pad
-    addBox(g, 11.0, 0.16, 16.0, 0, 0.08, 0, concreteGreyMat);
-    // Iconic red-and-white cantilevered fuel canopy (height 5.4m)
-    addBox(g, 9.6, 0.95, 13.5, 0, 5.4, 0, pertaminaRedMat, true);
-    addBox(g, 9.7, 0.22, 13.6, 0, 4.85, 0, crispWhiteMat);
-    addSignPlane(g, 8.2, 0.88, -4.85, 5.42, 0, pertaminaFasciaTile, -Math.PI / 2);
-    // 4 white structural canopy columns + fuel pump islands
-    for (const [cx, cz] of [
-      [-1.8, -3.8],
-      [-1.8, 3.8],
-      [2.2, -3.8],
-      [2.2, 3.8],
-    ]) {
-      addBox(g, 0.45, 4.8, 0.45, cx, 2.4, cz, crispWhiteMat, true);
-    }
-    for (const pz of [-2.4, 2.4]) {
-      addBox(g, 0.9, 1.55, 0.65, -1.8, 0.85, pz, pertaminaRedMat);
-      addBox(g, 0.92, 0.55, 0.67, -1.8, 1.25, pz, crispWhiteMat);
-    }
-    // Roadside Pertamina red-white totem
-    addBox(g, 0.45, 5.2, 1.35, -5.2, 2.6, -6.4, pertaminaRedMat, true);
-    addBox(g, 0.48, 2.2, 1.28, -5.2, 2.3, -6.4, crispWhiteMat);
-  }
-
-  // --- 2B. Wijaya Toyota Dago Showroom (Video 01:18 / frame_078, West side of seg 3: JUANDA_MULTATULI -> JUANDA_TU) ---
-  {
-    const b = bases[3];
-    const s = b.length * 0.48;
-    const g = new THREE.Group();
-    g.name = 'WijayaToyotaDagoShowroom';
-    g.position.set(b.ax + b.tx * s + b.rx * 15.2, sidewalkY, b.az + b.tz * s + b.rz * 15.2);
-    g.rotation.y = b.rotY;
-    zoneMid.add(g);
-
-    // Modern silver-grey curved showroom facade + dark-glass floor-to-ceiling display
-    addBox(g, 10.5, 8.2, 18.0, 1.2, 4.1, 0, concreteGreyMat, true);
-    addBox(g, 0.25, 4.8, 15.2, -4.12, 2.5, 0, darkGlassMat);
-    // Signature projecting metallic silver canopy soffit
-    addBox(g, 12.2, 0.68, 19.2, 0.4, 5.35, 0, galvSteelMat, true);
-    addBox(g, 11.4, 2.4, 18.6, 0.9, 7.2, 0, galvSteelMat, true);
-    // Iconic tall vertical silver `TOYOTA / Wijaya Toyota` corner pylon (frame_078!)
-    addBox(g, 0.95, 9.6, 2.4, -5.2, 4.8, -5.8, galvSteelMat, true);
-    addSignPlane(g, 2.28, 4.55, -5.7, 6.2, -5.8, wijayaToyotaPylonTile, -Math.PI / 2);
-    addSignPlane(g, 2.28, 4.55, -4.7, 6.2, -5.8, wijayaToyotaPylonTile, Math.PI / 2);
-    // Red 3D `DAGO` ground accent wall on sidewalk edge (frame_078!)
-    addBox(g, 0.6, 1.05, 5.2, -5.4, 0.525, 3.2, darkCharcoalMat);
-    addBox(g, 0.35, 0.72, 3.8, -5.4, 1.4, 3.2, pertaminaRedMat);
-    // Crossed-P No-Parking gantry pole on sidewalk (frame_078!)
-    addCyl(g, 0.05, 0.06, 4.2, 8, -6.2, 2.1, -8.2, galvSteelMat);
-    addSignPlane(g, 0.72, 0.72, -6.28, 3.7, -8.2, noParkSignTile, -Math.PI / 2);
-  }
 
   // --- 2C. RS Santo Borromeus Granite Monument Wall & Overhead Green Sign (Video 01:58 / frame_118, East side at JUANDA_BORROMEUS) ---
   {

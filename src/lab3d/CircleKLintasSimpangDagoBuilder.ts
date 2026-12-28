@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
 import type {
   NorthToBetuahBikeSlot,
@@ -855,6 +856,7 @@ export function buildCircleKLintasSimpangDagoRow(
   // =========================================================================
   // VEHICLE SLOT HELPERS (DIRECTLY PARENTED TO THEIR CULL ZONE GROUP!)
   // =========================================================================
+  const shuttles: THREE.Group[] = [];
   const carSlots: NorthToBetuahCarSlot[] = [];
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
 
@@ -984,6 +986,7 @@ export function buildCircleKLintasSimpangDagoRow(
     addSignPlane(van, 1.45, 0.52, -0.945, 0.78, 0.25, lintasSideLogoTile, -Math.PI / 2);
     addSignPlane(van, 1.45, 0.52, 0.945, 0.78, 0.25, lintasSideLogoTile, Math.PI / 2);
 
+    shuttles.push(van);
     parent.add(van);
   };
 
@@ -1478,9 +1481,11 @@ export function buildCircleKLintasSimpangDagoRow(
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();
 
+  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N1', 'DU_CURVE_N2', carSlots, bikeSlots, shuttles);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N2', 'SIMPANG_DAGO', carSlots, bikeSlots, shuttles);
   const cullZones: NorthToBetuahCullZone[] = [
-    { group: zone1, minZ: 102, maxZ: 132, name: 'GodagoCircleKSegment2' },
-    { group: zone2, minZ: 105, maxZ: 138, name: 'LintasSimpangDagoSegment3' },
+    { group: zone1, minZ: 94, maxZ: 148, name: 'GodagoCircleKSegment2' },
+    { group: zone2, minZ: 117, maxZ: 171, name: 'LintasSimpangDagoSegment3' },
   ];
 
   const dispose = () => {

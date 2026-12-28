@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {
   BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS, SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_POS_GATUR,
-  SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES, SIMPANG_DAGO_TRIM,
+  SIMPANG_DAGO_SIGNS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES, SIMPANG_DAGO_TRIM,
 } from './BandungRoadNetwork';
+import { JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
+import { createJuandaGate } from './JuandaGate';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface SimpangDagoIntersectionOptions {
@@ -13,6 +15,7 @@ export interface SimpangDagoIntersectionOptions {
 
 export interface SimpangDagoIntersectionResult {
   group: THREE.Group;
+  gate: ReturnType<typeof createJuandaGate>;
   dispose: () => void;
   signAtlasOverflow: boolean;
 }
@@ -87,11 +90,11 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegmentBa
 
 /**
  * 1:1 Photorealistic Simpang Dago Intersection & Iconic 4-Corner Landmarks
- * anchored around `BANDUNG_NODES.SIMPANG_DAGO` (`x: 42.0, z: 126.0`):
+ * anchored around `BANDUNG_NODES.SIMPANG_DAGO`:
  *  1. East/NE Quadrant: 16-story cream-beige Dago Suites / Beverly Dago tower,
  *     McDonald's Simpang Dago pavilion + 16.5m Golden Arches DRIVE THRU pylon,
  *     NE corner black-pedestal LED videotron & tall RASA GARPIT billboard.
- *  2. SE Quadrant: 2-story TOMORO COFFEE dark-glass curtain-wall corner pavilion
+ *  2. Pos Gatur and its billboard next to the TOMORO / HokBen Blender frontage
  *     with orange fascia band, steel rooftop billboard frame & corner shade trees.
  *  3. SW Corner: Iconic black-pedestal LED videotron (`0821 9900 8999`) +
  *     blue `Belok Kiri Langsung` sign, clear of Lintas Shuttle & its corner tree.
@@ -294,7 +297,7 @@ export function buildSimpangDagoIntersection(
     new THREE.MeshStandardMaterial({ color: 0x8e5c45, roughness: 0.78, metalness: 0.05 })
   );
 
-  // 4. Dark reflective curtain-wall glass (Dago Suites penthouse, McDonald's, TOMORO COFFEE)
+  // 4. Dark reflective curtain-wall glass (Dago Suites penthouse, McDonald's, Pos Gatur)
   const darkGlassMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1a2832, roughness: 0.16, metalness: 0.72 })
   );
@@ -318,11 +321,6 @@ export function buildSimpangDagoIntersection(
   // 7. McDonald's signature crimson accent
   const mcdRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.1 })
-  );
-
-  // 8. Bright warm orange (TOMORO COFFEE fascia)
-  const tomoroOrangeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.44, metalness: 0.08 })
   );
 
   // 9. Weathered grey Bandung concrete (NW ruko upper walls, videotron bases)
@@ -546,22 +544,8 @@ export function buildSimpangDagoIntersection(
     ctx.fillText('PERINGATAN MEROKOK', w * 0.5, h - 15);
   });
 
-  // 5. TOMORO COFFEE warm orange fascia band (Photos 3 & 4)
-  const tomoroFasciaTile = signAtlas.addTile(384, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#1f2326';
-    ctx.fillRect(0, 0, w, h);
-    // Bright warm orange top & bottom accent bars
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(0, 0, w, 16);
-    ctx.fillRect(0, h - 10, w, 10);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '900 36px Arial Black, Arial, sans-serif';
-    ctx.fillText('TOMORO COFFEE', w * 0.5, 62);
-  });
-
   // 6. SE Corner `SIDO MUNCUL NATURAL CALCI BONE - Bergerak Bebas Tanpa Batas` wrap billboard (Photos 2, 5, 7)
-  const tomoroNoticeTile = signAtlas.addTile(384, 144, (ctx, w, h) => {
+  const posNoticeTile = signAtlas.addTile(384, 144, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, '#f3f7e8');
     g.addColorStop(0.55, '#d9f0a3');
@@ -795,43 +779,6 @@ export function buildSimpangDagoIntersection(
     ctx.fillText('McCafé', w * 0.5, 54);
   });
 
-  // 16. `Indomaret Fresh` fascia sign before Gapura Jl. Dago (Photo 4)
-  const indomaretFreshTile = signAtlas.addTile(320, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, w, h);
-    // Iconic Red / Blue / Yellow top stripes
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, 18);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 18, w, 14);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 32, w, 10);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#1e3a8a';
-    ctx.font = 'italic 900 36px Arial Black, Arial, sans-serif';
-    ctx.fillText('Indomaret', w * 0.5, 80);
-    ctx.fillStyle = '#15803d';
-    ctx.font = 'italic 800 26px Georgia, serif';
-    ctx.fillText('Fresh', w * 0.5, 112);
-  });
-
-  // 17. Blue `DRIVE THRU` arrow sign at Indomaret Fresh (Photo 4)
-  const driveThruBlueTile = signAtlas.addTile(160, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#facc15';
-    ctx.font = '900 26px Arial Black, Arial, sans-serif';
-    ctx.fillText('DRIVE', w * 0.5, 58);
-    ctx.fillText('THRU', w * 0.5, 92);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.fillText('↙', w * 0.5, 134);
-  });
-
   // 18. Indonesian Traffic Signs: Pedestrian Crosswalk, Bike Lane & No-Stopping (Photos 1, 2, 3, 6)
   const pedCrossSignTile = signAtlas.addTile(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#1d4ed8';
@@ -975,7 +922,7 @@ export function buildSimpangDagoIntersection(
   // =========================================================================
   // ROAD SEGMENT BASES FROM BANDUNG_NODES (SINGLE SOURCE OF TRUTH)
   // =========================================================================
-  const SD = BANDUNG_NODES.SIMPANG_DAGO; // (42.0, 126.0)
+  const SD = BANDUNG_NODES.SIMPANG_DAGO;
   const duNorthIn = computeBasis(SD.x, SD.z, BANDUNG_NODES.DU_CURVE_N2.x, BANDUNG_NODES.DU_CURVE_N2.z);
   const juandaSouth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_KAMPUS.x, BANDUNG_NODES.JUANDA_KAMPUS.z);
   const juandaNorth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_NORTH_END.x, BANDUNG_NODES.JUANDA_NORTH_END.z);
@@ -1066,9 +1013,9 @@ export function buildSimpangDagoIntersection(
   }
 
   // McDonald's forecourt and short bays beside the driveway.
-  addBox(neGroup, 16.8, 0.18, 21, 60.1, roadY - 0.085, 148.8, weatheredConcreteMat);
+  addBox(neGroup, 16.8, 0.18, 21, 53, roadY - 0.085, 196.7, weatheredConcreteMat);
   for (let i = 0; i < 6; i++) {
-    addBox(neGroup, 0.09, 0.01, 4.2, 55 + i * 2.5, roadY + 0.018, 140.4, roadPaintWhiteMat);
+    addBox(neGroup, 0.09, 0.01, 4.2, 47 + i * 2.5, roadY + 0.018, 188.4, roadPaintWhiteMat);
   }
 
   // McDonald's sits on the north corner of the open Siliwangi arm.
@@ -1134,10 +1081,9 @@ export function buildSimpangDagoIntersection(
   addSignPlane(mcdGroup, 0.68, 0.68, -6.22, 2.75, -1.8, pedCrossSignTile, -Math.PI / 2);
 
   // --- 1C. Iconic Towering Golden Arches `M` + `McDonald's` + `DRIVE THRU` Pylon (h = 16.5m) ---
-  // Positioned at (56.5, 139.0) — strictly 17.43m East of Juanda North centerline!
   const pylonGroup = new THREE.Group();
   pylonGroup.name = 'McDonaldsGoldenArchesPylon';
-  pylonGroup.position.set(56.5, sidewalkY, 139.0);
+  pylonGroup.position.set(SIMPANG_DAGO_SIGNS.pylon[0], sidewalkY, SIMPANG_DAGO_SIGNS.pylon[1]);
   pylonGroup.rotation.y = -0.22; // Angled slightly toward Simpang Dago center
   neGroup.add(pylonGroup);
 
@@ -1172,10 +1118,10 @@ export function buildSimpangDagoIntersection(
   archRightMesh.castShadow = true;
   pylonGroup.add(archRightMesh);
 
-  // --- 1D. NE Corner Black-Pedestal LED Videotron (6.2m x 3.6m) at (53.5, 137.5) ---
+  // --- 1D. NE Corner Black-Pedestal LED Videotron (6.2m x 3.6m) ---
   const neVideoGroup = new THREE.Group();
   neVideoGroup.name = 'NECornerLEDVideotron';
-  neVideoGroup.position.set(53.5, sidewalkY, 137.5);
+  neVideoGroup.position.set(SIMPANG_DAGO_SIGNS.video[0], sidewalkY, SIMPANG_DAGO_SIGNS.video[1]);
   neVideoGroup.rotation.y = -Math.PI * 0.62; // Faces West/SW into Simpang Dago
   neGroup.add(neVideoGroup);
 
@@ -1186,7 +1132,7 @@ export function buildSimpangDagoIntersection(
 
   // Red McDonald's street promo board tucked behind NE corner (x = 52.8, z = 144.2, d_juandaN = 15.2m)
   const promoGroup = new THREE.Group();
-  promoGroup.position.set(52.8, sidewalkY, 144.2);
+  promoGroup.position.set(SIMPANG_DAGO_SIGNS.promo[0], sidewalkY, SIMPANG_DAGO_SIGNS.promo[1]);
   promoGroup.rotation.y = -Math.PI * 0.78;
   neGroup.add(promoGroup);
   addBox(promoGroup, 2.2, 1.8, 0.18, 0, 1.35, 0, mcdRedMat);
@@ -1194,11 +1140,11 @@ export function buildSimpangDagoIntersection(
   addCyl(promoGroup, 0.06, 0.06, 0.9, 6, -0.7, 0.45, 0, darkCharcoalMat);
   addCyl(promoGroup, 0.06, 0.06, 0.9, 6, 0.7, 0.45, 0, darkCharcoalMat);
 
-  // --- 1E. Tall `RASA GARPIT · 16.000` Vertical Billboard at (46.5, 154.0) ---
+  // --- 1E. Tall `RASA GARPIT · 16.000` Vertical Billboard ---
   // Distance to Juanda North centerline = 11.76m (>= 9.5m!)
   const garpitGroup = new THREE.Group();
   garpitGroup.name = 'RasaGarpitBillboard';
-  garpitGroup.position.set(46.5, sidewalkY, 154.0);
+  garpitGroup.position.set(SIMPANG_DAGO_SIGNS.garpit[0], sidewalkY, SIMPANG_DAGO_SIGNS.garpit[1]);
   garpitGroup.rotation.y = Math.PI - 0.22; // Faces South toward Simpang Dago
   neGroup.add(garpitGroup);
 
@@ -1206,147 +1152,21 @@ export function buildSimpangDagoIntersection(
   addCyl(garpitGroup, 0.22, 0.26, 6.4, 10, 0, 3.2, 0, galvSteelMat, true);
   addBox(garpitGroup, 3.2, 5.4, 0.38, 0, 8.9, 0, darkCharcoalMat, true);
   addSignPlane(garpitGroup, 3.04, 5.2, 0, 8.9, 0.2, rasaGarpitTile, 0);
-  addTropicalTree(neGroup, 53.2, 149.5, 9.2, 3.1, true);
+  addTropicalTree(neGroup, 43.2, 196.5, 9.2, 3.1, true);
 
   // =========================================================================
-  // 2. SE QUADRANT: 2-STORY `TOMORO COFFEE` GLASS CURTAIN-WALL CORNER PAVILION
-  // Aligned to `ir-h-juanda` South: s = 20..36m, offset_east = 10.5..20.5m
-  // (World center x ≈ 65.36, z ≈ 104.13; front glass strictly >= 10.5m from centerline)
-  // =========================================================================
-  const seGroup = new THREE.Group();
-  seGroup.name = 'SimpangDagoSEQuadrantTomoroCoffee';
-  // Local frame: +Z runs along Juanda South, +X runs East (away from road)
-  // Note: for juandaSouth, right-hand normal (+tz, -tx) = (-0.9516, -0.3074) points West;
-  // so East normal is (-rx, -rz) = (+0.9516, +0.3074).
+  // TOMORO and HokBen share one model in DagoFrontages.
   const juandaEastX = -juandaSouth.rx;
   const juandaEastZ = -juandaSouth.rz;
-  const tomoroS = 28.0;
-  const tomoroOffEast = 15.5;
-  seGroup.position.set(
-    SD.x + juandaSouth.tx * tomoroS + juandaEastX * tomoroOffEast,
-    sidewalkY,
-    SD.z + juandaSouth.tz * tomoroS + juandaEastZ * tomoroOffEast
-  );
-  // Align local +Z with juandaSouth tangent, local +X with juandaEast (-rx, -rz)
-  // In Three.js rotation.y = theta: local +Z -> (sin(theta), cos(theta)), local +X -> (cos(theta), -sin(theta)).
-  // Here sin(theta) = tx = +0.3074, cos(theta) = tz = -0.9516 => local +X = (-0.9516, -0.3074) = West!
-  // So local -X points East (+juandaEast) and local +X points West (toward road)!
-  seGroup.rotation.y = juandaSouth.rotY;
-  group.add(seGroup);
 
-  // Main 3-story recessed dark-tinted glass curtain-wall mass (9.6m deep X, 10.6m high, 15.6m wide Z, Photos 2, 5, 7)
-  // Front glass faces local +X (West toward Jl. Ir. H. Juanda) and local -Z (North toward Simpang Dago)
-  addBox(seGroup, 9.6, 10.4, 15.6, -0.2, 5.2, 0, darkGlassMat, true);
-  // Concrete structural ground plinth & rooftop slab
-  addBox(seGroup, 10.4, 0.38, 16.4, 0, 0.19, 0, weatheredConcreteMat);
-  addBox(seGroup, 10.35, 0.45, 16.35, 0, 10.55, 0, darkCharcoalMat);
-  // Iconic WHITE CONCRETE OUTER PORTAL FRAME wrapping L1-L3 (Photos 2, 5, 7!)
-  for (const pz of [-8.0, -2.6, 2.8, 8.0]) {
-    addBox(seGroup, 0.56, 10.6, 0.56, 5.08, 5.3, pz, weatheredWhiteMat, true);
-  }
-  for (const px of [-4.8, 0.2, 5.08]) {
-    addBox(seGroup, 0.56, 10.6, 0.56, px, 5.3, -8.0, weatheredWhiteMat, true);
-  }
-  // White horizontal concrete portal beams at L2 (y=4.85m) and L3 roof (y=10.35m)
-  addBox(seGroup, 0.62, 0.58, 16.56, 5.08, 4.85, 0, weatheredWhiteMat, true);
-  addBox(seGroup, 0.62, 0.58, 16.56, 5.08, 10.35, 0, weatheredWhiteMat, true);
-  addBox(seGroup, 10.45, 0.58, 0.62, 0.14, 4.85, -8.0, weatheredWhiteMat, true);
-  addBox(seGroup, 10.45, 0.58, 0.62, 0.14, 10.35, -8.0, weatheredWhiteMat, true);
-  // Exposed dark-charcoal steel grid & diagonal X-bracing exoskeleton over L2-L3 glass (Photos 2 & 5!)
-  for (let mz = -7.5; mz <= 7.5; mz += 1.875) {
-    addBox(seGroup, 0.09, 5.4, 0.09, 4.78, 7.6, mz, darkCharcoalMat);
-  }
-  for (const my of [6.3, 7.8, 9.2]) {
-    addBox(seGroup, 0.09, 0.09, 15.8, 4.78, my, 0, darkCharcoalMat);
-    addBox(seGroup, 9.8, 0.09, 0.09, -0.1, my, -7.82, darkCharcoalMat);
-  }
-  for (const bz of [-5.3, 0.1, 5.4]) {
-    addBeam(
-      seGroup,
-      new THREE.Vector3(4.82, 5.15, bz - 2.4),
-      new THREE.Vector3(4.82, 10.05, bz + 2.4),
-      0.065,
-      darkCharcoalMat
-    );
-    addBeam(
-      seGroup,
-      new THREE.Vector3(4.82, 10.05, bz - 2.4),
-      new THREE.Vector3(4.82, 5.15, bz + 2.4),
-      0.065,
-      darkCharcoalMat
-    );
-  }
-  // Warm interior glow bands behind ground & 2nd floor glass
-  addBox(seGroup, 0.25, 0.14, 14.6, 4.45, 3.25, 0, warmLampGlowMat);
-  addBox(seGroup, 0.25, 0.14, 14.6, 4.45, 7.55, 0, warmLampGlowMat);
-  // Recessed warm orange `TOMORO COFFEE` fascia band inside L2 portal (Photos 5 & 7!)
-  addBox(seGroup, 9.95, 0.82, 15.85, -0.05, 4.15, 0, tomoroOrangeMat, true);
-  addSignPlane(seGroup, 7.2, 0.74, 4.94, 4.15, -2.2, tomoroFasciaTile, Math.PI / 2);
-  addSignPlane(seGroup, 6.2, 0.74, 1.0, 4.15, -7.95, tomoroFasciaTile, Math.PI);
-
-  // Corner steel upper billboard truss frame on NW roof corner (Photo 7 signature!)
-  const frameX = 4.65;
-  const frameZ = -7.6;
-  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 8.2, frameZ, galvSteelMat);
-  addBox(seGroup, 0.12, 4.6, 0.12, frameX, 8.2, frameZ + 4.4, galvSteelMat);
-  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 10.45, frameZ + 2.2, galvSteelMat);
-  addBox(seGroup, 0.12, 0.12, 4.5, frameX, 6.45, frameZ + 2.2, galvSteelMat);
-  addBeam(
-    seGroup,
-    new THREE.Vector3(frameX, 6.45, frameZ),
-    new THREE.Vector3(frameX, 10.45, frameZ + 4.4),
-    0.07,
-    galvSteelMat
-  );
-
-  // Ground-floor wraparound `SIDO MUNCUL NATURAL CALCI BONE` billboard + low green planter + black-white curb (Photos 2, 5, 7!)
-  addBox(seGroup, 0.28, 2.05, 11.4, 5.42, 2.35, -2.1, weatheredWhiteMat);
-  addSignPlane(seGroup, 11.1, 1.92, 5.58, 2.35, -2.1, tomoroNoticeTile, Math.PI / 2);
-  addBox(seGroup, 7.4, 2.05, 0.28, 1.6, 2.35, -8.22, weatheredWhiteMat);
-  addSignPlane(seGroup, 7.15, 1.92, 1.6, 2.35, -8.38, tomoroNoticeTile, Math.PI);
-  // Low green foliage planter strip & black-white curb along Juanda frontage (Photos 2 & 5)
-  for (let pz = -7.2; pz <= 4.2; pz += 1.4) {
-    const shrub = new THREE.Mesh(sharedCrownGeo, Math.abs(pz) % 2 < 1 ? foliageLightMat : foliageDarkMat);
-    shrub.position.set(5.65, 0.45, pz);
-    shrub.scale.set(0.45, 0.42, 0.65);
-    seGroup.add(shrub);
-  }
-  for (let i = 0; i < 12; i += 1) {
-    addBox(
-      seGroup,
-      0.24,
-      0.2,
-      1.2,
-      6.12,
-      0.1,
-      -7.4 + i * 1.24,
-      i % 2 === 0 ? darkCharcoalMat : weatheredWhiteMat
-    );
-  }
-
-  // Lush tall corner shade trees flanking TOMORO COFFEE (strictly East of sidewalk, Photos 3 & 4)
-  const seTreeCoords: Array<[number, number, number, number]> = [
-    [16.5, 13.8, 12.2, 3.6], // Tall corner canopy North of TOMORO
-    [18.8, 17.6, 10.4, 3.2],
-    [39.2, 13.2, 11.4, 3.3], // South flank tall tree
-    [43.5, 14.5, 10.6, 3.0],
-  ];
-  for (const [ts, toff, th, tr] of seTreeCoords) {
-    const tx = SD.x + juandaSouth.tx * ts + juandaEastX * toff;
-    const tz = SD.z + juandaSouth.tz * ts + juandaEastZ * toff;
-    addTropicalTree(group, tx, tz, th, tr, true);
-  }
-
-  // =========================================================================
   // 3. SW CORNER: ICONIC BLACK-PEDESTAL LED VIDEOTRON + `BELOK KIRI LANGSUNG`
-  // Positioned at (35.0, 114.5) — >10.1m from both roads, clear of Lintas tree & vans!
   // =========================================================================
   const swGroup = new THREE.Group();
   swGroup.name = 'SimpangDagoSWCornerVideotron';
   group.add(swGroup);
 
   const swVideo = new THREE.Group();
-  swVideo.position.set(35.0, sidewalkY, 111.5);
+  swVideo.position.set(SIMPANG_DAGO_SIGNS.south[0], sidewalkY, SIMPANG_DAGO_SIGNS.south[1]);
   swVideo.rotation.y = Math.PI * 0.22; // Faces NE toward Simpang Dago & Jl. Ir. H. Juanda (Photos 3 & 6)
   swGroup.add(swVideo);
 
@@ -1357,9 +1177,9 @@ export function buildSimpangDagoIntersection(
   addBox(swVideo, 5.8, 3.4, 0.46, 0, 6.0, 0, darkCharcoalMat, true);
   addSignPlane(swVideo, 5.54, 3.14, 0, 6.0, 0.24, swVideotronTile, 0);
 
-  // Blue `Belok Kiri Langsung` sign beside SW videotron at (36.6, 113.8)
+  // Blue `Belok Kiri Langsung` sign beside SW videotron
   const swSignPole = new THREE.Group();
-  swSignPole.position.set(36.6, sidewalkY, 113.8);
+  swSignPole.position.set(33.7, sidewalkY, 152.2);
   swSignPole.rotation.y = Math.PI * 0.22;
   swGroup.add(swSignPole);
   addCyl(swSignPole, 0.045, 0.055, 3.1, 8, 0, 1.55, 0, galvSteelMat);
@@ -1374,10 +1194,10 @@ export function buildSimpangDagoIntersection(
   nwGroup.name = 'SimpangDagoNWCornerLandmarkAndRuko';
   group.add(nwGroup);
 
-  // --- 4A. Towering `BAIC · GET READY TO BE SURPRISED` corner billboard at (25.0, 140.4) ---
+  // --- 4A. Towering `BAIC · GET READY TO BE SURPRISED` corner billboard ---
   const baicGroup = new THREE.Group();
   baicGroup.name = 'BAICCornerBillboard';
-  baicGroup.position.set(25.0, sidewalkY, 140.4);
+  baicGroup.position.set(SIMPANG_DAGO_SIGNS.baic[0], sidewalkY, SIMPANG_DAGO_SIGNS.baic[1]);
   baicGroup.rotation.y = Math.PI * 0.82; // Faces SE toward Simpang Dago & Dipati Ukur (Photos 6 & 7)
   nwGroup.add(baicGroup);
 
@@ -1480,6 +1300,27 @@ export function buildSimpangDagoIntersection(
   addBox(posGatur, 2.15, 1.03, 0.08, 0, 1.64, 2.23, darkGlassMat);
   addSignPlane(posGatur, 2.85, 0.68, -1.55, 2.53, 0, posGaturTile, -Math.PI / 2);
 
+  // Roof-mounted truss and advertising board facing the junction.
+  addBox(posGatur, 3.52, .28, 4.88, 0, 2.86, 0, darkCharcoalMat);
+  for (const z of [-2.1, 2.1]) {
+    for (const x of [-1.24, 1.24]) {
+      addBox(posGatur, .12, 7.5, .12, x, 6.75, z, galvSteelMat);
+    }
+    for (const h of [5.1, 7.8, 10.46]) {
+      addBox(posGatur, 2.6, .11, .11, 0, h, z, galvSteelMat);
+    }
+  }
+  for (const x of [-1.24, 1.24]) {
+    for (const h of [5.1, 7.8, 10.46]) {
+      addBox(posGatur, .11, .11, 4.32, x, h, 0, galvSteelMat);
+      if (h < 10) for (const q of [-1, 1]) {
+        addBeam(posGatur, new THREE.Vector3(x, h, -2.1*q), new THREE.Vector3(x, h+2.66, 2.1*q), .07, galvSteelMat);
+      }
+    }
+  }
+  addBox(posGatur, .17, 1.78, 4.74, -1.39, 4.11, 0, weatheredWhiteMat);
+  addSignPlane(posGatur, 4.68, 1.74, -1.49, 4.11, 0, posNoticeTile, -Math.PI / 2);
+
   const utility = new THREE.Group();
   utility.name = 'SimpangDagoOverheadUtilities';
   hwGroup.add(utility);
@@ -1506,7 +1347,7 @@ export function buildSimpangDagoIntersection(
 
   // Follow the actual tangents of each approach, including the skewed western arm.
   // The reverse side of an outgoing arm meets the positive side of the next arm.
-  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, 7], [duNorthIn, 6.4], [juandaSouth, 7]];
+  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, 7], [duNorthIn, 6.4], [juandaSouth, JUANDA_GATE_HALF_WIDTH]];
   function curbEnd(b: SegmentBasis, offset: number) {
     return new THREE.Vector2(b.tx * SIMPANG_DAGO_TRIM + b.rx * offset,
       b.tz * SIMPANG_DAGO_TRIM + b.rz * offset);
@@ -1561,7 +1402,7 @@ export function buildSimpangDagoIntersection(
   };
 
   addZebraCrosswalk(duNorthIn, 11.8, 12.8); // Dipati Ukur approach
-  addZebraCrosswalk(juandaSouth, 12.2, 14.0); // Jl. Ir. H. Juanda South
+  addZebraCrosswalk(juandaSouth, 12.2, 2 * JUANDA_GATE_HALF_WIDTH); // Jl. Ir. H. Juanda South
   addZebraCrosswalk(juandaNorth, 12.2, 14.0); // Jl. Ir. H. Juanda North
   addZebraCrosswalk(siliwangi, 12.2, 9.6); // Jl. Siliwangi beside McDonald's
 
@@ -1618,13 +1459,13 @@ export function buildSimpangDagoIntersection(
   );
   // SE corner mast arm (on East sidewalk of Juanda South, s = 14.5m, off_east = 7.8m -> reaches West over lane)
   addCantileverSignal(
-    SD.x + juandaSouth.tx * 14.5 + juandaEastX * 7.8,
-    SD.z + juandaSouth.tz * 14.5 + juandaEastZ * 7.8,
+    SD.x + juandaSouth.tx * 14.5 + juandaEastX * (JUANDA_GATE_HALF_WIDTH + .8),
+    SD.z + juandaSouth.tz * 14.5 + juandaEastZ * (JUANDA_GATE_HALF_WIDTH + .8),
     Math.atan2(juandaSouth.rx, juandaSouth.rz),
     true
   );
 
-  // --- 5C. 4 Iconic Ornate Black Double-Scroll Dago Street Lamps w/ Hanging Flower Baskets ---
+  // --- 5C. Ornate Black Double-Scroll Dago Street Lamps w/ Hanging Flower Baskets ---
   // Strictly centered on narrow low median islands along Jl. Ir. H. Juanda North & South!
   const lampGlobeGeo = trackGeo(new THREE.SphereGeometry(0.22, 10, 8));
   const basketGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.16, 0.24, 8));
@@ -1689,6 +1530,8 @@ export function buildSimpangDagoIntersection(
         0.04,
         darkCharcoalMat
       );
+      addBeam(lampGroup, new THREE.Vector3(side * .44, 3.94, 0),
+        new THREE.Vector3(side * .44, 3.58, 0), .024, darkCharcoalMat);
       const basket = new THREE.Mesh(basketGeo, darkCharcoalMat);
       basket.position.set(side * 0.44, 3.58, 0);
       lampGroup.add(basket);
@@ -1699,7 +1542,7 @@ export function buildSimpangDagoIntersection(
     }
   };
 
-  // 2 lamps along Jl. Ir. H. Juanda North (z ≈ 144, 156)
+  // The north island starts just beyond the crosswalk.
   const island = new THREE.Group();
   island.name = 'JuandaNorthMedian';
   island.position.set(SD.x, roadY, SD.z);
@@ -1712,42 +1555,25 @@ export function buildSimpangDagoIntersection(
   }
   addOrnateDagoLamp(juandaNorth, 18.5);
   addOrnateDagoLamp(juandaNorth, 31.0);
-  // 3 lamps along Jl. Ir. H. Juanda South leading up to Gapura Jl. Dago (Photos 2, 3, 4)
-  addOrnateDagoLamp(juandaSouth, 19.5);
-  addOrnateDagoLamp(juandaSouth, 34.0);
-  addOrnateDagoLamp(juandaSouth, 47.5);
+  for (const s of [19.5, 38, 57, 76, 101]) addOrnateDagoLamp(juandaSouth, s);
 
-  // =========================================================================
-  // 6. JL. IR. H. JUANDA SOUTH CORRIDOR: WHITE TWIN-ARCH GAPURA JL. DAGO,
-  //    CONTINUOUS MEDIAN, COLUMNAR CEMARA AVENUE, INDOMARET FRESH & SW ANGKOT POOL
-  //    (Photos 1, 2, 3, 4, 7)
-  // =========================================================================
-  const juandaSouthWestX = juandaSouth.rx; // (-0.9516, -0.3074) points West
-  const juandaSouthWestZ = juandaSouth.rz;
-
-  // --- 6A. Continuous Raised Median Strip connecting Simpang Dago lamps to Gapura (s = 16..55m, Photos 2, 3, 4) ---
+  // Juanda south, in metres from the centre of the crossroads.
+  const { station, shadeTrees } = JUANDA_GAPURA_LAYOUT;
   const medianGroup = new THREE.Group();
   medianGroup.name = 'JuandaSouthContinuousMedian';
-  medianGroup.position.set(
-    SD.x + juandaSouth.tx * 36.0,
-    roadY,
-    SD.z + juandaSouth.tz * 36.0
-  );
+  medianGroup.position.set(SD.x, roadY, SD.z);
   medianGroup.rotation.y = juandaSouth.rotY;
   hwGroup.add(medianGroup);
-  // Continuous grey paver median deck (0.64m wide) flanked by twin black-and-white curbstones (zero z-fighting!)
-  addBox(medianGroup, 0.64, 0.18, 39.0, 0, 0.09, 0, weatheredConcreteMat);
-  // The rounded nose runs up to the zebra crossing, beneath the first heritage lamp.
-  addBox(medianGroup, 0.78, 0.16, 2.15, 0, 0.08, -20.5, weatheredConcreteMat);
-  addCyl(medianGroup, 0.39, 0.39, 0.16, 14, 0, 0.08, -21.57, weatheredConcreteMat);
-  for (let i = 0; i < 16; i += 1) {
-    const mz = -18.2 + i * 2.42;
-    const mat = i % 2 === 0 ? weatheredWhiteMat : darkCharcoalMat;
-    addBox(medianGroup, 0.12, 0.19, 2.34, -0.38, 0.095, mz, mat);
-    addBox(medianGroup, 0.12, 0.19, 2.34, 0.38, 0.095, mz, mat);
-  }
-  for (let s = -19.0, i = 0; s < 20; s += 0.7, i += 1) {
-    addBox(medianGroup, 0.62, 0.009, 0.68, 0, 0.183, s, i % 3 === 0 ? terracottaShaftMat : weatheredConcreteMat);
+  addCyl(medianGroup, .46, .46, .18, 16, 0, .09, 14.5, weatheredConcreteMat);
+  // Short sections conform to the grade without bridging over the asphalt.
+  for (let i = 0, s = 14.5; s < JUANDA_APPROACH_END; s += 2, i++) {
+    const len = Math.min(2, JUANDA_APPROACH_END - s);
+    const mid = s + len / 2;
+    addBox(medianGroup, .66, .18, len, 0, .09, mid, i % 3 === 0 ? terracottaShaftMat : weatheredConcreteMat);
+    for (const side of [-1, 1]) {
+      addBox(medianGroup, .13, .19, len, side * .395, .095, mid, i % 2 ? weatheredWhiteMat : darkCharcoalMat);
+      addBox(medianGroup, .095, .006, len, side * .61, .016, mid, roadPaintWhiteMat);
+    }
   }
 
   const cycling = new THREE.Group();
@@ -1757,12 +1583,12 @@ export function buildSimpangDagoIntersection(
   hwGroup.add(cycling);
   const cycleWheel = trackGeo(new THREE.RingGeometry(0.148, 0.174, 16).rotateX(-Math.PI / 2));
   for (const side of [-1, 1]) {
-    for (let s = 16; s <= 59; s += 2.8) {
-      addBox(cycling, 0.10, 0.008, 1.25, side * 5.53, 0.018, s, roadPaintWhiteMat);
+    for (let s = 16; s < JUANDA_APPROACH_END; s += 2.8) {
+      addBox(cycling, 0.10, 0.008, 1.25, side * (JUANDA_GATE_HALF_WIDTH - 1.47), 0.018, s, roadPaintWhiteMat);
     }
-    for (const s of [22, 39, 52.5]) {
+    for (const s of [22, 39, 57, 77, 102]) {
       const mark = new THREE.Group();
-      mark.position.set(side * 6.16, 0.013, s);
+      mark.position.set(side * (JUANDA_GATE_HALF_WIDTH - .84), 0.013, s);
       mark.rotation.y = side > 0 ? Math.PI : 0;
       cycling.add(mark);
       addBox(mark, 1.12, 0.008, 2.4, 0, 0, 0, bikePaintMat);
@@ -1777,211 +1603,36 @@ export function buildSimpangDagoIntersection(
     }
   }
 
-  // --- 6B. Iconic White Classical Twin-Arch Gate (`Gapura Jl. Dago`) at s = 56.0m (Photos 2, 3, 4, 7!) ---
-  const gapuraGroup = new THREE.Group();
-  gapuraGroup.name = 'GapuraJlDagoTwinArch';
-  gapuraGroup.position.set(
-    SD.x + juandaSouth.tx * JUANDA_GAPURA_LAYOUT.station,
-    roadY,
-    SD.z + juandaSouth.tz * JUANDA_GAPURA_LAYOUT.station
-  );
-  gapuraGroup.rotation.y = juandaSouth.rotY;
-  group.add(gapuraGroup);
-
-  const { outerPier, pedestrianPier, vehicleSpring, vehicleCrown } = JUANDA_GAPURA_LAYOUT;
-  const chamferedPier = (width: number, depth: number, height: number, x: number, base: number, cut: number, material: THREE.Material) => {
-    const w = width / 2;
-    const d = depth / 2;
-    const profile = new THREE.Shape([
-      new THREE.Vector2(-w + cut, -d), new THREE.Vector2(w - cut, -d),
-      new THREE.Vector2(w, -d + cut), new THREE.Vector2(w, d - cut),
-      new THREE.Vector2(w - cut, d), new THREE.Vector2(-w + cut, d),
-      new THREE.Vector2(-w, d - cut), new THREE.Vector2(-w, -d + cut),
-    ]);
-    const geometry = trackGeo(new THREE.ExtrudeGeometry(profile, { depth: height, bevelEnabled: false }));
-    geometry.rotateX(-Math.PI / 2).translate(x, base, 0);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    gapuraGroup.add(mesh);
-  };
-
-  for (const x of [-outerPier, 0, outerPier]) {
-    const width = x === 0 ? 0.86 : 1.26;
-    chamferedPier(width + 0.26, 1.66, 0.54, x, -0.16, 0.18, darkStoneMat);
-    chamferedPier(width + 0.19, 1.49, 1.03, x, 0.38, 0.17, weatheredWhiteMat);
-    chamferedPier(width + 0.22, 1.52, 0.17, x, 1.39, 0.17, creamConcreteMat);
-    chamferedPier(width, 1.23, vehicleSpring - 1.52, x, 1.52, 0.12, weatheredWhiteMat);
-    for (const [offset, projection] of [[-0.18, 0.19], [-0.06, 0.24], [0.06, 0.13]]) {
-      chamferedPier(width + projection, 1.46, 0.12, x, vehicleSpring + offset, 0.14, creamConcreteMat);
-    }
+  const gate = createJuandaGate(weatheredWhiteMat);
+  gate.group.position.set(SD.x + juandaSouth.tx * station, roadY, SD.z + juandaSouth.tz * station);
+  gate.group.rotation.y = juandaSouth.rotY;
+  group.add(gate.group);
+  for (const [i, [s, offset]] of shadeTrees.entries()) {
+    addTropicalTree(group, SD.x + juandaSouth.tx * s + juandaSouth.rx * offset,
+      SD.z + juandaSouth.tz * s + juandaSouth.rz * offset, 12.5 + i % 4, 4.8 + i % 3 * .44, false);
   }
 
-  // Flat crowns with quarter-curve shoulders, stepped cornices and shallow peaked pediments.
-  const addGatewayBay = (centerX: number, halfSpan: number, spring: number, crown: number, eave: number, peak: number, depth: number) => {
-    const flatHalf = halfSpan * 0.47;
-    const rise = crown - spring;
-    const shape = new THREE.Shape();
-    shape.moveTo(centerX - halfSpan, spring);
-    shape.bezierCurveTo(centerX - halfSpan, spring + rise * 0.62, centerX - flatHalf - halfSpan * 0.25, crown, centerX - flatHalf, crown);
-    shape.lineTo(centerX + flatHalf, crown);
-    shape.bezierCurveTo(centerX + flatHalf + halfSpan * 0.25, crown, centerX + halfSpan, spring + rise * 0.62, centerX + halfSpan, spring);
-    shape.lineTo(centerX + halfSpan + 0.23, spring);
-    shape.lineTo(centerX + halfSpan + 0.23, eave);
-    shape.lineTo(centerX, peak);
-    shape.lineTo(centerX - halfSpan - 0.23, eave);
-    shape.lineTo(centerX - halfSpan - 0.23, spring);
-    shape.closePath();
-    const body = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 18 }).translate(0, 0, -depth / 2)), weatheredWhiteMat);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    gapuraGroup.add(body);
-
-    for (const face of [-1, 1]) {
-      for (const [offset, radius] of [[0.045, 0.058], [0.20, 0.045]]) {
-        const z = face * (depth / 2 + 0.033);
-        const w = halfSpan + offset;
-        const y = crown + offset;
-        const point = (x: number, h: number) => new THREE.Vector3(centerX + x, h, z);
-        const trim = new THREE.CurvePath<THREE.Vector3>();
-        trim.add(new THREE.CubicBezierCurve3(point(-w, spring), point(-w, spring + rise * 0.62),
-          point(-flatHalf - w * 0.25, y), point(-flatHalf, y)));
-        trim.add(new THREE.LineCurve3(point(-flatHalf, y), point(flatHalf, y)));
-        trim.add(new THREE.CubicBezierCurve3(point(flatHalf, y), point(flatHalf + w * 0.25, y),
-          point(w, spring + rise * 0.62), point(w, spring)));
-        gapuraGroup.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(trim, 32, radius, 5)), creamConcreteMat));
-      }
-      for (const band of [0.05, 0.23]) {
-        for (const side of [-1, 1]) {
-          const z = face * (depth / 2 + 0.035);
-          addBeam(gapuraGroup, new THREE.Vector3(centerX + side * (halfSpan + 0.25), eave - band, z),
-            new THREE.Vector3(centerX, peak - band, z), 0.13, creamConcreteMat);
-        }
-      }
-    }
-  };
-
+  // Walkways run under the two smaller arches, outside the cycle lanes.
   for (const side of [-1, 1]) {
-    const center = side * (outerPier / 2 + 0.05);
-    addGatewayBay(center, 3.23, vehicleSpring, vehicleCrown, 8.48, 9.08, 1.12);
-    addBox(gapuraGroup, 1.18, 1.05, 1.13, center, 9.12, 0, weatheredWhiteMat, true);
-    for (const face of [-1, 1]) {
-      const z = face * 0.605;
-      addBox(gapuraGroup, 3.92, 0.27, 0.065, center, 7.95, z, creamConcreteMat);
-      addBox(gapuraGroup, 3.72, 0.16, 0.07, center, 7.95, z + face * 0.028, weatheredWhiteMat);
-      const shield = new THREE.Shape([
-        new THREE.Vector2(-0.39, 0.38), new THREE.Vector2(0.39, 0.38),
-        new THREE.Vector2(0.36, -0.17), new THREE.Vector2(0, -0.39), new THREE.Vector2(-0.36, -0.17),
-      ]);
-      const relief = new THREE.Mesh(trackGeo(new THREE.ExtrudeGeometry(shield, { depth: 0.07, bevelEnabled: false })), creamConcreteMat);
-      relief.position.set(center, 8.96, z);
-      relief.rotation.y = face === 1 ? 0 : Math.PI;
-      gapuraGroup.add(relief);
-      for (const y of [-0.15, -0.02, 0.11]) {
-        addBox(gapuraGroup, 0.56, 0.035, 0.022, center, 8.96 + y, z + face * 0.079, weatheredWhiteMat);
-      }
+    for (let i = -8; i <= 8; i++) {
+      addBox(medianGroup, 2.45, .24, 2, side * 11.51, -.045, station + 2 * i, weatheredConcreteMat);
     }
-    chamferedPier(0.68, 1.04, 0.47, side * pedestrianPier, -0.16, 0.12, darkStoneMat);
-    chamferedPier(0.58, 0.91, 2.24, side * pedestrianPier, 0.31, 0.10, weatheredWhiteMat);
-    addGatewayBay(side * (outerPier + pedestrianPier) / 2, 1.15, 2.55, 3.53, 3.94, 4.07, 0.8);
   }
-
   // --- 6C. Tall Columnar Cemara / Cypress Trees lining both sides of Jl. Ir. H. Juanda South (Photos 2, 3, 4, 7) ---
-  const cemaraPlacements: Array<[number, number, number]> = [
-    // [sAlongJuandaSouth, lateralOffset (+West / -East), height]
-    [25.0, 10.6, 14.5],
-    [35.5, 10.8, 16.0],
-    [45.5, 11.2, 15.2],
-    [52.0, 10.8, 13.8],
-    [29.0, -11.4, 13.5],
-    [42.0, -11.2, 15.8],
-    [50.5, -11.4, 14.6],
-  ];
-  for (const [cs, coff, ch] of cemaraPlacements) {
-    const cx = SD.x + juandaSouth.tx * cs + juandaSouthWestX * coff;
-    const cz = SD.z + juandaSouth.tz * cs + juandaSouthWestZ * coff;
+  for (const [cs, coff, ch] of JUANDA_GAPURA_LAYOUT.cypress) {
+    const cx = SD.x + juandaSouth.tx * cs + juandaSouth.rx * coff;
+    const cz = SD.z + juandaSouth.tz * cs + juandaSouth.rz * coff;
     addCemaraTree(group, cx, cz, ch, false);
   }
 
-  // --- 6D. `Indomaret Fresh` + Blue `DRIVE THRU` Frontage on West side before Gapura (s = 44..51m, Photo 4) ---
-  const indoFreshGroup = new THREE.Group();
-  indoFreshGroup.name = 'IndomaretFreshBeforeGapura';
-  indoFreshGroup.position.set(
-    SD.x + juandaSouth.tx * 47.5 + juandaSouthWestX * 13.6,
-    sidewalkY,
-    SD.z + juandaSouth.tz * 47.5 + juandaSouthWestZ * 13.6
-  );
-  indoFreshGroup.rotation.y = juandaSouth.rotY;
-  group.add(indoFreshGroup);
-  // Crisp white commercial building backdrop + Indomaret Fresh pylon & fascia sign
-  addBox(indoFreshGroup, 5.2, 5.2, 8.6, 1.4, 2.6, 0, weatheredWhiteMat, true);
-  addBox(indoFreshGroup, 0.2, 2.6, 7.7, -1.25, 1.35, 0, darkGlassMat);
-  addBox(indoFreshGroup, 0.12, 1.55, 7.6, -1.24, 3.62, 0, darkGlassMat);
-  for (let z = -3.6; z <= 3.6; z += 1.2) {
-    addBox(indoFreshGroup, 0.18, 4.7, 0.065, -1.35, 2.42, z, galvSteelMat);
-  }
-  addBox(indoFreshGroup, 0.94, 0.17, 8.66, -1.59, 2.69, 0, darkCharcoalMat);
-  addBox(indoFreshGroup, 0.3, 0.49, 8.6, -1.36, 4.88, 0, terracottaShaftMat);
-  const marketBand = signAtlas.addTile(192, 28, (ctx, w, h) => {
-    for (const [i, color] of ['#b73332', '#194a85', '#d3ab47'].entries()) {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, h * i / 3, w, h / 3 + 1);
-    }
-  });
-  addSignPlane(indoFreshGroup, 8.62, 0.27, -1.53, 4.51, 0, marketBand, -Math.PI / 2);
-  addCyl(indoFreshGroup, 0.14, 0.16, 6.2, 8, -2.6, 3.1, 1.8, galvSteelMat, true);
-  addBox(indoFreshGroup, 0.36, 1.7, 3.4, -2.6, 5.65, 1.8, weatheredWhiteMat, true);
-  addSignPlane(indoFreshGroup, 3.25, 1.56, -2.79, 5.65, 1.8, indomaretFreshTile, -Math.PI / 2);
-  addSignPlane(indoFreshGroup, 3.25, 1.56, -2.41, 5.65, 1.8, indomaretFreshTile, Math.PI / 2);
-  // Blue `DRIVE THRU` directional sign on sidewalk edge (Photo 4!)
-  addBox(indoFreshGroup, 0.16, 1.65, 1.15, -3.15, 0.85, -3.6, darkCharcoalMat);
-  addSignPlane(indoFreshGroup, 1.08, 1.08, -3.24, 1.12, -3.6, driveThruBlueTile, -Math.PI / 2);
-
-  const campusSign = signAtlas.addTile(384, 112, (ctx, w, h) => {
-    ctx.fillStyle = '#dddcd5';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#253e61';
-    ctx.font = 'bold 35px Arial';
-    ctx.fillText('PASCASARJANA', 54, 39);
-    ctx.fillStyle = '#842c39';
-    ctx.font = 'bold 19px Arial';
-    ctx.fillText('• PROGRAM DOKTOR', 54, 68);
-    ctx.fillText('• PROGRAM MAGISTER', 54, 93);
-    ctx.fillStyle = '#d3b568';
-    ctx.beginPath();
-    ctx.arc(26, 56, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#253e61';
-    ctx.font = 'bold 10px Arial';
-    ctx.fillText('UNIKOM', 6, 60);
-  });
-  const campus = new THREE.Group();
-  campus.name = 'UnikomPascasarjanaJuandaFrontage';
-  campus.position.set(SD.x + juandaSouth.tx * 60.5 + juandaSouthWestX * 14.7, sidewalkY,
-    SD.z + juandaSouth.tz * 60.5 + juandaSouthWestZ * 14.7);
-  campus.rotation.y = juandaSouth.rotY;
-  group.add(campus);
-  addBox(campus, 6.9, 0.32, 17.1, -1.32, -0.07, 0, weatheredConcreteMat);
-  addBox(campus, 6.40, 5.25, 14.8, 3.45, 2.54, -0.1, weatheredWhiteMat, true);
-  addBox(campus, 0.16, 2.22, 12.8, 0.19, 1.18, -0.1, darkGlassMat);
-  addBox(campus, 0.36, 0.61, 14.88, 0.13, 2.47, -0.1, galvSteelMat);
-  addBox(campus, 0.15, 0.47, 14.84, 0.16, 5.05, -0.1, darkGlassMat);
-  addSignPlane(campus, 9.3, 2.52, 0.16, 3.83, -0.55, campusSign, -Math.PI / 2);
-  for (const z of [-6, -3, 0, 3, 6]) {
-    addBox(campus, 0.14, 2.26, 0.11, 0.10, 1.18, z, galvSteelMat);
-  }
-  // Open paved forecourt with a security kiosk to the side of the drive.
-  addBox(campus, 1.55, 2.22, 1.6, -1.85, 1.11, 7.27, weatheredWhiteMat, true);
-  addBox(campus, 0.05, 0.9, 1.16, -2.65, 1.48, 7.27, darkGlassMat);
-  addBox(campus, 1.93, 0.13, 1.85, -1.85, 2.26, 7.27, creamConcreteMat);
-
+  // Indomaret and the university are in the continuous Blender strip in DagoFrontages.
   // --- 6E. SW Corner Stone Retaining Wall, Street Signs, Blue-Tarp Stall & Parked Angkot Pool (Photos 1, 2, 3) ---
   const swPoolGroup = new THREE.Group();
   swPoolGroup.name = 'SimpangDagoSWAngkotPoolAndStall';
   swPoolGroup.position.set(
-    SD.x + juandaSouth.tx * 24.5 + juandaSouthWestX * 10.6,
+    SD.x + juandaSouth.tx * 24.5 + juandaSouth.rx * 11.6,
     sidewalkY,
-    SD.z + juandaSouth.tz * 24.5 + juandaSouthWestZ * 10.6
+    SD.z + juandaSouth.tz * 24.5 + juandaSouth.rz * 11.6
   );
   swPoolGroup.rotation.y = juandaSouth.rotY;
   group.add(swPoolGroup);
@@ -2029,6 +1680,7 @@ export function buildSimpangDagoIntersection(
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    gate.dispose();
     signAtlas.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
@@ -2037,6 +1689,7 @@ export function buildSimpangDagoIntersection(
 
   return {
     group,
+    gate,
     dispose,
     signAtlasOverflow,
   };

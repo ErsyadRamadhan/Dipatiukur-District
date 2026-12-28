@@ -110,10 +110,10 @@ const RAW_KNOTS: ReadonlyArray<{ z: number; deltaY: number }> = [
   { z: -375.7, deltaY: -2.5 },   // DU_MULTATULI / ITHB (772.5 m ASL, ref 2.07 km)
   { z: -282.0, deltaY: 0.0 },    // DU_BETUAH_S portal (775.0 m ASL, tangent 0)
   { z: 88.0, deltaY: 0.0 },      // DU_KAMPUS_N + KAMPUS_DAGO_FRONT_SHIFT_Z portal (775.0 m ASL, tangent 0)
-  { z: 104.0, deltaY: 0.62 },    // DU_CURVE_N1 (775.62 m ASL, peak Hermite <= 5.1%)
-  { z: 119.0, deltaY: 1.32 },    // DU_CURVE_N2 (776.32 m ASL, +4.7% dY/dz)
-  { z: 126.0, deltaY: 1.65 },    // SIMPANG_DAGO (776.65 m ASL, strictly <= 5.6%)
-  { z: 166.0, deltaY: 3.45 },    // JUANDA_NORTH_END (778.45 m ASL, +4.3% dY/dz)
+  { z: 104.0, deltaY: 0.62 },    // Lower Dipati Ukur bend
+  { z: 119.0, deltaY: 1.32 },    // Upper Dipati Ukur bend
+  { z: 126.0, deltaY: 1.65 },    // Juanda approach
+  { z: 166.0, deltaY: 3.45 },    // Simpang Dago
   { z: 220.0, deltaY: 5.4 },     // North map outer margin (780.40 m ASL)
 ];
 

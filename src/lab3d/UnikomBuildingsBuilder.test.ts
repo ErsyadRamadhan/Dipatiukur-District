@@ -620,7 +620,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(() => station.dispose()).not.toThrow();
   });
 
-  it('builds 1:1 Jl. Dipati Ukur No. 89-93 opposite Smart Building block with Bhinneka Shuttle, Circle K, 4-Story Forklik Glass Building, and Gerobaks', () => {
+  it('builds 1:1 Jl. Dipati Ukur No. 89-93 opposite Smart Building block with Jackal Holidays, Circle K, 4-Story Forklik Glass Building, and Gerobaks', () => {
     const swY = COURTYARD_UPPER_Y + 0.12;
     const block = buildDipatiUkurOppositeSmartBlock({ groundY: swY });
     block.group.updateMatrixWorld(true);
@@ -637,7 +637,18 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
       expect(block.group.getObjectByName(partName)).toBeDefined();
     }
 
-    const bounds = new THREE.Box3().setFromObject(block.group);
+    // Jackal turns along Raden Patah. Measure its shell separately from the
+    // DU shop row so the tree crowns over the sidewalk don't count as walls.
+    const jackal = block.group.getObjectByName('JackalHolidaysComplex')!;
+    const shell = new THREE.Box3().setFromObject(jackal.getObjectByName('JH-Shell')!);
+    expect(shell.min.x).toBeCloseTo(-20.35);
+    expect(shell.max.x).toBeCloseTo(9.25);
+    expect(shell.min.z).toBeCloseTo(-108.3);
+    expect(shell.max.z).toBeCloseTo(-91.6);
+    const bounds = new THREE.Box3();
+    for (const child of block.group.children) {
+      if (child !== jackal) bounds.expandByObject(child);
+    }
     const totalHeight = bounds.max.y - swY;
     expect(totalHeight).toBeGreaterThanOrEqual(18.5);
     expect(totalHeight).toBeLessThanOrEqual(20.2);
@@ -1016,7 +1027,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     row.group.updateMatrixWorld(true);
 
     expect(row.cullZones).toHaveLength(3);
-    expect(row.carSlots).toHaveLength(6);
+    expect(row.carSlots).toHaveLength(7);
     expect(row.bikeSlots.length).toBeGreaterThanOrEqual(12);
 
     for (const name of [
@@ -1025,6 +1036,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
       'EsTelerSultan88',
       'GadaiElektronik',
       'TokoPlastikOxva',
+      'KiosKiriIthb',
       'TokoSetiaAqua',
       'WartegDuBahari',
       'MartabakMertua',
@@ -1140,7 +1152,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     row.group.updateMatrixWorld(true);
 
     expect(row.cullZones).toHaveLength(1);
-    expect(row.carSlots).toHaveLength(1);
+    expect(row.carSlots).toHaveLength(0);
     expect(row.bikeSlots.length).toBeGreaterThanOrEqual(10);
 
     for (const name of [

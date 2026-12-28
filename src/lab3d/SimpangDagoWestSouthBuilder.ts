@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
 import type {
   NorthToBetuahBikeSlot,
@@ -1419,9 +1420,11 @@ export function buildSimpangDagoWestSouthRow(
     tarp.rotation.z = 0.14;
   }
 
+  fitSimpangDagoFrontage(zone1, 'DU_CURVE_N2', 'DU_CURVE_N1', carSlots, bikeSlots);
+  fitSimpangDagoFrontage(zone2, 'DU_CURVE_N1', 'DU_KAMPUS_N', carSlots, bikeSlots);
   const cullZones: NorthToBetuahCullZone[] = [
-    { group: zone1, minZ: 100, maxZ: 136, name: 'VillaParfumToSajiRasaSeg2' },
-    { group: zone2, minZ: 80, maxZ: 118, name: 'DipatiUkurMotorToKamdagSeg1' },
+    { group: zone1, minZ: 110, maxZ: 164, name: 'VillaParfumToSajiRasaSeg2' },
+    { group: zone2, minZ: 80, maxZ: 130, name: 'DipatiUkurMotorToKamdagSeg1' },
   ];
 
   const dispose = () => {

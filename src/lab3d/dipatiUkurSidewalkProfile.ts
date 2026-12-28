@@ -2,7 +2,7 @@ import { buildSegmentRibbonGeo, pathSlice, roadFrameAt, type RoadFrame } from '.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRAHA_CENTER_M, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
-import { BANDUNG_NODES, type BandungNodeId } from './BandungRoadNetwork';
+import { BANDUNG_NODES, simpangDagoFrontageScale, type BandungNodeId } from './BandungRoadNetwork';
 
 export type SidewalkClassType =
   | 'TYPE_A_EXISTING'
@@ -515,6 +515,13 @@ export function getDipatiUkurSidewalkSpans(
         })),
       };
     }
+  }
+
+  const scale = simpangDagoFrontageScale(fromNodeId, toNodeId);
+  if (rec && scale !== 1) {
+    rec = { ...rec, interruptions: rec.interruptions.map(cut => ({
+      ...cut, startM: cut.startM * scale, endM: cut.endM * scale,
+    })) };
   }
 
   const usableStart = trimA;

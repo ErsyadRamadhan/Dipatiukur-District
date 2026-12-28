@@ -1,3 +1,5 @@
+import { rowX as ROW_ORIGIN_X, rowZ as ROW_ORIGIN_Z, rowYaw as DU_SEKELOA_ROT_Y } from './ithbFrontage';
+import { neoParts, neoTiles } from './neoFacade';
 import * as THREE from 'three';
 import type {
   NorthToBetuahBikeSlot,
@@ -17,9 +19,9 @@ export interface NeoHotelHandle {
 }
 
 // Exact alignment along DU_MULTATULI (-34.16, -375.72) -> DU_SEKELOA (-62.94, -489.84)
-const DU_SEKELOA_ROT_Y = 0.24704;
-const ROW_ORIGIN_X = -42.5;
-const ROW_ORIGIN_Z = -373.62;
+
+
+
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;
@@ -203,39 +205,25 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     })
   );
 
-  // Signature NEO Hotel dark-grey perforated geometric diamond lattice screen texture (Photos 1 & 6!)
-  const neoLatticeMat = (() => {
-    const res = makeCanvas(256, 256);
-    let tex: THREE.CanvasTexture | null = null;
-    if (res) {
-      const { canvas, ctx } = res;
-      ctx.fillStyle = '#737c86';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = '#3f4750';
-      ctx.lineWidth = 4;
-      const step = 32;
-      for (let y = 0; y <= 256; y += step) {
-        for (let x = 0; x <= 256; x += step) {
-          ctx.beginPath();
-          ctx.moveTo(x, y - 14);
-          ctx.lineTo(x + 14, y);
-          ctx.lineTo(x, y + 14);
-          ctx.lineTo(x - 14, y);
-          ctx.closePath();
-          ctx.stroke();
-        }
-      }
-      tex = trackTex(makeTex(canvas, 2, 4, true));
+  // One packed texture for Blender glazing, screens and ground-floor signs.
+  const facadeMap = typeof document === 'undefined' ? null : trackTex(
+    new THREE.TextureLoader().load(new URL('./neoFacade.png', import.meta.url).href)
+  );
+  if (facadeMap) {
+    facadeMap.colorSpace = THREE.SRGBColorSpace;
+    facadeMap.anisotropy = 4;
+  }
+  const facadeMat = trackMat(new THREE.MeshStandardMaterial({
+    map: facadeMap, roughness: 0.57, color: facadeMap ? 0xffffff : 0x455468,
+  }));
+  function applyTile(mesh: THREE.Mesh, index: number) {
+    const [u, v, w, h] = neoTiles[index];
+    const uv = mesh.geometry.getAttribute('uv');
+    for (let i = 0; i < 4; i++) {
+      uv.setXY(i, (u + (i % 2) * w) / 1024, (v + (i < 2 ? h : 0)) / 512);
     }
-    return trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        map: tex ?? undefined,
-        roughness: 0.55,
-        metalness: 0.35,
-      })
-    );
-  })();
+    mesh.material = facadeMat;
+  }
 
   // Forecourt paving and parking marks are separate: the same pavers can run
   // down the entry slope without continuing the parking grid into the basement.
@@ -366,7 +354,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.textAlign = 'center';
     ctx.fillText('LP  LEMPER PURNAMA', w / 2, 58);
   });
-  addSignPlane(retailArcade, 2.5, 0.56, -6.28, 3.35, -58.5, lemperMat);
+  applyTile(addSignPlane(retailArcade, 2.5, 0.56, -6.28, 3.35, -58.5, lemperMat), 8);
   addBox(retailArcade, 0.14, 2.4, 2.3, -6.32, 1.65, -58.5, tintedGlassMat);
   addBox(retailArcade, 0.14, 2.8, 1.9, -6.32, 1.55, -60.9, darkLobbyGlassMat);
   // The glazed side entry is recessed from Lemper's frontage, approached by
@@ -399,7 +387,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.font = '600 18px Arial, sans-serif';
     ctx.fillText('WINE & SPIRIT SHOP', w / 2, 102);
   });
-  addSignPlane(retailArcade, 3.6, 0.95, -6.14, 3.12, -64.1, bottleMat);
+  applyTile(addSignPlane(retailArcade, 3.6, 0.95, -6.14, 3.12, -64.1, bottleMat), 10);
   addBox(retailArcade, 0.16, 2.35, 3.4, -6.2, 1.35, -64.1, bottleShutterMat);
   addCyl(retailArcade, 0.06, 0.18, 0.56, 8, -1.6, 0.28, -64.2, orangeConeMat);
 
@@ -418,7 +406,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.fillText('IMPORTIR', w / 2, 62);
     ctx.fillText('LAPTOP', w / 2, 106);
   });
-  addSignPlane(retailArcade, 3.6, 0.98, -6.14, 3.12, -68.4, laptopMat);
+  applyTile(addSignPlane(retailArcade, 3.6, 0.98, -6.14, 3.12, -68.4, laptopMat), 11);
   addBox(retailArcade, 0.14, 2.35, 3.4, -6.2, 1.35, -68.4, darkLobbyGlassMat);
   addBox(retailArcade, 0.1, 1.35, 0.65, -5.6, 0.72, -66.7, yellowSignBoxMat);
 
@@ -432,7 +420,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.textAlign = 'center';
     ctx.fillText('PSTORE', w / 2, 88);
   });
-  addSignPlane(retailArcade, 3.4, 0.98, -6.14, 3.12, -72.6, pstoreMat);
+  applyTile(addSignPlane(retailArcade, 3.4, 0.98, -6.14, 3.12, -72.6, pstoreMat), 12);
   addBox(retailArcade, 0.14, 2.35, 3.2, -6.2, 1.35, -72.6, tintedGlassMat);
   // Twin white AC outdoor units on left pillar
   addBox(retailArcade, 0.32, 0.45, 0.68, -6.0, 2.35, -70.95, whiteConcreteMat);
@@ -450,7 +438,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.fillStyle = '#f97316';
     ctx.fillRect(w * 0.72, 34, 24, 14);
   });
-  addSignPlane(retailArcade, 3.4, 0.98, -6.14, 3.12, -76.6, vaporiseMat);
+  applyTile(addSignPlane(retailArcade, 3.4, 0.98, -6.14, 3.12, -76.6, vaporiseMat), 13);
   addBox(retailArcade, 0.14, 2.35, 3.2, -6.2, 1.35, -76.6, darkLobbyGlassMat);
 
   // 1F. TIANLALA Fruit Tea & Ice Cream (-78.6 .. -83.2, Photos 1 & 4)
@@ -486,7 +474,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     ctx.fillText('FRUIT TEA & ICE CREAM', 144, 126);
   });
   addBox(retailArcade, 0.36, 1.25, 4.5, -5.25, 4.35, -80.9, darkSteelMat, true);
-  addSignPlane(retailArcade, 4.4, 1.18, -5.05, 4.35, -80.9, tianlalaMat);
+  applyTile(addSignPlane(retailArcade, 4.4, 1.18, -5.05, 4.35, -80.9, tianlalaMat), 14);
 
   zone.add(retailArcade);
 
@@ -780,52 +768,22 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   const upperFacade = new THREE.Group();
   upperFacade.name = 'NeoHotelUpperFacade';
 
-  // Main 5-story white architectural hotel tower body
-  addBox(upperFacade, 14.2, 13.4, 47.2, -13.6, 11.4, -80.1, whiteStuccoMat, true);
-
-  // Floor 2: Continuous recessed dark tinted horizontal glass window band across full 47m frontage
-  addBox(upperFacade, 0.24, 2.55, 46.4, -6.38, 6.25, -80.1, tintedGlassMat);
-  for (let mz = -57.2; mz >= -103.2; mz -= 3.8) {
-    addBox(upperFacade, 0.28, 2.62, 0.12, -6.32, 6.25, mz, silverAlumMat);
-  }
-  addBox(upperFacade, 0.32, 0.16, 46.8, -6.32, 7.58, -80.1, silverAlumMat);
-
-  // Floors 3-4: 9 alternating vertical columns of dark-grey perforated diamond lattice screens + recessed guestroom windows
-  for (let i = 0; i < 9; i += 1) {
-    const lz = -59.2 - i * 5.2;
-    addBox(upperFacade, 0.26, 6.4, 2.45, -6.32, 10.95, lz, neoLatticeMat, true);
-    // Recessed guestroom window right beside each lattice screen
-    if (lz - 2.6 > -103.0) {
-      addBox(upperFacade, 0.18, 1.95, 1.85, -6.42, 9.5, lz - 2.6, tintedGlassMat);
-      addBox(upperFacade, 0.18, 1.95, 1.85, -6.42, 12.4, lz - 2.6, tintedGlassMat);
+  // The Blender export is already in the local ITHB street frame. Build before
+  // terrain deformation and static batching so the hotel follows the same grade.
+  const finishes = [whiteStuccoMat, darkSteelMat, ribbonFrameMat, tintedGlassMat, soffitWhiteMat];
+  for (const [kind, material, x, y, z, width, height, depth] of neoParts) {
+    if (kind === 'panel') {
+      const pane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(depth, height)), facadeMat);
+      pane.position.set(x, y, z);
+      pane.rotation.y = Math.PI / 2;
+      pane.receiveShadow = true;
+      applyTile(pane, material);
+      upperFacade.add(pane);
+    } else if (kind === 'post') {
+      addCyl(upperFacade, width / 2, width / 2, height, 8, x, y, z, finishes[material]);
+    } else {
+      addBox(upperFacade, width, height, depth, x, y, z, finishes[material], width > 0.5);
     }
-  }
-
-  // Long projecting silver-gray framed tinted-glass horizontal ribbon box across Floor 4 (localZ: -74.0 .. -103.0)
-  addBox(upperFacade, 0.85, 2.65, 29.2, -6.05, 12.6, -88.5, ribbonFrameMat, true);
-  addBox(upperFacade, 0.9, 2.25, 28.6, -6.0, 12.6, -88.5, tintedGlassMat);
-  for (let mz = -75.0; mz >= -102.5; mz -= 3.4) {
-    addBox(upperFacade, 0.94, 2.28, 0.1, -5.98, 12.6, mz, darkSteelMat);
-  }
-
-  // Upper and lower edges return around the projecting window band; this
-  // catches light in profile rather than reading as a stripe on a flat wall.
-  for (const yy of [11.36, 13.85]) {
-    addBox(upperFacade, 1.03, 0.14, 29.35, -6.00, yy, -88.5, silverAlumMat);
-  }
-
-  // Floor 5 (Penthouse): Rhythmic tall narrow dark-framed rectangular windows
-  for (let wz = -58.5; wz >= -102.0; wz -= 3.35) {
-    addBox(upperFacade, 0.2, 2.05, 1.35, -6.42, 15.65, wz, tintedGlassMat);
-  }
-
-  // Iconic cantilevered sloped white-soffit overhanging roof canopy + 12 slender dark-steel perimeter columns
-  const roofCanopy = addBox(upperFacade, 17.8, 0.42, 48.2, -12.6, 18.25, -80.1, soffitWhiteMat, true);
-  roofCanopy.rotation.z = -0.012;
-  addBox(upperFacade, 0.12, 0.19, 48.2, -3.69, 18.23, -80.1, darkSteelMat);
-  for (let i = 0; i < 12; i += 1) {
-    const cz = -57.2 - i * 4.18;
-    addCyl(upperFacade, 0.08, 0.08, 4.4, 6, -4.35, 16.2, cz, darkSteelMat);
   }
 
   zone.add(upperFacade);

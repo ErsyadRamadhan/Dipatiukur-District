@@ -77,7 +77,7 @@ test('leaves both paved shoulders open at Teuku Umar and tapers before the media
   const road = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'DU_BEBEK_ALI')!;
   for (const side of [-1, 1]) {
     for (let m = 0; m <= 20; m += 2) {
-      for (let r = 0; r <= 13; r++) {
+      for (let r = 0; r <= 8; r++) {
         const x = road.ax + m * road.dirX + r * side * road.normX;
         const z = road.az + m * road.dirZ + r * side * road.normZ;
         expect(queryBandungRoadSurface(x, z).onRoad).toBe(true);

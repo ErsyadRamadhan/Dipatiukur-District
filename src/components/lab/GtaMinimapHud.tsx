@@ -1,6 +1,7 @@
+import { JACKAL } from '../../lab3d/jackalLayout';
 import { PERTAMINA_PUMPS } from '../../lab3d/fuelStations';
 import { getDipatiUkurStorefrontLots } from '../../lab3d/dipatiUkurStorefrontLayout';
-import { roadHalfWidthAt, DU_FORK_HALF_WIDTH } from '../../lab3d/bandungRoadPaths';
+import { roadHalfWidthAt, DU_FORK_HALF_WIDTH, isJuandaApproach } from '../../lab3d/bandungRoadPaths';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
@@ -62,8 +63,12 @@ import {
 import { LocationRevealCard } from './LocationRevealCard';
 
 const duLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
-const forkSegments = BANDUNG_ROAD_SEGMENTS.filter(seg => seg.roadId === 'dipati-ukur-south' &&
-  (seg.fromNodeId === 'DU_BEBEK_ALI' || seg.toNodeId === 'DU_BEBEK_ALI'));
+const variableWidthSegments = BANDUNG_ROAD_SEGMENTS.filter(seg => isJuandaApproach(seg) ||
+  seg.fromNodeId === 'DU_BEBEK_ALI' || seg.toNodeId === 'DU_BEBEK_ALI');
+const roadOutlines = BANDUNG_ROADS.map(road => ({
+  road,
+  points: BANDUNG_ROAD_SEGMENTS.filter(seg => seg.roadId === road.id).flatMap(seg => BANDUNG_ROAD_PATHS.paths.get(seg)!),
+}));
 
 export const RADAR_TILT_PERSPECTIVE_PX = 340;
 export const RADAR_TILT_DEG = 22;
@@ -1010,9 +1015,9 @@ function drawLabWorldLayer(
     ctx.restore();
   }
 
-  function drawTeukuUmarFork(color: string, sidewalk: boolean, border = 0) {
+  function drawVariableWidths(color: string, sidewalk: boolean, border = 0) {
     ctx.fillStyle = color;
-    for (const seg of forkSegments) {
+    for (const seg of variableWidthSegments) {
       const path = BANDUNG_ROAD_PATHS.paths.get(seg)!;
       const extra = border + (sidewalk ? seg.sidewalkWidth : 0);
       ctx.beginPath();
@@ -1035,49 +1040,34 @@ function drawLabWorldLayer(
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const road of BANDUNG_ROADS) {
+  for (const { road, points } of roadOutlines) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
     ctx.beginPath();
-    const p0 = BANDUNG_NODES[road.nodeIds[0]];
-    ctx.moveTo(p0.x, p0.z);
-    for (let i = 1; i < road.nodeIds.length; i += 1) {
-      const pi = BANDUNG_NODES[road.nodeIds[i]];
-      ctx.lineTo(pi.x, pi.z);
-    }
+    for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.strokeStyle = '#070809';
     ctx.lineWidth = road.width + road.sidewalkWidth * 2 + 2.4;
     ctx.stroke();
   }
 
-  drawTeukuUmarFork('#070809', true, 1.2);
+  drawVariableWidths('#070809', true, 1.2);
 
   // Pass 2: Dark neutral sidewalk/shoulder band
-  for (const road of BANDUNG_ROADS) {
+  for (const { road, points } of roadOutlines) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
     ctx.beginPath();
-    const p0 = BANDUNG_NODES[road.nodeIds[0]];
-    ctx.moveTo(p0.x, p0.z);
-    for (let i = 1; i < road.nodeIds.length; i += 1) {
-      const pi = BANDUNG_NODES[road.nodeIds[i]];
-      ctx.lineTo(pi.x, pi.z);
-    }
+    for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.strokeStyle = '#2d2e30';
     ctx.lineWidth = road.width + road.sidewalkWidth * 2;
     ctx.stroke();
   }
 
-  drawTeukuUmarFork('#2d2e30', true);
+  drawVariableWidths('#2d2e30', true);
 
   // Pass 3: Signature GTA V high-contrast light-gray asphalt
-  for (const road of BANDUNG_ROADS) {
+  for (const { road, points } of roadOutlines) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
     ctx.beginPath();
-    const p0 = BANDUNG_NODES[road.nodeIds[0]];
-    ctx.moveTo(p0.x, p0.z);
-    for (let i = 1; i < road.nodeIds.length; i += 1) {
-      const pi = BANDUNG_NODES[road.nodeIds[i]];
-      ctx.lineTo(pi.x, pi.z);
-    }
+    for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.strokeStyle =
       road.category === 'ARTERIAL'
         ? '#9e9e9e'
@@ -1088,22 +1078,17 @@ function drawLabWorldLayer(
     ctx.stroke();
   }
 
-  drawTeukuUmarFork('#9e9e9e', false);
+  drawVariableWidths('#9e9e9e', false);
   ctx.beginPath();
   ctx.arc(BANDUNG_NODES.SIMPANG_DAGO.x, BANDUNG_NODES.SIMPANG_DAGO.z, SIMPANG_DAGO_RADIUS, 0, Math.PI * 2);
   ctx.fillStyle = '#9e9e9e';
   ctx.fill();
 
   // Pass 4: Subtle GTA V dual-carriageway center median split on major arterials
-  for (const road of BANDUNG_ROADS) {
+  for (const { road, points } of roadOutlines) {
     if (road.isExistingDetailed || road.nodeIds.length < 2 || road.dividerStyle === 'NONE') continue;
     ctx.beginPath();
-    const p0 = BANDUNG_NODES[road.nodeIds[0]];
-    ctx.moveTo(p0.x, p0.z);
-    for (let i = 1; i < road.nodeIds.length; i += 1) {
-      const pi = BANDUNG_NODES[road.nodeIds[i]];
-      ctx.lineTo(pi.x, pi.z);
-    }
+    for (const p of points) ctx.lineTo(p.x, p.z);
     ctx.setLineDash([]);
     if (road.category === 'ARTERIAL') {
       ctx.strokeStyle = '#6b6b6b';
@@ -1225,7 +1210,18 @@ function drawLabWorldLayer(
   drawWorldBuilding(ctx, -26.0 + sx, 65.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, -13.0 + sx, 81.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, '#2c2d30');
   drawWorldBuilding(ctx, -26.0 + sx, -26.5, -13.0 + sx, -15.0, '#2c2d30');
   drawWorldBuilding(ctx, -29.3 + sx, -66.0, -17.9 + sx, -28.5, '#2c2d30');
-  drawWorldBuilding(ctx, -25.5 + sx, -102.0, -5.5 + sx, -70.0, '#323437');
+  drawWorldBuilding(ctx, -25.5 + sx, -89.4, -5.5 + sx, -70.0, '#323437');
+  drawWorldBuilding(ctx, -28.54 + sx, JACKAL.entry.right, -20.8 + sx, -89.8, '#393c41'); // Circle K
+  ctx.beginPath();
+  ctx.moveTo(JACKAL.front + sx, JACKAL.north + JACKAL.cut);
+  ctx.lineTo(JACKAL.front + sx + JACKAL.cut, JACKAL.north);
+  ctx.lineTo(JACKAL.rear + sx, JACKAL.north);
+  ctx.lineTo(JACKAL.rear + sx, JACKAL.south);
+  ctx.lineTo(JACKAL.front + sx, JACKAL.south);
+  ctx.closePath();
+  ctx.fillStyle = '#323437';
+  ctx.fill();
+  ctx.stroke();
 
   // UNIKOM Complex (Warung SPG + Miracle + Smart Building)
   drawWorldBuilding(ctx, -61.6 + sx, -25.6, -51.6 + sx, -20.2, '#35373a');
