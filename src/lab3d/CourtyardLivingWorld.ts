@@ -1,3 +1,6 @@
+import { TOMORO_SHIFT_Z } from './tomoroFrontage';
+import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
+import { beginCityRoute } from './cityTrafficRoutes';
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -46,6 +49,9 @@ import {
   isTrafficAgentInactive,
   resolveNpcAgainstTraffic,
   stepStreetTraffic,
+} from './StreetTrafficSystem';
+import { stepCityTraffic } from './cityTrafficRoutes';
+import {
   type TrafficAgent,
   type TrafficEmergencyLightRig,
   type TrafficEmergencyRole,
@@ -741,6 +747,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.2,
+      roamCity: true,
       ...(isPool
         ? {
             isRushHourPool: true,
@@ -857,6 +864,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.17,
+      roamCity: true,
       ...(isPool
         ? {
             isRushHourPool: true,
@@ -992,6 +1000,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.25,
+      roamCity: true,
       hasKnalpotBrong,
       ...(isPool
         ? {
@@ -1392,6 +1401,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: isAmbulance ? 1.3 : 4.7,
+      roamCity: true,
       emergencyRole: role,
       emergencyActive: false,
       emergencyStandbySec: initialStandbySec,
@@ -1490,6 +1500,34 @@ export function buildCourtyardLivingWorld(
   buildTrafficMotor('RushHourMotorNorth1', -43.5 + DIPATI_UKUR_SHIFT_X, 15, -1, 7.9, carBlueMat, 'STREET', 0x0f172a, false, 0.56);
   buildTrafficCar('RushHourMpvNorth2', -41.8 + DIPATI_UKUR_SHIFT_X, -10, -1, 5.5, carSilverMat, 'MPV', 0x475569, 0.70);
   buildTrafficMotor('RushHourMotorNorth2', -43.5 + DIPATI_UKUR_SHIFT_X, -40, -1, 8.4, carRedMat, 'SPORT', 0xea580c, true, 0.78);
+
+  // Seed moving traffic on the rest of the Bandung network, not only Jl. Dipati Ukur.
+  const cityRoadIds = new Set([
+    'ir-h-juanda',
+    'teuku-umar',
+    'siliwangi',
+    'sekeloa',
+    'hasanudin',
+    'japati',
+    'singa-perbangsa',
+    'dipati-ukur-south',
+  ]);
+  let citySeed = 0;
+  for (const seg of BANDUNG_ROAD_SEGMENTS) {
+    if (!cityRoadIds.has(seg.roadId) || seg.length < 28) continue;
+    if (citySeed >= 8) break;
+    const dirZ: 1 | -1 = citySeed % 2 === 0 ? 1 : -1;
+    const x = (seg.ax + seg.bx) * 0.5;
+    const z = (seg.az + seg.bz) * 0.5;
+    if (citySeed % 3 === 0) {
+      buildTrafficMotor(`CityTrafficMotor${citySeed}`, x, z, dirZ, 7.2 + (citySeed % 3) * 0.4, carBlueMat, 'MATIC', 0x1d4ed8);
+    } else {
+      buildTrafficCar(`CityTrafficCar${citySeed}`, x, z, dirZ, 5.4 + (citySeed % 3) * 0.3, carWhiteMat, 'SEDAN', 0xe2e8f0);
+    }
+    const seeded = trafficAgents[trafficAgents.length - 1];
+    beginCityRoute(seeded);
+    citySeed += 1;
+  }
 
   group.add(trafficGroup);
 
@@ -2683,7 +2721,7 @@ export function buildCourtyardLivingWorld(
     name: 'NpcTomoroStudent1',
     x: -31.15 + DIPATI_UKUR_SHIFT_X,
     y: northSwY,
-    z: -184.4,
+    z: -184.4 + TOMORO_SHIFT_Z,
     rotY: -Math.PI * 0.25,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -2696,7 +2734,7 @@ export function buildCourtyardLivingWorld(
     name: 'NpcTomoroStudent2',
     x: -31.35 + DIPATI_UKUR_SHIFT_X,
     y: northSwY,
-    z: -185.7,
+    z: -185.7 + TOMORO_SHIFT_Z,
     rotY: Math.PI * 0.12,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -4047,6 +4085,7 @@ export function buildCourtyardLivingWorld(
     // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles by renderDistance & quality
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt, undefined, getRoadCrossingPedestrians());
+      stepCityTraffic(trafficAgents, clampedDt);
     }
     // Keep oncoming moving traffic visible far ahead on every quality tier so cars never pop in suddenly
     const trafficCullZ = Math.max(72, renderDistance);
@@ -4055,7 +4094,8 @@ export function buildCourtyardLivingWorld(
       for (let i = 0; i < trafficAgents.length; i += 1) {
         const agent = trafficAgents[i];
         const near =
-          !isTrafficAgentInactive(agent) && Math.abs(agent.root.position.z - pz) <= trafficCullZ;
+          !isTrafficAgentInactive(agent) &&
+          Math.hypot(agent.root.position.x - (playerPos.x ?? agent.root.position.x), agent.root.position.z - pz) <= trafficCullZ;
         if (agent.root.visible !== near) {
           agent.root.visible = near;
         }

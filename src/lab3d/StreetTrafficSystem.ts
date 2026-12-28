@@ -233,6 +233,26 @@ export interface TrafficAgent {
   poolActive?: boolean;
   /** Staggered traffic density level (0.50..0.82) at which this rush-hour vehicle enters the street */
   poolDensityThreshold?: number;
+  /** When true, this vehicle follows the full Bandung road network instead of the DU corridor. */
+  roamCity?: boolean;
+  cityRoute?: {
+    segIndex: number;
+    forward: boolean;
+    dist: number;
+    laneOffset: number;
+    visits: number;
+    passLane?: number;
+    passSec?: number;
+  };
+  fuelStop?: {
+    phase: 'GO' | 'WAIT' | 'LEAVE';
+    x: number;
+    z: number;
+    yaw: number;
+    waitSec: number;
+    exitX: number;
+    exitZ: number;
+  };
 }
 
 export interface TrafficPlayerInput {
@@ -1479,7 +1499,8 @@ export function resolvePlayerAgainstTraffic(
   z: number,
   playerRadius: number,
   playerGroundY: number,
-  agents: readonly TrafficAgent[]
+  agents: readonly TrafficAgent[],
+  holdPlayer = false
 ): TrafficCollisionResult {
   let rx = x;
   let rz = z;
@@ -1521,6 +1542,13 @@ export function resolvePlayerAgainstTraffic(
 
       blocked = true;
       hitAgent = a;
+      if (holdPlayer) {
+        a.currentSpeed = 0;
+        const yaw = a.root.rotation.y;
+        a.root.position.x -= Math.sin(yaw) * 0.35;
+        a.root.position.z -= Math.cos(yaw) * 0.35;
+        continue;
+      }
       if (distSq > 1e-8) {
         const dist = Math.sqrt(distSq);
         const push = playerRadius - dist + 0.008;
@@ -1839,6 +1867,9 @@ export function stepStreetTraffic(
       stepDownedMotorcyclist(a, clampedDt);
       continue;
     }
+
+    // City-roaming vehicles are advanced later along the full road network.
+    if (a.roamCity || a.fuelStop) continue;
 
     const roadOpenness =
       a.kind === 'CAR' ? evaluateCorridorOpenness(agents, i, pedestrians, vehicleObstacles) : 1.0;

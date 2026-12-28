@@ -91,6 +91,7 @@ import {
   type TrafficPlayerInput,
   type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
+import { stepCityTraffic } from './cityTrafficRoutes';
 import type { CarObb2D } from './DrivableCarController';
 
 export interface LabCourtyardOptions {
@@ -121,7 +122,8 @@ export interface LabCourtyardHandle {
     x: number,
     z: number,
     playerRadius: number,
-    playerGroundY: number
+    playerGroundY: number,
+    holdPlayer?: boolean
   ) => TrafficCollisionResult;
   resolveCarTrafficCollision?: (
     car: CarObb2D,
@@ -4691,6 +4693,7 @@ export function buildLabCourtyard(
         vehicleObstacles,
         effectiveDensity
       );
+      stepCityTraffic(allTrafficAgents, dtSec, playerTrafficInput, effectiveDensity);
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);
       if (blend >= 0.05 && kampusInnerGroup.visible) {
@@ -4786,9 +4789,10 @@ export function buildLabCourtyard(
     x: number,
     z: number,
     playerRadius: number,
-    playerGroundY: number
+    playerGroundY: number,
+    holdPlayer = false
   ): TrafficCollisionResult =>
-    resolvePlayerAgainstTraffic(x, z, playerRadius, playerGroundY, allTrafficAgents);
+    resolvePlayerAgainstTraffic(x, z, playerRadius, playerGroundY, allTrafficAgents, holdPlayer);
 
   const resolveCarTrafficCollision = (
     car: CarObb2D,

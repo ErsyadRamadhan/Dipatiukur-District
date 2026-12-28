@@ -1,3 +1,4 @@
+import { TOKO_BUKU_CENTER_Z } from './tomoroFrontage';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -294,7 +295,7 @@ export function buildDipatiUkurStreetPropPlacements(groundY: number, shiftX: num
     [-47.2 + 0.12 + shiftX, swY + 3.6, 14.0, Math.PI / 2],
     [-29.8 - 0.12 + shiftX, swY + 3.7, -48.0, -Math.PI / 2],
     [-29.8 - 0.12 + shiftX, swY + 3.7, -84.0, -Math.PI / 2],
-    [-29.8 - 0.12 + shiftX, swY + 3.7, -172.0, -Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, TOKO_BUKU_CENTER_Z, -Math.PI / 2],
     [-29.8 - 0.12 + shiftX, swY + 3.7, -196.0, -Math.PI / 2],
     [-29.8 - 0.12 + shiftX, swY + 3.7, -216.0, -Math.PI / 2],
   ];

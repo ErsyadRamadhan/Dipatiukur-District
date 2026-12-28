@@ -5,7 +5,7 @@ import { getCarMetrics } from './DrivableCarController';
 import { evaluateBikeTransition } from './DrivableMotorcycleController';
 import { FuelProps } from './FuelProps';
 import type { FuelVehicle } from './FuelService';
-import type { FuelPump } from './fuelStations';
+import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
 import { getCourtyardGroundY } from './labLayout';
 import type { AvatarBikeRideParams, RemoteAvatarManager } from './RemoteAvatarManager';
 import type { FuelOrder } from './vehicleFuel';
@@ -65,7 +65,45 @@ export class FuelServiceScene {
   standby(vehicle: FuelVehicle, pump: FuelPump, dt: number) {
     this.positionStaff(vehicle, pump);
     const pos = vehicle.visual.root.position;
-    this.actors.updateFuelAttendant(this.start, Math.atan2(this.start.x - pos.x, this.start.z - pos.z), false, dt);
+    this.keepClearOf(pos.x, pos.z, pump);
+    this.actors.updateFuelAttendant(this.start, Math.atan2(pos.x - this.start.x, pos.z - this.start.z), false, dt);
+  }
+
+  // Attendant stays at the pump while the player is on the forecourt, including on foot.
+  stayNear(playerX: number, playerZ: number, dt: number): boolean {
+    let nearest: FuelPump | null = null;
+    let best = 16 * 16;
+    for (const pump of PERTAMINA_PUMPS) {
+      const dist = (pump.x - playerX) ** 2 + (pump.z - playerZ) ** 2;
+      if (dist < best) {
+        best = dist;
+        nearest = pump;
+      }
+    }
+    if (!nearest) return false;
+    this.start.set(
+      nearest.x + Math.cos(nearest.yaw) * 1.15,
+      0,
+      nearest.z - Math.sin(nearest.yaw) * 1.15
+    );
+    this.keepClearOf(playerX, playerZ, nearest);
+    this.start.y = getCourtyardGroundY(this.start.x, this.start.z);
+    this.actors.updateFuelAttendant(
+      this.start,
+      Math.atan2(playerX - this.start.x, playerZ - this.start.z),
+      false,
+      dt
+    );
+    return true;
+  }
+
+  private keepClearOf(x: number, z: number, pump: FuelPump) {
+    const dx = this.start.x - x;
+    const dz = this.start.z - z;
+    if (dx * dx + dz * dz >= 0.95 * 0.95) return;
+    this.start.x = pump.x - Math.cos(pump.yaw) * 1.15;
+    this.start.z = pump.z + Math.sin(pump.yaw) * 1.15;
+    this.start.y = getCourtyardGroundY(this.start.x, this.start.z);
   }
 
   private setup(vehicle: FuelVehicle, pump: FuelPump, order: FuelOrder) {

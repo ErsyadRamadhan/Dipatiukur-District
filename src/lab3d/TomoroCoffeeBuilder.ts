@@ -1,3 +1,4 @@
+import { TOMORO_SHIFT_Z } from './tomoroFrontage';
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { createSignTextureBinder } from './signTextureLoader';
@@ -48,15 +49,12 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
   return tex;
 }
 
-/**
- * 1:1 Photo-detailed East-side TOMORO COFFEE & adjacent black iron-gated side passage
- * directly across Jl. Dipati Ukur from KABOBS Premium Kebab (world z = -194.0 .. -177.7,
- * flush South of Four C's Cafe & Eatery and flush North of Halte TMB / Toko Buku).
- */
+/** Tomoro Coffee and the gated side passage beside Indomaret DU 95. */
 export function buildTomoroCoffeeBuilding(options: TomoroCoffeeOptions): TomoroCoffeeHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
   group.name = 'TomoroCoffeeBuilding';
+  group.position.z = TOMORO_SHIFT_Z;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -677,37 +675,33 @@ export function buildTomoroCoffeeBuilding(options: TomoroCoffeeOptions): TomoroC
   group.add(tomoroGroup);
 
   // =========================================================================
-  // 4. SOUTH EDGE: ICONIC ROUND TOMORO LOLLIPOP SIGN & SEAM (z = -179.2 .. -177.7, Photos 4 & 7)
+  // 4. Shared boundary with Indomaret and the Tomoro roadside sign.
   // =========================================================================
   const signGroup = new THREE.Group();
   signGroup.name = 'TomoroRoadsideSignAndSouthSeam';
 
   // Iconic double-sided round terracotta "TOMORO COFFEE" cat-logo lollipop sign (Photo 4 close-up!)
-  // Mounted on dark twin-bracket steel pole at x = -30.55, z = -178.9 (faces +Z and -Z along Jl. Dipati Ukur!)
-  addBox(signGroup, 0.1, 4.15, 0.1, -30.55, SW_Y + 2.08, -178.9, darkIronMat);
-  addBox(signGroup, 0.72, 0.08, 0.08, -30.55, SW_Y + 3.12, -178.9, darkIronMat);
-  addBox(signGroup, 0.72, 0.08, 0.08, -30.55, SW_Y + 4.12, -178.9, darkIronMat);
+  // Mounted on dark twin-bracket steel pole at x = -30.55, z = -179.19 (faces +Z and -Z along Jl. Dipati Ukur!)
+  addBox(signGroup, 0.1, 4.15, 0.1, -30.55, SW_Y + 2.08, -179.19, darkIronMat);
+  addBox(signGroup, 0.72, 0.08, 0.08, -30.55, SW_Y + 3.12, -179.19, darkIronMat);
+  addBox(signGroup, 0.72, 0.08, 0.08, -30.55, SW_Y + 4.12, -179.19, darkIronMat);
   const lollipopDrum = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.78, 0.78, 0.18, 28)), darkIronMat);
   lollipopDrum.rotation.x = Math.PI / 2;
-  lollipopDrum.position.set(-30.55, SW_Y + 3.92, -178.9);
+  lollipopDrum.position.set(-30.55, SW_Y + 3.92, -179.19);
   signGroup.add(lollipopDrum);
   const faceSouth = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.75, 28)), tomoroRoundLogoMat);
-  faceSouth.position.set(-30.55, SW_Y + 3.92, -178.9 + 0.095);
+  faceSouth.position.set(-30.55, SW_Y + 3.92, -179.19 + 0.095);
   signGroup.add(faceSouth);
   const faceNorth = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.75, 28)), tomoroRoundLogoMat);
   faceNorth.rotation.y = Math.PI;
-  faceNorth.position.set(-30.55, SW_Y + 3.92, -178.9 - 0.095);
+  faceNorth.position.set(-30.55, SW_Y + 3.92, -179.19 - 0.095);
   signGroup.add(faceNorth);
 
   // Corner concrete gate pillar + small green shrub beside pole base
   addBox(signGroup, 0.42, 1.95, 0.42, -29.8, SW_Y + 0.98, -179.15, creamUpperMat);
   const cornerBush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.38, 1)), foliageMat);
-  cornerBush.position.set(-30.1, SW_Y + 0.42, -178.55);
+  cornerBush.position.set(-30.1, SW_Y + 0.42, -179.55);
   signGroup.add(cornerBush);
-
-  // Clean 1.5m architectural connector bay (z = -179.2 .. -177.7) bridging flush into Halte TMB / Toko Buku
-  addBox(signGroup, 14.6, 5.4, 1.5, -22.5, SW_Y + 2.7, -178.45, creamUpperMat);
-  addBox(signGroup, 0.16, 1.8, 1.3, -29.82, SW_Y + 1.0, -178.45, glassFrontMat);
 
   // Small weathered grey concrete bollard sphere at North curb seam (Photo 7 bottom-left!)
   const bollardSphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 10, 8)), bollardStoneMat);

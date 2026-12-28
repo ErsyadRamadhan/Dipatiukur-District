@@ -1,3 +1,4 @@
+import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './tomoroFrontage';
 import { JACKAL, jackalSurface } from './jackalLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
@@ -1235,9 +1236,17 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
       maxZ: pz + 0.28,
     }))
   ),
-  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -161.2 },
-  // Solid interior building masses behind Toko Buku / Tomoro Coffee / RaraySae / Betuah Opposite Estate
-  { id: 'dipati-east-tomoro-to-betuah-core', minX: -28.2 + DIPATI_UKUR_SHIFT_X, maxX: -14.0 + DIPATI_UKUR_SHIFT_X, minZ: -276.0, maxZ: -161.2 },
+  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: TOMORO_NORTH_EDGE_Z },
+  { id: 'dipati-east-tomoro-to-betuah-core', minX: -28.2 + DIPATI_UKUR_SHIFT_X, maxX: -14.0 + DIPATI_UKUR_SHIFT_X, minZ: -276.0, maxZ: TOMORO_NORTH_EDGE_Z },
+  // Keep the recessed Tomoro forecourt open up to its glass entrance.
+  ...[
+    { id: 'gate', minX: -30.1, maxX: -29.7, minZ: -193.9 + TOMORO_SHIFT_Z, maxZ: -190.15 + TOMORO_SHIFT_Z },
+    { id: 'north-wall', minX: -29.9, maxX: -21.6, minZ: -190.23 + TOMORO_SHIFT_Z, maxZ: -190.01 + TOMORO_SHIFT_Z },
+    { id: 'indomaret-wall', minX: -29.9, maxX: -21.6, minZ: TOMORO_INDOMARET_SEAM_Z - .23, maxZ: TOMORO_INDOMARET_SEAM_Z },
+    { id: 'cafe', minX: -21.65, maxX: -14.0, minZ: TOMORO_NORTH_EDGE_Z, maxZ: TOMORO_INDOMARET_SEAM_Z },
+  ].map(({ id, minX, maxX, minZ, maxZ }) => ({
+    id: 'tomoro-du95-' + id, minX: minX + DIPATI_UKUR_SHIFT_X, maxX: maxX + DIPATI_UKUR_SHIFT_X, minZ, maxZ,
+  })),
   // Walkable spacious Richeese Factory paving forecourt & open South driveway (world z = -145.2 .. -125.2)
   { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -2.15 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
   { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -2.15 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },

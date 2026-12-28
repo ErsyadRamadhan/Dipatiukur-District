@@ -992,7 +992,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(() => building.dispose()).not.toThrow();
   });
 
-  it('builds 1:1 photo-detailed TOMORO COFFEE & iron-gated side alley directly across from KABOBS (z = -194 .. -177.7)', () => {
+  it('builds 1:1 photo-detailed TOMORO COFFEE & iron-gated side alley directly beside Indomaret DU 95', () => {
     const swY = COURTYARD_UPPER_Y + 0.08;
     const building = buildTomoroCoffeeBuilding({ groundY: swY });
     building.group.updateMatrixWorld(true);
@@ -1014,8 +1014,11 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(meshCount).toBeGreaterThanOrEqual(75);
 
     const bounds = new THREE.Box3().setFromObject(building.group);
-    expect(bounds.min.z).toBeGreaterThanOrEqual(-194.3);
-    expect(bounds.max.z).toBeLessThanOrEqual(-177.4);
+    const indomaret = buildIndomaretDipatiUkurBuilding({ groundY: swY });
+    const indomaretBounds = new THREE.Box3().setFromObject(indomaret.group);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-176.3);
+    expect(Math.abs(bounds.max.z - indomaretBounds.min.z)).toBeLessThan(.3);
+    indomaret.dispose();
     expect(bounds.min.x).toBeGreaterThanOrEqual(-32.05);
 
     expect(() => building.dispose()).not.toThrow();

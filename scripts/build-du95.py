@@ -380,12 +380,13 @@ def tomoro():
     for x in [-9.153,-7.33,-5.54]:
         box('Gate post',x,-.195,1.7,.105,.122,3.52,black)
     box('Latch',-7.33,-.286,1.202,.26,.083,.123,silver)
-    wall(6.227,4.154,1.76,1.39,8.1,3.77)
-    section('Street blade',origin=(5.81,-.75,0),angle=pi/2)
+    # Side pier fits the shared lot line with Indomaret.
+    wall(5.39,4.154,1.76,.22,8.1,3.77)
+    section('Street blade',origin=(5.51,-.75,0),angle=pi/2)
     rod((0,0,0),(0,0,4.92),.063,black)
     tube('Sign case',(0,-.082,4.0),(0,.082,4.0),.77,'3b2a22',36)
     for sign in [1,-1]:
-        section('Blade badge',origin=(5.81,-.75,0),angle=sign*pi/2)
+        section('Blade badge',origin=(5.51,-.75,0),angle=sign*pi/2)
         disc('Coffee',0,-.096,4,.728,.728,'e25d37',40)
         letters('TOMORO',0,-.103,4.074,1.163,.252,white,'ariblk.ttf')
         letters('C O F F E E',0,-.103,3.812,.793,.126,white)

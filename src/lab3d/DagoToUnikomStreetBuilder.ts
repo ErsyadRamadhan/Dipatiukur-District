@@ -1,3 +1,4 @@
+import { TOKO_BUKU_CENTER_Z, TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z } from './tomoroFrontage';
 import * as THREE from 'three';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
@@ -22,6 +23,7 @@ import {
   type ReversibleParkedBikeBatch,
 } from './OpenSourceMotorcycleLoader';
 import { stepStreetTraffic, type TrafficAgent } from './StreetTrafficSystem';
+import { stepCityTraffic } from './cityTrafficRoutes';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import {
@@ -4910,8 +4912,8 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   // --- EAST SIDE (x = -29.8 .. -17.0, facing West toward Jl. Dipati Ukur) ---
-  // 1) Compact student cafe bridging North of 1:1 Indomaret Point (-161.2) to Halte TMB (-166.3)
-  addBandungShophouse('EAST', -163.8, 5.0, 7.8, warmFacadeMat, roofRedMat, orangeAccentMat, rollingDoorMats[3], {
+  // Relocate both infill shops to the former Tomoro lot.
+  addBandungShophouse('EAST', -190.3, 5.0, 7.8, warmFacadeMat, roofRedMat, orangeAccentMat, rollingDoorMats[3], {
     bg: '#7c2d12',
     border: '#fbbf24',
     title: 'KOPI DIPATI • WARKOP BANDUNG',
@@ -4920,8 +4922,7 @@ export function buildDagoToUnikomStreetCorridor(
     subFg: '#fde68a',
   });
 
-  // 2) Detailed recessed 2-story Bandung bookstore/ATK shophouse at z = -172 (no plain solid box!)
-  addBandungShophouse('EAST', -172.0, 11.4, 8.2, sageFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[2], {
+  addBandungShophouse('EAST', TOKO_BUKU_CENTER_Z, 10.75, 8.2, sageFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[2], {
     bg: '#0f172a',
     border: '#38bdf8',
     title: 'TOKO BUKU & ATK UNPAD • DU',
@@ -4930,7 +4931,7 @@ export function buildDagoToUnikomStreetCorridor(
     subFg: '#bae6fd',
   });
 
-  // 3) 1:1 Photo-detailed TOMORO COFFEE & iron-gated side alley directly across from KABOBS (z = -177.7 .. -194.0)
+  // From the street, Tomoro sits immediately to the left of Indomaret DU 95.
   const tomoroCoffee = buildTomoroCoffeeBuilding({ groundY: SW_Y });
   northHorizon.add(tomoroCoffee.group);
 
@@ -5615,6 +5616,7 @@ export function buildDagoToUnikomStreetCorridor(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.19,
+      roamCity: true,
     };
 
     const crashCarId = `du-traffic-${id}`;
@@ -5685,7 +5687,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: radenPatahGroup, minZ: -128, maxZ: -110, name: 'JlRadenPatah' },
     { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
-    { group: tomoroCoffee.group, minZ: -194.5, maxZ: -177.2, name: 'TomoroCoffee' },
+    { group: tomoroCoffee.group, minZ: TOMORO_NORTH_EDGE_Z, maxZ: TOMORO_INDOMARET_SEAM_Z, name: 'TomoroCoffee' },
     { group: raraySaeFourCs.group, minZ: -216.5, maxZ: -193.5, name: 'RaraySaeFourCs' },
     { group: betuahOppositeEstate.group, minZ: -268.5, maxZ: -227.5, name: 'BetuahOppositeEstate' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
@@ -6062,6 +6064,7 @@ export function buildDagoToUnikomStreetCorridor(
     }
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
+      stepCityTraffic(trafficAgents, clampedDt);
     }
     // Distance-cull far building blocks (driven by user renderDistance + quality tier + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles
     // Stagger zone wake-up (max 1 newly-visible building zone per frame) to eliminate multi-zone pop-in spikes!

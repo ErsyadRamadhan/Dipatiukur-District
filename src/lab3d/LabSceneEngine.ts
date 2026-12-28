@@ -5768,11 +5768,11 @@ export class LabSceneEngine {
         this.playerPos.x,
         this.playerPos.z,
         PLAYER_RADIUS,
-        currentFeetY
+        currentFeetY,
+        true
       );
       if (trafficHitRes?.blocked) {
-        this.playerPos.x = trafficHitRes.x;
-        this.playerPos.z = trafficHitRes.z;
+        // Standing still: traffic stops and backs off. The player stays put.
       }
       const idleNpcRes = this.courtyardHandle?.resolveNpcCollision?.(
         this.playerPos.x,
@@ -9881,9 +9881,15 @@ export class LabSceneEngine {
 
       const fuelView = useFuelStore.getState();
       const fuelVehicle = this.activeBike ?? this.activeCar;
-      if (fuelView.pump && fuelVehicle && this.remoteAvatars && lab.interactionMode === 'ROAMING') {
+      if (this.remoteAvatars && lab.interactionMode === 'ROAMING') {
         this.fuelScene ??= new FuelServiceScene(this.scene, this.remoteAvatars);
-        if (!this.fuel.order) this.fuelScene.standby(fuelVehicle, fuelView.pump, dtSec);
+        if (this.fuel.order) {
+          // The fueling shot positions the attendant beside the vehicle.
+        } else if (fuelView.pump && fuelVehicle) {
+          this.fuelScene.standby(fuelVehicle, fuelView.pump, dtSec);
+        } else if (!this.fuelScene.stayNear(this.playerPos.x, this.playerPos.z, dtSec)) {
+          this.fuelScene.hide();
+        }
       } else {
         this.fuelScene?.hide();
       }
