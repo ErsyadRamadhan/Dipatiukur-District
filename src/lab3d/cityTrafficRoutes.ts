@@ -159,8 +159,12 @@ export function attachCityRoute(agent: TrafficAgent): void {
   };
 }
 
-export function beginCityRoute(agent: TrafficAgent): void {
-  attachCityRoute(agent);
+export function beginCityRoute(agent: TrafficAgent, start?: Pick<CityTrafficRoute, 'segIndex' | 'forward' | 'dist'>): void {
+  if (start) {
+    agent.cityRoute = { ...start, laneOffset: laneOffsetFor(agent, start.segIndex), visits: 0 };
+  } else {
+    attachCityRoute(agent);
+  }
   placeAgentOnRoute(agent);
 }
 
@@ -188,10 +192,18 @@ function chooseNext(agent: TrafficAgent, route: CityTrafficRoute): void {
     route.laneOffset = laneOffsetFor(agent, route.segIndex);
     return;
   }
-  const sameRoad = pool.filter((edge) => edge.roadId === current.roadId);
-  const sideRoads = pool.filter((edge) => edge.roadId !== current.roadId);
+  // The main corridors have several road IDs where they cross map sections.
+  const corridor = current.roadId.startsWith('dipati-ukur') ? 'dipati-ukur' :
+    current.roadId.startsWith('ir-h-juanda') ? 'ir-h-juanda' : current.roadId;
+  const continues = (edge: CityEdge) => edge.roadId === current.roadId ||
+    ((corridor === 'dipati-ukur' || corridor === 'ir-h-juanda') && edge.roadId.startsWith(corridor));
+  // Keep most traffic in the connected network where a main road ends at a short stub.
+  const connected = pool.filter(edge => !closedEnds.has(edge.to));
+  const candidates = connected.length > 0 ? connected : pool;
+  const through = candidates.filter(continues);
+  const sideRoads = candidates.filter(edge => !continues(edge));
   const roll = hash01(`${agent.id}:${route.visits}:${current.to}`);
-  const pickFrom = sideRoads.length > 0 && roll < 0.48 ? sideRoads : (sameRoad.length > 0 ? sameRoad : pool);
+  const pickFrom = through.length && (roll >= 0.19 || !sideRoads.length) ? through : sideRoads;
   const chosen = pickFrom[Math.floor(hash01(`${agent.id}:pick:${route.visits}`) * pickFrom.length) % pickFrom.length];
   route.segIndex = chosen.segIndex;
   route.forward = chosen.forward;

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { resolveCarObbVsObb } from './DrivableCarController';
+import { BANDUNG_NODES } from './BandungRoadNetwork';
+import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import {
   evaluateTrafficDensityWave,
+  isTrafficAgentInactive,
   resolveCarObbAgainstTraffic,
   resolveNpcAgainstTraffic,
   resolvePlayerAgainstTraffic,
@@ -51,6 +54,20 @@ function makePoolAgent(
 }
 
 describe('Dynamic Bandung Traffic Density Waves ("Padat Merayap")', () => {
+  it('starts with cars and motorcycles across both main corridors outside rush hour', () => {
+    const world = buildCourtyardLivingWorld(false);
+    try {
+      for (const node of [BANDUNG_NODES.JUANDA_KAMPUS, BANDUNG_NODES.DU_MID_CURVE]) {
+        const nearby = world.trafficAgents.filter(agent => !isTrafficAgentInactive(agent) &&
+          Math.hypot(agent.root.position.x - node.x, agent.root.position.z - node.z) < 95);
+        expect(nearby.length).toBeGreaterThanOrEqual(4);
+        expect(nearby.some(agent => agent.kind === 'CAR')).toBe(true);
+        expect(nearby.some(agent => agent.kind === 'MOTOR')).toBe(true);
+      }
+    } finally {
+      world.dispose();
+    }
+  });
   it('cycles smoothly across NORMAL, HEAVY, and LIGHT phases within [0, 1]', () => {
     const phases = new Set<string>();
     for (let t = 0; t <= 180; t += 2) {

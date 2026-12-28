@@ -1502,34 +1502,6 @@ export function buildCourtyardLivingWorld(
   buildTrafficCar('RushHourMpvNorth2', -41.8 + DIPATI_UKUR_SHIFT_X, -10, -1, 5.5, carSilverMat, 'MPV', 0x475569, 0.70);
   buildTrafficMotor('RushHourMotorNorth2', -43.5 + DIPATI_UKUR_SHIFT_X, -40, -1, 8.4, carRedMat, 'SPORT', 0xea580c, true, 0.78);
 
-  // Seed moving traffic on the rest of the Bandung network, not only Jl. Dipati Ukur.
-  const cityRoadIds = new Set([
-    'teuku-umar',
-    'siliwangi',
-    'sekeloa',
-    'hasanudin',
-    'japati',
-    'singa-perbangsa',
-  ]);
-  let citySeed = 0;
-  for (const seg of BANDUNG_ROAD_SEGMENTS) {
-    if (!cityRoadIds.has(seg.roadId) || seg.length < 28) continue;
-    cityRoadIds.delete(seg.roadId);
-    const dirZ: 1 | -1 = citySeed % 2 === 0 ? 1 : -1;
-    const x = (seg.ax + seg.bx) * 0.5;
-    const z = (seg.az + seg.bz) * 0.5;
-    if (citySeed % 3 === 0) {
-      buildTrafficMotor(`CityTrafficMotor${citySeed}`, x, z, dirZ, 7.2 + (citySeed % 3) * 0.4, carBlueMat, 'MATIC', 0x1d4ed8);
-    } else {
-      buildTrafficCar(`CityTrafficCar${citySeed}`, x, z, dirZ, 5.4 + (citySeed % 3) * 0.3, carWhiteMat, 'SEDAN', 0xe2e8f0);
-    }
-    const seeded = trafficAgents[trafficAgents.length - 1];
-    const sign = seg.oneWay || dirZ > 0 ? 1 : -1;
-    seeded.root.rotation.y = Math.atan2(sign * seg.dirX, sign * seg.dirZ);
-    beginCityRoute(seeded);
-    citySeed += 1;
-  }
-
   // Populate both frontage roads at load. These vehicles join normal city routes after service.
   for (const station of ['Sekeloa', 'Dago'] as const) {
     const car = pertaminaApproach(station, 12);
@@ -1542,6 +1514,45 @@ export function buildCourtyardLivingWorld(
       beginCityRoute(arrival);
     }
     startPertaminaQueue(arrivals, station);
+  }
+
+  // Start both directions with traffic along the full length of the main roads.
+  // The existing campus stretch already has its own hand-placed vehicles.
+  const collectorRoads = new Set(['siliwangi', 'teuku-umar', 'hasanudin', 'multatuli',
+    'sekeloa', 'japati', 'singa-perbangsa']);
+  const seededCollectors = new Set<string>();
+  let citySeed = 0;
+  for (const [segIndex, seg] of BANDUNG_ROAD_SEGMENTS.entries()) {
+    const arterial = seg.roadId.startsWith('ir-h-juanda') || seg.roadId === 'dipati-ukur-south' ||
+      seg.roadId === 'dipati-ukur-north';
+    if (seg.length < 34 || (!arterial &&
+      (!collectorRoads.has(seg.roadId) || seededCollectors.has(seg.roadId)))) continue;
+    if (!arterial) seededCollectors.add(seg.roadId);
+    const perDirection = arterial ? Math.max(1, Math.round(seg.length / 82)) : 1;
+    for (const forward of seg.oneWay ? [true] : [true, false]) {
+      const sign = forward ? 1 : -1;
+      for (let slot = 0; slot < perDirection; slot++) {
+        const dist = seg.length * (slot + 0.4) / perDirection;
+        const along = forward ? dist : seg.length - dist;
+        const x = seg.ax + seg.dirX * along;
+        const z = seg.az + seg.dirZ * along;
+        // Leave space around pre-positioned station traffic and adjoining segments.
+        if (trafficAgents.some(agent => !isTrafficAgentInactive(agent) &&
+          (agent.root.position.x - x) ** 2 + (agent.root.position.z - z) ** 2 < 11 ** 2)) continue;
+        const dirZ = sign * seg.dirZ >= 0 ? 1 : -1;
+        const id = `CityTraffic${citySeed}`;
+        const motorcycle = perDirection > 1 ? slot === 0 : forward === (segIndex % 2 === 0);
+        if (motorcycle) {
+          buildTrafficMotor(id, x, z, dirZ, 7.4, carBlueMat, 'MATIC', 0x1d4ed8);
+        } else {
+          const hatchback = citySeed % 3 === 1;
+          buildTrafficCar(id, x, z, dirZ, 5.7, hatchback ? carSilverMat : carWhiteMat,
+            hatchback ? 'HATCHBACK' : 'SEDAN', hatchback ? 0x94a3b8 : 0xe2e8f0);
+        }
+        beginCityRoute(trafficAgents[trafficAgents.length - 1], { segIndex, forward, dist });
+        citySeed++;
+      }
+    }
   }
 
   group.add(trafficGroup);
