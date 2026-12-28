@@ -1,5 +1,6 @@
 import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { loadDuBuilding } from './loadDuBuilding';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
@@ -24,6 +25,7 @@ export interface RicheeseBikeSlot {
 export interface RicheeseFactoryOptions {
   groundY: number;
   loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
 }
 
 export interface RicheeseFactoryHandle {
@@ -406,7 +408,7 @@ export function buildRicheeseFactoryBuilding(
   let disposed = false;
   const assetsReady = options.loadExternalModels
     ? loadDuBuilding(building, 'Richeese-Factory-DU.glb?chef', {
-        disposed: () => disposed, trackGeo, trackMat, trackTex,
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
       }).catch((error) => console.warn('Richeese Factory DU GLB', error))
     : Promise.resolve();
 

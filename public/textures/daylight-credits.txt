@@ -6,6 +6,12 @@ https://polyhaven.com/a/concrete_wall_007
 256 x 256 linear data. R and G store tangent normal XY, B stores diffuse
 detail from the photo and A stores ambient occlusion.
 
+dago-plaster.png
+https://polyhaven.com/a/concrete_wall_007
+512 x 512 linear data from the 1K diffuse and roughness maps. RGB stores
+diffuse relative to the mean wall color (0.5 = unmodified). Alpha stores
+linear roughness (mean 0.773). Matches the UV projection of dago-surface.png.
+
 kloofendal-sky-1k.hdr
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 1024 x 512 RGBE. Rotated to the scene sun, graded for dusk with limited

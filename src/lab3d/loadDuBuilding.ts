@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 interface BuildingResources {
+  streetDetail?: StreetSurfaceDetail;
   disposed: () => boolean;
   trackGeo: (geometry: THREE.BufferGeometry) => void;
   trackMat: (material: THREE.Material) => void;
@@ -30,6 +32,9 @@ export async function loadDuBuilding(
     resources.trackMat(material);
     if (material.map) resources.trackTex(material.map);
     mesh.castShadow = mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Satin');
+    if (mesh.castShadow || mesh.name.endsWith('-Glass')) {
+      resources.streetDetail?.apply(material, !mesh.name.endsWith('-Matte'));
+    }
     mesh.receiveShadow = !material.transparent;
     if (material.transparent) mesh.renderOrder = 2;
   });

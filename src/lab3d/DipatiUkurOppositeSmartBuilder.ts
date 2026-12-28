@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { createBotanicalLeafClusterTexture } from './CourtyardVisualAssets';
 import { JACKAL, jackalSurface } from './jackalLayout';
 import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
@@ -10,6 +11,7 @@ const CIRCLE_K_KORNER_URL = '/textures/unikom/circlek_korner_sign.jpg';
 export interface OppositeSmartBlockBuildOptions {
   groundY: number;
   loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
 }
 
 export interface OppositeSmartCarSlot {
@@ -1093,7 +1095,9 @@ export function buildDipatiUkurOppositeSmartBlock(
   // 1. 1:1 PHOTOREALISTIC "JACKAL HOLIDAYS" DIPATI UKUR & RADEN PATAH COMPLEX
   //    (Built by JackalHolidaysBuilder; groundY: 0 because `group` is already at `groundY`!)
   // =========================================================================
-  const jackalComplex = buildJackalHolidaysComplex({ groundY: 0, loadExternalModels: options.loadExternalModels });
+  const jackalComplex = buildJackalHolidaysComplex({
+    groundY: 0, loadExternalModels: options.loadExternalModels, streetDetail: options.streetDetail,
+  });
   group.add(jackalComplex.group);
 
   // Paved driveway across the footpath, then a continuous climb to the lobby.

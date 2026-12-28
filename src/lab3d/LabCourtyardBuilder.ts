@@ -70,6 +70,7 @@ import type {
 import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
 import {
   ViewCuller,
@@ -4368,14 +4369,16 @@ export function buildLabCourtyard(
   // Mount Real-Life Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM Corridor
   // Wrapped in a dedicated toggleable cull zone so static batched meshes live outside 'DagoToUnikomStreetCorridor' AABB audit
   // yet still cull 100% cleanly whenever the player is indoors with the Lab door closed.
+  const streetDetail = createDagoSurfaceDetail();
   const dagoToUnikom = buildDagoToUnikomStreetCorridor({
+    streetDetail,
     loadExternalModels,
     windTimeUniform,
   });
   interactables.push(...dagoToUnikom.interactables);
   const dagoZoneGroup = new THREE.Group();
   dagoZoneGroup.name = 'DagoStreetCullZone';
-  const bandungCity = buildBandungCityMap();
+  const bandungCity = buildBandungCityMap(streetDetail);
   dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup, bandungCity.group);
   group.add(dagoZoneGroup);
 

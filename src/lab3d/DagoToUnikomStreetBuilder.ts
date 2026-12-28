@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z, RADEN_PATAH_TREES } from './labLayout';
@@ -97,6 +98,7 @@ export interface DagoToUnikomStreetHandle {
 
 export interface DagoToUnikomStreetOptions {
   loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
   windTimeUniform?: { value: number };
 }
 
@@ -2259,7 +2261,7 @@ export function buildDagoToUnikomStreetCorridor(
   // 1:1 Photo-matched Opposite Smart Building Commercial Block (Jl. Dipati Ukur No. 89-93, z = -104.2 .. -67.2):
   // Jackal Holidays terminal + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
   // Keeps exact root name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
-  const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y, loadExternalModels });
+  const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail });
   oppositeSmartBlock.group.position.x = DIPATI_UKUR_SHIFT_X;
   eastBuildings.add(oppositeSmartBlock.group);
 
@@ -4777,7 +4779,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Distant North Jl. Dipati Ukur Horizon Vista past Halte TMB (z = -182 — keeps Richeese & Indomaret forecourts 100% unobstructed!)
   // Richeese Factory fronts DU opposite Harald. The corner returns onto Raden Patah.
-  const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y, loadExternalModels });
+  const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail });
   richeeseFactory.group.position.z = -4.2;
   northHorizon.add(richeeseFactory.group);
   // 1:1 Realistic 2-Story Indomaret Point Dipati Ukur 95 immediately North of Richeese Factory (world z = -161.2 .. -145.2)!

@@ -1,53 +1,71 @@
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../store/useLabStore';
 
-// Both Blender strips share one packed, linear texture. Their vertex-colour
-// batches have no UVs, so project onto the dominant plane per vertex.
+export type StreetSurfaceDetail = ReturnType<typeof createDagoSurfaceDetail>;
+
+// Project in metres for both UV-less Blender batches and scaled shop walls.
 export function createDagoSurfaceDetail() {
   const materials = new Set<THREE.MeshStandardMaterial>();
   const packed = { value: null as THREE.Texture | null };
+  const plaster = { value: null as THREE.Texture | null };
+  const textures = new Set<THREE.Texture>();
   const range = { value: 0 };
   let enabled = false;
-  let texture: THREE.Texture | undefined;
+
+  function load(name: string, slot: typeof packed) {
+    const texture = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'textures/' + name, map => {
+      if (!textures.has(map)) return;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      slot.value = map;
+    });
+    textures.add(texture);
+  }
 
   function setQuality(quality: GraphicsQuality) {
     const next = quality !== 'LOW';
     range.value = quality === 'MEDIUM' ? 38 : 68;
     if (next === enabled) return;
     enabled = next;
-    if (next && !texture && typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
-      texture = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'textures/dago-surface.png', map => {
-        if (texture !== map) return;
-        map.wrapS = map.wrapT = THREE.RepeatWrapping;
-        packed.value = map;
-      });
+    if (next && !textures.size && typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
+      load('dago-surface.png', packed);
+      load('dago-plaster.png', plaster);
     }
     // Switching to LOW restores the unmodified shader, including its sampler count.
     for (const material of materials) material.needsUpdate = true;
   }
 
   function apply(material: THREE.MeshStandardMaterial, glass: boolean) {
-    if (materials.has(material)) return;
+    if (materials.has(material) || material.map || material.normalMap || material.bumpMap ||
+        material.roughnessMap || material.metalnessMap || material.aoMap || material.emissiveMap ||
+        material.emissive.getHex() !== 0 || (material.transparent && !glass)) return;
     materials.add(material);
-    material.customProgramCacheKey = () => !enabled ? 'dago-base' : glass ? 'dago-satin' : 'dago-matte';
-    material.onBeforeCompile = shader => {
+    // Preserve per-vertex roughness and metalness from the storefront batcher.
+    const before = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => key + (enabled ? (glass ? ':satin' : ':masonry') : ':base');
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
       // Three retains one uniform table when it reuses a cached program after
       // a preset change. Keep the sampler binding even on a LOW compile. The
       // LOW shader never declares it, so it costs no texture unit or fetch.
       shader.uniforms.dagoRange = range;
-      if (!glass) shader.uniforms.dagoMap = packed;
+      if (!glass) {
+        shader.uniforms.dagoMap = packed;
+        shader.uniforms.dagoPlaster = plaster;
+      }
       if (!enabled) return;
       shader.fragmentShader = 'uniform float dagoRange;\n' + shader.fragmentShader;
       if (!glass) {
         shader.vertexShader = 'varying vec3 vDagoPlane;\n' + shader.vertexShader.replace(
           '#include <begin_vertex>', /* glsl */ `
           #include <begin_vertex>
-          vec3 n = abs(objectNormal);
-          vDagoPlane = n.y > max(n.x, n.z) ? vec3(position.xz, 1.0)
-            : (n.x > n.z ? vec3(position.zy, 2.0) : vec3(position.xy, 0.0));
+          vec3 n = abs(transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix));
+          vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
+          vDagoPlane = n.y > max(n.x, n.z) ? vec3(p.xz, 1.0)
+            : (n.x > n.z ? vec3(p.zy, 2.0) : vec3(p.xy, 0.0));
         `);
         shader.fragmentShader = /* glsl */ `
-          uniform mat3 normalMatrix;
+          uniform sampler2D dagoPlaster;
           uniform sampler2D dagoMap;
           varying vec3 vDagoPlane;
         ` + shader.fragmentShader;
@@ -56,19 +74,26 @@ export function createDagoSurfaceDetail() {
             #include <normal_fragment_maps>
             float foliage = smoothstep(0.02, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
             float fade = 1.0 - smoothstep(0.38 * dagoRange, dagoRange, vViewPosition.z);
+            float masonry = smoothstep(0.55, 0.74, roughnessFactor) * (1.0 - foliage)
+                          * (1.0 - smoothstep(0.06, 0.3, metalnessFactor));
             float cavity = 1.0;
             vec2 uv = vDagoPlane.xy * 0.52;
             vec2 dx = dFdx(uv), dy = dFdy(uv);
-            if (fade > 0.0) {
+            if (fade * masonry > 0.0) {
               vec4 texel = textureGrad(dagoMap, uv, dx, dy);
-              // Alpha stores AO. An unbound (not yet loaded) texture reads black.
-              float weight = fade * (1.0 - foliage) * step(0.001, texel.b);
-              diffuseColor.rgb *= 1.0 + (texel.b - 0.5) * 0.86 * weight;
-              cavity = mix(1.0, texel.a, 0.85 * weight);
-              vec2 slope = (texel.rg - 0.5) * (0.68 * weight);
+              vec4 paint = textureGrad(dagoPlaster, uv, dx, dy);
+              // Linear photo channels are relative to the original paint.
+              // A missing sampler reads black, leaving the base finish intact.
+              float weight = fade * masonry * step(0.001, texel.b);
+              float painted = weight * step(0.001, paint.g);
+              diffuseColor.rgb *= 1.0 + (texel.b - 0.5) * 0.76 * weight
+                                     + (paint.rgb * 2.0 - 1.0) * painted;
+              roughnessFactor = clamp(roughnessFactor + (paint.a - 0.773) * 2.2 * painted, 0.04, 1.0);
+              cavity = mix(1.0, texel.a, weight);
+              vec2 slope = (texel.rg - 0.5) * (1.32 * weight);
               vec3 offset = vDagoPlane.z > 1.5 ? vec3(0.0, slope.yx)
                 : (vDagoPlane.z > 0.5 ? vec3(slope.x, 0.0, slope.y) : vec3(slope, 0.0));
-              normal = normalize(normal + normalMatrix * offset);
+              normal = normalize(normal + mat3(viewMatrix) * offset);
             }
           `)
           .replace('#include <aomap_fragment>', /* glsl */ `
@@ -94,8 +119,9 @@ export function createDagoSurfaceDetail() {
   }
 
   return { apply, setQuality, dispose() {
-    texture?.dispose();
-    texture = undefined;
+    textures.forEach(texture => texture.dispose());
+    textures.clear();
+    plaster.value = null;
     packed.value = null;
     materials.clear();
   } };

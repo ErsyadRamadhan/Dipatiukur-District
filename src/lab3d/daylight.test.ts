@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { applyStorefrontDetail } from './DipatiUkurStorefronts';
+import { batchStaticMeshes } from './scenePerfUtils';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createDriftingLeavesSystem } from './CourtyardVisualAssets';
 import { createPostProcessingPipeline } from './PostProcessingPipeline';
@@ -37,6 +39,37 @@ describe('Outdoor rendering budgets', () => {
     detail.dispose();
     matte.dispose();
     glass.dispose();
+  });
+
+  it('projects plaster onto batched shops while preserving metal, glass and sign artwork', () => {
+    const detail = createDagoSurfaceDetail();
+    detail.setQuality('HIGH');
+    const scene = new THREE.Group();
+    const plane = new THREE.PlaneGeometry();
+    const wall = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+    const metal = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.52 });
+    scene.add(new THREE.Mesh(plane, wall), new THREE.Mesh(plane, wall), new THREE.Mesh(plane, metal));
+    const batch = batchStaticMeshes(scene, { preserveIndices: true, mergeByColor: true });
+    expect(scene.children).toHaveLength(1);
+    const merged = (scene.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    const artwork = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+    const glass = new THREE.MeshStandardMaterial({ roughness: 0.16 });
+    scene.add(new THREE.Mesh(plane, artwork), new THREE.Mesh(plane, glass));
+    const original = compile(merged);
+    applyStorefrontDetail(scene, detail);
+    const high = compile(merged);
+    expect(high.vertexShader).toContain('vDdRM = rmAttr');
+    expect(high.fragmentShader).toContain('metalnessFactor *= vDdRM.y');
+    expect(high.fragmentShader).toContain('textureGrad(dagoPlaster');
+    expect(high.fragmentShader).toContain('paint.a - 0.773');
+    expect(compile(glass).uniforms.dagoPlaster).toBeUndefined();
+    expect(compile(artwork).fragmentShader).toEqual(THREE.ShaderLib.standard.fragmentShader);
+    detail.setQuality('LOW');
+    expect(compile(merged).fragmentShader).toEqual(original.fragmentShader);
+    detail.dispose();
+    batch.dispose();
+    artwork.map!.dispose();
+    for (const resource of [wall, metal, artwork, glass, plane]) resource.dispose();
   });
 
   it('advances all falling leaves without uploading new instance transforms', () => {

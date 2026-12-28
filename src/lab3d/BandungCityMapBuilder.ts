@@ -739,7 +739,7 @@ function buildSidewalkTopAndCurbGeo(
  * map boundary roadblocks, streetlights, multi-lobed roadside trees, and
  * metric-UV cohesive architectural buildings (< 45 draw calls total).
  */
-export function buildBandungCityMap(): BandungCityMapHandle {
+export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): BandungCityMapHandle {
   const group = new THREE.Group();
   group.name = 'BandungCityRoadNetwork';
 
@@ -2184,7 +2184,6 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   // Conform all Bandung city roads, sidewalks, curbs, terrain, buildings, landmarks, lamps & trees
   // seamlessly to the real-world Dipatiukur–Simpang Dago–Juanda elevation profile!
   for (const geometry of applyBandungElevationToObject(group)) trackGeo(geometry);
-  const dagoDetail = createDagoSurfaceDetail();
   const dagoFrontages = [
     buildDagoFrontages(SIDEWALK_Y, false, dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, true, dagoDetail),
@@ -2198,7 +2197,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     group.add(dago.group);
     extraDisposers.push(dago.dispose);
   }
-  const storefronts = buildDipatiUkurStorefronts(SIDEWALK_Y);
+  const storefronts = buildDipatiUkurStorefronts(SIDEWALK_Y, dagoDetail);
   group.add(storefronts.group);
   extraDisposers.push(storefronts.dispose);
 

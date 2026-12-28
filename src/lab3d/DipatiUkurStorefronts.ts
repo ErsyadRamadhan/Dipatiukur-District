@@ -5,6 +5,7 @@ import { applyBandungElevationToObject } from './bandungElevationProfile';
 
 import { frontageEdges, getDipatiUkurStorefrontLots } from './dipatiUkurStorefrontLayout';
 import { sekeloaDrivewayAcrossRanges, SPBU_SEKELOA_RISE_M } from './fuelStations';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { batchStaticMeshes } from './scenePerfUtils';
 
 // Palette IDs from the DU Blender exports. Keep graphic textures and custom maps intact.
@@ -60,10 +61,33 @@ function tuneSurface(material: THREE.Material) {
   if (!(material instanceof THREE.MeshStandardMaterial) || material.map ||
       material.roughnessMap || material.metalnessMap) return;
   const factors = surfaces.get(material.name);
-  if (factors) [material.roughness, material.metalness] = factors;
+  if (factors) {
+    [material.roughness, material.metalness] = factors;
+    return;
+  }
+  // The older DU palette exports all finishes at 0.48. Only promote
+  // light, low-saturation paint. Keep colored trim and dark windows smooth.
+  if (/^(DU )?[0-9a-f]{6}$/i.test(material.name) && Math.abs(material.roughness - 0.48) < 0.01) {
+    const { r, g, b } = material.color;
+    const light = Math.max(r, g, b);
+    if (light > 0.21 && Math.min(r, g, b) > light * 0.52) material.roughness = 0.81;
+  }
 }
 
-export function buildDipatiUkurStorefronts(groundY: number) {
+// Patch the finished batches, otherwise a custom shader would prevent
+// the storefronts from sharing materials and merging their draw calls.
+export function applyStorefrontDetail(scene: THREE.Object3D, detail: StreetSurfaceDetail) {
+  scene.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const mat = object.material;
+    if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+    const merged = object.geometry.hasAttribute('rmAttr');
+    if (merged || (mat.roughness >= 0.6 && mat.metalness < 0.3)) detail.apply(mat, false);
+    else if (mat.roughness < 0.25) detail.apply(mat, true);
+  });
+}
+
+export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfaceDetail) {
   const group = new THREE.Group();
   group.name = 'Dipati Ukur storefronts';
   const loader = new GLTFLoader();
@@ -164,6 +188,7 @@ export function buildDipatiUkurStorefronts(groundY: number) {
           preserveIndices: true,
           reversible: true,
         });
+        if (detail) applyStorefrontDetail(scene, detail);
         disposeBatches.push(() => {
           batch.unbatch?.();
           batch.dispose();

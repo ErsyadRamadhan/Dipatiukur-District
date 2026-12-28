@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { JACKAL } from './jackalLayout';
 import { loadDuBuilding } from './loadDuBuilding';
 import { createBotanicalLeafClusterTexture } from './CourtyardVisualAssets';
@@ -7,6 +8,7 @@ import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 export interface JackalHolidaysOptions {
   groundY: number;
   loadExternalModels?: boolean;
+  streetDetail?: StreetSurfaceDetail;
   renderer?: THREE.WebGLRenderer;
 }
 
@@ -390,7 +392,7 @@ export function buildJackalHolidaysComplex(
   addBox(building, 10.4, 4.18, 22.48, 11.45, 3.24, -18.15, darkSteelMat, false, 'JH-Office');
   const assetsReady = options.loadExternalModels
     ? loadDuBuilding(building, 'Jackal-Holidays-DU.glb', {
-        disposed: () => disposed, trackGeo, trackMat, trackTex,
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
       }).catch((error) => console.warn('Jackal Holidays DU GLB', error))
     : Promise.resolve();
 
