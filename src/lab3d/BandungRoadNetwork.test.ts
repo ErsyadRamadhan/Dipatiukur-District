@@ -61,6 +61,8 @@ import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
 import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
 import { foreHousePoint } from './brotherChangFrontage';
+import { freezeStaticTransforms } from './scenePerfUtils';
+import { aabbFromObject, pointInsideAabb } from './viewCulling';
 import { isInsideNdowerLot, ndowerPoint } from './ithbFrontage';
 import { inSekeloaShops, sekeloaShopFootprints, sekeloaShopPoint } from './sekeloaJunctionLayout';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
@@ -1373,11 +1375,16 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const root = buildBrotherChangRow({ groundY: 0 });
     try {
       const model = root.group.getObjectByName('RumahForeMultatuli69And71A')!;
-      root.group.updateMatrixWorld(true);
+      // Mirror the production scene optimization before the GLB finishes loading.
+      freezeStaticTransforms(root.group);
       const sample = model.localToWorld(new THREE.Vector3(-15.56, 0, -12));
       const target = foreHousePoint(-15.56, 12);
       expect(sample.x).toBeCloseTo(target.x);
       expect(sample.z).toBeCloseTo(target.z);
+      expect(model.getObjectByName('RumahForeFallback')?.visible).toBe(true);
+      const bounds = aabbFromObject(model);
+      const corner = foreHousePoint(-15.93, 25);
+      expect(pointInsideAabb(corner.x, 1, corner.z, bounds)).toBe(true);
       const walls = BANDUNG_CITY_COLLIDERS.filter(c => c.id.startsWith('col-fore-house'));
       expect(walls.some(c => c.id.startsWith('col-fore-house-corner-hedge'))).toBe(true);
       for (const wall of walls) {

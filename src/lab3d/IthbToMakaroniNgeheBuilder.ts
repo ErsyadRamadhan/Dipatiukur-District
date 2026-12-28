@@ -29,7 +29,6 @@ export interface IthbToMakaroniHandle {
   carSlots: NorthToBetuahCarSlot[];
   bikeSlots: NorthToBetuahBikeSlot[];
   cullZones: NorthToBetuahCullZone[];
-  northCornerHedge: THREE.Group;
   ndower: THREE.Group;
   assetsReady: Promise<void>;
   dispose: () => void;
@@ -672,14 +671,6 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
   // 4B. 1:1 PERTIGAAN JL. MULTATULI EAST-SIDE CORNERS (directly across from Vilour 76A, Photos 2, 3, 4, 5)
   const multatuliCorners = new THREE.Group();
   multatuliCorners.name = 'JlMultatuliEastCorners';
-  // North corner of Jl. Multatuli (localZ = -22.8 .. -25.8, localX = +16.4 .. +25.0): stone retaining wall + manicured tall green hedge
-  const northCornerHedge = new THREE.Group();
-  northCornerHedge.name = 'MultatuliNorthCornerHedgeFallback';
-  multatuliCorners.add(northCornerHedge);
-  addBox(northCornerHedge, 8.2, 0.72, 0.45, 20.6, 0.36, -25.4, concreteFloorMat, true);
-  addBox(northCornerHedge, 8.0, 1.45, 0.65, 20.6, 1.42, -25.2, leafDarkMat, true);
-  addBox(northCornerHedge, 0.45, 0.72, 3.2, 16.6, 0.36, -24.0, concreteFloorMat, true);
-  addBox(northCornerHedge, 0.65, 1.45, 3.0, 16.75, 1.42, -24.0, leafDarkMat, true);
 
   // Overhead blue "The University of Melbourne / IDP Bandung" banner spanning Jl. Multatuli mouth (Photos 2, 3, 4)
   addCyl(multatuliCorners, 0.08, 0.1, 6.2, 10, 21.4, 3.1, -25.5, darkSteelMat);
@@ -956,5 +947,5 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, carSlots, bikeSlots, cullZones, northCornerHedge, ndower, assetsReady, dispose };
+  return { group, carSlots, bikeSlots, cullZones, ndower, assetsReady, dispose };
 }

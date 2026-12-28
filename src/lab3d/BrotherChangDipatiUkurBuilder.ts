@@ -63,7 +63,6 @@ export function buildBrotherChangRow(options: {
   groundY: number;
   loadExternalModels?: boolean;
   streetDetail?: StreetSurfaceDetail;
-  onHouseLoaded?: () => void;
 }): BrotherChangHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
@@ -876,6 +875,28 @@ export function buildBrotherChangRow(options: {
     0, 0, 0, 1,
   );
   group.add(house);
+  // Keep the whole lot in the view bounds while the detailed model streams in.
+  const houseFallback = new THREE.Group();
+  houseFallback.name = 'RumahForeFallback';
+  house.add(houseFallback);
+  addBox(houseFallback, 24.39, 0.22, 26.9, -3.735, -0.11, -13.05, yardPavingMat);
+  addBox(houseFallback, 10.2, 3.3, 8.2, -6, 1.65, -8, creamWallMat, true);
+  hip(houseFallback, -6, -8, 9.1, 11.25, 3.3, 6.4, roofRedMat);
+  addBox(houseFallback, 2.5, 1.85, 0.12, -8.05, 1.59, -3.86, glassShopMat);
+  addBox(houseFallback, 1.7, 2.4, 0.12, -3.8, 1.2, -3.86, woodBrownMat);
+  addBox(houseFallback, 10.38, 0.66, 0.55, -10.74, 0.33, 0, naturalStoneMat);
+  addBox(houseFallback, 10.38, 1.46, 0.65, -10.74, 1.39, 0, hedgeGreenMat, true);
+  addBox(houseFallback, 0.57, 0.66, 25.65, -15.57, 0.33, -13.175, naturalStoneMat);
+  addBox(houseFallback, 0.68, 1.46, 25.65, -15.57, 1.39, -13.175, hedgeGreenMat, true);
+  addBox(houseFallback, 10.05, 1.57, 0.25, -0.525, 0.85, 0, darkSteelMat, true);
+  for (let x = -5.1; x < 4.4; x += 0.55) {
+    addBox(houseFallback, 0.45, 1.17, 0.05, x, 0.95, 0.14, woodBrownMat);
+  }
+  for (const x of [-5.49, 4.61, 7.94]) {
+    addBox(houseFallback, 0.43, 2.12, 0.52, x, 1.06, 0, concreteMat, true);
+  }
+  addBox(houseFallback, 1.24, 1.55, 0.25, 5.35, 0.79, 0, darkSteelMat);
+  addBox(houseFallback, 0.32, 1.82, 13.4, 7.95, 0.91, -7, hedgeGreenMat, true);
   const storefronts = [chang, fore, house];
   const resources = { disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail };
   const loadSite = async (lot: THREE.Group, center: number, file: string) => {
@@ -895,15 +916,26 @@ export function buildBrotherChangRow(options: {
       if (!disposed) console.warn('Keeping procedural storefront', file, error);
     }
   };
+  const loadHouse = async () => {
+    const model = new THREE.Group();
+    model.name = 'Rumah-ITHB-71A.glb';
+    try {
+      await loadDuBuilding(model, model.name, resources);
+      if (disposed) return;
+      house.add(model);
+      model.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(model)) trackGeo(geometry);
+      houseFallback.visible = false;
+    } catch (error) {
+      model.removeFromParent();
+      if (!disposed) console.warn('Keeping procedural house beside Fore', error);
+    }
+  };
   const assetsReady = options.loadExternalModels
     ? Promise.all([
         loadSite(chang, CHANG_CENTER, 'Brother-Chang-ITHB.glb'),
         loadSite(fore, FORE_CENTER, 'Fore-ITHB.glb'),
-        loadDuBuilding(house, 'Rumah-ITHB-71A.glb', resources).then(() => {
-          if (disposed) return;
-          for (const geometry of applyBandungElevationToObject(house)) trackGeo(geometry);
-          options.onHouseLoaded?.();
-        }).catch(error => { if (!disposed) console.warn('Keeping Multatuli corner hedge', error); }),
+        loadHouse(),
       ]).then(() => undefined)
     : Promise.resolve();
 

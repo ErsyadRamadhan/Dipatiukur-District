@@ -849,7 +849,7 @@ export function freezeStaticTransforms(
   const walk = (node: THREE.Object3D, insideDynamic: boolean) => {
     const isDyn = insideDynamic || dynamicSubtrees.has(node);
     if (!isDyn && !keepDynamic.has(node) && !(node instanceof THREE.SkinnedMesh)) {
-      node.updateMatrix();
+      // The world update above composed automatic transforms. Preserve explicitly authored matrices.
       node.matrixAutoUpdate = false;
     }
     const children = node.children;
