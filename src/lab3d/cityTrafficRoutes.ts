@@ -454,12 +454,15 @@ function canLeaveJunction(agent: TrafficAgent, next: CityTrafficRoute, trim: num
     if (Math.abs(dx) > 13 || Math.abs(dz) > 13) return false;
     const side = Math.abs(dx * exit.dirZ - dz * exit.dirX);
     const along = dx * exit.dirX + dz * exit.dirZ;
-    return side <= agent.halfWidth + halfWidth + 0.48 &&
+    return side < agent.halfWidth + halfWidth &&
       along >= -1 && along < agent.halfLength + halfLength + 2.4;
   }
   for (const other of agents) {
     if (other === agent || isTrafficAgentInactive(other)) continue;
-    if (blocksExit(other.root.position.x, other.root.position.z, other.halfWidth, other.halfLength)) return false;
+    const angle = exit.yaw - other.root.rotation.y;
+    const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+    if (blocksExit(other.root.position.x, other.root.position.z, c * other.halfWidth + s * other.halfLength,
+      c * other.halfLength + s * other.halfWidth)) return false;
   }
   if (obstacles) for (const obstacle of obstacles) {
     if (Math.abs(obstacle.y - agent.root.position.y) > 2.2) continue;
@@ -552,6 +555,13 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   const currentSegmentRange = route.turn ? 8 : Math.max(8, room - trim + 3);
   let gap = Infinity, leader: TrafficAgent | undefined;
   let blocker: LaneBlocker | undefined;
+  // Close parallel traffic calls for a cautious pass, not a stop in an open lane.
+  function clearBeside(clearance: number, distance: number, parallel: boolean) {
+    if (clearance < 0 || !parallel) return false;
+    const crawl = 2 + 12 * clearance;
+    target = Math.min(target, Math.sqrt(crawl * crawl + 2 * deceleration * Math.max(0, distance)));
+    return true;
+  }
   for (const other of agents) {
     if (other === agent || isTrafficAgentInactive(other)) continue;
     const dx = other.root.position.x - pose.x, dz = other.root.position.z - pose.z;
@@ -569,6 +579,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     if (Math.abs(side) >= agent.halfWidth + width + 0.22) continue;
     if (ahead > 11 && !sameLane && other.roamCity && Math.cos(angle) < 0.72) continue;
     const distance = ahead - agent.halfLength - (other.halfLength * cos + other.halfWidth * sin);
+    if (clearBeside(Math.abs(side) - agent.halfWidth - width, distance, sin < .12)) continue;
     if (distance < gap) {
       gap = distance;
       leader = other;
@@ -577,12 +588,13 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
       else blocker = undefined;
     }
   }
-  function obstacle(x: number, z: number, width: number, length: number, vehicle = false, pace = 0) {
+  function obstacle(x: number, z: number, width: number, length: number, vehicle = false, pace = 0, parallel = false) {
     const dx = x - pose.x, dz = z - pose.z;
     const ahead = dx * dirX + dz * dirZ;
     const side = dx * dirZ - dz * dirX;
     if (ahead < 0 || ahead > currentSegmentRange || Math.abs(side) >= agent.halfWidth + width + 0.32) return;
     const gap = ahead - length - agent.halfLength;
+    if (clearBeside(Math.abs(side) - agent.halfWidth - width, gap, parallel)) return;
     if (vehicle && pace < 5.5 && gap - 0.95 < limit && gap < (blocker?.gap ?? Infinity)) {
       blocker = { side, halfWidth: width, gap, speed: pace, hazard: pace < 1.2 };
     }
@@ -594,7 +606,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
     if (player.inVehicle) {
       const occupied = obstacles?.find(o => o.isPlayerOccupied);
-      obstacle(player.x, player.z, w * c + l * s, l * c + w * s, true, Math.abs(occupied?.speed ?? 0));
+      obstacle(player.x, player.z, w * c + l * s, l * c + w * s, true, Math.abs(occupied?.speed ?? 0), s < .12);
     }
     else obstacle(player.x, player.z, 0.4, 0.45);
   }
@@ -604,7 +616,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
         Math.abs(o.x - pose.x) > 100 || Math.abs(o.z - pose.z) > 100) continue;
     const a = o.yaw - pose.yaw, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     obstacle(o.x, o.z, c * o.halfWidth + s * o.halfLength, s * o.halfWidth + c * o.halfLength,
-      true, Math.abs(o.speed ?? 0));
+      true, Math.abs(o.speed ?? 0), s < .12);
   }
 
   const motor = agent.kind === 'MOTOR';
@@ -684,11 +696,14 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     candidate.yaw += Math.atan2(shift, Math.max(3.5 * dt, step)) * 0.6;
   }
   const root = agent.root;
-  const delta = candidate.yaw - root.rotation.y;
-  const yaw = root.rotation.y + Math.max(-2.4 * dt, Math.min(2.4 * dt, Math.atan2(Math.sin(delta), Math.cos(delta))));
-  const hitsPlayer = player && Math.hypot(candidate.x - player.x, candidate.z - player.z) <
+  function steerTo(heading: number) {
+    const delta = heading - root.rotation.y;
+    return root.rotation.y + Math.max(-2.4 * dt, Math.min(2.4 * dt, Math.atan2(Math.sin(delta), Math.cos(delta))));
+  }
+  let yaw = steerTo(candidate.yaw);
+  const hitsPlayer = () => player && Math.hypot(candidate.x - player.x, candidate.z - player.z) <
     agent.halfWidth + (player.inVehicle ? player.vehicleHalfWidth ?? 0.45 : 0.45);
-  const hitsDuringLaneChange = Math.abs(shift) > 0.0001 && (
+  const hitsDuringLaneChange = () => Math.abs(shift) > 0.0001 && (
     pedestrians?.some(p => {
       const dx = p.x - candidate.x, dz = p.z - candidate.z;
       const radius = p.radius ?? 0.42;
@@ -699,7 +714,16 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
       Math.abs(o.y - root.position.y) < 1.8 &&
       resolveCarObbVsObb(trafficObb(agent, candidate.x, candidate.z, yaw), o).hit)
   );
-  if (hitsPlayer || hitsDuringLaneChange || overlapsAny(agent, agents, candidate.x, candidate.z, yaw)) {
+  const blocked = () => hitsPlayer() || hitsDuringLaneChange() || overlapsAny(agent, agents, candidate.x, candidate.z, yaw);
+  let collision = blocked();
+  if (collision && !bend && shift !== 0 && step > 0) {
+    // If merging is unsafe, keep advancing in the current gap.
+    route.laneOffset = prevOffset;
+    candidate = cityRoutePose(route);
+    yaw = steerTo(candidate.yaw);
+    collision = blocked();
+  }
+  if (collision) {
     route.dist = prevDist;
     route.laneOffset = prevOffset;
     agent.currentSpeed = 0;

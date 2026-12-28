@@ -261,6 +261,33 @@ describe('city traffic control', () => {
     expect(gap).toBeCloseTo(0.85, 2);
   });
 
+  it.each(['CAR', 'MOTOR'] as const)('keeps a %s moving between close parallel queues', kind => {
+    const vehicle = juandaCar('middle', 110);
+    vehicle.kind = kind;
+    const route = vehicle.cityRoute!;
+    if (kind === 'MOTOR') {
+      vehicle.halfWidth = .34;
+      vehicle.halfLength = .98;
+      route.laneOffset = BANDUNG_ROAD_SEGMENTS[route.segIndex].halfWidth * .55;
+    }
+    const pose = cityRoutePose(route);
+    vehicle.root.position.set(pose.x, vehicle.root.position.y, pose.z);
+    vehicle.currentSpeed = 0;
+    const sides = [-1, 1].map(side => {
+      const car = juandaCar('side' + side, 109);
+      car.roamCity = false;
+      car.currentSpeed = 0;
+      const offset = side * (vehicle.halfWidth + car.halfWidth + .1);
+      car.root.position.x = pose.x + pose.dirX + pose.dirZ * offset;
+      car.root.position.z = pose.z + pose.dirZ - pose.dirX * offset;
+      return car;
+    });
+    const start = route.dist;
+    for (let i = 0; i < 50; i++) stepCityTraffic([vehicle, ...sides], .05, undefined, .85, 1);
+    expect(route.dist - start).toBeGreaterThan(2);
+    expect(route.passLane).toBeUndefined();
+  });
+
   it('passes a stopped car in congestion, stays on its side and merges back', () => {
     const car = juandaCar('pass', 135);
     const slow = juandaCar('slow', 121);
