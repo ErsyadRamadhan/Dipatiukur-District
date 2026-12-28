@@ -599,6 +599,8 @@ function buildStorefrontFrontagePad(
   const oz = dz / dist;
   const inner = edge.edge - 0.12;
   const outer = Math.max(dist, edge.edge) + 1.6;
+  // Keep the gap filler beneath the flush sidewalk and authored shop paving.
+  const shopRow = edge.road.seg.fromNodeId === 'DU_MID_CURVE' && edge.road.seg.toNodeId === 'DU_BEBEK_ALI';
   return buildFrontageSlab(
     edge.frame.x + ox * (inner + outer) * 0.5,
     edge.frame.z + oz * (inner + outer) * 0.5,
@@ -606,7 +608,7 @@ function buildStorefrontFrontagePad(
     oz,
     (outer - inner) * 0.5,
     width * 0.5 + 0.08,
-    topY,
+    shopRow ? topY - 0.022 : topY,
     bottomY
   );
 }
