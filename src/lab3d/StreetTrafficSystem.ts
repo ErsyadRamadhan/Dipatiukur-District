@@ -235,24 +235,9 @@ export interface TrafficAgent {
   poolDensityThreshold?: number;
   /** When true, this vehicle follows the full Bandung road network instead of the DU corridor. */
   roamCity?: boolean;
-  cityRoute?: {
-    segIndex: number;
-    forward: boolean;
-    dist: number;
-    laneOffset: number;
-    visits: number;
-    passLane?: number;
-    passSec?: number;
-  };
-  fuelStop?: {
-    phase: 'GO' | 'WAIT' | 'LEAVE';
-    x: number;
-    z: number;
-    yaw: number;
-    waitSec: number;
-    exitX: number;
-    exitZ: number;
-  };
+  cityRoute?: import('./cityTrafficRoutes').CityTrafficRoute;
+  fuelStop?: import('./pertaminaFuelQueue').FuelStop;
+  poolOrigin?: { laneX: number; dirZ: 1 | -1 };
 }
 
 export interface TrafficPlayerInput {
@@ -262,6 +247,9 @@ export interface TrafficPlayerInput {
   isRagdoll: boolean;
   /** True when the player is currently driving a car or riding a motorcycle (handled via full vehicle OBB) */
   inVehicle?: boolean;
+  vehicleYaw?: number;
+  vehicleHalfWidth?: number;
+  vehicleHalfLength?: number;
 }
 
 export interface TrafficVehicleObstacle {
@@ -1670,7 +1658,7 @@ export function stepStreetTraffic(
   let passBy: TrafficPassByEvent | null = null;
 
   for (let seatIdx = 0; seatIdx < agents.length; seatIdx += 1) {
-    seatTrafficAgentOnGround(agents[seatIdx]);
+    if (!agents[seatIdx].roamCity) seatTrafficAgentOnGround(agents[seatIdx]);
   }
 
   const playerOnRoad = Boolean(player && isPlayerOnStreetLevel(player));
@@ -1760,6 +1748,16 @@ export function stepStreetTraffic(
     }
 
     // Dynamic rush-hour surge pool: spawn off-screen (>=58m from player) when traffic swells
+    if (a.isRushHourPool && a.roamCity) {
+      const origin = a.poolOrigin ??= { laneX: a.laneX, dirZ: a.dirZ };
+      if (a.poolActive && !a.fuelStop && effectiveDensity < (a.poolDensityThreshold ?? 0.62) - 0.12 &&
+        (!player || Math.hypot(a.root.position.x - player.x, a.root.position.z - player.z) > 85)) {
+        a.poolActive = false;
+        a.cityRoute = undefined;
+        a.laneX = origin.laneX;
+        a.dirZ = origin.dirZ;
+      }
+    }
     if (a.isRushHourPool && a.poolActive === false) {
       a.root.visible = false;
       a.currentSpeed = 0;

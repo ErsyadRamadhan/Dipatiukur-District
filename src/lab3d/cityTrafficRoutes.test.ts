@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BANDUNG_NODES, queryBandungRoadSurface } from './BandungRoadNetwork';
-import { beginCityRoute, cityRouteRoadId, resolveTrafficAgainstTraffic, stepCityTraffic } from './cityTrafficRoutes';
+import { BANDUNG_NODES, BANDUNG_ROAD_SEGMENTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { buildCityTrafficSignals, signalAt, signalSetback } from './cityTrafficSignals';
+import { beginCityRoute, cityRoutePose, cityRouteRoadId, resolveTrafficAgainstTraffic, stepCityTraffic } from './cityTrafficRoutes';
 import { resolveCarObbVsObb } from './DrivableCarController';
 import type { TrafficAgent } from './StreetTrafficSystem';
 
@@ -36,7 +37,7 @@ describe('city traffic routes', () => {
     beginCityRoute(agent);
     const roads = new Set<string>();
     for (let i = 0; i < 900; i += 1) {
-      stepCityTraffic([agent], 0.08);
+      stepCityTraffic([agent], 0.08, undefined, 0.5, i * 0.08);
       const roadId = cityRouteRoadId(agent);
       if (roadId) roads.add(roadId);
       const surface = queryBandungRoadSurface(agent.root.position.x, agent.root.position.z);
@@ -73,5 +74,104 @@ describe('city traffic routes', () => {
     for (let i = 0; i < 50; i += 1) stepCityTraffic([agent], 0.08, player, 0.5);
     expect(agent.currentSpeed).toBeLessThan(0.5);
     expect(Math.hypot(agent.root.position.x - player.x, agent.root.position.z - player.z)).toBeGreaterThan(1.4);
+  });
+
+  it('stops before the player motorcycle and does not drive through it', () => {
+    const agent = makeAgent(-40, -90, 0);
+    beginCityRoute(agent);
+    const player = {
+      x: agent.root.position.x,
+      groundY: 0,
+      z: agent.root.position.z + 7,
+      isRagdoll: false,
+      inVehicle: true,
+      vehicleYaw: 0,
+      vehicleHalfWidth: 0.29,
+      vehicleHalfLength: 0.78,
+    };
+    for (let i = 0; i < 50; i += 1) stepCityTraffic([agent], 0.08, player, 0.5);
+    expect(agent.currentSpeed).toBeLessThan(0.5);
+    expect(Math.hypot(agent.root.position.x - player.x, agent.root.position.z - player.z)).toBeGreaterThan(2.2);
+  });
+
+  it('runs near 70 km/h on an open road and crawls when traffic is heavy', () => {
+    const open = makeAgent(-40, -90, 0);
+    beginCityRoute(open);
+    for (let i = 0; i < 80; i += 1) stepCityTraffic([open], 0.08, undefined, 0.25);
+    expect(open.currentSpeed).toBeGreaterThan(16);
+
+    const jammed = makeAgent(-40, -90, 0);
+    jammed.id = 'city-test-jam';
+    beginCityRoute(jammed);
+    for (let i = 0; i < 40; i += 1) stepCityTraffic([jammed], 0.08, undefined, 0.8);
+    expect(jammed.currentSpeed).toBeLessThan(4);
+  });
+});
+
+function juandaCar(id: string, distanceToNode: number) {
+  const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+    s.roadId === 'ir-h-juanda' && s.fromNodeId === 'SIMPANG_DAGO');
+  const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+  const route = { segIndex, forward: false, dist: seg.length - distanceToNode,
+    laneOffset: seg.halfWidth * 0.42, visits: 0 };
+  const { x, z, yaw } = cityRoutePose(route);
+  const car = makeAgent(x, z, yaw);
+  car.id = id;
+  car.cityRoute = route;
+  return car;
+}
+
+describe('city traffic control', () => {
+  it('keeps conflicting lights red through amber and intersection clearance', () => {
+    const signals = buildCityTrafficSignals();
+    for (let t = 0; t < 46; t++) {
+      signals.update(t);
+      const main = signalAt('SIMPANG_DAGO', 'ir-h-juanda', t);
+      const cross = signalAt('SIMPANG_DAGO', 'siliwangi', t);
+      expect(main === 'red' || cross === 'red').toBe(true);
+    }
+    expect(signalAt('SIMPANG_DAGO', 'ir-h-juanda', 19)).toBe('amber');
+    expect(signalAt('SIMPANG_DAGO', 'siliwangi', 22)).toBe('red');
+    expect(signalAt('SIMPANG_DAGO', 'siliwangi', 23)).toBe('green');
+    signals.dispose();
+  });
+
+  it('stops at the painted line, lights brakes and only rolls wheels while moving', () => {
+    const car = juandaCar('red-stop', 30);
+    const wheel = new THREE.Group(), brake = new THREE.Group();
+    car.wheels = [wheel];
+    car.brakeLights = [brake];
+    for (let i = 0; i < 150; i++) stepCityTraffic([car], 0.05, undefined, 0.5, 24 + i * 0.05);
+    const route = car.cityRoute!;
+    const length = BANDUNG_ROAD_SEGMENTS[route.segIndex].length;
+    expect(length - route.dist - car.halfLength).toBeCloseTo(signalSetback(length, 'SIMPANG_DAGO'), 2);
+    expect(car.currentSpeed).toBe(0);
+    expect(brake.visible).toBe(true);
+    expect(wheel.rotation.x * 0.33).toBeCloseTo(30 - signalSetback(length, 'SIMPANG_DAGO') - car.halfLength, 2);
+    const stopped = wheel.rotation.x;
+    stepCityTraffic([car], 0.05, undefined, 0.5, 44);
+    expect(wheel.rotation.x).toBe(stopped);
+    stepCityTraffic([car], 0.05, undefined, 0.5, 46);
+    expect(wheel.rotation.x).toBeGreaterThan(stopped);
+    expect(car.currentSpeed).toBeGreaterThan(0);
+  });
+
+  it('passes a stopped car in congestion, stays on its side and merges back', () => {
+    const car = juandaCar('pass', 135);
+    const slow = juandaCar('slow', 121);
+    slow.roamCity = false;
+    slow.currentSpeed = 0;
+    car.currentSpeed = 2;
+    const home = car.cityRoute!.laneOffset;
+    let maxShift = 0;
+    for (let i = 0; i < 280; i++) {
+      stepCityTraffic([car, slow], 0.05, undefined, 0.85, 1);
+      const offset = car.cityRoute!.laneOffset;
+      expect(offset).toBeGreaterThanOrEqual(car.halfWidth);
+      maxShift = Math.max(maxShift, Math.abs(offset - home));
+    }
+    expect(maxShift).toBeGreaterThan(1.7);
+    expect(car.cityRoute!.dist).toBeGreaterThan(slow.cityRoute!.dist + 5);
+    expect(car.cityRoute!.laneOffset).toBeCloseTo(home);
   });
 });

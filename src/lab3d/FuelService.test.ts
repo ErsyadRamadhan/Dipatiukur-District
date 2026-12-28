@@ -1,3 +1,7 @@
+import * as THREE from 'three';
+import { FuelServiceScene } from './FuelServiceScene';
+import { pertaminaGatePoint } from './pertaminaFuelQueue';
+import type { RemoteAvatarManager } from './RemoteAvatarManager';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyFuelView, useFuelStore } from '../store/useFuelStore';
 import { FuelService, type FuelVehicle } from './FuelService';
@@ -25,6 +29,21 @@ function vehicle(variant: FuelVariant = 'MATIC', index = 0): FuelVehicle {
 afterEach(() => useFuelStore.setState(emptyFuelView));
 
 describe('Pertamina forecourts', () => {
+  it.each(['Sekeloa', 'Dago'] as const)('has one attendant at the %s entrance before a pump is in reach', station => {
+    const gate = pertaminaGatePoint(station, 'MASUK', 'mouth');
+    const actors = { updateFuelAttendant: vi.fn(), hideFuelAttendant: vi.fn() };
+    const scene = new FuelServiceScene(new THREE.Scene(), actors as unknown as RemoteAvatarManager);
+    expect(nearestFuelPump(gate.x, gate.z)).toBeNull();
+    scene.stayNear(gate.x, gate.z, 0.016);
+    expect(actors.updateFuelAttendant).toHaveBeenCalledTimes(1);
+    const start = actors.updateFuelAttendant.mock.calls[0][0].clone();
+    const index = PERTAMINA_PUMPS.findIndex(p => p.station === station);
+    scene.standby(vehicle('MATIC', index), PERTAMINA_PUMPS[index], 0.016);
+    expect(actors.updateFuelAttendant.mock.calls[1][0].distanceTo(start)).toBeLessThan(0.05);
+    scene.stayNear(gate.x + 100, gate.z, 0.016);
+    expect(actors.hideFuelAttendant).toHaveBeenCalledOnce();
+  });
+
   it('uses the real Blender dispenser pairs, rear island and both Dago pumps', () => {
     expect(PERTAMINA_PUMPS.map(p => p.station)).toEqual([...Array(7).fill('Sekeloa'), 'Dago', 'Dago']);
     for (const [i, p] of PERTAMINA_PUMPS.entries()) {

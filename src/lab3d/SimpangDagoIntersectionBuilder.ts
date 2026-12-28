@@ -103,7 +103,7 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegmentBa
  *     with 5 gooseneck spotlights, `DI SEWAKAN HUB`, `RW 12`, potted sidewalk
  *     plants & 2-story weathered Jl. Dago North ruko (`Teh Lisu Geboy`, `Putu`).
  *  5. Intersection Hardware: 4-way white zebra crosswalks flush on asphalt,
- *     3 cantilever traffic-light mast arms & 4 ornate black double-scroll Dago
+ *     coordinated with cityTrafficSignals, and ornate black double-scroll Dago
  *     street lamps with hanging flower baskets along Jl. Ir. H. Juanda medians.
  */
 export function buildSimpangDagoIntersection(
@@ -395,26 +395,6 @@ export function buildSimpangDagoIntersection(
   // 16. Red-magenta bougainvillea flower baskets & potted plant accents
   const flowerRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd62d55, roughness: 0.76, metalness: 0.02 })
-  );
-
-  // 17. Glowing red traffic signal lens
-  const signalRedMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xff2a2a,
-      emissive: 0xff1e1e,
-      emissiveIntensity: 1.6,
-      roughness: 0.25,
-    })
-  );
-
-  // 18. Glowing emerald-green traffic signal lens
-  const signalGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x10e868,
-      emissive: 0x0fd85e,
-      emissiveIntensity: 1.6,
-      roughness: 0.25,
-    })
   );
 
   // 19. Warm glowing lamp globes & pavilion interior soffits
@@ -1159,8 +1139,6 @@ export function buildSimpangDagoIntersection(
 
   // =========================================================================
   // TOMORO and HokBen share one model in DagoFrontages.
-  const juandaEastX = -juandaSouth.rx;
-  const juandaEastZ = -juandaSouth.rz;
 
   // 3. SW CORNER: ICONIC BLACK-PEDESTAL LED VIDEOTRON + `BELOK KIRI LANGSUNG`
   // =========================================================================
@@ -1400,73 +1378,13 @@ export function buildSimpangDagoIntersection(
       stripe.receiveShadow = true;
       cwGroup.add(stripe);
     }
-    // The stop bar belongs to the incoming lanes of the left-hand carriageway.
-    addBox(cwGroup, usableW * 0.42, 0.012, 0.32, -usableW * 0.26, 0, 2.45, roadPaintWhiteMat);
+    // Stop bars are placed with the synchronized signal heads in cityTrafficSignals.
   };
 
   addZebraCrosswalk(duNorthIn, 11.8, 12.8); // Dipati Ukur approach
   addZebraCrosswalk(juandaSouth, 12.2, 2 * JUANDA_GATE_HALF_WIDTH); // Jl. Ir. H. Juanda South
   addZebraCrosswalk(juandaNorth, 12.2, 14.0); // Jl. Ir. H. Juanda North
   addZebraCrosswalk(siliwangi, 12.2, 9.6); // Jl. Siliwangi beside McDonald's
-
-  // --- 5B. 3 Cantilever Traffic-Light Mast Arms (NW, NE, SE corners) ---
-  // (Complementing Lintas Shuttle's existing SW corner cantilever mast arm!)
-  const addCantileverSignal = (
-    x: number,
-    z: number,
-    armDirAngleY: number,
-    isGreen: boolean
-  ) => {
-    const sigGroup = new THREE.Group();
-    sigGroup.position.set(x, sidewalkY, z);
-    sigGroup.rotation.y = armDirAngleY; // local +Z points out over the road lane
-    hwGroup.add(sigGroup);
-
-    // Swept steel mast, turning into the horizontal arm above the lane.
-    addCyl(sigGroup, 0.16, 0.19, 0.45, 8, 0, 0.225, 0, weatheredConcreteMat);
-    addBeam(sigGroup, new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0, 4.25, 0), 0.105, galvSteelMat, true);
-    const bend = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 4.25, 0), new THREE.Vector3(0, 5.62, 0),
-      new THREE.Vector3(0, 5.65, 0.77), new THREE.Vector3(0, 5.65, 1.45));
-    const elbow = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(bend, 12, 0.085, 8)), galvSteelMat);
-    sigGroup.add(elbow);
-    addBeam(sigGroup, bend.v3, new THREE.Vector3(0, 5.65, 4.18), 0.071, galvSteelMat, true);
-    // 3-aspect horizontal/vertical signal head suspended at z = 3.85m
-    addBox(sigGroup, 0.34, 0.96, 0.32, 0, 5.2, 3.85, darkCharcoalMat, true);
-    const lenses: Array<[number, THREE.Material]> = [
-      [5.5, isGreen ? darkCharcoalMat : signalRedMat],
-      [5.2, darkCharcoalMat],
-      [4.9, isGreen ? signalGreenMat : darkCharcoalMat],
-    ];
-    for (const [ly, mat] of lenses) {
-      // Twin-facing lenses so visible from both approaches
-      const lensA = addCyl(sigGroup, 0.105, 0.105, 0.05, 10, 0.17, ly, 3.85, mat);
-      lensA.rotation.z = Math.PI / 2;
-      const lensB = addCyl(sigGroup, 0.105, 0.105, 0.05, 10, -0.17, ly, 3.85, mat);
-      lensB.rotation.z = Math.PI / 2;
-    }
-  };
-
-  // NW corner mast arm (on West sidewalk of Juanda North, s = 14.5m, off_west = 7.8m -> reaches East over lane)
-  addCantileverSignal(
-    SD.x + juandaNorth.tx * 14.5 + juandaNorthWestX * 7.8,
-    SD.z + juandaNorth.tz * 14.5 + juandaNorthWestZ * 7.8,
-    Math.atan2(juandaNorth.rx, juandaNorth.rz),
-    true
-  );
-  // NE corner mast arm (on East sidewalk of Juanda North, s = 13.5m, off_east = 7.8m -> reaches West over lane)
-  addCantileverSignal(
-    SD.x + juandaNorth.tx * 13.5 + juandaNorth.rx * 7.8,
-    SD.z + juandaNorth.tz * 13.5 + juandaNorth.rz * 7.8,
-    Math.atan2(juandaNorthWestX, juandaNorthWestZ),
-    false
-  );
-  // SE corner mast arm (on East sidewalk of Juanda South, s = 14.5m, off_east = 7.8m -> reaches West over lane)
-  addCantileverSignal(
-    SD.x + juandaSouth.tx * 14.5 + juandaEastX * (JUANDA_GATE_HALF_WIDTH + .8),
-    SD.z + juandaSouth.tz * 14.5 + juandaEastZ * (JUANDA_GATE_HALF_WIDTH + .8),
-    Math.atan2(juandaSouth.rx, juandaSouth.rz),
-    true
-  );
 
   // --- 5C. Ornate Black Double-Scroll Dago Street Lamps w/ Hanging Flower Baskets ---
   // Strictly centered on narrow low median islands along Jl. Ir. H. Juanda North & South!

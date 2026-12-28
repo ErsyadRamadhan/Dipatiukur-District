@@ -91,6 +91,7 @@ import {
   type TrafficPlayerInput,
   type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
+import { buildCityTrafficSignals } from './cityTrafficSignals';
 import { stepCityTraffic } from './cityTrafficRoutes';
 import type { CarObb2D } from './DrivableCarController';
 
@@ -4491,6 +4492,8 @@ export function buildLabCourtyard(
 
   scene.add(group);
 
+  const signals = buildCityTrafficSignals();
+  dagoZoneGroup.add(signals.group);
   const allTrafficAgents = [
     ...livingWorld.trafficAgents,
     ...dagoToUnikom.trafficAgents,
@@ -4693,7 +4696,9 @@ export function buildLabCourtyard(
         vehicleObstacles,
         effectiveDensity
       );
-      stepCityTraffic(allTrafficAgents, dtSec, playerTrafficInput, effectiveDensity);
+      signals.update(timeSec);
+      stepCityTraffic(allTrafficAgents, dtSec, playerTrafficInput, densityWave.level,
+        timeSec, crossingPeds, vehicleObstacles);
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);
       if (blend >= 0.05 && kampusInnerGroup.visible) {
@@ -4765,6 +4770,7 @@ export function buildLabCourtyard(
   const dispose = () => {
     disposed = true;
     scene.remove(group);
+    signals.dispose();
     distantCampus.dispose();
     courtyardStaticBatch.dispose();
     expansionsStaticBatch.dispose();

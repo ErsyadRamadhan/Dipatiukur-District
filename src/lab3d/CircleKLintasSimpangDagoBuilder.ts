@@ -317,14 +317,6 @@ export function buildCircleKLintasSimpangDagoRow(
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4c3a2d, roughness: 0.94 }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x244f21, roughness: 0.82 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3e7b30, roughness: 0.76 }));
-  const signalGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x14f288,
-      emissive: 0x00ff7f,
-      emissiveIntensity: 2.2,
-      roughness: 0.18,
-    })
-  );
   const warmGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xfff5da,
@@ -1422,32 +1414,6 @@ export function buildCircleKLintasSimpangDagoRow(
   }
   addBox(simpangCornerGroup, 0.56, 0.12, 0.24, -4.65, 8.15, 29.8, darkSteelMat);
   addBox(simpangCornerGroup, 0.42, 0.05, 0.18, -4.65, 8.08, 29.8, warmGlowMat);
-
-  // Horizontal traffic-signal cantilever mast arm reaching out over Dipati Ukur lane
-  const mastArm = addCyl(simpangCornerGroup, 0.06, 0.08, 4.45, 8, -3.82, 5.48, 29.8, galvSteelMat, true);
-  mastArm.rotation.z = Math.PI / 2;
-  // Diagonal brace strut for realistic structural fidelity
-  addBeam(
-    simpangCornerGroup,
-    new THREE.Vector3(-1.6, 4.75, 29.8),
-    new THREE.Vector3(-2.7, 5.48, 29.8),
-    0.05,
-    galvSteelMat
-  );
-  // 3-aspect vertical traffic signal head facing oncoming traffic (-Z) with glowing green light (Photo 13)
-  addBox(simpangCornerGroup, 0.34, 0.96, 0.32, -5.65, 5.05, 29.8, darkSteelMat, true);
-  addBox(simpangCornerGroup, 0.08, 0.26, 0.08, -5.65, 5.55, 29.8, galvSteelMat);
-  // Top (dim red), middle (dim yellow), bottom (glowing emerald-green LED!) lenses + sun visors
-  const lensOffsets: Array<[number, THREE.Material]> = [
-    [5.35, darkSteelMat],
-    [5.05, darkSteelMat],
-    [4.75, signalGreenMat],
-  ];
-  for (const [ly, lMat] of lensOffsets) {
-    const lens = addCyl(simpangCornerGroup, 0.105, 0.105, 0.05, 12, -5.65, ly, 29.63, lMat);
-    lens.rotation.x = Math.PI / 2;
-    addBox(simpangCornerGroup, 0.26, 0.04, 0.16, -5.65, ly + 0.11, 29.58, darkSteelMat);
-  }
 
   // Short black-and-white painted concrete approach median island (lx = -8.6 road centerline, lz = 20.0 .. 31.0)
   // Flush on road asphalt (ROAD_SURFACE_OFFSET_Y = -0.08), strictly low (0.18m high, 0.55m wide)

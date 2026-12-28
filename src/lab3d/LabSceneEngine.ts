@@ -1941,7 +1941,7 @@ export class LabSceneEngine {
         soundEngine.updateBikeEngine(false, 0, false);
         soundEngine.updateCarEngine(false, 0, false);
       } else {
-        this.fuelScene?.hide();
+        // Keep the attendant in place as the fueling shot returns to standby.
         const lab = useLabStore.getState();
         if (resumePointerLock && lab.interactionMode === 'ROAMING' && !lab.playerWasted) this.requestPointerLock();
         resumePointerLock = false;
@@ -9887,8 +9887,8 @@ export class LabSceneEngine {
           // The fueling shot positions the attendant beside the vehicle.
         } else if (fuelView.pump && fuelVehicle) {
           this.fuelScene.standby(fuelVehicle, fuelView.pump, dtSec);
-        } else if (!this.fuelScene.stayNear(this.playerPos.x, this.playerPos.z, dtSec)) {
-          this.fuelScene.hide();
+        } else {
+          this.fuelScene.stayNear(this.playerPos.x, this.playerPos.z, dtSec);
         }
       } else {
         this.fuelScene?.hide();
@@ -10559,6 +10559,7 @@ export class LabSceneEngine {
         }
 
         this.camera.updateMatrixWorld(true);
+        const occupied = trafficObstacles[0]?.isPlayerOccupied ? trafficObstacles[0] : undefined;
         const trafficRes = this.courtyardHandle?.update(
           worldSimDt,
           nowMs,
@@ -10572,6 +10573,9 @@ export class LabSceneEngine {
             z: this.playerPos.z,
             isRagdoll: this.ragdollTimerSec > 0 || lab.playerWasted,
             inVehicle: Boolean(this.activeCar || this.activeBike),
+            vehicleYaw: occupied?.yaw,
+            vehicleHalfWidth: occupied?.halfWidth,
+            vehicleHalfLength: occupied?.halfLength,
           },
           lab.renderDistance,
           trafficObstacles,

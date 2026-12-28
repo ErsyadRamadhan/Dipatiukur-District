@@ -51,6 +51,7 @@ import {
   stepStreetTraffic,
 } from './StreetTrafficSystem';
 import { stepCityTraffic } from './cityTrafficRoutes';
+import { pertaminaApproach, startPertaminaQueue } from './pertaminaFuelQueue';
 import {
   type TrafficAgent,
   type TrafficEmergencyLightRig,
@@ -1503,19 +1504,17 @@ export function buildCourtyardLivingWorld(
 
   // Seed moving traffic on the rest of the Bandung network, not only Jl. Dipati Ukur.
   const cityRoadIds = new Set([
-    'ir-h-juanda',
     'teuku-umar',
     'siliwangi',
     'sekeloa',
     'hasanudin',
     'japati',
     'singa-perbangsa',
-    'dipati-ukur-south',
   ]);
   let citySeed = 0;
   for (const seg of BANDUNG_ROAD_SEGMENTS) {
     if (!cityRoadIds.has(seg.roadId) || seg.length < 28) continue;
-    if (citySeed >= 8) break;
+    cityRoadIds.delete(seg.roadId);
     const dirZ: 1 | -1 = citySeed % 2 === 0 ? 1 : -1;
     const x = (seg.ax + seg.bx) * 0.5;
     const z = (seg.az + seg.bz) * 0.5;
@@ -1525,8 +1524,24 @@ export function buildCourtyardLivingWorld(
       buildTrafficCar(`CityTrafficCar${citySeed}`, x, z, dirZ, 5.4 + (citySeed % 3) * 0.3, carWhiteMat, 'SEDAN', 0xe2e8f0);
     }
     const seeded = trafficAgents[trafficAgents.length - 1];
+    const sign = seg.oneWay || dirZ > 0 ? 1 : -1;
+    seeded.root.rotation.y = Math.atan2(sign * seg.dirX, sign * seg.dirZ);
     beginCityRoute(seeded);
     citySeed += 1;
+  }
+
+  // Populate both frontage roads at load. These vehicles join normal city routes after service.
+  for (const station of ['Sekeloa', 'Dago'] as const) {
+    const car = pertaminaApproach(station, 12);
+    const bike = pertaminaApproach(station, 20);
+    buildTrafficCar('PertaminaCar' + station, car.x, car.z, 1, 5, carSilverMat, 'HATCHBACK', 0x94a3b8);
+    buildTrafficMotor('PertaminaBike' + station, bike.x, bike.z, 1, 5, carRedMat, 'MATIC', 0xdc2626);
+    const arrivals = trafficAgents.slice(-2);
+    for (const arrival of arrivals) {
+      arrival.root.rotation.y = car.yaw;
+      beginCityRoute(arrival);
+    }
+    startPertaminaQueue(arrivals, station);
   }
 
   group.add(trafficGroup);

@@ -6134,7 +6134,7 @@ export function buildDagoToUnikomStreetCorridor(
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];
         const limit = child.visible ? trafficMaxDistZ + 6 : trafficMaxDistZ;
-        const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
+        const near = Math.hypot(child.position.x - px, child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
       }
       // Occlusion cull: underground B1 garage + parked cars + 3 PointLights are only visible through the South IN ramp,
