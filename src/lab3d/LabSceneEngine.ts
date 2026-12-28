@@ -1256,7 +1256,7 @@ export class LabSceneEngine {
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = initQuality !== 'LOW';
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.04;
       renderer.domElement.style.position = 'absolute';
       renderer.domElement.style.inset = '0';
@@ -1421,6 +1421,7 @@ export class LabSceneEngine {
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
       this.courtyardHandle = buildLabCourtyard(this.scene, {
+        setOutdoorSky: this.sceneEnvs?.setOutdoorSky,
         loadExternalModels: true,
         onNpcSpeak: (evt) => this.playSpatialNpcVoice(evt, 'ambient'),
       });
@@ -10926,14 +10927,14 @@ export class LabSceneEngine {
                 : 'LAB'
             );
             if (this.webglRenderer) {
-              this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 0.96, outdoorBlend);
+              this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 0.93, outdoorBlend);
             }
           }
           if (this.scene.fog instanceof THREE.Fog) {
             this.scene.fog.color.setRGB(
-              THREE.MathUtils.lerp(0xb8 / 255, 0xb8 / 255, outdoorBlend),
-              THREE.MathUtils.lerp(0xca / 255, 0xca / 255, outdoorBlend),
-              THREE.MathUtils.lerp(0xdc / 255, 0xdc / 255, outdoorBlend)
+              THREE.MathUtils.lerp(0xb8 / 255, 0.29, outdoorBlend),
+              THREE.MathUtils.lerp(0xca / 255, 0.205, outdoorBlend),
+              THREE.MathUtils.lerp(0xdc / 255, 0.164, outdoorBlend)
             );
           }
         }

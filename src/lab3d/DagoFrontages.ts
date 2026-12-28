@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS } from './BandungRoadNetwork';
+import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
-export function buildDagoFrontages(sidewalkY: number, west = false) {
+export function buildDagoFrontages(sidewalkY: number, west = false, detail?: ReturnType<typeof createDagoSurfaceDetail>) {
   const lots = west ? DAGO_WEST_LOTS : DAGO_LOTS;
   const model = west ? 'Dago-Barat' : 'Dago-Juanda';
   const group = new THREE.Group();
@@ -41,6 +42,11 @@ export function buildDagoFrontages(sidewalkY: number, west = false) {
         if (!root) throw new Error('Unmapped Dago mesh ' + mesh.name);
         mesh.receiveShadow = true;
         mesh.castShadow = mesh.name.endsWith('-Matte');
+        // Window glazing and polished trim share the Satin batch in both exports.
+        const satin = mesh.name.endsWith('-Satin');
+        if (mesh.castShadow || satin) {
+          detail?.apply(mesh.material, satin);
+        }
         root.add(mesh);
       }
       if (disposed) dispose();
@@ -50,7 +56,8 @@ export function buildDagoFrontages(sidewalkY: number, west = false) {
   function updateVisibility(player: { x: number; z: number }, distance: number) {
     for (const { id, center } of lots) {
       const extra = id === 'bca' || id === 'patra' ? 80 : 20;
-      targets.get(id)!.visible = Math.hypot(player.x - center.x, player.z - center.z) <= distance + extra;
+      const x = player.x - center.x, z = player.z - center.z;
+      targets.get(id)!.visible = x * x + z * z <= (distance + extra) ** 2;
     }
   }
   return { group, updateVisibility, dispose };

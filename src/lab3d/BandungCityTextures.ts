@@ -81,7 +81,7 @@ export function createBandungRoadAsphaltTextures(lengthRepeats = 1): PbrTextureP
   const { ctx: bctx } = bump;
   const rng = createRng(4011);
 
-  ctx.fillStyle = '#63645f';
+  ctx.fillStyle = '#53545a';
   ctx.fillRect(0, 0, width, height);
   bctx.fillStyle = '#787878';
   bctx.fillRect(0, 0, 512, 512);
@@ -147,9 +147,9 @@ export function createBandungRoadAsphaltTextures(lengthRepeats = 1): PbrTextureP
   for (let i = 0; i < 34000; i += 1) {
     const x = Math.floor(rng() * width);
     const y = Math.floor(rng() * height);
-    const v = 72 + Math.floor(rng() * 56);
+    const v = 51 + Math.floor(rng() * 75);
     const warm = rng() > 0.65 ? 5 : 0;
-    ctx.fillStyle = `rgb(${v + warm}, ${v + Math.round(warm * 0.7)}, ${v - 2})`;
+    ctx.fillStyle = `rgb(${v + warm}, ${v + 1}, ${v + 5})`;
     ctx.fillRect(x, y, rng() > 0.8 ? 2 : 1, 1);
 
     if (y < 512) {

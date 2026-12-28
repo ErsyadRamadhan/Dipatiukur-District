@@ -92,6 +92,7 @@ import {
 import type { CarObb2D } from './DrivableCarController';
 
 export interface LabCourtyardOptions {
+  setOutdoorSky?: (sky: THREE.Texture) => void;
   loadExternalModels?: boolean;
   onNpcSpeak?: (event: NpcInteractOutcome) => void;
 }
@@ -975,16 +976,16 @@ export function buildLabCourtyard(
   // =========================================================================
   // 3. ATMOSPHERIC SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
   // =========================================================================
-  const sunWorldDir = new THREE.Vector3(-20, 32, 36);
-  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 310);
+  const sunWorldDir = new THREE.Vector3(-18, 36, 14);
+  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 310, options.setOutdoorSky);
   skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0xe6eef6, 0x4a433c, 0.0);
+  const courtyardHemi = new THREE.HemisphereLight(0xe0e5f4, 0x77665d, 0.0);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xfff3de, 0.0);
+  const courtyardSun = new THREE.DirectionalLight(0xffdec1, 0.0);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 36, 36 + S * 0.6 + P * 0.55);
   courtyardSun.target.position.set(-2, 0, 23 + S * 0.6 + P * 0.55);
@@ -4746,10 +4747,10 @@ export function buildLabCourtyard(
       }
     }
 
-    // Grounded high-contrast Bandung outdoor daylight rig smoothly crossfaded with outdoorBlend
-    courtyardHemi.intensity = 0.46 * blend;
-    courtyardSun.intensity = glassDoorOpen ? Math.max(0.45, 1.28 * blend) : 1.28 * blend;
-    courtyardSkyBounce.intensity = 0.06 * blend;
+    // Broad cool fill keeps shaded shopfronts readable under the softer evening sun.
+    courtyardHemi.intensity = 0.78 * blend;
+    courtyardSun.intensity = glassDoorOpen ? Math.max(0.36, 0.78 * blend) : 0.78 * blend;
+    courtyardSkyBounce.intensity = 0.12 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     if (kampusInnerGroup.visible) {

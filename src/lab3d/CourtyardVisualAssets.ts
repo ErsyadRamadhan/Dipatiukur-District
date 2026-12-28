@@ -316,79 +316,54 @@ export function createDriftingLeavesSystem(count = 72): DriftingLeavesHandle {
   mesh.name = 'CourtyardDriftingLeaves';
   mesh.frustumCulled = false;
 
-  interface LeafParticle {
-    x: number;
-    y: number;
-    z: number;
-    vy: number;
-    vx: number;
-    vz: number;
-    phase: number;
-    spin: number;
-    scale: number;
-  }
-
-  const particles: LeafParticle[] = [];
+  // Seed the instances once. Only a time uniform changes per frame, even when
+  // hundreds of leaves are visible. The vertex shader rotates the normals too.
+  const time = { value: 0 };
+  const motion = new Float32Array(count * 4);
   const palette = [0x6b9e38, 0x89ab44, 0xb8a446, 0x4d7d2c, 0xc7a94e];
-  const dummy = new THREE.Object3D();
+  const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
-
-  for (let i = 0; i < count; i += 1) {
-    const p: LeafParticle = {
-      x: -16 + rng() * 34,
-      y: 0.3 + rng() * 6.8,
-      z: 10 + rng() * 27,
-      vy: 0.22 + rng() * 0.24,
-      vx: 0.16 + rng() * 0.22,
-      vz: (rng() - 0.5) * 0.18,
-      phase: rng() * Math.PI * 2,
-      spin: 0.9 + rng() * 1.4,
-      scale: 0.72 + rng() * 0.65,
-    };
-    particles.push(p);
-    color.setHex(palette[i % palette.length]);
-    mesh.setColorAt(i, color);
-    dummy.position.set(p.x, p.y, p.z);
-    dummy.scale.setScalar(p.scale);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
+  for (let i = 0; i < count; i++) {
+    const scale = 0.72 + rng() * 0.65;
+    matrix.makeScale(scale, scale, scale);
+    matrix.setPosition(-16 + rng() * 34, 0.3 + rng() * 6.8, 10 + rng() * 27);
+    mesh.setMatrixAt(i, matrix);
+    mesh.setColorAt(i, color.setHex(palette[i % palette.length]));
+    motion.set([0.22 + rng() * 0.24, rng() * 6.283, 0.9 + rng() * 1.4, 0.5 + rng()], i * 4);
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-
-  let active = true;
+  leafGeo.setAttribute('leafMotion', new THREE.InstancedBufferAttribute(motion, 4));
+  leafMat.customProgramCacheKey = () => 'courtyard-gpu-leaves';
+  leafMat.onBeforeCompile = shader => {
+    shader.uniforms.leafTime = time;
+    shader.vertexShader = 'uniform float leafTime;\nattribute vec4 leafMotion;\n' + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', /* glsl */ `
+        #include <beginnormal_vertex>
+        float phase = leafTime * leafMotion.z + leafMotion.y;
+        float c = cos(phase), s = sin(phase);
+        float tilt = sin(phase * 0.63);
+        float ct = cos(tilt), st = sin(tilt);
+        mat3 spin = mat3(c, 0., -s, s*st, ct, c*st, s*ct, -st, c*ct);
+        objectNormal = spin * objectNormal;
+      `)
+      .replace('#include <begin_vertex>', /* glsl */ `
+        #include <begin_vertex>
+        float startY = instanceMatrix[3].y;
+        float fallY = 0.08 + mod(startY - 0.08 - leafTime * leafMotion.x, 7.1);
+        vec3 drift = vec3(leafMotion.w * sin(phase * 0.37), fallY - startY, 0.58 * cos(phase * 0.41));
+        transformed = spin * transformed + drift / instanceMatrix[0].x;
+      `);
+  };
 
   return {
     mesh,
-    update: (dtSec: number, timeSec: number) => {
-      if (!active) return;
-      for (let i = 0; i < count; i += 1) {
-        const p = particles[i];
-        p.y -= p.vy * dtSec;
-        p.x += (p.vx + Math.sin(timeSec * 1.1 + p.phase) * 0.22) * dtSec;
-        p.z += (p.vz + Math.cos(timeSec * 0.9 + p.phase) * 0.18) * dtSec;
-        if (p.y < 0.08) {
-          p.y = 5.6 + (i % 7) * 0.35;
-          p.x = -16 + ((i * 7.31 + timeSec * 1.7) % 34);
-          p.z = 10 + ((i * 5.19 + timeSec * 1.1) % 27);
-        }
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(
-          Math.sin(timeSec * p.spin + p.phase) * 0.9,
-          timeSec * p.spin * 0.7 + p.phase,
-          Math.cos(timeSec * p.spin * 0.8 + p.phase) * 0.8
-        );
-        dummy.scale.setScalar(p.scale);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
+    update: (_dtSec: number, timeSec: number) => {
+      time.value = timeSec;
     },
     setVisible: (visible: boolean) => {
-      active = visible;
       mesh.visible = visible;
     },
     dispose: () => {
+      mesh.dispose();
       leafGeo.dispose();
       leafMat.dispose();
     },

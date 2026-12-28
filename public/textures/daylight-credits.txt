@@ -1,0 +1,12 @@
+Original assets by Poly Haven, released under CC0
+https://polyhaven.com/license
+
+dago-surface.png
+https://polyhaven.com/a/concrete_wall_007
+256 x 256 linear data. R and G store tangent normal XY, B stores diffuse
+detail from the photo and A stores ambient occlusion.
+
+kloofendal-sky-1k.hdr
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+1024 x 512 RGBE. Rotated to the scene sun, graded for dusk with limited
+solar highlights and a neutral ground hemisphere for reflections.

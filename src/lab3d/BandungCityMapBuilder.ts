@@ -1,3 +1,4 @@
+import { createDagoAirParticles, createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildDagoFrontages } from './DagoFrontages';
 import { createPropCuller } from './roadsidePropCulling';
 import { DU_FORK_HALF_WIDTH, isJuandaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
@@ -872,12 +873,12 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     new THREE.MeshStandardMaterial(
       createPbrMaterialParams(
         {
-          color: asphaltPair ? 0xffffff : 0x63645f,
-          roughness: 0.9,
+          color: asphaltPair ? 0xffffff : 0x53545a,
+          roughness: 0.68,
           metalness: 0,
         },
         asphaltPair,
-        0.028
+        0.042
       )
     )
   );
@@ -2218,7 +2219,16 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   // Conform all Bandung city roads, sidewalks, curbs, terrain, buildings, landmarks, lamps & trees
   // seamlessly to the real-world Dipatiukur–Simpang Dago–Juanda elevation profile!
   for (const geometry of applyBandungElevationToObject(group)) trackGeo(geometry);
-  const dagoFrontages = [buildDagoFrontages(SIDEWALK_Y), buildDagoFrontages(SIDEWALK_Y, true)];
+  const dagoDetail = createDagoSurfaceDetail();
+  const dagoFrontages = [
+    buildDagoFrontages(SIDEWALK_Y, false, dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, true, dagoDetail),
+  ];
+  const particleAnchors = DAGO_WEST_LOTS.filter((_, index) => index % 2 === 0).map(({ entrance }) =>
+    new THREE.Vector3(entrance.x, SIDEWALK_Y + getBandungElevationDeltaY(entrance.x, entrance.z), entrance.z));
+  const dagoAir = createDagoAirParticles(particleAnchors);
+  group.add(dagoAir.points);
+  extraDisposers.push(dagoDetail.dispose, dagoAir.dispose);
   for (const dago of dagoFrontages) {
     group.add(dago.group);
     extraDisposers.push(dago.dispose);
@@ -2318,6 +2328,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     renderDistance: number,
     quality: GraphicsQuality
   ): void => {
+    dagoDetail.setQuality(quality);
+    dagoAir.points.visible = (quality === 'HIGH' || quality === 'ULTRA') &&
+      particleAnchors.some(p => (p.x - playerPos.x) ** 2 + (p.z - playerPos.z) ** 2 < 58 ** 2);
     simpangDagoHub.gate.updateDistance(playerPos);
     storefronts.updateVisibility(playerPos, quality === 'LOW' ? 65 : Math.min(155, renderDistance));
     for (const dago of dagoFrontages) dago.updateVisibility(playerPos, forceAllLandmarksVisible ? Infinity : quality === 'LOW' ? 85 : Math.min(200, renderDistance));
@@ -2365,6 +2378,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   };
 
   const applyQuality = (quality: GraphicsQuality): void => {
+    dagoDetail.setQuality(quality);
+    if (quality === 'LOW' || quality === 'MEDIUM') dagoAir.points.visible = false;
     if (!treeTrunkInst || !treeCrownInst || !treePlanterInst) return;
     lowTrees = quality === 'LOW';
     for (const cull of propCullers) cull(null);

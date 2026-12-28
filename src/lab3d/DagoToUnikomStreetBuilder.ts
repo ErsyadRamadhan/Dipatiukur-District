@@ -738,9 +738,9 @@ export function buildDagoToUnikomStreetCorridor(
 
   const asphaltMat = trackMat(
     new THREE.MeshStandardMaterial(createPbrMaterialParams(
-      { color: asphaltNS ? 0xffffff : 0x63645f, roughness: 0.9, metalness: 0 },
+      { color: asphaltNS ? 0xffffff : 0x53545a, roughness: 0.68, metalness: 0 },
       asphaltNS,
-      0.028
+      0.042
     ))
   );
   const sidewalkMat = trackMat(
@@ -5537,7 +5537,7 @@ export function buildDagoToUnikomStreetCorridor(
   );
   const duPlateYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
   const duHeadlightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.95 })
+    new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffedc9, emissiveIntensity: 1.65 })
   );
   const duTaillightMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 0.85 })

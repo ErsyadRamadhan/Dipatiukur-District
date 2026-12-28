@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { GraphicsQuality } from '../store/useLabStore';
 
@@ -29,6 +28,8 @@ const FUSED_FRAGMENT_SHADER = /* glsl */ `
 
   uniform sampler2D tDiffuse;
   uniform vec2 uResolution;
+  uniform sampler2D tGlow;
+  uniform float uBloom;
   uniform float uVignetteStrength;
   uniform float uSaturation;
   uniform float uVibrance;
@@ -77,19 +78,20 @@ const FUSED_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec4 base = texture2D(tDiffuse, vUv);
-    vec3 col = applyOutput(safeHdr(base.rgb));
+    vec3 hdr = safeHdr(base.rgb);
 
-    // Contrast-adaptive micro-sharpen using a single tone-mapped 4-tap neighbor average
+    // Sharpen in linear light and evaluate the output transform only once.
     if (uSharpenAmount > 0.001) {
       vec2 texel = 1.0 / max(uResolution, vec2(1.0));
       vec3 n = safeHdr(texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb);
       vec3 s = safeHdr(texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb);
       vec3 e = safeHdr(texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb);
       vec3 w = safeHdr(texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb);
-      vec3 blur = applyOutput((n + s + e + w) * 0.25);
-      vec3 detail = clamp(col - blur, vec3(-0.08), vec3(0.08));
-      col += detail * uSharpenAmount;
+      vec3 detail = clamp(hdr - (n + s + e + w) * 0.25, -0.09, 0.09);
+      hdr = max(hdr + detail * uSharpenAmount, vec3(0.0));
     }
+    if (uBloom > 0.0) hdr += texture2D(tGlow, vUv).rgb * uBloom;
+    vec3 col = applyOutput(hdr);
 
     // Filmic subtle contrast S-curve around mid-gray (eliminates milky washed-out haze)
     col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
@@ -126,6 +128,8 @@ export class FusedOutputFinishPass extends Pass {
   readonly isOutputPass = true;
   readonly uniforms: {
     tDiffuse: { value: THREE.Texture | null };
+    tGlow: { value: THREE.Texture | null };
+    uBloom: { value: number };
     toneMappingExposure: { value: number };
     uResolution: { value: THREE.Vector2 };
     uVignetteStrength: { value: number };
@@ -144,6 +148,8 @@ export class FusedOutputFinishPass extends Pass {
     super();
     this.uniforms = {
       tDiffuse: { value: null },
+      tGlow: { value: null },
+      uBloom: { value: 0 },
       toneMappingExposure: { value: 1 },
       uResolution: { value: new THREE.Vector2(1280, 720) },
       uVignetteStrength: { value: 0.12 },
@@ -211,6 +217,100 @@ export class FusedOutputFinishPass extends Pass {
   }
 }
 
+// Two depthless quarter-size buffers. Threshold and downsample together,
+// blur in two directions, and composite in the existing output pass.
+class QuarterBloomPass extends Pass {
+  threshold = 1.5;
+  radius = 0.4;
+  strength = 0.1;
+  private readonly glow = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  private readonly scratch = this.glow.clone();
+  private readonly material = new THREE.RawShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: {
+      source: { value: null },
+      stepUV: { value: new THREE.Vector2() },
+      threshold: { value: 0 },
+    },
+    vertexShader: FUSED_VERTEX_SHADER,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform sampler2D source;
+      uniform vec2 stepUV;
+      uniform float threshold;
+      varying vec2 vUv;
+
+      vec3 bright(vec2 offset) {
+        vec3 rgb = texture2D(source, vUv + offset).rgb;
+        // Reject non-finite highlights before filtering them across nearby pixels.
+        // Saturated brake lights have low luminance even at HDR intensities.
+        float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        float energy = max(luma, max(rgb.r, rgb.b) * 0.55);
+        if (!(energy > threshold && energy < 65504.0)) return vec3(0.0);
+        return clamp(rgb, 0.0, 6.0) * smoothstep(threshold, threshold + 0.25, energy);
+      }
+
+      void main() {
+        vec3 c;
+        if (threshold > 0.0) {
+          vec2 diag = vec2(stepUV.x, -stepUV.y);
+          c = (bright(stepUV) + bright(-stepUV) + bright(diag) + bright(-diag)) * 0.25;
+        } else {
+          // Bilinear sampling combines adjacent Gaussian weights.
+          vec2 a = stepUV * 1.3846, b = stepUV * 3.2308;
+          c = texture2D(source, vUv).rgb * 0.2270;
+          c += (texture2D(source, vUv + a).rgb + texture2D(source, vUv - a).rgb) * 0.3162;
+          c += (texture2D(source, vUv + b).rgb + texture2D(source, vUv - b).rgb) * 0.0703;
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `,
+  });
+  private readonly quad = new FullScreenQuad(this.material);
+
+  constructor(private readonly output: FusedOutputFinishPass) {
+    super();
+    this.needsSwap = false;
+  }
+
+  override setSize(width: number, height: number) {
+    const w = Math.max(1, Math.ceil(width / 4));
+    const h = Math.max(1, Math.ceil(height / 4));
+    this.glow.setSize(w, h);
+    this.scratch.setSize(w, h);
+  }
+
+  override render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
+    const { source, threshold, stepUV } = this.material.uniforms;
+    source.value = read.texture;
+    threshold.value = this.threshold;
+    stepUV.value.set(1 / read.width, 1 / read.height);
+    renderer.setRenderTarget(this.glow);
+    this.quad.render(renderer);
+
+    const spread = 0.7 + this.radius;
+    source.value = this.glow.texture;
+    threshold.value = 0;
+    stepUV.value.set(spread / this.glow.width, 0);
+    renderer.setRenderTarget(this.scratch);
+    this.quad.render(renderer);
+
+    source.value = this.scratch.texture;
+    stepUV.value.set(0, spread / this.glow.height);
+    renderer.setRenderTarget(this.glow);
+    this.quad.render(renderer);
+    this.output.uniforms.tGlow.value = this.glow.texture;
+    this.output.uniforms.uBloom.value = this.strength;
+  }
+
+  override dispose() {
+    this.glow.dispose();
+    this.scratch.dispose();
+    this.material.dispose();
+    this.quad.dispose();
+  }
+}
+
 export interface PostProcessingHandle {
   isActive: () => boolean;
   setSize: (width: number, height: number, pixelRatio: number) => void;
@@ -221,7 +321,7 @@ export interface PostProcessingHandle {
 }
 
 /**
- * Cinematic WebGL2 MSAA EffectComposer (Selective Bloom + Fused AgX Output/Micro-Sharpen/Grade).
+ * Cinematic WebGL2 MSAA EffectComposer (Selective Bloom + Fused Tone Mapping/Micro-Sharpen/Grade).
  * Automatically bypasses cleanly on LOW quality or whenever hardware CSS3D alpha cutouts (YouTube/TV) are active.
  */
 export function createPostProcessingPipeline(
@@ -242,49 +342,8 @@ export function createPostProcessingPipeline(
 
     const composer = new EffectComposer(renderer, renderTarget);
     const renderPass = new RenderPass(scene, camera);
-    // Run UnrealBloomPass at 0.5x internal resolution: soft Gaussian bloom is visually
-    // identical while slashing fullscreen bloom fillrate & mip-chain bandwidth by 75%.
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
-      0.22, // strength
-      0.52, // radius
-      0.92 // high threshold: only bright sun/sky/LEDs/portal glow
-    );
-    // Guard UnrealBloomPass against HalfFloat NaN/Infinity pixels that would otherwise
-    // flood the 5-level Gaussian pyramid and flash the entire screen dark-navy on HIGH/ULTRA.
-    const bloomInternals = bloomPass as unknown as {
-      materialHighPassFilter?: THREE.ShaderMaterial;
-      blendMaterial?: THREE.ShaderMaterial;
-    };
-    if (bloomInternals.materialHighPassFilter?.fragmentShader) {
-      bloomInternals.materialHighPassFilter.fragmentShader =
-        bloomInternals.materialHighPassFilter.fragmentShader.replace(
-          'vec4 texel = texture2D( tDiffuse, vUv );',
-          `vec4 texel = texture2D( tDiffuse, vUv );
-          texel.r = (texel.r >= 0.0 && texel.r <= 12.0) ? texel.r : 0.0;
-          texel.g = (texel.g >= 0.0 && texel.g <= 12.0) ? texel.g : 0.0;
-          texel.b = (texel.b >= 0.0 && texel.b <= 12.0) ? texel.b : 0.0;
-          texel.a = (texel.a >= 0.0 && texel.a <= 1.0) ? texel.a : 1.0;`
-        );
-      bloomInternals.materialHighPassFilter.needsUpdate = true;
-    }
-    if (bloomInternals.blendMaterial) {
-      bloomInternals.blendMaterial.fragmentShader = /* glsl */ `
-        uniform float opacity;
-        uniform sampler2D tDiffuse;
-        varying vec2 vUv;
-        void main() {
-          vec4 texel = texture2D( tDiffuse, vUv );
-          texel.r = (texel.r >= 0.0 && texel.r <= 6.0) ? texel.r : 0.0;
-          texel.g = (texel.g >= 0.0 && texel.g <= 6.0) ? texel.g : 0.0;
-          texel.b = (texel.b >= 0.0 && texel.b <= 6.0) ? texel.b : 0.0;
-          texel.a = (texel.a >= 0.0 && texel.a <= 1.0) ? texel.a : 1.0;
-          gl_FragColor = opacity * texel;
-        }
-      `;
-      bloomInternals.blendMaterial.needsUpdate = true;
-    }
     const finishPass = new FusedOutputFinishPass();
+    const bloomPass = new QuarterBloomPass(finishPass);
 
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
@@ -301,6 +360,10 @@ export function createPostProcessingPipeline(
 
       enabled = currentQuality !== 'LOW';
       bloomPass.enabled = isHigh || isUltra;
+      if (!bloomPass.enabled) {
+        finishPass.uniforms.uBloom.value = 0;
+        finishPass.uniforms.tGlow.value = null;
+      }
 
       if (currentMode === 'CLUB') {
         bloomPass.threshold = 0.8;
@@ -312,15 +375,15 @@ export function createPostProcessingPipeline(
         finishPass.uniforms.uContrast.value = 1.09;
         finishPass.uniforms.uWarmth.value = -0.01;
       } else if (currentMode === 'COURTYARD') {
-        // High HDR threshold + crisp filmic contrast so outdoor foliage, bark & pavers stay deep and grounded
-        bloomPass.threshold = 1.85;
-        bloomPass.strength = isUltra ? 0.14 : 0.10;
-        bloomPass.radius = 0.40;
-        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.13 : 0.11;
-        finishPass.uniforms.uSaturation.value = 1.14;
-        finishPass.uniforms.uVibrance.value = 0.22;
-        finishPass.uniforms.uContrast.value = 1.13;
-        finishPass.uniforms.uWarmth.value = 0.012;
+        // Keep street colours restrained so headlights, brakes and signs stand out.
+        bloomPass.threshold = 1.08;
+        bloomPass.strength = isUltra ? 0.40 : 0.32;
+        bloomPass.radius = 0.32;
+        finishPass.uniforms.uVignetteStrength.value = 0.095;
+        finishPass.uniforms.uSaturation.value = 0.91;
+        finishPass.uniforms.uVibrance.value = 0.065;
+        finishPass.uniforms.uContrast.value = 1.025;
+        finishPass.uniforms.uWarmth.value = 0.022;
       } else if (currentMode === 'BETUAH') {
         bloomPass.threshold = 1.80;
         bloomPass.strength = isUltra ? 0.14 : 0.10;
@@ -350,10 +413,6 @@ export function createPostProcessingPipeline(
       const safeH = Math.max(1, h);
       composer.setPixelRatio(pixelRatio);
       composer.setSize(safeW, safeH);
-      const bloomW = Math.max(1, Math.floor(safeW * pixelRatio * 0.5));
-      const bloomH = Math.max(1, Math.floor(safeH * pixelRatio * 0.5));
-      bloomPass.resolution.set(bloomW, bloomH);
-      bloomPass.setSize(bloomW, bloomH);
       finishPass.uniforms.uResolution.value.set(safeW * pixelRatio, safeH * pixelRatio);
     };
 
@@ -362,9 +421,10 @@ export function createPostProcessingPipeline(
 
     let cssFallbackApplied = false;
     const setCssFallback = (active: boolean) => {
-      if (cssFallbackApplied === active) return;
-      cssFallbackApplied = active;
-      renderer.domElement.style.filter = active ? 'saturate(1.22) contrast(1.06)' : '';
+      const boost = active && currentMode !== 'COURTYARD';
+      if (cssFallbackApplied === boost) return;
+      cssFallbackApplied = boost;
+      renderer.domElement.style.filter = boost ? 'saturate(1.22) contrast(1.06)' : '';
     };
 
     return {
@@ -393,7 +453,6 @@ export function createPostProcessingPipeline(
         bloomPass.dispose();
         finishPass.dispose();
         composer.dispose();
-        renderTarget.dispose();
       },
     };
   } catch {

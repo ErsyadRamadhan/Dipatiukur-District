@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export interface SceneEnvironmentMaps {
   outdoorEnvMap: THREE.Texture;
   indoorEnvMap: THREE.Texture;
+  setOutdoorSky: (sky: THREE.Texture) => void;
   dispose: () => void;
 }
 
@@ -14,9 +15,8 @@ export function createSceneEnvironmentMaps(
   renderer: THREE.WebGLRenderer
 ): SceneEnvironmentMaps {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
 
-  const buildEnvTarget = (mode: 'OUTDOOR' | 'INDOOR'): THREE.WebGLRenderTarget => {
+  const buildEnvTarget = (mode: 'OUTDOOR' | 'INDOOR') => {
     const envScene = new THREE.Scene();
     const disposables: Array<{ dispose: () => void }> = [];
 
@@ -119,6 +119,16 @@ export function createSceneEnvironmentMaps(
   return {
     outdoorEnvMap: outdoorRt.texture,
     indoorEnvMap: indoorRt.texture,
+    setOutdoorSky: sky => {
+      // 1K panorama and the original scene capture both have 256px cube faces.
+      // Reuse the target so PBR materials don't need to switch environments.
+      const filter = new THREE.PMREMGenerator(renderer);
+      try {
+        filter.fromEquirectangular(sky, outdoorRt);
+      } finally {
+        filter.dispose();
+      }
+    },
     dispose: () => {
       outdoorRt.dispose();
       indoorRt.dispose();
@@ -140,7 +150,8 @@ export interface AtmosphericSkyHandle {
  */
 export function createAtmosphericSkyDome(
   sunDirection: THREE.Vector3,
-  radius = 148
+  radius = 148,
+  setOutdoorSky?: SceneEnvironmentMaps['setOutdoorSky']
 ): AtmosphericSkyHandle {
   const sunNorm = sunDirection.clone().normalize();
   const geometry = new THREE.SphereGeometry(radius, 36, 20);
@@ -153,6 +164,8 @@ export function createAtmosphericSkyDome(
       uSunDir: { value: sunNorm },
       uTime: { value: 0 },
       uCloudDetail: { value: 1.0 },
+      uSky: { value: null },
+      uUseSky: { value: false },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -160,10 +173,13 @@ export function createAtmosphericSkyDome(
         vWorldDir = normalize(position);
         vec3 viewDir = (viewMatrix * vec4(position, 0.0)).xyz;
         vec4 clip = projectionMatrix * vec4(viewDir, 1.0);
-        gl_Position = vec4(clip.xy, clip.w * 0.9999, clip.w);
+        gl_Position = clip.xyww;
       }
     `,
     fragmentShader: /* glsl */ `
+      #include <common>
+      uniform sampler2D uSky;
+      uniform bool uUseSky;
       uniform vec3 uSunDir;
       uniform float uTime;
       uniform float uCloudDetail;
@@ -200,15 +216,25 @@ export function createAtmosphericSkyDome(
 
       void main() {
         vec3 dir = normalize(vWorldDir);
+        if (uUseSky) {
+          vec3 radiance = texture2D(uSky, equirectUv(dir)).rgb;
+          // Sunset tint is baked into the HDRI so sky and PBR reflections agree.
+          float haze = 1.0 - smoothstep(0.0, 0.19, dir.y);
+          vec3 color = mix(radiance, vec3(0.29, 0.205, 0.164), haze);
+          gl_FragColor = vec4(color, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
+        }
         float h = clamp(dir.y, -0.25, 1.0);
         float hPos = max(h, 0.0);
 
-        // Vibrant clear tropical Bandung daylight Rayleigh gradient
-        vec3 zenithCol = vec3(0.08, 0.36, 0.86);
-        vec3 midSkyCol = vec3(0.26, 0.62, 0.96);
-        vec3 horizonCol = vec3(0.72, 0.87, 0.98);
-        vec3 warmMistCol = vec3(0.98, 0.92, 0.80);
-        vec3 lowerGroundCol = vec3(0.45, 0.56, 0.44);
+        // Match the warm, hazy horizon when running without the HDRI.
+        vec3 zenithCol = vec3(0.091, 0.105, 0.14);
+        vec3 midSkyCol = vec3(0.147, 0.122, 0.129);
+        vec3 horizonCol = vec3(0.29, 0.205, 0.164);
+        vec3 warmMistCol = vec3(0.46, 0.27, 0.16);
+        vec3 lowerGroundCol = vec3(0.085, 0.076, 0.07);
 
         vec3 sky = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.30, hPos));
         sky = mix(sky, zenithCol, smoothstep(0.22, 0.88, hPos));
@@ -235,18 +261,20 @@ export function createAtmosphericSkyDome(
           cloudDensity *= horizonFade * 0.78;
 
           // Silver lining toward the sun, richer cool-blue shaded undersides
-          vec3 cloudBright = mix(vec3(0.99, 1.0, 1.0), vec3(1.0, 0.96, 0.86), pow(sunCos, 3.0) * 0.65);
-          vec3 cloudShade = vec3(0.62, 0.74, 0.88);
+          vec3 cloudBright = mix(vec3(0.28, 0.24, 0.23), vec3(0.52, 0.34, 0.23), pow(sunCos, 3.0) * 0.65);
+          vec3 cloudShade = vec3(0.112, 0.103, 0.12);
           vec3 cloudCol = mix(cloudShade, cloudBright, smoothstep(0.35, 0.82, c2 + pow(sunCos, 4.0) * 0.35));
           sky = mix(sky, cloudCol, cloudDensity);
         }
 
         // Below horizon ground bounce
         if (h < 0.0) {
-          sky = mix(horizonCol, lowerGroundCol, smoothstep(0.0, -0.22, h));
+          sky = mix(horizonCol, lowerGroundCol, smoothstep(0.0, 0.22, -h));
         }
 
         gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -254,18 +282,44 @@ export function createAtmosphericSkyDome(
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'CampusDaylightSkyDome';
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  // After opaque geometry, before transparency. Occluded sky pixels fail depth early.
+  mesh.renderOrder = 999;
+  let requested = false;
+  let disposed = false;
+  let sky: THREE.DataTexture | undefined;
+  async function loadSky() {
+    try {
+      const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
+      if (disposed) return;
+      const texture = await new HDRLoader().loadAsync(import.meta.env.BASE_URL + 'textures/kloofendal-sky-1k.hdr');
+      if (disposed) { texture.dispose(); return; }
+      texture.wrapS = THREE.RepeatWrapping;
+      sky = texture;
+      material.uniforms.uSky.value = texture;
+      material.uniforms.uUseSky.value = material.uniforms.uCloudDetail.value > 0;
+      setOutdoorSky?.(texture);
+    } catch (error) {
+      if (!disposed) console.warn('Daylight HDR sky unavailable', error);
+    }
+  }
 
   return {
     mesh,
     material,
     setQuality: (quality) => {
       material.uniforms.uCloudDetail.value = quality === 'LOW' ? 0.0 : 1.0;
+      material.uniforms.uUseSky.value = quality !== 'LOW' && !!sky;
+      if (!requested && quality !== 'LOW' && typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
+        requested = true;
+        void loadSky();
+      }
     },
     update: (timeSec: number) => {
       material.uniforms.uTime.value = timeSec;
     },
     dispose: () => {
+      disposed = true;
+      sky?.dispose();
       geometry.dispose();
       material.dispose();
     },
