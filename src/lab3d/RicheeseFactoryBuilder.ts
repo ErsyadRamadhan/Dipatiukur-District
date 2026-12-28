@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { loadDuBuilding } from './loadDuBuilding';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
@@ -617,7 +618,7 @@ export function buildRicheeseFactoryBuilding(
       [-0.65, height * 0.84, 1.2, 1.4],
     ];
     for (const [cx, cy, cz, cr] of crownClusters) {
-      const puff = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(cr, 1)), foliageMat);
+      const puff = new THREE.Mesh(trackGeo(createBranchSpray(2 * cr)), treeFoliage(foliageMat));
       puff.position.set(cx, cy, cz);
       puff.scale.set(1.12, 0.72, 1.08);
       tGroup.add(puff);

@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -2777,8 +2778,8 @@ export function buildUnpadDipatiUkurFront(
       const [ox, oy, oz, r] = lobes[i];
       const tint = 0.92 + hash01(seed + i * 11) * 0.16;
       pushGeo(
-        new THREE.IcosahedronGeometry(r, 1),
-        foliageCanopyMat,
+        createBranchSpray(2 * r),
+        treeFoliage(foliageCanopyMat),
         x + ox,
         oy,
         z + oz,

@@ -1,3 +1,4 @@
+import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { islandEdge, islandRise, sekeloaPoint, SEKELOA_YAW } from './sekeloaJunctionLayout';
 import * as THREE from 'three';
 import type {
@@ -179,7 +180,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   const bluePlasticMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }));
   const stonePlinthMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c5b58, roughness: 0.92 }));
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x534234, roughness: 0.94 }));
-  const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x204d22, roughness: 0.82 }));
+  const canopyMat = trackMat(createTreeMaterial());
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x387030, roughness: 0.78 }));
   const arcadeBlueGlassMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -394,7 +395,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   // Rooftop skylight frames & tropical palm crown tips peeking over top
   addBox(glassArcade, 2.2, 0.65, 20.5, -7.2, 10.2, -123.75, silverAlumMat);
   for (const pz of [-114.0, -120.5, -128.0, -133.5]) {
-    const palm = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 0)), leafMidMat);
+    const palm = new THREE.Mesh(trackGeo(createTreeCrown(1.15)), canopyMat);
     palm.position.set(-7.5, 10.75, pz);
     glassArcade.add(palm);
   }
@@ -758,7 +759,8 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     const limb = tip.clone().sub(new THREE.Vector3(0,3.3,0));
     const branch = addCyl(tree,0.15,0.43,limb.length(),7,tip.x/2,(tip.y+3.3)/2,tip.z/2,trunkMat);
     branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),limb.normalize());
-    const crown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(3.65,1)),j%4?leafDarkMat:leafMidMat);
+    const crown = new THREE.Mesh(trackGeo(createTreeCrown(3.65)), canopyMat);
+    crown.rotation.y = a;
     crown.position.copy(tip);
     crown.scale.y = 0.63;
     crown.castShadow = true;

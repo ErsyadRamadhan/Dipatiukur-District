@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import { rowX as ROW_ORIGIN_X, rowZ as ROW_ORIGIN_Z, rowYaw as DU_SEKELOA_ROT_Y } from './ithbFrontage';
 import gokilMesh from './gokilMesh.json';
 import vilourMesh from './vilourMesh.json';
@@ -237,11 +238,11 @@ export function buildIthbToMakaroniNgeheRow(options: IthbToMakaroniOptions): Ith
 
   const addShadeTree = (parent: THREE.Object3D, x: number, z: number, scale = 1.0) => {
     addCyl(parent, 0.22 * scale, 0.32 * scale, 3.8 * scale, 7, x, 1.9 * scale, z, trunkMat, true);
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.85 * scale, 1)), leafDarkMat);
+    const c1 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.85 * scale)), treeFoliage(leafDarkMat));
     c1.position.set(x, 4.5 * scale, z);
     c1.scale.set(1.15, 0.88, 1.15);
     c1.castShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.4 * scale, 1)), leafMidMat);
+    const c2 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.4 * scale)), treeFoliage(leafMidMat));
     c2.position.set(x + 0.5 * scale, 5.1 * scale, z - 0.35 * scale);
     parent.add(c1, c2);
   };

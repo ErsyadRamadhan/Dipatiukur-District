@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -780,7 +781,7 @@ export function buildIthbNeoclassicalMain(renderer?: THREE.WebGLRenderer): IthbS
     [-4.8, 7.2, -39.6, 1.8, false],
   ];
   for (const [cx, cy, cz, rad, cast] of canopyOffsets) {
-    const crown = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(rad, 14, 10)), foliageMat);
+    const crown = new THREE.Mesh(trackGeo(createBranchSpray(2 * rad)), treeFoliage(foliageMat));
     crown.position.set(cx, cy, cz);
     crown.scale.set(1.15, 0.78, 1.15);
     crown.castShadow = cast;

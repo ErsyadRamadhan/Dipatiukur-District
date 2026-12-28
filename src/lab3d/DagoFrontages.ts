@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS } from './BandungRoadNetwork';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
+import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
 export function buildDagoFrontages(sidewalkY: number, west = false, detail?: ReturnType<typeof createDagoSurfaceDetail>) {
@@ -19,11 +20,35 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
     group.add(root);
     return [lot.id, root];
   }));
+  // Keep crown instances in parcel order. Only compact their transforms when
+  // a parcel enters or leaves the same distance window as its trunks.
+  const crowns = lots.flatMap(lot => lot.crowns.map(crown => ({ ...crown, root: targets.get(lot.id)! })));
+  let canopy: THREE.InstancedMesh | undefined;
+  let transforms: Float32Array | undefined;
+  function syncCrowns() {
+    if (!canopy || !transforms) return;
+    let count = 0;
+    for (let i = 0; i < crowns.length; i++) {
+      if (!crowns[i].root.visible) continue;
+      for (let j = 0; j < 16; j++) canopy.instanceMatrix.array[count * 16 + j] = transforms[i * 16 + j];
+      count++;
+    }
+    canopy.count = count;
+    canopy.visible = count > 0;
+    canopy.instanceMatrix.needsUpdate = true;
+  }
+
   let disposed = false;
   const materials = new Set<THREE.MeshStandardMaterial>();
   const geometries = new Set<THREE.BufferGeometry>();
   function dispose() {
     disposed = true;
+    if (canopy) {
+      (canopy.material as THREE.Material).dispose();
+      canopy.dispose();
+    }
+    canopy = undefined;
+    transforms = undefined;
     geometries.forEach(geo => geo.dispose());
     materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
     geometries.clear();
@@ -49,16 +74,38 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
         }
         root.add(mesh);
       }
-      if (disposed) dispose();
-      else applyBandungElevationToObject(group);
+      if (disposed) { dispose(); return; }
+      const material = createTreeMaterial();
+      const geo = createTreeCrown();
+      geometries.add(geo);
+      canopy = new THREE.InstancedMesh(geo, material, crowns.length);
+      canopy.name = model + '-Angsana';
+      canopy.castShadow = canopy.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      crowns.forEach(({ x, z, root, height, yaw, radius, vertical }, i) => {
+        dummy.position.set(x, root.position.y + height, z);
+        dummy.rotation.y = yaw;
+        dummy.scale.set(radius, vertical, radius);
+        dummy.updateMatrix();
+        canopy!.setMatrixAt(i, dummy.matrix);
+      });
+      group.add(canopy);
+      applyBandungElevationToObject(group);
+      transforms = new Float32Array(canopy.instanceMatrix.array);
+      syncCrowns();
     }, undefined, e => console.warn(model, e));
   }
   function updateVisibility(player: { x: number; z: number }, distance: number) {
+    let changed = false;
     for (const { id, center } of lots) {
       const extra = id === 'bca' || id === 'patra' ? 80 : 20;
       const x = player.x - center.x, z = player.z - center.z;
-      targets.get(id)!.visible = x * x + z * z <= (distance + extra) ** 2;
+      const root = targets.get(id)!;
+      const visible = x * x + z * z <= (distance + extra) ** 2;
+      if (visible !== root.visible) changed = true;
+      root.visible = visible;
     }
+    if (changed) syncCrowns();
   }
   return { group, updateVisibility, dispose };
 }

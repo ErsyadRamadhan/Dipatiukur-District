@@ -9,6 +9,7 @@ import {
 import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
   createDriftingLeavesSystem,
   createLinearBumpTexture,
   createPalmFrondTexture,
@@ -2935,60 +2936,7 @@ export function buildLabCourtyard(
     banyanGroup.add(limb);
   }
 
-  // Lush layered botanical alpha-cutout leaf card builder (replaces low-poly spheres/blobs)
-  // Uses a crossed-card geometry batched into 1 InstancedMesh per owner for silky 60 FPS & crisp silhouettes
-  const createCrossedLeafCardGeo = () => {
-    const p1 = new THREE.PlaneGeometry(1, 1);
-    const p2 = new THREE.PlaneGeometry(1, 1);
-    p2.rotateY(Math.PI * 0.5);
-    const p3 = new THREE.PlaneGeometry(1, 1);
-    p3.rotateX(Math.PI * 0.42);
-    p3.rotateY(Math.PI * 0.25);
-
-    const geos = [p1, p2, p3];
-    const totalVerts = geos.reduce((acc, g) => acc + g.attributes.position.count, 0);
-    const positions = new Float32Array(totalVerts * 3);
-    const normals = new Float32Array(totalVerts * 3);
-    const uvs = new Float32Array(totalVerts * 2);
-    const indices: number[] = [];
-
-    let vOffset = 0;
-    for (const g of geos) {
-      const pos = g.attributes.position;
-      const nrm = g.attributes.normal;
-      const uv = g.attributes.uv;
-      for (let i = 0; i < pos.count; i += 1) {
-        const idx3 = (vOffset + i) * 3;
-        positions[idx3] = pos.getX(i);
-        positions[idx3 + 1] = pos.getY(i);
-        positions[idx3 + 2] = pos.getZ(i);
-        // Spherical outward canopy normals so sunlight wraps naturally across the whole leaf crown!
-        const len = Math.hypot(pos.getX(i), pos.getY(i) + 0.35, pos.getZ(i)) || 1;
-        normals[idx3] = pos.getX(i) / len;
-        normals[idx3 + 1] = (pos.getY(i) + 0.35) / len;
-        normals[idx3 + 2] = pos.getZ(i) / len;
-        const idx2 = (vOffset + i) * 2;
-        uvs[idx2] = uv.getX(i);
-        uvs[idx2 + 1] = uv.getY(i);
-        void nrm;
-      }
-      if (g.index) {
-        for (let i = 0; i < g.index.count; i += 1) {
-          indices.push(g.index.getX(i) + vOffset);
-        }
-      }
-      vOffset += pos.count;
-      g.dispose();
-    }
-
-    const merged = new THREE.BufferGeometry();
-    merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    merged.setIndex(indices);
-    return trackGeo(merged);
-  };
-  const crossedLeafCardGeo = createCrossedLeafCardGeo();
+  const crossedLeafCardGeo = trackGeo(createCrossedBotanicalCardGeometry());
 
   interface FoliageCardInstance {
     matrix: THREE.Matrix4;
@@ -3059,9 +3007,10 @@ export function buildLabCourtyard(
     const inst = new THREE.InstancedMesh(crossedLeafCardGeo, botanicalCanopyMat, list.length);
     inst.name = name;
     const col = new THREE.Color();
+    const white = new THREE.Color();
     for (let i = 0; i < list.length; i += 1) {
       inst.setMatrixAt(i, list[i].matrix);
-      col.setHex(list[i].colorHex);
+      col.setHex(list[i].colorHex).lerp(white, 0.62);
       inst.setColorAt(i, col);
     }
     inst.instanceMatrix.needsUpdate = true;

@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import type { NorthToBetuahBikeSlot } from './DipatiUkurNorthToBetuahBuilder';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
@@ -399,7 +400,9 @@ export function buildAkhbarToGadaiZone(options: { groundY: number }): AkhbarToGa
     sz = 1,
     detail = 0
   ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, detail)), mat);
+    const mesh = detail > 0
+      ? new THREE.Mesh(trackGeo(createBranchSpray(2 * r)), treeFoliage(mat))
+      : new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 0)), mat);
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
     mesh.castShadow = detail > 0;

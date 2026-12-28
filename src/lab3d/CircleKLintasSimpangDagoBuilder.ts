@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
@@ -913,15 +914,15 @@ export function buildCircleKLintasSimpangDagoRow(
     const trunkH = height * 0.58;
     const trunk = addCyl(tree, 0.16, 0.28, trunkH, 8, leanX * 0.4, trunkH * 0.5, 0, trunkMat, castShadow);
     trunk.rotation.z = -leanX * 0.14;
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius, 1)), leafDarkMat);
+    const c1 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius)), treeFoliage(leafDarkMat));
     c1.position.set(leanX, trunkH + canopyRadius * 0.55, 0);
     c1.scale.set(1.22, 0.82, 1.18);
     c1.castShadow = castShadow;
     c1.receiveShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius * 0.76, 1)), leafMidMat);
+    const c2 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius * 0.76)), treeFoliage(leafMidMat));
     c2.position.set(leanX + canopyRadius * 0.45, trunkH + canopyRadius * 0.85, canopyRadius * 0.35);
     c2.scale.set(1.15, 0.85, 1.1);
-    const c3 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius * 0.7, 1)), leafDarkMat);
+    const c3 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius * 0.7)), treeFoliage(leafDarkMat));
     c3.position.set(leanX - canopyRadius * 0.42, trunkH + canopyRadius * 0.42, -canopyRadius * 0.35);
     tree.add(c1, c2, c3);
     parent.add(tree);

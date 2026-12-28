@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 ﻿import * as THREE from 'three';
 import type {
   NorthToBetuahBikeSlot,
@@ -465,13 +466,13 @@ export function buildYamahaSentraAnugrahRow(options: { groundY: number }): Yamah
 
   const addShadeTree = (parent: THREE.Object3D, x: number, z: number, scale = 1.0) => {
     addCyl(parent, 0.22 * scale, 0.34 * scale, 3.8 * scale, 8, x, 1.9 * scale, z, trunkMat, true);
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.75 * scale, 1)), leafDarkMat);
+    const c1 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.75 * scale)), treeFoliage(leafDarkMat));
     c1.position.set(x, 4.6 * scale, z);
     c1.scale.set(1.18, 0.85, 1.18);
     c1.castShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.4 * scale, 1)), leafMidMat);
+    const c2 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.4 * scale)), treeFoliage(leafMidMat));
     c2.position.set(x - 0.55 * scale, 5.2 * scale, z + 0.35 * scale);
-    const c3 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.25 * scale, 1)), leafMidMat);
+    const c3 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.25 * scale)), treeFoliage(leafMidMat));
     c3.position.set(x + 0.45 * scale, 4.9 * scale, z - 0.45 * scale);
     parent.add(c1, c2, c3);
   };
@@ -1097,13 +1098,13 @@ export function buildYamahaSentraAnugrahRow(options: { groundY: number }): Yamah
     buttress.rotation.y = -ang;
     buttress.rotation.z = 0.25;
   }
-  const bigCanopy = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(2.75, 1)), leafDarkMat);
+  const bigCanopy = new THREE.Mesh(trackGeo(createBranchSpray(5.5)), treeFoliage(leafDarkMat));
   bigCanopy.position.set(treeX, 6.85, treeZ);
   bigCanopy.scale.set(1.25, 0.86, 1.38);
   bigCanopy.castShadow = true;
-  const sideCanopy = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(2.1, 1)), leafMidMat);
+  const sideCanopy = new THREE.Mesh(trackGeo(createBranchSpray(4.2)), treeFoliage(leafMidMat));
   sideCanopy.position.set(treeX - 0.85, 6.2, treeZ - 0.95);
-  const topCanopy = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.85, 1)), leafMidMat);
+  const topCanopy = new THREE.Mesh(trackGeo(createBranchSpray(3.7)), treeFoliage(leafMidMat));
   topCanopy.position.set(treeX + 0.55, 7.25, treeZ + 0.65);
   yamaha.add(bigCanopy, sideCanopy, topCanopy);
 

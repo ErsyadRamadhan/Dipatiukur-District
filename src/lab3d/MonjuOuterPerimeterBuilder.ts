@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BANDUNG_NODES, MONJU_FRAME } from './BandungRoadNetwork';
@@ -1660,8 +1661,8 @@ export function buildMonjuOuterPerimeter(
       const r = crownR * (i === 0 ? 0.78 : 0.56 + hash01(seed + i * 9) * 0.18);
       const hy = trunkH + (i === 0 ? crownR * 0.34 : (hash01(seed + i * 13) - 0.2) * crownR * 0.42);
       pushGeo(
-        new THREE.IcosahedronGeometry(r, 1),
-        foliageDarkMat,
+        createBranchSpray(2 * r),
+        treeFoliage(foliageDarkMat),
         lx + Math.cos(a) * dist,
         hy,
         lz + Math.sin(a) * dist,
@@ -2246,8 +2247,8 @@ export function buildMonjuOuterPerimeter(
   ];
   for (const [ox, oy, oz, rad] of banyanLobes) {
     pushGeo(
-      new THREE.IcosahedronGeometry(rad, 1),
-      foliageDarkMat,
+      createBranchSpray(2 * rad),
+      treeFoliage(foliageDarkMat),
       banyanX + ox,
       oy,
       banyanZ + oz,

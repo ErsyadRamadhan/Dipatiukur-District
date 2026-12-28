@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 
 export interface BetuahOppositeEstateOptions {
@@ -464,7 +465,7 @@ export function buildBetuahOppositeEstate(options: BetuahOppositeEstateOptions):
       [-0.8, height - 1.1, 1.3, 1.85, canopyMidMat],
       [0.7, height - 1.0, -1.3, 1.9, canopyDeepMat],
     ] as const) {
-      const crown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(rad * radScale, 1)), mat);
+      const crown = new THREE.Mesh(trackGeo(createBranchSpray(2 * rad * radScale)), treeFoliage(mat));
       crown.position.set(tx + ox, SW_Y + oy, tz + oz + zShift);
       crown.scale.set(1.15, 0.78, 1.15);
       crown.castShadow = true;

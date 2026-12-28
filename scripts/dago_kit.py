@@ -1,6 +1,7 @@
 """Street furniture and architecture shared by both sides of Juanda."""
 from pathlib import Path
 from math import pi, sin, cos, tau, sqrt
+import bpy
 import json
 import sys
 
@@ -50,6 +51,23 @@ def lantern(x):
             a=pi*i/2
             tube('Rail',(u+.21*cos(a),y+.21*sin(a),3.9),(u+.28*cos(a),y+.28*sin(a),4.37),.025,D,4)
 
+# The Blend keeps linked crown meshes. In the game we batch the matching
+# transforms into one instanced draw per strip instead of baking each canopy.
+with bpy.data.libraries.load(str(ROOT / 'Bandung-Trees.blend')) as (_, data):
+    data.meshes = ['Angsana crown']
+crown_mesh = data.meshes[0]
+
+
+def leaves(x, y, z, width, height):
+    yaw = round((x*1.73+y*3.7+len(lots))%tau, 3)
+    obj = bpy.data.objects.new('Leaf sprays', crown_mesh)
+    obj.location = pos(x,y,z)
+    obj.scale = (width,width,height)
+    obj.rotation_euler.z = yaw
+    bpy.data.collections[lots[-1]['id']].objects.link(obj)
+    lots[-1].setdefault('crowns',[]).append([round(f,3) for f in (x,y,z,width,height,yaw)])
+
+
 def shade(x,h):
     y=-2.98
     solid(x,y,1.48,1.26)
@@ -58,24 +76,13 @@ def shade(x,h):
     for t in range(7):
         plant(x+.58*cos(t*tau/7),y+.48*sin(t*tau/7),.69,.19,False)
     tube('Bark',(x,y,0),(x+.15,y,h*.74),.31,'675445',9,r2=.16)
-    # Low-poly lobed crowns with darker undersides and irregular overlap.
-    for i in range(7):
+    for i in range(6):
         a=i*2.39
-        u,v,z=x+h*.19*cos(a),y+h*.18*sin(a),h*(.72+.18*sin(1.5*a))
-        tube('Limb',(x,y,h*.38),(u,v,z),.128,'645442',6,r2=.07)
-        p=[]
-        for j,(rad,dz) in enumerate([(.31,-.13),(.97,-.051),(1,.057),(.27,.17)]):
-            for k in range(8):
-                r=h*.205*rad*(1+.18*sin(i+j+8*k))
-                t=tau*k/8+j*.29
-                p.append(pos(u+r*cos(t),v+r*sin(t),z+h*(dz+.021*sin(k*2+i))))
-        faces=[tuple(reversed(range(8))),tuple(range(24,32))]
-        for j in range(3):
-            for k in range(8):
-                b=j*8+k
-                c=j*8+(k+1)%8
-                faces.extend([(b,c,b+8),(b+8,c,c+8)])
-        part('Canopy',p,faces,['30502f','385c35','476634','436132','315331'][i%5])
+        z=h*(.61+.09*sin(1.5*a))
+        fork=(x+.12*h*cos(a),y+.12*h*sin(a),z-.085*h)
+        tube('Limb',(x,y,h*.36),fork,.116,'645442',5,r2=.072)
+        tube('Branch',fork,(x+.24*h*cos(a+.18),y+.24*h*sin(a+.18),z),.075,'645442',4,r2=.018)
+    leaves(x,y,h*.69,h*.382,h*.345)
 
 # Coordinates relative to the middle of each property. Keep driveways open.
 trees={
@@ -197,8 +204,9 @@ def tree(x,y,h=8,palm=False):
                [(0,0),(.45,.12),(1,0),(.45,-.12),(.52,0)]]
             part('Palm',[pos(*v) for v in p],[(0,1,4),(4,1,2),(0,4,3),(3,4,2)],L if i%2 else F)
     else:
-        for j in range(4):
-            tube('Cemara',(x,y,h*(.15+j*.16)),(x,y,h*(.57+j*.15)),h*(.128-j*.016),[F,'264934','375634','4e6a39'][j],9,r2=.06)
+        # Narrow, tapered columnar trees behind the setbacks.
+        leaves(x,y,h*.46,h*.157,h*.34)
+        leaves(x,y,h*.752,h*.113,h*.26)
     solid(x,y,.32,.32)
 
 def car(x,y,c=W,van=False):

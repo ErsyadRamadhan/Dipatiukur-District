@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {
-  createBotanicalFoliageMaterial,
-  createBotanicalLeafClusterTexture,
-  createCrossedBotanicalCardGeometry,
-} from './CourtyardVisualAssets';
+import { createTreeCrown, createTreeMaterial, createTreeTrunk } from './TreeAssets';
 import {
   BETUAH_BOUNDS,
   BETUAH_DEPTH,
@@ -441,13 +437,7 @@ export function buildBetuahExterior(
   const tankOrangeMat = trackMat(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
   const tankBlueMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
   const treeTrunkMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x45301f }));
-  const betuahExtLeafTex = createBotanicalLeafClusterTexture();
-  if (betuahExtLeafTex) trackTex(betuahExtLeafTex);
-  const foliageMats = [
-    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x6ea454, 0.84)),
-    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x8cc262, 0.82)),
-    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x528242, 0.86)),
-  ];
+  const foliageMat = trackMat(createTreeMaterial());
   const laundryMats = [
     trackMat(new THREE.MeshLambertMaterial({ color: 0xdc2626, side: THREE.DoubleSide })),
     trackMat(new THREE.MeshLambertMaterial({ color: 0xeab308, side: THREE.DoubleSide })),
@@ -862,17 +852,16 @@ export function buildBetuahExterior(
   const treesAndCablesGroup = new THREE.Group();
   treesAndCablesGroup.name = 'BetuahKampungTreesAndCables';
 
-  const canopyGeo = trackGeo(createCrossedBotanicalCardGeometry(2.15));
-  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.3, 1.0, 6));
+  const canopyGeo = trackGeo(createTreeCrown());
+  const trunkGeo = trackGeo(createTreeTrunk());
 
-  interface TreeModelSlot {
-    key: BetuahExteriorTreeKey;
+  interface PalmSlot {
     slotGroup: THREE.Group;
     fallbackGroup: THREE.Group;
     targetHeight: number;
     rotY: number;
   }
-  const treeSlotsByKey = new Map<BetuahExteriorTreeKey, TreeModelSlot[]>();
+  const palmSlots: PalmSlot[] = [];
   const loadedTreeRoots: THREE.Object3D[] = [];
 
   const addTropicalTree = (
@@ -888,44 +877,33 @@ export function buildBetuahExterior(
     slotGroup.name = 'BetuahExteriorTree';
     slotGroup.position.set(tx, FOUNDATION_BOTTOM_Y, tz);
 
-    // Grounded procedural fallback kept visible until CC0 Quaternius GLB finishes loading
+    // Match the Blender tree's origin and branch spread to the existing planting.
     const fallbackGroup = new THREE.Group();
     const trunkH = canopyCenterY - FOUNDATION_BOTTOM_Y;
+    const heightScale = trunkH / 4.35;
+    const reach = radius / 2.55;
     const trunk = new THREE.Mesh(trunkGeo, treeTrunkMat);
-    trunk.scale.set(radius * 0.45, trunkH, radius * 0.45);
-    trunk.position.set(0, trunkH / 2, 0);
-    fallbackGroup.add(trunk);
-
-    const clusterCount = 5;
-    for (let i = 0; i < clusterCount; i++) {
-      const ang = (i / clusterCount) * Math.PI * 2 + rng() * 0.6;
-      const dist = i === 0 ? 0 : radius * (0.42 + rng() * 0.35);
-      const rScale = radius * (i === 0 ? 1.08 : 0.65 + rng() * 0.35);
-      const blob = new THREE.Mesh(canopyGeo, foliageMats[(i + seed) % foliageMats.length]);
-      blob.scale.set(rScale * 1.12, rScale * 0.85, rScale * 1.05);
-      blob.position.set(
-        Math.cos(ang) * dist,
-        trunkH + (i === 0 ? 0.55 : (rng() - 0.35) * radius * 0.7),
-        Math.sin(ang) * dist
-      );
-      fallbackGroup.add(blob);
-    }
+    trunk.scale.set(reach, heightScale, reach);
+    trunk.position.y = 1.8 * heightScale;
+    const canopy = new THREE.Mesh(canopyGeo, foliageMat);
+    canopy.position.y = trunkH;
+    canopy.scale.set(radius * 1.2, radius * 1.05, radius);
+    fallbackGroup.rotation.y = rng() * Math.PI * 2;
+    fallbackGroup.add(trunk, canopy);
     slotGroup.add(fallbackGroup);
     treesAndCablesGroup.add(slotGroup);
 
-    const slot: TreeModelSlot = {
-      key: modelKey,
-      slotGroup,
-      fallbackGroup,
-      targetHeight: Math.max(4.5, canopyCenterY + radius * 1.05 - FOUNDATION_BOTTOM_Y),
-      rotY: ((seed * 47) % 628) / 100,
-    };
-    const list = treeSlotsByKey.get(modelKey);
-    if (list) list.push(slot);
-    else treeSlotsByKey.set(modelKey, [slot]);
+    // Only palms need a separate model. Never swap the cutouts for solid crowns.
+    if (modelKey === 'palm1') {
+      palmSlots.push({
+        slotGroup,
+        fallbackGroup,
+        targetHeight: Math.max(4.5, trunkH + radius * 1.05),
+        rotY: ((seed * 47) % 628) / 100,
+      });
+    }
   };
 
-  // Open-source Quaternius CC0 broadleaf & tropical palm trees framing the Bandung hillside
   const treePlacements: Array<[number, number, number, number, number, BetuahExteriorTreeKey]> = [
     [21.8, -37.2, 8.6, 3.2, 501, 'common3'],
     [26.2, -39.8, 9.2, 3.0, 502, 'common1'],
@@ -1098,10 +1076,9 @@ export function buildBetuahExterior(
       // Ignore loader errors in constrained test environments
     }
 
-    // Load open-source CC0 Quaternius tree GLBs once per variant and convert to fast Lambert shading
-    const gltfLoader = new GLTFLoader();
-    for (const [key, slots] of treeSlotsByKey.entries()) {
-      const modelUrl = BETUAH_EXTERIOR_TREE_MODELS[key];
+    if (palmSlots.length) {
+      const gltfLoader = new GLTFLoader();
+      const modelUrl = BETUAH_EXTERIOR_TREE_MODELS.palm1;
       try {
         gltfLoader.load(
           modelUrl,
@@ -1146,7 +1123,7 @@ export function buildBetuahExterior(
             rawBox.getCenter(rawCenter);
             const baseH = Math.max(0.01, rawSize.y);
 
-            for (const slot of slots) {
+            for (const slot of palmSlots) {
               const instance = gltf.scene.clone(true);
               const scale = slot.targetHeight / baseH;
               instance.scale.setScalar(scale);
@@ -1164,7 +1141,7 @@ export function buildBetuahExterior(
           },
           undefined,
           () => {
-            // Keep procedural fallback visible on network/asset failure
+            // Keep the Blender trees visible on network/asset failure
           }
         );
       } catch {

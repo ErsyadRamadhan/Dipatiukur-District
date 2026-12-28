@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { createSignTextureBinder } from './signTextureLoader';
@@ -849,7 +850,7 @@ export function buildRaraySaeFourCsBuilding(options: RaraySaeFourCsOptions): Rar
     [-29.9, 8.1, -203.7, 1.3, leafMidMat],
     [-30.45, 7.4, -204.2, 1.15, leafBrightMat],
   ] as const) {
-    const crown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 1)), mat);
+    const crown = new THREE.Mesh(trackGeo(createBranchSpray(2 * r)), treeFoliage(mat));
     crown.scale.set(1.05, 0.78, 1.15);
     crown.position.set(cx, SW_Y + cy, cz);
     sidewalkGroup.add(crown);
@@ -898,7 +899,7 @@ export function buildRaraySaeFourCsBuilding(options: RaraySaeFourCsOptions): Rar
     [-29.95, 7.2, -196.2, 1.25, leafDarkMat],
     [-30.25, 6.8, -195.55, 1.15, leafMidMat],
   ] as const) {
-    const f = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 1)), mat);
+    const f = new THREE.Mesh(trackGeo(createBranchSpray(2 * r)), treeFoliage(mat));
     f.scale.set(0.95, 0.85, 1.0);
     f.position.set(fx, SW_Y + fy, fz);
     sidewalkGroup.add(f);
@@ -913,7 +914,7 @@ export function buildRaraySaeFourCsBuilding(options: RaraySaeFourCsOptions): Rar
     [-28.5, 5.45, -214.1, 1.18, leafMidMat],
     [-29.35, 4.45, -214.4, 0.92, leafBrightMat],
   ] as const) {
-    const nc = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 1)), mat);
+    const nc = new THREE.Mesh(trackGeo(createBranchSpray(2 * r)), treeFoliage(mat));
     nc.scale.set(1.0, 0.82, 0.95);
     nc.position.set(nx, SW_Y + ny, nz);
     sidewalkGroup.add(nc);

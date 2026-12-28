@@ -1,3 +1,4 @@
+import { createBranchSpray, createTreeMaterial } from './TreeAssets';
 import * as THREE from 'three';
 import type {
   NorthToBetuahBikeSlot,
@@ -295,7 +296,7 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x523f31, roughness: 0.94 }));
   const hedgeGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a5422, roughness: 0.86 }));
   const bushRedTipMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x993b2e, roughness: 0.84 }));
-  const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x265424, roughness: 0.8 }));
+  const canopyMat = trackMat(createTreeMaterial());
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b7631, roughness: 0.76 }));
   const glassShopMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -933,14 +934,14 @@ export function buildBrotherChangRow(options: { groundY: number }): BrotherChang
   const addFernTree = (parent: THREE.Object3D, x: number, z: number, scale: number, withSign: boolean) => {
     addBox(parent, 1.55, 0.18, 1.55, x, 0.09, z, naturalStoneMat);
     addCyl(parent, 0.28 * scale, 0.4 * scale, 6.2 * scale, 12, x, 3.1 * scale, z, trunkMat, true);
-    const canopyA = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(2.55 * scale, 14, 10)), leafDarkMat);
+    const canopyA = new THREE.Mesh(trackGeo(createBranchSpray(2 * 2.55 * scale)), canopyMat);
     canopyA.position.set(x, 6.65 * scale, z);
     canopyA.scale.set(1.25, 0.78, 1.32);
     canopyA.castShadow = true;
-    const canopyB = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.75 * scale, 12, 9)), leafMidMat);
+    const canopyB = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.75 * scale)), canopyMat);
     canopyB.position.set(x + 0.55, 7.45 * scale, z + 0.65);
     canopyB.scale.set(1.18, 0.74, 1.18);
-    const canopyC = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.55 * scale, 12, 9)), leafDarkMat);
+    const canopyC = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.55 * scale)), canopyMat);
     canopyC.position.set(x - 0.5, 7.1 * scale, z - 0.55);
     canopyC.scale.set(1.15, 0.72, 1.15);
     parent.add(canopyA, canopyB, canopyC);

@@ -1,3 +1,4 @@
+import { createTreeCrown, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { buildKebabMonsterBuilding } from './KebabMonsterBuilder';
 import { buildMixuePahlawanGadgetBuilding } from './MixuePahlawanGadgetBuilder';
@@ -392,7 +393,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const yardTrunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.12, 3.6, 8)), woodMat);
   yardTrunk.position.set(-50.1, SW_Y + 1.8, -242.6);
   heritageKiosShiftGroup.add(yardTrunk);
-  const yardCrown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 1)), leafLightMat);
+  const yardCrown = new THREE.Mesh(trackGeo(createTreeCrown(1.15)), treeFoliage(leafLightMat));
   yardCrown.position.set(-50.1, SW_Y + 3.6, -242.6);
   heritageKiosShiftGroup.add(yardCrown);
 

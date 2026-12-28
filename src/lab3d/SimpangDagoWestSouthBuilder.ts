@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
@@ -915,7 +916,7 @@ export function buildSimpangDagoWestSouthRow(
     ];
     for (let i = 0; i < puffs.length; i += 1) {
       const [ox, oy, oz, rad] = puffs[i];
-      const puff = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(rad, 1)), foliageMat);
+      const puff = new THREE.Mesh(trackGeo(createBranchSpray(2 * rad)), treeFoliage(foliageMat));
       puff.position.set(x + ox, SW_Y + oy, z + oz);
       puff.scale.set(1.15, 0.68, 1.1);
       puff.castShadow = i === 0;

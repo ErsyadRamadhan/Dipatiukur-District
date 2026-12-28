@@ -111,7 +111,13 @@ describe('culling and batching performance regressions', () => {
         ? crowns!.geometry.index.count / 3
         : posAttr.count / 3;
       const fullCount = crowns!.count;
-      expect(trisPerTree).toBeLessThanOrEqual(70);
+      expect(crowns!.material).toMatchObject({
+        map: expect.any(THREE.Texture),
+        side: THREE.DoubleSide,
+        alphaTest: 0.32,
+        transparent: false,
+      });
+      expect(trisPerTree).toBeLessThanOrEqual(36);
       expect(trisPerTree * fullCount).toBeLessThan(40_000);
 
       cityMap.applyQuality('LOW');

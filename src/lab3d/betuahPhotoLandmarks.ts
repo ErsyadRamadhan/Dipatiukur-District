@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 
 const FOUNDATION_BOTTOM_Y = -2.65;
@@ -873,7 +874,7 @@ export function buildBetuahPhotoLandmarks({
   // =========================================================================
   const photoFoliageGroup = new THREE.Group();
   photoFoliageGroup.name = 'BetuahPhotoMatchedFoliage';
-  const blobGeo = trackGeo(new THREE.SphereGeometry(1.0, 10, 8));
+  const sprayGeo = trackGeo(createBranchSpray(2));
 
   // Grounded stems/trunks reaching FOUNDATION_BOTTOM_Y beneath lime-green West shrubs & kelor sapling
   const addGroundedTrunk = (
@@ -904,7 +905,7 @@ export function buildBetuahPhotoLandmarks({
     [31.9, 5.45, -8.2, 0.92],
   ];
   limeBlobs.forEach(([bx, by, bz, r], idx) => {
-    const m = new THREE.Mesh(blobGeo, idx < 3 ? brightLimeFoliageMat : lushGreenFoliageMat);
+    const m = new THREE.Mesh(sprayGeo, treeFoliage(idx < 3 ? brightLimeFoliageMat : lushGreenFoliageMat));
     m.scale.set(r * 1.15, r * 0.9, r * 1.1);
     m.position.set(bx, by, bz);
     photoFoliageGroup.add(m);
@@ -952,14 +953,14 @@ export function buildBetuahPhotoLandmarks({
     [-3.4, 6.8, 1.2, 2.2],
   ];
   banyanBlobs.forEach(([ox, oy, oz, r], idx) => {
-    const b = new THREE.Mesh(blobGeo, idx % 2 === 0 ? deepBanyanFoliageMat : lushGreenFoliageMat);
+    const b = new THREE.Mesh(sprayGeo, treeFoliage(idx % 2 === 0 ? deepBanyanFoliageMat : lushGreenFoliageMat));
     b.scale.set(r * 1.15, r * 0.84, r * 1.05);
     b.position.set(banyanX + ox, oy, banyanZ + oz);
     photoFoliageGroup.add(b);
   });
 
   // Small bushy green shrub climbing beside the spandek roof & concrete parapet wall (Photos 2, 3, 6!)
-  const wallShrub = new THREE.Mesh(blobGeo, lushGreenFoliageMat);
+  const wallShrub = new THREE.Mesh(sprayGeo, treeFoliage(lushGreenFoliageMat));
   wallShrub.scale.set(0.95, 1.25, 0.85);
   wallShrub.position.set(34.7, 4.1, -24.4);
   photoFoliageGroup.add(wallShrub);

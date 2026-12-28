@@ -1,3 +1,4 @@
+import { createBranchSpray, createTreeMaterial } from './TreeAssets';
 import * as THREE from 'three';
 import {
   BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS, SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_POS_GATUR,
@@ -853,6 +854,8 @@ export function buildSimpangDagoIntersection(
   });
 
   // Reusable tropical shade tree & Royal Palm helpers
+  const canopyMat = trackMat(createTreeMaterial());
+  const treeSpray = trackGeo(createBranchSpray(2));
   const sharedCrownGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
   const sharedPotGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 8));
 
@@ -866,14 +869,14 @@ export function buildSimpangDagoIntersection(
   ) => {
     const trunkH = height * 0.55;
     addCyl(parent, 0.16, 0.26, trunkH, 8, x, sidewalkY + trunkH * 0.5, z, trunkBarkMat, castShadow);
-    const puffs: Array<[number, number, number, number, THREE.Material]> = [
-      [0, height * 0.72, 0, crownR, foliageDarkMat],
-      [crownR * 0.42, height * 0.76, crownR * 0.26, crownR * 0.72, foliageLightMat],
-      [-crownR * 0.38, height * 0.68, -crownR * 0.24, crownR * 0.74, foliageDarkMat],
-      [0, height * 0.88, 0, crownR * 0.65, foliageLightMat],
+    const puffs: Array<[number, number, number, number]> = [
+      [0, height * 0.72, 0, crownR],
+      [crownR * 0.42, height * 0.76, crownR * 0.26, crownR * 0.72],
+      [-crownR * 0.38, height * 0.68, -crownR * 0.24, crownR * 0.74],
+      [0, height * 0.88, 0, crownR * 0.65],
     ];
-    for (const [ox, oy, oz, r, mat] of puffs) {
-      const m = new THREE.Mesh(sharedCrownGeo, mat);
+    for (const [ox, oy, oz, r] of puffs) {
+      const m = new THREE.Mesh(treeSpray, canopyMat);
       m.position.set(x + ox, sidewalkY + oy, z + oz);
       m.scale.set(r, r * 0.74, r);
       m.castShadow = castShadow && oy > height * 0.75;
@@ -908,7 +911,7 @@ export function buildSimpangDagoIntersection(
       const radius = (1.72 - frac * 1.36) * (height / 13.5);
       for (let side = 0; side < 3; side += 1) {
         const angle = side * Math.PI * 2 / 3 + t * 1.7 + hash2(x, z);
-        const crown = new THREE.Mesh(sharedCrownGeo, side === 0 ? foliageLightMat : foliageDarkMat);
+        const crown = new THREE.Mesh(treeSpray, canopyMat);
         crown.position.set(x + Math.cos(angle) * radius * 0.48, cy + side * radius * 0.13,
           z + Math.sin(angle) * radius * 0.48);
         crown.scale.set(radius * 0.82, Math.max(0.65, radius * 1.12), radius * 0.76);

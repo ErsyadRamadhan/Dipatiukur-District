@@ -1140,54 +1140,6 @@ export function createBandungTreeBarkTextures(): PbrTexturePair | null {
   };
 }
 
-export function createBandungFoliageTextures(): PbrTexturePair | null {
-  const diff = makeCanvas(256, 256);
-  const bump = makeCanvas(256, 256);
-  if (!diff || !bump) return null;
-
-  const { ctx } = diff;
-  const { ctx: bctx } = bump;
-  const rng = createRng(9456);
-
-  // Neutral bright-green botanical canopy base (varied naturally by per-instance tint)
-  ctx.fillStyle = '#5f8a4b';
-  ctx.fillRect(0, 0, 256, 256);
-  bctx.fillStyle = '#686868';
-  bctx.fillRect(0, 0, 256, 256);
-
-  const leafColors = ['#3d6b34', '#4d7f3e', '#65964e', '#7ba95c', '#2f5629'];
-  for (let i = 0; i < 720; i += 1) {
-    const x = rng() * 256;
-    const y = rng() * 256;
-    const rx = 5 + rng() * 8;
-    const ry = 3 + rng() * 5;
-    const ang = rng() * Math.PI * 2;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.fillStyle = leafColors[Math.floor(rng() * leafColors.length)];
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    bctx.save();
-    bctx.translate(x, y);
-    bctx.rotate(ang);
-    const bv = 120 + Math.floor(rng() * 115);
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-    bctx.beginPath();
-    bctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    bctx.fill();
-    bctx.restore();
-  }
-
-  return {
-    map: finalizeTexture(diff.canvas, true, THREE.RepeatWrapping, THREE.RepeatWrapping, 4),
-    bumpMap: finalizeTexture(bump.canvas, false, THREE.RepeatWrapping, THREE.RepeatWrapping, 4),
-  };
-}
-
 export function createBandungStreetSignTexture(
   title: string,
   subtitle = 'KOTA BANDUNG',

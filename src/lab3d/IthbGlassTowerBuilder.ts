@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -841,7 +842,7 @@ export function buildIthbGreenGlassTower(renderer?: THREE.WebGLRenderer): IthbGl
       [px + 0.08, 0.5 + 3.22 * scale, pz + 0.08, 0.78 * scale, 1.15, 0.65, 1.15],
     ];
     for (const [cx, cy, cz, rad, sx, sy, sz] of canopyClusters) {
-      const crown = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(rad, 14, 10)), foliageMat);
+      const crown = new THREE.Mesh(trackGeo(createBranchSpray(2 * rad)), treeFoliage(foliageMat));
       crown.position.set(cx, cy, cz);
       crown.scale.set(sx, sy, sz);
       group.add(crown);

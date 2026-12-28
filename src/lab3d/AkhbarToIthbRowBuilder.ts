@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { buildKiosKiriIthbModel } from './KiosKiriIthbModel';
 import { ITHB_NORTH_ROW } from './kiosKiriIthbLayout';
@@ -222,11 +223,11 @@ export function buildAkhbarToIthbRow(options: {
   // Helper: roadside shade tree
   const addShadeTree = (parent: THREE.Object3D, x: number, z: number, scale = 1.0) => {
     addCyl(parent, 0.2 * scale, 0.3 * scale, 3.6 * scale, 7, x, 1.8 * scale, z, trunkMat, true);
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.7 * scale, 1)), leafDarkMat);
+    const c1 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.7 * scale)), treeFoliage(leafDarkMat));
     c1.position.set(x, 4.3 * scale, z);
     c1.scale.set(1.15, 0.85, 1.15);
     c1.castShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.35 * scale, 1)), leafMidMat);
+    const c2 = new THREE.Mesh(trackGeo(createBranchSpray(2 * 1.35 * scale)), treeFoliage(leafMidMat));
     c2.position.set(x + 0.55 * scale, 4.9 * scale, z - 0.35 * scale);
     parent.add(c1, c2);
   };

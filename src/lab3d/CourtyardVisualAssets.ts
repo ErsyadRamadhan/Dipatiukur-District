@@ -1,3 +1,4 @@
+import { createBranchSpray, createLeafTexture } from './TreeAssets';
 import * as THREE from 'three';
 
 function createRng(seed: number): () => number {
@@ -53,105 +54,7 @@ export function createLinearBumpTexture(
   return tex;
 }
 
-/**
- * High-resolution alpha-cutout tropical Ficus / Banyan botanical leaf cluster sprite.
- * Replaces solid low-poly spheres/dodecahedrons with crisp layered foliage cards.
- */
-export function createBotanicalLeafClusterTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(512, 512);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  const rng = createRng(7741);
-
-  ctx.clearRect(0, 0, 512, 512);
-
-  // Subtle interior twigs radiating from center
-  ctx.strokeStyle = '#3b2f21';
-  ctx.lineCap = 'round';
-  for (let b = 0; b < 7; b += 1) {
-    const ang = (b / 7) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-    const len = 110 + rng() * 95;
-    ctx.lineWidth = 4.5 + rng() * 3.5;
-    ctx.beginPath();
-    ctx.moveTo(256, 256);
-    ctx.quadraticCurveTo(
-      256 + Math.cos(ang + 0.25) * len * 0.52,
-      256 + Math.sin(ang + 0.25) * len * 0.52,
-      256 + Math.cos(ang) * len,
-      256 + Math.sin(ang) * len
-    );
-    ctx.stroke();
-  }
-
-  // Draw 84 overlapping glossy tropical pointed oval leaves in 3 depth layers
-  const drawLeaf = (
-    lx: number,
-    ly: number,
-    len: number,
-    wid: number,
-    angle: number,
-    layer: number
-  ) => {
-    ctx.save();
-    ctx.translate(lx, ly);
-    ctx.rotate(angle);
-
-    // Rich tropical green palette: deep shaded core -> vibrant mid -> sunlit lime tips
-    const hueJitter = (rng() - 0.5) * 14;
-    const baseR = (layer === 0 ? 34 : layer === 1 ? 54 : 84) + Math.floor(hueJitter * 0.6);
-    const baseG = (layer === 0 ? 74 : layer === 1 ? 112 : 148) + Math.floor(hueJitter);
-    const baseB = (layer === 0 ? 28 : layer === 1 ? 38 : 48) + Math.floor(hueJitter * 0.4);
-
-    const grad = ctx.createLinearGradient(-len * 0.5, 0, len * 0.5, 0);
-    grad.addColorStop(0, `rgb(${Math.max(12, baseR - 16)}, ${Math.max(28, baseG - 22)}, ${Math.max(10, baseB - 10)})`);
-    grad.addColorStop(0.55, `rgb(${baseR}, ${baseG}, ${baseB})`);
-    grad.addColorStop(1, `rgb(${Math.min(220, baseR + 28)}, ${Math.min(235, baseG + 34)}, ${Math.min(130, baseB + 16)})`);
-
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.52, 0);
-    ctx.bezierCurveTo(-len * 0.18, -wid, len * 0.24, -wid * 0.82, len * 0.54, 0);
-    ctx.bezierCurveTo(len * 0.24, wid * 0.82, -len * 0.18, wid, -len * 0.52, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle dark edge AO + bright central leaf midrib vein
-    ctx.strokeStyle = 'rgba(18, 40, 14, 0.32)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.strokeStyle =
-      layer === 2 ? 'rgba(196, 232, 126, 0.46)' : 'rgba(132, 178, 86, 0.34)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.44, 0);
-    ctx.lineTo(len * 0.42, 0);
-    ctx.stroke();
-
-    ctx.restore();
-  };
-
-  for (let layer = 0; layer < 3; layer += 1) {
-    const count = layer === 0 ? 30 : layer === 1 ? 30 : 24;
-    for (let i = 0; i < count; i += 1) {
-      const a = rng() * Math.PI * 2;
-      const maxDist = layer === 0 ? 155 : layer === 1 ? 182 : 196;
-      const dist = Math.pow(rng(), 0.62) * maxDist;
-      const lx = 256 + Math.cos(a) * dist;
-      const ly = 256 + Math.sin(a) * dist;
-      const len = (layer === 0 ? 54 : layer === 1 ? 48 : 42) + rng() * 24;
-      const wid = len * (0.28 + rng() * 0.1);
-      const orient = a + (rng() - 0.5) * 0.9;
-      drawLeaf(lx, ly, len, wid, orient, layer);
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
+export const createBotanicalLeafClusterTexture = createLeafTexture;
 
 /**
  * Feathery alpha-cutout pinnate palm frond texture for tropical UNIKOM courtyard palms.
@@ -370,49 +273,7 @@ export function createDriftingLeavesSystem(count = 72): DriftingLeavesHandle {
   };
 }
 
-/**
- * Reusable 3-plane crossed botanical leaf-cluster card geometry (replaces all low-poly
- * Dodecahedron/Icosahedron/Sphere foliage blobs with realistic alpha-cutout botanical leaves).
- */
-export function createCrossedBotanicalCardGeometry(size = 1.0): THREE.BufferGeometry {
-  const p1 = new THREE.PlaneGeometry(size, size);
-  const p2 = new THREE.PlaneGeometry(size, size);
-  p2.rotateY(Math.PI * 0.5);
-  const p3 = new THREE.PlaneGeometry(size, size);
-  p3.rotateX(Math.PI * 0.42);
-  p3.rotateY(Math.PI * 0.25);
-
-  const merged = new THREE.BufferGeometry();
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  let vOff = 0;
-
-  for (const part of [p1, p2, p3]) {
-    const pos = part.attributes.position;
-    const norm = part.attributes.normal;
-    const uv = part.attributes.uv;
-    for (let i = 0; i < pos.count; i += 1) {
-      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
-      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
-      uvs.push(uv.getX(i), uv.getY(i));
-    }
-    if (part.index) {
-      for (let i = 0; i < part.index.count; i += 1) {
-        indices.push(part.index.getX(i) + vOff);
-      }
-    }
-    vOff += pos.count;
-    part.dispose();
-  }
-
-  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  merged.setIndex(indices);
-  return merged;
-}
+export const createCrossedBotanicalCardGeometry = createBranchSpray;
 
 /**
  * Creates a tinted alpha-cutout botanical foliage material backed by createBotanicalLeafClusterTexture.
@@ -423,9 +284,9 @@ export function createBotanicalFoliageMaterial(
   roughness = 0.84
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color,
+    color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.65),
     map: leafTex ?? undefined,
-    alphaTest: leafTex ? 0.42 : 0,
+    alphaTest: leafTex ? 0.32 : 0,
     side: THREE.DoubleSide,
     roughness,
     metalness: 0.02,

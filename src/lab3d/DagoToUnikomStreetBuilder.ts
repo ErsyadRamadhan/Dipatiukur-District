@@ -6,6 +6,7 @@ import { applyBandungElevationToObject } from './bandungElevationProfile';
 import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
   createReflectiveWindowTexture,
 } from './CourtyardVisualAssets';
 import {
@@ -2157,7 +2158,7 @@ export function buildDagoToUnikomStreetCorridor(
   orangeHouseRoof.rotation.z = -0.18;
 
   // 4. Lush tropical green valley tree canopies rising behind the guard booth & dark garage (Photo 1 & 2)
-  const valleyCanopyGeo = trackGeo(new THREE.IcosahedronGeometry(1.45, 1));
+  const valleyCanopyGeo = trackGeo(createCrossedBotanicalCardGeometry(2.9));
   const valleyCanopies: ReadonlyArray<readonly [number, number, number, number, boolean]> = [
     [-70.8, SW_Y + 1.8, -11.4, 1.15, true],
     [-71.6, SW_Y + 2.9, -12.6, 1.35, false],
@@ -2167,7 +2168,8 @@ export function buildDagoToUnikomStreetCorridor(
     [-74.6, SW_Y + 3.4, -16.2, 1.4, false],
   ];
   for (const [cx, cy, cz, sc, useGrass] of valleyCanopies) {
-    const canopy = new THREE.Mesh(valleyCanopyGeo, useGrass ? grassMat : weedGreenMat);
+    const canopy = new THREE.Mesh(valleyCanopyGeo, botanicalLeafMat);
+    canopy.rotation.y = useGrass ? 0.75 : 0;
     canopy.position.set(cx, cy, cz);
     canopy.scale.set(sc * 1.15, sc * 0.88, sc * 1.1);
     valleySkylineGroup.add(canopy);
@@ -3703,42 +3705,7 @@ export function buildDagoToUnikomStreetCorridor(
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.2, 0.34, 1, 9));
   const branchGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.16, 1, 7));
 
-  const p1 = new THREE.PlaneGeometry(1, 1);
-  const p2 = new THREE.PlaneGeometry(1, 1);
-  p2.rotateY(Math.PI * 0.5);
-  const p3 = new THREE.PlaneGeometry(1, 1);
-  p3.rotateX(Math.PI * 0.42);
-  p3.rotateY(Math.PI * 0.25);
-  const cardParts = [p1, p2, p3];
-  const mergedCardGeo = new THREE.BufferGeometry();
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  let vertOffset = 0;
-  for (const part of cardParts) {
-    const pos = part.attributes.position;
-    const norm = part.attributes.normal;
-    const uv = part.attributes.uv;
-    for (let i = 0; i < pos.count; i += 1) {
-      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
-      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
-      uvs.push(uv.getX(i), uv.getY(i));
-    }
-    const idx = part.index;
-    if (idx) {
-      for (let i = 0; i < idx.count; i += 1) {
-        indices.push(idx.getX(i) + vertOffset);
-      }
-    }
-    vertOffset += pos.count;
-    part.dispose();
-  }
-  mergedCardGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  mergedCardGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  mergedCardGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  mergedCardGeo.setIndex(indices);
-  trackGeo(mergedCardGeo);
+  const mergedCardGeo = trackGeo(createCrossedBotanicalCardGeometry());
 
   const leafInstances: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
   const dummyObj = new THREE.Object3D();
@@ -3777,7 +3744,7 @@ export function buildDagoToUnikomStreetCorridor(
     streetFurnGroup.add(t);
 
     const rng = createRng(9200 + idx * 71);
-    const cardCount = large ? 48 : 26;
+    const cardCount = large ? 29 : 17;
     const crownRadius = large ? 4.35 : 3.05;
     const crownY = SW_Y + th + (large ? 3.4 : 2.35);
     for (let c = 0; c < cardCount; c += 1) {
@@ -3862,9 +3829,10 @@ export function buildDagoToUnikomStreetCorridor(
   canopyInst.name = 'BandungStreetBotanicalCanopies';
   canopyInst.position.x = DIPATI_UKUR_SHIFT_X;
   const tmpColor = new THREE.Color();
+  const white = new THREE.Color();
   for (let i = 0; i < leafInstances.length; i += 1) {
     canopyInst.setMatrixAt(i, leafInstances[i].matrix);
-    tmpColor.setHex(leafInstances[i].colorHex);
+    tmpColor.setHex(leafInstances[i].colorHex).lerp(white, 0.62);
     canopyInst.setColorAt(i, tmpColor);
   }
   canopyInst.instanceMatrix.needsUpdate = true;

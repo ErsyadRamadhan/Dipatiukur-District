@@ -1,3 +1,4 @@
+import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
@@ -356,7 +357,7 @@ export function buildUnpadMonjuBoulevard(
     return mesh;
   };
 
-  const crownGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
+  const crownGeo = trackGeo(createBranchSpray(2));
   const shrubGeo = trackGeo(new THREE.DodecahedronGeometry(0.45, 0));
 
   // Umbrella-shaped mature shade tree (Photos 1, 2, 3, 4, 6!)
@@ -371,7 +372,7 @@ export function buildUnpadMonjuBoulevard(
       [0, height * 0.84, canopyR * 0.35, canopyR * 0.65, canopyR * 0.4, foliageSunlitMat],
     ];
     for (const [ox, oy, oz, rx, ry, mat] of puffs) {
-      const m = new THREE.Mesh(crownGeo, mat);
+      const m = new THREE.Mesh(crownGeo, treeFoliage(mat));
       m.position.set(lx + ox, 0.24 + oy, lz + oz);
       m.scale.set(rx, ry, rx * 0.92);
       m.receiveShadow = true;

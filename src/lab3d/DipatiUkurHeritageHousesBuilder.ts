@@ -695,7 +695,7 @@ export function buildDipatiUkurHeritageHouses(
     materials.push(m);
     return m;
   };
-  const trackTex = <T extends THREE.CanvasTexture>(t: T): T => {
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
     textures.push(t);
     return t;
   };

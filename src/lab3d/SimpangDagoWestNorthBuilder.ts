@@ -1,3 +1,4 @@
+import { createBranchSpray, createTreeMaterial } from './TreeAssets';
 import * as THREE from 'three';
 import { fitSimpangDagoFrontage } from './simpangDagoFrontage';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
@@ -383,6 +384,7 @@ export function buildSimpangDagoWestNorthRow(
   const skyBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e88e5, roughness: 0.48 }));
   const pasteurPurpleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6d3b9e, roughness: 0.46 }));
   const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6e4e34, roughness: 0.88 }));
+  const canopyMat = trackMat(createTreeMaterial());
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2d5a24, roughness: 0.86 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4d8232, roughness: 0.82 }));
   const yellowAccentMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 }));
@@ -891,15 +893,15 @@ export function buildSimpangDagoWestNorthRow(
     const trunkH = height * 0.54;
     const trunk = addCyl(tree, 0.16, 0.26, trunkH, 8, leanX * 0.35, trunkH * 0.5, 0, woodMat, castShadow);
     trunk.rotation.z = -leanX * 0.14;
-    const c1 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius, 1)), leafDarkMat);
+    const c1 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius)), canopyMat);
     c1.position.set(leanX, trunkH + canopyRadius * 0.52, 0);
     c1.scale.set(1.24, 0.82, 1.2);
     c1.castShadow = castShadow;
     c1.receiveShadow = true;
-    const c2 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius * 0.78, 1)), leafMidMat);
+    const c2 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius * 0.78)), canopyMat);
     c2.position.set(leanX + canopyRadius * 0.42, trunkH + canopyRadius * 0.82, canopyRadius * 0.38);
     c2.scale.set(1.16, 0.84, 1.12);
-    const c3 = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(canopyRadius * 0.72, 1)), leafMidMat);
+    const c3 = new THREE.Mesh(trackGeo(createBranchSpray(2 * canopyRadius * 0.72)), canopyMat);
     c3.position.set(leanX - canopyRadius * 0.42, trunkH + canopyRadius * 0.46, -canopyRadius * 0.36);
     tree.add(c1, c2, c3);
     parent.add(tree);

@@ -1,3 +1,4 @@
+import { createTreeTrunk, createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { createDagoAirParticles, createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildDagoFrontages } from './DagoFrontages';
 import { createPropCuller } from './roadsidePropCulling';
@@ -41,7 +42,6 @@ import {
   createBandungBuildingFacadeTextures,
   createBandungFlatRoofDeckTextures,
   createDistrictSignAtlas,
-  createBandungFoliageTextures,
   createBandungKanstinCurbTextures,
   createBandungRoadAsphaltTextures,
   createBandungRoadPaintTexture,
@@ -731,29 +731,6 @@ function buildSidewalkTopAndCurbGeo(
   curb.setAttribute('uv', new THREE.BufferAttribute(sideUvs, 2));
 
   return { topParts, curb };
-}
-
-/**
- * Builds a lush 3-lobe layered tropical Bandung tree canopy geometry for single-draw-call instancing.
- */
-function buildLayeredTreeCanopyGeometry(): THREE.BufferGeometry {
-  const lobes: Array<{ r: number; x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [
-    { r: 1.85, x: 0, y: 0.25, z: 0, sx: 1.2, sy: 0.82, sz: 1.2 },
-    { r: 1.4, x: 1.05, y: -0.15, z: 0.55, sx: 1.1, sy: 0.78, sz: 1.05 },
-    { r: 1.35, x: -0.95, y: -0.1, z: -0.6, sx: 1.08, sy: 0.8, sz: 1.12 },
-  ];
-  const parts: THREE.BufferGeometry[] = [];
-  // Most of each side cluster is inside the crown. Keep the rounded centre
-  // and use eight faces per side cluster (36 triangles per tree in total).
-  for (const [i, l] of lobes.entries()) {
-    const g = i === 0 ? new THREE.IcosahedronGeometry(l.r) : new THREE.OctahedronGeometry(l.r);
-    g.scale(l.sx, l.sy, l.sz);
-    g.translate(l.x, l.y, l.z);
-    parts.push(g.index ? g.toNonIndexed() : g);
-  }
-  const merged = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-  return merged ?? new THREE.IcosahedronGeometry(2.0, 0);
 }
 
 /**
@@ -2122,9 +2099,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     nearLowTreeCount = Math.min(totalTreeCount, Math.max(120, nearCount));
 
     const barkPair = trackPair(createBandungTreeBarkTextures());
-    const foliagePair = trackPair(createBandungFoliageTextures());
-    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.25, 3.6, 5));
-    const crownGeo = trackGeo(buildLayeredTreeCanopyGeometry());
+    const trunkGeo = trackGeo(createTreeTrunk());
+    const crownGeo = trackGeo(createTreeCrown());
     const planterGeo = trackGeo(new THREE.BoxGeometry(1.15, 0.24 + footingDepth, 1.15)
       .translate(0, -footingDepth * 0.5, 0));
 
@@ -2140,18 +2116,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         )
       )
     );
-    const crownMat = trackMat(
-      new THREE.MeshStandardMaterial(
-        createPbrMaterialParams(
-          {
-            color: 0xffffff,
-            roughness: 0.88,
-          },
-          foliagePair,
-          0.08
-        )
-      )
-    );
+    const crownMat = trackMat(createTreeMaterial());
     const planterMat = trackMat(
       new THREE.MeshStandardMaterial(
         createPbrMaterialParams(
@@ -2179,7 +2144,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     planterInst.name = 'BandungRoadsideTreePlanters';
     planterInst.frustumCulled = true;
 
-    const foliagePalette = [0x6e9958, 0x5e8a4c, 0x7aa662, 0x547d44];
+    const foliagePalette = [0xf2ffdd, 0xd1e6ca, 0xfff4cc, 0xcbdcca];
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < treeTransforms.length; i += 1) {
@@ -2198,7 +2163,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       trunkInst.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(tt.x, SIDEWALK_Y + 4.35 * tt.scale, tt.z);
-      dummy.scale.set(tt.scale * 1.08, tt.scale * 0.94, tt.scale * 1.08);
+      dummy.scale.set(tt.scale * 2.55, tt.scale * 1.68, tt.scale * 2.55);
       dummy.updateMatrix();
       crownInst.setMatrixAt(i, dummy.matrix);
       crownInst.setColorAt(i, tmpCol.setHex(foliagePalette[i % foliagePalette.length]));
