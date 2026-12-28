@@ -837,7 +837,10 @@ export function buildNeoToSekeloaRow(options: { groundY: number; loadExternalMod
   steak.position.set(17.45, 0, -112);
   steak.rotation.y = -Math.PI / 2;
   zone.add(steak);
-  addBox(steak, 26, 0.18, 22, 0, -0.09, -11, greyConcreteMat);
+  addBox(steak, 28.675, 0.18, 22, -1.3375, -0.09, -11, greyConcreteMat);
+  const houseWall = addBox(steak, 0.2, 2.68, Math.hypot(22, 1.15), -15.575, 1.34, -11, whiteConcreteMat);
+  houseWall.name = 'WaroengSteakHouseBoundary';
+  houseWall.rotation.y = Math.atan2(1.15, 22);
   addBox(steak, 17.8, 5.82, 9.36, 0.3, 2.91, -17.32, whiteConcreteMat, true);
   addBox(steak, 15.35, 1.73, 0.36, -0.92, 4.45, -12.32, plywoodMat);
   addBox(steak, 16, 2.95, 0.2, -0.5, 1.68, -12.47, darkGraniteMat);

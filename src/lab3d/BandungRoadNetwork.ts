@@ -1,5 +1,6 @@
 import { getDagoLots } from './dagoLayout';
 import { buildRoadPaths, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
+import { changChainage, foreChainage } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { ithbFrontageColliders } from './ithbFrontage';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
@@ -2727,6 +2728,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     if (lot.name === 'Teuku-Umar-Corner') addSolid('teuku-umar-corner', 0, 3.45, lot.width, 4.7);
     if (lot.name === 'Rumah-Sekeloa-DU') {
       addSolid('rumah-sekeloa-gates', 0, 2.54, lot.width, .22);
+      addSolid('rumah-sekeloa-side-wall', lot.width / 2 - .12, 12.27, .2, 19.46);
       addSolid('rumah-sekeloa-house', .5, 15.1, 34, 13.8);
       addSolid('rumah-sekeloa-stall', 10.4, 1.31, 1.4, .73);
       addSolid('rumah-sekeloa-bench', 8.92, 1.31, .37, 1.84);
@@ -2964,16 +2966,16 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushAsphaltSafeAabb(i ? `${id}-${i}` : id, cx - hx, cx + hx, cz - hz, cz + hz);
       }
     };
-    cafeWall('col-brother-chang-main', 9.2, 20, 48.2, 60.4);
-    cafeWall('col-brother-chang-wing', 10.4, 19.5, 42.4, 47.7);
-    cafeWall('col-brother-chang-post', 0, 2.84, 39.8, 42.65);
-    cafeWall('col-brother-chang-hedge', 0, 0.55, 45.8, 62.1);
-    cafeWall('col-fore-coffee-cafe', 11.85, 20.85, 69.75, 78.9);
-    cafeWall('col-fore-coffee-entrance', 12.25, 22.2, 78.9, 91.8);
-    cafeWall('col-fore-coffee-monolith', 0, 0.35, 79.1, 83.5);
-    cafeWall('col-fore-coffee-curb', 0, 0.3, 74.3, 79.1);
-    cafeWall('col-fore-coffee-border', 0, 0.3, 83.5, 93.8);
-    cafeWall('col-fore-coffee-divider', 0.45, 10.1, 66.85, 67.55);
+    cafeWall('col-brother-chang-main', 9.2, 20, changChainage(48.2), changChainage(60.4));
+    cafeWall('col-brother-chang-wing', 10.4, 19.5, changChainage(42.4), changChainage(47.7));
+    cafeWall('col-brother-chang-post', 0, 2.84, changChainage(39.8), changChainage(42.65));
+    cafeWall('col-brother-chang-hedge', 0, 0.55, changChainage(45.8), changChainage(62.1));
+    cafeWall('col-fore-coffee-cafe', 11.85, 20.85, foreChainage(69.75), foreChainage(78.9));
+    cafeWall('col-fore-coffee-entrance', 12.25, 22.2, foreChainage(78.9), foreChainage(91.8));
+    cafeWall('col-fore-coffee-monolith', 0, 0.35, foreChainage(79.1), foreChainage(83.5));
+    cafeWall('col-fore-coffee-curb', 0, 0.3, foreChainage(74.3), foreChainage(79.1));
+    cafeWall('col-fore-coffee-border', 0, 0.3, foreChainage(83.5), foreChainage(93.8));
+    cafeWall('col-fore-coffee-divider', 0.45, 10.1, foreChainage(66.85), foreChainage(67.55));
 
     // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
     const m = BANDUNG_NODES.DU_MULTATULI;
@@ -3065,9 +3067,14 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     steakWall('booth', 10.92, 10.02, 3.7, 4.34);
     steakWall('wing', 9.94, 16.09, 1.33, 7.94);
     steakWall('sign', -0.65, 0.66, 17.6, 1.02);
-    steakWall('left', -12.9, 11, 0.2, 22);
+    // Follow the tapered boundary beside the house, matching the Blender wall.
+    for (let i = 0; i < 10; i++) {
+      const depth = 22 / 10;
+      const back = (i + 0.5) * depth;
+      steakWall('left-' + i, -15 - 1.15 * back / 22, back, 0.2 + 1.15 / 10, depth);
+    }
     steakWall('right', 12.9, 11, 0.2, 22);
-    steakWall('rear', 0, 21.9, 26, 0.2);
+    steakWall('rear', -1.6, 21.9, 29, 0.2);
 
     // 8. Jl. Sekeloa south corner -> Service HP -> d'BestO -> Graha 68 -> Vapeboss -> Optik Rizki Eye+ solid building colliders
     const sk = BANDUNG_NODES.DU_SEKELOA;

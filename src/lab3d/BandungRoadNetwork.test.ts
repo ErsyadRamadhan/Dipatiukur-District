@@ -1300,8 +1300,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(handle.cullZones.length).toBe(1);
     expect(handle.cullZones[0].minZ).toBe(-376);
     const lots = handle.storefronts.map((lot) => new THREE.Box3().setFromObject(lot));
-    expect(lots[0].max.z - lots[0].min.z).toBeCloseTo(27);
-    expect(lots[1].max.z - lots[1].min.z).toBeCloseTo(27);
+    expect(lots[0].max.z - lots[0].min.z).toBeCloseTo(28.2);
+    expect(lots[1].max.z - lots[1].min.z).toBeCloseTo(25.8);
     expect(lots[0].min.z).toBeCloseTo(lots[1].max.z);
     expect(lots[0].max.y).toBeCloseTo(7.54);
     expect(lots[1].max.y).toBeCloseTo(7.19);

@@ -2,6 +2,8 @@ import { getDipatiUkurSidewalkSpans } from './dipatiUkurSidewalkProfile';
 import { SEKELOA_SOUTH_MOUTH_M } from './sekeloaJunctionLayout';
 import { BANDUNG_CITY_COLLIDERS, BANDUNG_DUMMY_BUILDINGS, BANDUNG_ROAD_SEGMENTS, isPointInsideUnpadCompound, queryBandungRoadSurface } from './BandungRoadNetwork';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
+import { Vector3 } from 'three';
+import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { expect, test } from 'vitest';
 import { buildDipatiUkurStorefronts } from './DipatiUkurStorefronts';
 
@@ -125,6 +127,15 @@ test('joins the house to the Alfamart stairs and leaves its sidewalk open', () =
     expect(BANDUNG_CITY_COLLIDERS.some(c =>
       x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ)).toBe(back > 0);
   }
+  const row = buildNeoToSekeloaRow({ groundY: 0 });
+  const wall = row.group.getObjectByName('WaroengSteakHouseBoundary')!;
+  for (const depth of [-8, 0, 8]) {
+    const point = wall.localToWorld(new Vector3(0, 0, depth));
+    const across = (point.x - house.x) * cos - (point.z - house.z) * sin;
+    expect(across).toBeLessThan(house.width / 2);
+    expect(across).toBeGreaterThan(house.width / 2 - 1);
+  }
+  row.dispose();
 });
 
 test('keeps both SPBU aisles accessible from the street and blocks the pump islands', () => {

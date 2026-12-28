@@ -86,17 +86,32 @@ def planter(x,y,w,h):
 
 
 section('01 | Forecourt and boundary')
-wall(0,11,-.09,26,22,.18,'Floor')
-for x in (-12.9,12.9):
-    wall(x,11,1.34,.2,22,2.68)
-    for y in range(1,21,2):
-        box('Panel joint',x*.991,y,1.34,.019,.029,2.68,grey)
+# The southern edge tapers to meet the house lot at the street bend.
+left_front, left_rear = -15.1, -16.25
+
+def west_edge(y):
+    return left_front + (left_rear-left_front)*y/22
+
+def boundary_strip(label, y0, y1, z0, z1, offset, right, finish):
+    points = []
+    for z in (z0,z1):
+        for y, x in ((y0,west_edge(y0)+offset),(y0,right(y0)),
+                     (y1,right(y1)),(y1,west_edge(y1)+offset)):
+            points.append(pos(x,y,z))
+    part(label,points,du.CUBE,white,finish)
+
+boundary_strip('Forecourt',0,22,-.18,0,0,lambda y:13,'Floor')
+boundary_strip('House boundary',0,22,0,2.68,0,lambda y:west_edge(y)+.2,'Wall')
+wall(12.9,11,1.34,.2,22,2.68)
+for y in range(1,21,2):
+    for x in (west_edge(y)+.205,12.77):
+        box('Panel joint',x,y,1.34,.019,.029,2.68,grey)
 for i in range(8):
     box('Parking stripe',-8.5+2.43*i,6.28,.007,.065,4.25,.011,'e4d8bc')
 for i in range(10):
     box('Concrete joint',-11.7+i*2.6,5.36,.002,.022,10.7,.004,'544f47')
 
-wall(0,21.9,1.35,25.8,.18,2.7)
+boundary_strip('Rear boundary',21.81,21.99,0,2.7,.12,lambda y:12.9,'Wall')
 section('02 | Dining room')
 wall(.3,17.32,2.91,17.8,9.36,5.82)
 wall(-.92,12.57,5.68,15.34,.37,1.88)
@@ -166,7 +181,7 @@ for i in range(33):
 for i in range(9):
     box('Crate',10.05,7.33,.085+i*.161,.74,.54,.148,'c9c6bd')
 for side in [-1,1]:
-    section('Offers',origin=(12.25*side,4.7,0),angle=-side*pi*.415)
+    section('Offers',origin=(west_edge(4.7)+.66 if side<0 else 12.25,4.7,0),angle=-side*pi*.415)
     box('Banner',0,0,2.3,3.45,.09,1.94,black)
     panel('Offer',0,-.06,2.71,3.38,.99,'f4c940')
     letters('PROMO' if side<0 else 'EVENT SPACE',0,-.07,2.92,2.61,.37,'982a20')

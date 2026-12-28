@@ -1,3 +1,5 @@
+import { changChainage, changFrontageOffset, changFrontageScale, foreChainage,
+  foreFrontageOffset, foreFrontageScale } from './brotherChangFrontage';
 import { loadDuBuilding } from './loadDuBuilding';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
@@ -720,10 +722,14 @@ export function buildBrotherChangRow(options: {
   // =========================================================================
   // STREETSCAPE: red/grey striped sidewalk along the whole frontage
   // =========================================================================
-  // The two Blender sites share a 27 m boundary. Local X points inland,
-  // local Z follows the storefronts. Keep vehicles and vegetation outside the swap.
+  // Remap both Blender lots around their shared boundary. Local X points inland
+  // and negative Z follows the street. Parked vehicles keep their own scale.
   const chang = new THREE.Group();
   const fore = new THREE.Group();
+  chang.scale.z = changFrontageScale;
+  chang.position.z = -changFrontageOffset;
+  fore.scale.z = foreFrontageScale;
+  fore.position.z = -foreFrontageOffset;
   zone.add(chang, fore);
   const bcRight = new THREE.Group();
   bcRight.name = 'BrotherChangDrivewayAndBrikfast';
@@ -782,11 +788,11 @@ export function buildBrotherChangRow(options: {
   for (let cy = 5.15; cy <= 5.65; cy += 0.16) {
     addBox(zone, 0.045, 0.045, LOT_WIDTH * 2, 0.15, cy, -66.8, cableBlackMat);
   }
-  addCarSlot(4.7, -57.8, Math.PI / 2 - 0.1, 'SUV', 0xf8fafc, 4.3);
-  addCarSlot(4.7, -60.45, Math.PI / 2 + 0.05, 'SEDAN', 0x1f2937, 4.35);
-  addCarSlot(3.45, -78.4, Math.PI / 2, 'MPV', 0xf1f5f9, 4.35);
-  addCarSlot(3.45, -75.9, Math.PI / 2, 'SUV', 0x363d34, 4.05);
-  addCarSlot(3.45, -73.4, Math.PI / 2, 'SEDAN', 0xcbd5e1, 4.35);
+  addCarSlot(4.7, -changChainage(57.8), Math.PI / 2 - 0.1, 'SUV', 0xf8fafc, 4.3);
+  addCarSlot(4.7, -changChainage(60.45), Math.PI / 2 + 0.05, 'SEDAN', 0x1f2937, 4.35);
+  addCarSlot(3.45, -foreChainage(78.4), Math.PI / 2, 'MPV', 0xf1f5f9, 4.35);
+  addCarSlot(3.45, -foreChainage(75.9), Math.PI / 2, 'SUV', 0x363d34, 4.05);
+  addCarSlot(3.45, -foreChainage(73.4), Math.PI / 2, 'SEDAN', 0xcbd5e1, 4.35);
 
   // Smooth organic Staghorn-fern Angsana shade trees (Tanduk Rusa) w/ optional trunk warning sign
   const addFernTree = (parent: THREE.Object3D, x: number, z: number, scale: number, withSign: boolean) => {
