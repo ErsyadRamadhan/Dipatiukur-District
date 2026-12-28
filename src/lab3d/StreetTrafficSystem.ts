@@ -1829,7 +1829,7 @@ export function stepStreetTraffic(
       }
       continue;
     }
-    if (a.hornCooldownSec > 0) {
+    if (!a.roamCity && a.hornCooldownSec > 0) {
       a.hornCooldownSec = Math.max(0, a.hornCooldownSec - clampedDt);
     }
     if ((a.overtakeCooldownSec ?? 0) > 0) {

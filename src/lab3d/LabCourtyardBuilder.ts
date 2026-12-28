@@ -4698,7 +4698,7 @@ export function buildLabCourtyard(
       );
       signals.update(timeSec);
       stepCityTraffic(allTrafficAgents, dtSec, playerTrafficInput, densityWave.level,
-        timeSec, crossingPeds, vehicleObstacles);
+        timeSec, crossingPeds, vehicleObstacles, trafficResult.horns);
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);
       if (blend >= 0.05 && kampusInnerGroup.visible) {

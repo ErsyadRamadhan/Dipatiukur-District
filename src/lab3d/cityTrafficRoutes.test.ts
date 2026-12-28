@@ -4,7 +4,8 @@ import { BANDUNG_NODES, BANDUNG_ROAD_SEGMENTS, queryBandungRoadSurface } from '.
 import { buildCityTrafficSignals, signalAt, signalSetback } from './cityTrafficSignals';
 import { beginCityRoute, cityRoutePose, cityRouteRoadId, resolveTrafficAgainstTraffic, stepCityTraffic } from './cityTrafficRoutes';
 import { resolveCarObbVsObb } from './DrivableCarController';
-import type { TrafficAgent } from './StreetTrafficSystem';
+import { getCourtyardGroundY } from './labLayout';
+import type { TrafficAgent, TrafficHornEvent, TrafficVehicleObstacle } from './StreetTrafficSystem';
 
 function makeAgent(x: number, z: number, yaw: number): TrafficAgent {
   const root = new THREE.Group();
@@ -280,6 +281,59 @@ describe('city traffic control', () => {
     expect(maxShift).toBeGreaterThan(1.7);
     expect(car.cityRoute!.dist).toBeGreaterThan(slow.cityRoute!.dist + 5);
     expect(car.cityRoute!.laneOffset).toBeCloseTo(home);
+  });
+
+  it('honks at a blocked lane and goes around a wreck when a side opens', () => {
+    const car = juandaCar('blocked-by-wreck', 135);
+    const wreckPose = cityRoutePose(juandaCar('wreck', 125).cityRoute!);
+    const wreck: TrafficVehicleObstacle = {
+      id: 'wreck', x: wreckPose.x, z: wreckPose.z, y: car.root.position.y,
+      yaw: wreckPose.yaw + 0.25, halfWidth: 0.85, halfLength: 2.04, isCar: true, speed: 0,
+    };
+    const blockedSides = [-2.4, 2.4].map((offset, i) => ({
+      ...wreck,
+      id: 'side-' + i,
+      x: wreck.x + wreckPose.dirZ * offset,
+      z: wreck.z - wreckPose.dirX * offset,
+      halfWidth: 0.8,
+    }));
+    const horns: TrafficHornEvent[] = [];
+    const home = car.cityRoute!.laneOffset;
+    for (let i = 0; i < 64; i++) {
+      stepCityTraffic([car], 0.05, undefined, 0.4, 1, undefined, [wreck, ...blockedSides], horns);
+    }
+    expect(car.currentSpeed).toBeLessThan(0.15);
+    expect(car.cityRoute!.laneOffset).toBeCloseTo(home);
+    expect(horns).toHaveLength(1);
+    expect(horns[0].isMotorcycle).toBe(false);
+
+    const wreckDist = juandaCar('wreck', 125).cityRoute!.dist;
+    for (let i = 0; i < 220 && car.cityRoute!.dist < wreckDist + 7; i++) {
+      stepCityTraffic([car], 0.05, undefined, 0.4, 1, undefined, [wreck, blockedSides[0]], horns);
+      const { x, z } = car.root.position;
+      expect(resolveCarObbVsObb({ x, z, yaw: car.root.rotation.y + Math.PI,
+        halfWidth: car.halfWidth, halfLength: car.halfLength }, wreck).hit).toBe(false);
+    }
+    expect(car.cityRoute!.dist).toBeGreaterThanOrEqual(wreckDist + 7);
+  });
+
+  it('switches to a clear junction exit when the planned one stays blocked', () => {
+    const car = juandaCar('find-another-exit', 14.6);
+    car.currentSpeed = 0;
+    const original = car.cityRoute!;
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === 'ir-h-juanda-north-cap');
+    original.next = { segIndex, forward: true, dist: 0, laneOffset: 2.94, visits: 1 };
+    const blocked = cityRoutePose({ ...original.next, dist: 10.5 });
+    const wreck: TrafficVehicleObstacle = {
+      id: 'blocked-exit', x: blocked.x, z: blocked.z, y: getCourtyardGroundY(blocked.x, blocked.z),
+      yaw: blocked.yaw, halfWidth: 0.9, halfLength: 2, isCar: true, speed: 0,
+    };
+    for (let i = 0; i < 240 && car.cityRoute === original; i++) {
+      stepCityTraffic([car], 0.05, undefined, 0.4, 1, undefined, [wreck]);
+    }
+    expect(car.cityRoute).not.toBe(original);
+    expect(car.cityRoute!.segIndex).not.toBe(segIndex);
   });
 
   it('lets a bike filter to the front of a red-light queue without crossing the bar', () => {
