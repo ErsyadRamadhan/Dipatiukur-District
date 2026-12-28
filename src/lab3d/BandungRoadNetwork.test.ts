@@ -1928,6 +1928,11 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'cimb-niaga', 'dayang-sumbi', 'saisan',
       'circle-k', 'jl-ix', 'ftl', 'gacoan', 'skin', 'nike', 'spbu', 'krom', 'toyota', 'dago-panyawangan', 'russ',
     ]);
+    const gacoan = DAGO_WEST_LOTS.find(l => l.id === 'gacoan')!;
+    const villa = DAGO_LOTS.find(l => l.id === 'villa-batu')!;
+    expect(gacoan.station).toBe(villa.station);
+    expect(gacoan.segment).toBe(villa.segment);
+    expect(Math.cos(gacoan.rotY - villa.rotY)).toBeCloseTo(-1);
     for (const lot of [...DAGO_LOTS, ...DAGO_WEST_LOTS]) {
       const { width, rotY } = lot.parcel;
       if (lot.id === 'pascasarjana') expect(Math.abs(lot.station - JUANDA_GAPURA_LAYOUT.station)).toBeLessThan(width / 2);

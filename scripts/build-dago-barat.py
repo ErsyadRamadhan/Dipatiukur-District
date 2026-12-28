@@ -338,57 +338,96 @@ hut(-15,6.28)
 for x in [-15.8,-12.8]:
     cone(x,.21)
 
-site('gacoan',452,482,'Mie Gacoan Dago',39,6,[-13],11)
-mass(0,23,26,9.19,K,14)
-gable(0,22.86,9.16,26.8,3.83,14,K,D)
-panes(0,23,7.2,25.7,4.29,14,2,K)
-panes(0,23,2.17,24,4.15,10,1,timber)
-block(0,21.87,4.92,26,2.78,.67,K)
-block(0,20.44,5.27,26,.094,.091,H)
-for x in [-11,10]:
-    block(x,22.74,2.21,3,.53,4.4,'985835')
-    ribs(x,22.4,2.23,3,4.35,5,13,'744131')
-disc('Mie',0,22.37,9.82,1.35,1.35,'bc344c')
-label('MIE',0,22.34,9.84,1.76,1.45,W,'times.ttf')
-label('GACOAN',0,22.33,7.29,8.8,2.39,'52c0e4','arial.ttf',.09)
-label('MIE PEDAS',-1.29,20.42,4.91,2.51,.32,'e34b62')
-label('No.1 di Indonesia',1.66,20.42,4.91,3.12,.29)
-bikes(7,19.4,12)
-bikes(-8,18,8)
-for x,y in [(-9,8),(6,9),(12,.39),(9,1),(-3,14)]:
-    cone(x,y)
-stop_arm(1.42,2.1)
-block(0,3.32,.14,1.74,5.12,.32,M)
-solid(0,3.32,1.74,5.12)
-block(0,3,1,.56,.61,1.7,G)
-line((-.4,4,.27),(-.4,4,2.83),.04,S)
-tube('Umbrella',(-.4,4,2.36),(-.4,4,2.93),1.57,N,9,r2=.04)
-mass(-10,.52,2,1.17,timber,1)
-for x in [-10.84,-9.16]:
-    block(x,1.01,1.67,.061,.09,1.21,M)
-block(-10,1,2.29,2.27,1.4,.11,clay)
-for i in range(15):
-    x=14.8
-    y=1.5+i*1.39
-    block(x,y,1.4,.18,1.39,2.86,W)
-    for q in [-1,1]:
-        box('Leaf',x-.12,y+q*.31,1.27,.1,.64,1.98+.39*sin(i),[L,F,orange,F][i%4],lean=(0,q*.48))
-solid(14.8,11.2,.3,21)
-
-site('dago149',482,512,depth=29,shade_at=[-10,-2,6],lamp=12,seat=2)
+site('dago149',452,490,depth=29,shade_at=[-14,-2,6],lamp=12,seat=2)
 villa(13,24,B)
 roof(-2,16,4.3,13,13,4.84,'2566aa')
 block(1,6,.036,18.5,10,.08,L)
 for x in [-7,6]:
     tree(x,5,6,True)
-fence(-14.8,14.8,B,W)
-for x in row(0,29,67):
+fence(-18.8,18.8,B,W)
+for x in row(0,37,84):
     disc('Brass',x,.15,1.41,.061,.061,gold,8)
 
-site('skin',512,535,'Bandung Skin Centre',30,8,[-9,3],-6,-4)
+# Across the same stretch of Juanda as villa-batu (490–515).
+site('gacoan',490,515,'Mie Gacoan Dago',40,0,[-10],10)
+ink, pink, cyan = '191b1d','ca385e','42b9ef'
+mass(0,25,22,4.65,ink,14)
+block(1.9,32,6.45,18.2,14,3.6,ink)
+gable(1.9,24.82,8.23,19.8,2.84,14.2,ink,K,ink)
+panes(1.9,24.79,7.04,18.03,2.31,16,2,ink)
+for i in range(-7,8):
+    h=2.62-abs(i)*.32
+    block(1.9+i*1.12,24.74,8.23+h/2,.06,.1,h,K)
+block(1.9,24.71,9.31,11.6,.12,.07,K)
+block(1.9,24.64,5.28,18.2,.32,1.1,K)
+for x in row(1.9,18,93):
+    block(x,24.46,5.26,.03,.04,1,ink)
+block(1.9,24.42,5.85,18.2,.16,.1,W)
+block(-9.12,24.94,5.85,3.73,.34,2.44,S)
+for x in row(-9.12,3.7,10):
+    block(x,24.74,5.85,.048,.07,2.43,D)
+block(0,23.96,4.63,22.6,2.36,.18,D)
+block(0,22.74,4.64,22.62,.09,.15,ink)
+# Folding dark doors with two brass rails and a recessed entrance.
+for x,w,n in [(-8.94,4,5),(-1.84,1.1,1),(3.53,6.86,7)]:
+    panes(x,24.91,2.59,w,3.63,n,1,ink)
+    for u in row(x,w,n):
+        for z in [1.5,3.58]:
+            block(u,24.72,z,w/n-.11,.08,.055,gold)
+for x in [-6.8,-3.27,.95,5.53]:
+    block(x,24.49,2.59,.27,.41,3.94,ink)
+    block(x,24.45,1.33,.34,.55,1.26,H)
+    block(x,24.45,1.98,.35,.56,.11,orange)
+for i in range(4):
+    block(-1.96,23.32+i*.43,.09+i*.09,17.99,.43,.18+i*.18,D)
+for i in range(25):
+    for j,x in enumerate(row(9,4,10)):
+        if x>9.6 and i<17: continue
+        block(x,24.86,.78+i*.15,.39,.17,.143,['92583d','a46949','8b5138'][(i+j*3)%3])
+for x in [8.1,9.35]:
+    block(x,24.33,5.43,.81,.37,.51,ink)
+    block(x,24.12,5.46,.62,.09,.08,M)
+block(8.59,23.4,1.13,1.43,.85,1.91,K)
+for x in [8.28,8.91]:
+    block(x,22.96,1.15,.59,.08,1.17,'1c7775')
+for x in [-.88,-.45,0,.45,.88]:
+    line((x,23.98,.53),(x,23.98,1.6),.04,gold)
+for z in [.79,1.6]:
+    line((-.88,23.98,z),(.88,23.98,z),.04,gold)
+disc('Mie',1.9,24.33,8.89,1.03,1.02,pink)
+label('MIE',1.9,24.29,8.91,1.42,1.17,W,'times.ttf')
+label('GACOAN',1.9,24.32,7.12,5.42,1.93,cyan,'arial.ttf',.07)
+label('MIE PEDAS',.04,24.37,5.28,1.88,.34,pink,'arialbi.ttf')
+label('No. 1 di Indonesia',2.8,24.37,5.3,3.4,.42,W)
+# Open parking court, parallel bays, kerbed garden and boundary mural.
+for x,w in [(-7,9),(6.2,6.4)]:
+    for i in range(9):
+        block(x,3+i*2.35,.012,w,.09,.018,'dbb259')
+    block(x+(w/2 if x<0 else -w/2),12.4,.012,.09,18.8,.018,'dbb259')
+block(10.93,7,.13,2.66,13.6,.29,C)
+block(10.93,7,.28,2.43,13.37,.045,'73793e')
+solid(10.93,7,2.66,13.6)
+for q in [-1,1]:
+    x=q*12.24
+    solid(x,12.5,.18,25)
+    for i in range(20):
+        block(x,.625+i*1.25,1.37,.15,1.24,2.76,W if q>0 else S)
+        if q>0:
+            box('Leaf',x-.1,.625+i*1.25,1.28,.08,.64,1.94+.35*sin(i),[L,F,orange,F][i%4],lean=(0,.36))
+    bikes(q*9.13,20.39,5)
+    line((q*11.7,16,0),(q*11.7,16,6.8),.07,K)
+    block(q*11.31,16,6.76,.95,.32,.1,K)
+    block(q*11,16,6.68,.31,.26,.05,W)
+    cone(q*8.2,.52)
+board('MIE GACOAN',-9.25,1.32,1.89,4.94,1.34,W,ink)
+for x in [-11.42,-7.08]:
+    block(x,1.32,.69,.09,.09,1.38,K)
+solid(-9.25,1.32,4.94,.19)
+
+site('skin',515,535,'Bandung Skin Centre',30,8,[-9,3],-6,-4)
 villa(15,18,clay)
-fence(-11.1,5,D,M)
-label('BANDUNG SKIN CENTRE',-4,.04,1.05,12.83,.65,H,depth=.067)
+fence(-9.8,5,D,M)
+label('BANDUNG SKIN CENTRE',-3.2,.04,1.05,12.83,.65,H,depth=.067)
 board('QACA',3.91,.083,1,1.36,1.21,K)
 bikes(-6,9,7)
 tree(-8,3,6,True)
