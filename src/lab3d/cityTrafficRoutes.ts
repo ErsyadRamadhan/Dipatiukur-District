@@ -294,7 +294,7 @@ function overlapsAny(agent: TrafficAgent, agents: readonly TrafficAgent[], x: nu
     if (Math.abs(agent.root.position.y - other.root.position.y) > 1.8) continue;
     const reach = agent.halfLength + agent.halfWidth + other.halfLength + other.halfWidth;
     if (Math.abs(x - other.root.position.x) > reach || Math.abs(z - other.root.position.z) > reach) continue;
-    if (resolveCarObbVsObb(self, trafficObb(other)).hit) return true;
+    if (resolveCarObbVsObb(self, trafficObb(other)).overlap > 1e-6) return true;
   }
   return false;
 }
@@ -395,8 +395,10 @@ function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: P
   player?: TrafficPlayerInput, pedestrians?: readonly TrafficPedestrianInput[],
   obstacles?: readonly TrafficVehicleObstacle[]) {
   const motor = agent.kind === 'MOTOR';
-  const safetyMargin = motor ? 0.22 : 0.32;
-  const lookahead = motor ? Math.max(8, agent.currentSpeed * 1.7) : Math.max(18, 8 + agent.currentSpeed);
+  const creeping = agent.blockedTimeSec > .8 && agent.currentSpeed < 1;
+  const safetyMargin = creeping ? .14 : motor ? 0.22 : 0.32;
+  const lookahead = creeping ? (motor ? 4 : 7) :
+    motor ? Math.max(8, agent.currentSpeed * 1.7) : Math.max(18, 8 + agent.currentSpeed);
 
   function blocksLane(x: number, z: number, width: number, length: number, speed: number) {
     const dx = x - pose.x, dz = z - pose.z;
@@ -407,7 +409,7 @@ function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: P
     const clearance = agent.halfWidth + width + safetyMargin;
     if (Math.abs(side - shift) < clearance) return true;
     // Also keep the part of the lateral move beside our current footprint clear.
-    return Math.abs(along) < gap + 0.45 && side * shift > 0 && Math.abs(side) < Math.abs(shift);
+    return Math.abs(along) < gap && side * shift > 0 && Math.abs(side) < Math.abs(shift);
   }
   for (const other of agents) {
     if (other === agent || isTrafficAgentInactive(other) ||
@@ -509,6 +511,9 @@ function throughRoad(route: CityTrafficRoute) {
   if (!next || next.segIndex === route.segIndex) return;
   const from = BANDUNG_ROAD_SEGMENTS[route.segIndex];
   const to = BANDUNG_ROAD_SEGMENTS[next.segIndex];
+  if (from.roadId.startsWith('ir-h-juanda') && to.roadId.startsWith('ir-h-juanda') &&
+      (from.dirX * to.dirX + from.dirZ * to.dirZ) * (route.forward === next.forward ? 1 : -1) > .93)
+    return 'ir-h-juanda';
   if (from.roadId === to.roadId && route.forward === next.forward) return from.roadId;
 }
 
@@ -530,6 +535,9 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     const room = seg.length - route.dist;
     const trim = junctionTrim(seg.length, node);
     const holdingRoom = trim + agent.halfLength + JUNCTION_CLEARANCE;
+    // Some painted stop bars are closer to the centre than the reservation
+    // boundary. A red queue at that bar does not occupy the crossing.
+    if (!route.turn && obeysStopSignal(agent, seg, node, room, seconds)) continue;
     // Once the nose enters the junction, keep the grant until the vehicle clears it.
     if (route.turn || room < holdingRoom - 0.06) {
       permitted.add(agent);
@@ -538,11 +546,11 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
       continue;
     }
     const approach = room - holdingRoom;
-    if (approach > 96 || obeysStopSignal(agent, seg, node, room, seconds)) continue;
+    if (approach > 96) continue;
     if (approach < 3 && agent.currentSpeed < 1.5) route.junctionWait = (route.junctionWait ?? 0) + dt;
     const priority = (route.junctionWait ?? 0) - approach / Math.max(4, agent.currentSpeed);
     const next = planNext(agent, route);
-    const shared = signalAt(node, seg.roadId, seconds) === undefined && throughRoad(route) !== undefined;
+    const shared = throughRoad(route) !== undefined;
     const lowerPriority = priority <= (grants.get(node)?.priority ?? -Infinity);
     if (lowerPriority && !shared) continue;
     if (!canLeaveJunction(agent, next, trim, agents, obstacles)) {
@@ -645,7 +653,16 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     // A staggered neighbour can still be angled from a merge. Its projected
     // width already includes that angle. Keep the final swept step collision-checked.
     const beside = sameLane && !route.turn && !other.cityRoute?.turn && distance <= 0 && cos > .94;
-    if (clearBeside(Math.abs(side) - agent.halfWidth - width, distance, beside || sin < .12)) continue;
+    const clearance = Math.abs(side) - agent.halfWidth - width;
+    if (clearBeside(clearance + 1e-6, distance, beside || sin < .12)) continue;
+    // At a bend the projected corners can overlap while the actual bodies
+    // are clear. Probe a short forward move before treating a neighbour as a leader.
+    if (distance < 0 && speed < 2 && cos > .85 && Math.abs(side) > agent.halfWidth &&
+        !resolveCarObbVsObb(trafficObb(agent, pose.x + dirX * .35, pose.z + dirZ * .35,
+          agent.root.rotation.y), trafficObb(other)).hit) {
+      target = Math.min(target, 1.6);
+      continue;
+    }
     if (distance < gap) {
       gap = distance;
       leader = other;
@@ -698,11 +715,12 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
         laneClear(agent, agents, pose, home - route.laneOffset, player, pedestrians, obstacles)) {
       route.passLane = undefined;
     }
-  } else if (blocker && blocker.gap < (motor ? 17 : 22) && blocker.gap > 0.38 && !route.turn &&
-      (motor ? room > trim + 1 : room > trim + 18 && (!mustStop || blocker.hazard)) &&
+  } else if (blocker && blocker.gap < (motor ? 17 : 22) && !route.turn &&
+      (motor ? room > trim + 1 : room > trim + (agent.blockedTimeSec > .8 ? 3 : 18) && (!mustStop || blocker.hazard)) &&
       blocker.speed < Math.min(motor ? 7.5 : 7, target * 0.72)) {
     const deadStop = speed < 1.3 && blocker.speed < 0.9;
-    const clearance = blocker.halfWidth + agent.halfWidth + 0.38;
+    const inchOut = deadStop && agent.blockedTimeSec > .8 && !mustStop;
+    const clearance = blocker.halfWidth + agent.halfWidth + (inchOut && !blocker.hazard ? .2 : .38);
     const margin = agent.halfWidth + 0.28;
     const half = laneHalfWidth(seg);
     const min = margin + (seg.oneWay ? -half : isDuBoulevard(seg) ? DU_BOULEVARD.medianEdge : 0);
@@ -713,7 +731,8 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
       const shift = blocker.side + direction * clearance;
       const lane = route.laneOffset + shift;
       // A stopped bike can ease sideways first and then roll past the bumper.
-      const steeringRoom = deadStop ? 0.7 :
+      if (blocker.gap < 0 && blocker.side * shift >= 0) continue;
+      const steeringRoom = inchOut ? -Infinity : deadStop ? 0.7 :
         motor ? 0.42 + Math.abs(shift) * 0.55 : 0.95 + Math.abs(shift) / 0.42;
       if (blocker.gap < steeringRoom) continue;
       if (lane >= min && lane <= max && laneClear(agent, agents, pose, shift, player, pedestrians, obstacles)) {
@@ -759,7 +778,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     route.laneOffset += shift;
     route.dist += Math.min(step, Math.max(0, room - trim));
     candidate = cityRoutePose(route);
-    candidate.yaw += Math.atan2(shift, Math.max(3.5 * dt, step)) * 0.6;
+    if (step > 0) candidate.yaw += Math.atan2(shift, Math.max(3.5 * dt, step)) * 0.6;
   }
   const root = agent.root;
   function steerTo(heading: number) {

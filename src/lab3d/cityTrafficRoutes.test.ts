@@ -170,6 +170,43 @@ function juandaCar(id: string, distanceToNode: number) {
 }
 
 describe('city traffic control', () => {
+  it('releases green Juanda traffic while Teuku Umar waits at its red bar', () => {
+    function waitingAt(segIndex: number, forward: boolean, room: number) {
+      const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+      const route = { segIndex, forward, dist: seg.length - room, laneOffset: seg.halfWidth * .42, visits: 0 };
+      const pose = cityRoutePose(route);
+      const car = makeAgent(pose.x, pose.z, pose.yaw);
+      car.cityRoute = route;
+      car.currentSpeed = 0;
+      return car;
+    }
+    const red = waitingAt(BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'RP_TEUKU_UMAR' &&
+      s.fromNodeId === 'JUANDA_TU'), false, 12.04);
+    const green = waitingAt(BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'JUANDA_TU'), true, 14.44);
+    green.id = 'green';
+    for (let i = 0; i < 40; i++) stepCityTraffic([red, green], .05, undefined, .5, 1);
+    expect(red.currentSpeed).toBe(0);
+    expect(green.currentSpeed).toBeGreaterThan(2);
+  });
+
+  it.each(['CAR', 'MOTOR'] as const)('moves a boxed-in %s past a stopped bumper using the open side', kind => {
+    const car = juandaCar('boxed', 120);
+    car.kind = kind;
+    if (kind === 'MOTOR') { car.halfWidth = .34; car.halfLength = .98; }
+    const front = juandaCar('stalled', 120 - car.halfLength - 2.24);
+    front.roamCity = false;
+    car.currentSpeed = front.currentSpeed = 0;
+    const route = car.cityRoute!;
+    const side = juandaCar('alongside', 120);
+    side.roamCity = false;
+    side.currentSpeed = 0;
+    side.cityRoute!.laneOffset = route.laneOffset - car.halfWidth - side.halfWidth - .04;
+    const pose = cityRoutePose(side.cityRoute!);
+    side.root.position.set(pose.x, car.root.position.y, pose.z);
+    for (let i = 0; i < 180; i++) stepCityTraffic([car, side, front], .05, undefined, .6, 1);
+    expect(route.dist).toBeGreaterThan(front.cityRoute!.dist + car.halfLength + front.halfLength);
+  });
+
   it('leaves a gap for a waiting side road instead of renewing the through queue forever', () => {
     const north = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'DU_RP_JUNCTION');
     const south = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.toNodeId === 'DU_BETUAH');
