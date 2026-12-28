@@ -145,7 +145,10 @@ export function getDipatiUkurStorefrontLots(segments: readonly BandungRoadSegmen
       yaw: Math.atan2(-dirZ, dirX),
       x: ax + GRAHA_CENTER_M * dirX + edge * dirZ, z: az + GRAHA_CENTER_M * dirZ - edge * dirX });
     let south = SPBU_CENTER_M - sekeloaWest[1][1] / 2 - sekeloaWest[0][1];
-    for (const [name, width] of sekeloaWest) {
+    // Extend the row from the Piercing Indonesia stairs toward Waroeng Steak.
+    const house = ['Rumah-Sekeloa-DU', 38.8] as const;
+    south -= house[1];
+    for (const [name, width] of [house, ...sekeloaWest]) {
       const mid = south + width / 2;
       lots.push({ name, width, depth: depths[name], yaw: Math.atan2(dirZ, -dirX),
         x: ax + mid * dirX - edge * dirZ, z: az + mid * dirZ + edge * dirX });

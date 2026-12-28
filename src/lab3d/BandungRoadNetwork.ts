@@ -2725,6 +2725,15 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       addSolid('gugum-shop', .55, 8.1, 9.82, 5.8);
     }
     if (lot.name === 'Teuku-Umar-Corner') addSolid('teuku-umar-corner', 0, 3.45, lot.width, 4.7);
+    if (lot.name === 'Rumah-Sekeloa-DU') {
+      addSolid('rumah-sekeloa-gates', 0, 2.54, lot.width, .22);
+      addSolid('rumah-sekeloa-house', .5, 15.1, 34, 13.8);
+      addSolid('rumah-sekeloa-stall', 10.4, 1.31, 1.4, .73);
+      addSolid('rumah-sekeloa-bench', 8.92, 1.31, .37, 1.84);
+      for (const [x, y] of [[-10, .92], [-5.5, 1], [1.2, 1.25], [11.99, 1.46]]) {
+        addSolid('rumah-sekeloa-tree-' + x, x, y, .84, .84);
+      }
+    }
     if (lot.name === 'Alfamart-Piercing-DU') {
       // Blender +Y is distance back from the edge of the parking apron.
       addSolid('alfamart-piercing', -1.35, 21.3, 26.9, 13.4);

@@ -140,7 +140,8 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
           scene.position.z = -7;
         } else if (name === 'Ruko-Depan-SPBU') {
           scene.position.z = -6; // Preserve the Blender scale and shop sign offsets.
-        } else {
+        } else if (name !== 'Rumah-Sekeloa-DU') {
+          // The house is already metric at the pavement edge. Its trees overhang the street.
           const edges = frontageEdges[name];
           const [left, right] = edges ?? [bounds.min.x, bounds.max.x];
           if (edges) {
@@ -180,6 +181,7 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
         scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
           object.receiveShadow = true;
+          if (name === 'Rumah-Sekeloa-DU') object.castShadow = object.name !== 'Rumah-Floor';
           if (Array.isArray(object.material)) object.material.forEach(tuneSurface);
           else tuneSurface(object.material);
         });

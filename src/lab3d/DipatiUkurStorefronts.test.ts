@@ -8,7 +8,7 @@ import { buildDipatiUkurStorefronts } from './DipatiUkurStorefronts';
 test('places both storefront rows through Villa Parfum and Gugum', () => {
   const map = buildDipatiUkurStorefronts(1.26);
   const names = map.group.children.map((lot) => lot.name);
-  expect(names).toHaveLength(46);
+  expect(names).toHaveLength(47);
   expect(names[names.indexOf('Villa-Parfum-Pasteur-Jaya-DU') + 1]).toBe('Jaya-Abadi-DU');
   const layout = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
   const width = (name: string) => layout.find((lot) => lot.name === name)!.width;
@@ -109,6 +109,22 @@ test('places the shared building opposite the southern Sekeloa turn, flush with 
   expect(row[0].south).toBeGreaterThan(road.length);
   expect(row[1].north).toBeCloseTo(row[0].south);
   expect(row[2].north).toBeCloseTo(row[1].south);
+});
+
+test('joins the house to the Alfamart stairs and leaves its sidewalk open', () => {
+  const lots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
+  const house = lots.find(l => l.name === 'Rumah-Sekeloa-DU')!;
+  const shops = lots.find(l => l.name === 'Alfamart-Piercing-DU')!;
+  const cos = Math.cos(house.yaw), sin = Math.sin(house.yaw);
+  const spacing = (house.width + shops.width) / 2;
+  expect(house.x - shops.x).toBeCloseTo(spacing * cos);
+  expect(house.z - shops.z).toBeCloseTo(-spacing * sin);
+  for (const back of [-1, 2.54]) {
+    const x = house.x + 16 * cos - back * sin;
+    const z = house.z - 16 * sin - back * cos;
+    expect(BANDUNG_CITY_COLLIDERS.some(c =>
+      x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ)).toBe(back > 0);
+  }
 });
 
 test('keeps both SPBU aisles accessible from the street and blocks the pump islands', () => {
