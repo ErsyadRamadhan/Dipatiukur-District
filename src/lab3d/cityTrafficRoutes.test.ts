@@ -170,6 +170,24 @@ function juandaCar(id: string, distanceToNode: number) {
 }
 
 describe('city traffic control', () => {
+  it('lets both directions of DU cross the unsigned RP junction together', () => {
+    const north = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'DU_UNIKOM' && s.toNodeId === 'DU_RP_JUNCTION');
+    const south = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'DU_RP_JUNCTION' && s.toNodeId === 'DU_BETUAH');
+    const cars = [true, false].map(forward => {
+      const segIndex = forward ? north : south;
+      const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+      const route = { segIndex, forward, dist: seg.length - 14.44, visits: 0, laneOffset: seg.halfWidth * .42 };
+      const pose = cityRoutePose(route);
+      const car = makeAgent(pose.x, pose.z, pose.yaw);
+      car.id = forward ? 'southbound' : 'northbound';
+      car.currentSpeed = 0;
+      car.cityRoute = { ...route, next: { ...route, segIndex: forward ? south : north, dist: 0, visits: 1 } };
+      return car;
+    });
+    for (let i = 0; i < 20; i++) stepCityTraffic(cars, .05, undefined, .6, 1);
+    for (const car of cars) expect(car.currentSpeed).toBeGreaterThan(1);
+  });
+
   it('keeps conflicting lights red through amber and intersection clearance', () => {
     const signals = buildCityTrafficSignals();
     expect(signalAt('DU_RP_JUNCTION', 'dipati-ukur-existing', 19)).toBeUndefined();

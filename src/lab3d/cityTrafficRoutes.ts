@@ -236,6 +236,18 @@ function trafficObb(agent: TrafficAgent, x = agent.root.position.x, z = agent.ro
   };
 }
 
+// Keep the next driving step on the position reached by collision resolution.
+function displaceTraffic(agent: TrafficAgent, dx: number, dz: number) {
+  agent.root.position.x += dx;
+  agent.root.position.z += dz;
+  const route = agent.cityRoute;
+  if (!route || route.turn || agent.fuelStop || !agent.roamCity) return;
+  const seg = BANDUNG_ROAD_SEGMENTS[route.segIndex];
+  const sign = route.forward ? 1 : -1;
+  route.dist = Math.max(0, Math.min(seg.length, route.dist + sign * (dx * seg.dirX + dz * seg.dirZ)));
+  route.laneOffset += sign * (dx * seg.dirZ - dz * seg.dirX);
+}
+
 export function resolveTrafficAgainstTraffic(agents: readonly TrafficAgent[]): void {
   for (let pass = 0; pass < 3; pass += 1) {
     let touched = false;
@@ -252,10 +264,8 @@ export function resolveTrafficAgainstTraffic(agents: readonly TrafficAgent[]): v
         const hit = resolveCarObbVsObb(trafficObb(a), trafficObb(b));
         if (!hit.hit) continue;
         touched = true;
-        a.root.position.x += hit.pushX * 0.5;
-        a.root.position.z += hit.pushZ * 0.5;
-        b.root.position.x -= hit.pushX * 0.5;
-        b.root.position.z -= hit.pushZ * 0.5;
+        displaceTraffic(a, hit.pushX * 0.5, hit.pushZ * 0.5);
+        displaceTraffic(b, -hit.pushX * 0.5, -hit.pushZ * 0.5);
         const closing = Math.max(a.currentSpeed, b.currentSpeed);
         if (hit.overlap > 0.02) {
           a.currentSpeed = Math.min(a.currentSpeed, closing * 0.15);
@@ -294,8 +304,7 @@ function separateTrafficFromPlayer(agents: readonly TrafficAgent[], player: Traf
     if (isTrafficAgentInactive(agent)) continue;
     const hit = resolveCarObbVsObb(trafficObb(agent), playerObb);
     if (!hit.hit) continue;
-    agent.root.position.x += hit.pushX;
-    agent.root.position.z += hit.pushZ;
+    displaceTraffic(agent, hit.pushX, hit.pushZ);
     agent.currentSpeed = 0;
     seatTrafficAgentOnGround(agent);
   }
@@ -474,9 +483,19 @@ function canLeaveJunction(agent: TrafficAgent, next: CityTrafficRoute, trim: num
   return true;
 }
 
+function throughRoad(route: CityTrafficRoute) {
+  const next = route.turn?.next ?? route.next;
+  if (!next || next.segIndex === route.segIndex) return;
+  const from = BANDUNG_ROAD_SEGMENTS[route.segIndex];
+  const to = BANDUNG_ROAD_SEGMENTS[next.segIndex];
+  if (from.roadId === to.roadId && route.forward === next.forward) return from.roadId;
+}
+
 function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seconds: number,
   obstacles: readonly TrafficVehicleObstacle[] | undefined) {
   const grants = new Map<BandungNodeId, { agent: TrafficAgent; priority: number }>();
+  const permitted = new Set<TrafficAgent>();
+  const through = new Map<TrafficAgent, BandungNodeId>();
   for (const agent of agents) {
     const route = agent.cityRoute;
     if (!agent.roamCity || !route || agent.fuelStop || isTrafficAgentInactive(agent) ||
@@ -489,6 +508,7 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     const holdingRoom = trim + agent.halfLength + JUNCTION_CLEARANCE;
     // Once the nose enters the junction, keep the grant until the vehicle clears it.
     if (route.turn || room < holdingRoom - 0.06) {
+      permitted.add(agent);
       grants.set(node, { agent, priority: Infinity });
       continue;
     }
@@ -496,8 +516,10 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     if (approach > 96 || obeysStopSignal(agent, seg, node, room, seconds)) continue;
     if (approach < 3 && agent.currentSpeed < 1.5) route.junctionWait = (route.junctionWait ?? 0) + dt;
     const priority = (route.junctionWait ?? 0) - approach / Math.max(4, agent.currentSpeed);
-    if (priority <= (grants.get(node)?.priority ?? -Infinity)) continue;
     const next = planNext(agent, route);
+    const shared = signalAt(node, seg.roadId, seconds) === undefined && throughRoad(route) !== undefined;
+    const lowerPriority = priority <= (grants.get(node)?.priority ?? -Infinity);
+    if (lowerPriority && !shared) continue;
     if (!canLeaveJunction(agent, next, trim, agents, obstacles)) {
       if (approach > 3 || (route.junctionWait ?? 0) < 3.5) continue;
       // Choose another legal exit when our planned lane has stayed blocked.
@@ -511,9 +533,16 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
       route.next = { segIndex: open.segIndex, forward: open.forward, dist: 0,
         laneOffset: laneOffsetFor(agent, open.segIndex), visits: next.visits };
     }
-    grants.set(node, { agent, priority });
+    if (shared && throughRoad(route)) through.set(agent, node);
+    if (!lowerPriority) grants.set(node, { agent, priority });
   }
-  return grants;
+  for (const { agent } of grants.values()) permitted.add(agent);
+  // Opposing through lanes and their followers can share an unsignalled junction.
+  for (const [agent, node] of through) {
+    const winner = grants.get(node)?.agent;
+    if (winner && throughRoad(winner.cityRoute!) === throughRoad(agent.cityRoute!)) permitted.add(agent);
+  }
+  return permitted;
 }
 
 function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt: number,
@@ -532,7 +561,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   let limit = mustStop ? Math.max(0, line) : Infinity;
   let target = roadSpeed(agent, seg, density);
   const trim = junctionTrim(seg.length, node);
-  if (!route.turn && junctions.has(node) && grants.get(node)?.agent !== agent) {
+  if (!route.turn && junctions.has(node) && !grants.has(agent)) {
     const holdingRoom = trim + agent.halfLength + JUNCTION_CLEARANCE;
     limit = Math.min(limit, Math.max(0, room - holdingRoom));
   }
