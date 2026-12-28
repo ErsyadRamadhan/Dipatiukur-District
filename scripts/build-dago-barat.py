@@ -318,7 +318,19 @@ for key,a,b in [('dago155',326,357),('dago153',357,375),('taman-ix',385,406)]:
             tube('Band',(x,-2.98,.58+i*.24),(x,-2.98,.82+i*.24),.316,c,10)
 lane('jl-ix',406,417,'Jl. IX',6,39)
 
-site('ftl',417,452,'FTL Gym Dago',36,-14,[-12,6,14],-9,-2)
+site('skin',417,455,'Bandung Skin Centre',30,8,[-14,3,14],-6,-4)
+villa(15,18,clay)
+fence(-18.8,5,D,M)
+fence(11,18.8,D,M)
+label('BANDUNG SKIN CENTRE',-3.2,.04,1.05,12.83,.65,H,depth=.067)
+board('QACA',3.91,.083,1,1.36,1.21,K)
+bikes(-6,9,7)
+tree(-8,3,6,True)
+for x in [-14,14]:
+    hedge(x,2,7)
+    tree(x,10,8)
+
+site('ftl',455,490,'FTL Gym Dago',36,-14,[-12,6,14],-9,-2)
 mass(0,19,32,13.82,'928f87',15)
 panes(0,19,2.45,31.54,4.56,14,1,K)
 for x in row(0,32,4):
@@ -353,16 +365,6 @@ hedge(1,.97,22.81,.54,.36)
 hut(-15,6.28)
 for x in [-15.8,-12.8]:
     cone(x,.21)
-
-site('dago149',452,490,depth=29,shade_at=[-14,-2,6],lamp=12,seat=2)
-villa(13,24,B)
-roof(-2,16,4.3,13,13,4.84,'2566aa')
-block(1,6,.036,18.5,10,.08,L)
-for x in [-7,6]:
-    tree(x,5,6,True)
-fence(-18.8,18.8,B,W)
-for x in row(0,37,84):
-    disc('Brass',x,.15,1.41,.061,.061,gold,8)
 
 # Across the same stretch of Juanda as villa-batu (490–515).
 site('gacoan',490,515,'Mie Gacoan Dago',40,0,[-10],10)
@@ -440,13 +442,15 @@ for x in [-11.42,-7.08]:
     block(x,1.32,.69,.09,.09,1.38,K)
 solid(-9.25,1.32,4.94,.19)
 
-site('skin',515,535,'Bandung Skin Centre',30,8,[-9,3],-6,-4)
-villa(15,18,clay)
-fence(-9.8,5,D,M)
-label('BANDUNG SKIN CENTRE',-3.2,.04,1.05,12.83,.65,H,depth=.067)
-board('QACA',3.91,.083,1,1.36,1.21,K)
-bikes(-6,9,7)
-tree(-8,3,6,True)
+site('dago149',515,535,depth=29,shade_at=[-7,6],lamp=8,seat=2)
+villa(13,18,B)
+roof(-2,16,4.3,13,13,4.84,'2566aa')
+block(0,6,.036,18.5,10,.08,L)
+for x in [-7,6]:
+    tree(x,5,6,True)
+fence(-9.8,9.8,B,W)
+for x in row(0,19,44):
+    disc('Brass',x,.15,1.41,.061,.061,gold,8)
 
 site('nike',535,562,'Nike Factory Store Dago',31,-9,[-2,7,11],-11)
 mass(-3.36,14,18.6,6.72,W,15)

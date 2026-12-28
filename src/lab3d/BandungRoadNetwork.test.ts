@@ -1926,7 +1926,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     ]);
     expect(DAGO_WEST_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'cimb-niaga', 'dayang-sumbi', 'saisan',
-      'circle-k', 'jl-ix', 'ftl', 'gacoan', 'skin', 'nike', 'spbu', 'krom', 'toyota', 'dago-panyawangan', 'russ',
+      'circle-k', 'jl-ix', 'skin', 'ftl', 'gacoan', 'nike', 'spbu', 'krom', 'toyota', 'dago-panyawangan', 'russ',
       'adf-outlet', 'asta',
     ]);
     const row = DAGO_WEST_LOTS.slice(-7);
@@ -1938,6 +1938,10 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         (row[i].parcel.width + row[i - 1].parcel.width) / 2);
     }
     const gacoan = DAGO_WEST_LOTS.find(l => l.id === 'gacoan')!;
+    const index = DAGO_WEST_LOTS.indexOf(gacoan);
+    // West-side stations increase to the left when viewed from the road.
+    expect(DAGO_WEST_LOTS[index - 1].id).toBe('ftl');
+    expect(DAGO_WEST_LOTS[index + 1].id).toBe('dago149');
     const villa = DAGO_LOTS.find(l => l.id === 'villa-batu')!;
     expect(gacoan.station).toBe(villa.station);
     expect(gacoan.segment).toBe(villa.segment);
