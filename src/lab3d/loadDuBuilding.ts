@@ -19,25 +19,33 @@ export async function loadDuBuilding(
   const url = import.meta.env.BASE_URL + 'models/street/du/' + filename;
   const { scene } = await new GLTFLoader().loadAsync(url);
   const disposed = resources.disposed();
+  const textures = new Set<THREE.Texture>();
   scene.traverse((mesh) => {
     if (!(mesh instanceof THREE.Mesh)) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
+    for (const map of [material.map, material.normalMap, material.aoMap, material.roughnessMap,
+      material.metalnessMap, material.emissiveMap]) {
+      if (map) textures.add(map);
+    }
     if (disposed) {
       mesh.geometry.dispose();
-      material.map?.dispose();
       material.dispose();
       return;
     }
     resources.trackGeo(mesh.geometry);
     resources.trackMat(material);
-    if (material.map) resources.trackTex(material.map);
-    mesh.castShadow = mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Satin');
+    mesh.castShadow = mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Satin') ||
+      mesh.name === 'DU95-Wall' || mesh.name === 'DU95-Wood';
     if (mesh.castShadow || mesh.name.endsWith('-Glass')) {
       resources.streetDetail?.apply(material, !mesh.name.endsWith('-Matte'));
     }
     mesh.receiveShadow = !material.transparent;
     if (material.transparent) mesh.renderOrder = 2;
   });
+  for (const texture of textures) {
+    if (disposed) texture.dispose();
+    else resources.trackTex(texture);
+  }
   if (!disposed) {
     building.clear().add(scene);
     building.updateWorldMatrix(true, true);

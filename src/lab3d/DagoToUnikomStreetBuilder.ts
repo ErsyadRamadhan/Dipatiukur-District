@@ -3,6 +3,7 @@ import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z, RADEN_PATAH_TREES } from './labLayout';
+import { loadDuBuilding } from './loadDuBuilding';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import {
   attachFoliageWindSway,
@@ -5892,12 +5893,47 @@ export function buildDagoToUnikomStreetCorridor(
     bikeLotBatches.push(createReversibleParkedBikeBatch(radenPatahBikesGroup, 'CurbsideBikesBatch'));
   });
 
+  // Swap only the static storefront. Parking can finish loading before or after the shop.
+  const loadShop = async (
+    { group, bikeSlots }: { group: THREE.Group; bikeSlots: { bikeRoot: THREE.Group }[] },
+    filename: string,
+    x: number,
+    z: number
+  ) => {
+    const bikes = new Set<THREE.Object3D>(bikeSlots.map((slot) => slot.bikeRoot));
+    for (const bike of bikes) {
+      if (bike.parent !== group) group.attach(bike);
+    }
+    const fallback = group.children.filter((child) => !bikes.has(child));
+    const model = new THREE.Group();
+    model.name = filename;
+    model.position.set(x, SW_Y, z);
+    model.rotation.y = -Math.PI / 2;
+    try {
+      await loadDuBuilding(model, filename, {
+        disposed: () => streetDisposed,
+        trackGeo, trackMat, trackTex,
+        streetDetail: options.streetDetail,
+      });
+      if (streetDisposed) return;
+      group.add(model);
+      model.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(model)) trackGeo(geometry);
+      group.remove(...fallback);
+    } catch (error) {
+      model.removeFromParent();
+      if (!streetDisposed) console.warn('Keeping procedural storefront', filename, error);
+    }
+  };
+
   const assetsReady = loadExternalModels
     ? Promise.all([
         curbsideCarManager.startLoading(),
         bikesReadyPromise,
         unikommart.startLoadingInteriorAssets(),
         richeeseFactory.assetsReady,
+        loadShop(indomaretDipatiUkur, 'Indomaret-DU95.glb', -19.4, -153.2),
+        loadShop(tomoroCoffee, 'Tomoro-DU95.glb', -29.74, -184.7),
         oppositeSmartBlock.assetsReady,
         glbStreetProps.ready,
       ]).then(() => undefined)
