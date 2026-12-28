@@ -455,13 +455,6 @@ function gradeSamples(path: readonly RoadFrame[], spacing = 8) {
   return result;
 }
 
-function sidewalkTileUv(x: number, z: number): [number, number] {
-  const inset = BANDUNG_SIDEWALK_ATLAS_INSET;
-  const span = 0.5 - 2 * inset;
-  const wrap = (v: number) => ((v % 1) + 1) % 1;
-  return [inset + wrap(x / 2.4) * span, inset + wrap(z / 2.4) * span];
-}
-
 function sidewalkEdgeFrame(x: number, z: number) {
   const road = snapPointToRoadSegment(x, z);
   if (!road) return null;
@@ -484,44 +477,38 @@ function buildFrontageSlab(
 ): THREE.BufferGeometry {
   const tx = -oz;
   const tz = ox;
-  const hx = ox * halfDepth;
-  const hz = oz * halfDepth;
-  const wx = tx * halfWidth;
-  const wz = tz * halfWidth;
-  const ring: Array<[number, number]> = [
-    [cx - hx - wx, cz - hz - wz],
-    [cx + hx - wx, cz + hz - wz],
-    [cx + hx + wx, cz + hz + wz],
-    [cx - hx + wx, cz - hz + wz],
-  ];
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  const pushTri = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    n: [number, number, number]
-  ) => {
-    for (const p of [a, b, c]) {
-      positions.push(p[0], p[1], p[2]);
-      normals.push(n[0], n[1], n[2]);
-      const uv = sidewalkTileUv(p[0], p[2]);
-      uvs.push(uv[0], uv[1]);
+  const inset = BANDUNG_SIDEWALK_ATLAS_INSET;
+  const scale = .5 - 2 * inset;
+  type Point = [number, number, number];
+  const point = (d: number, w: number): Point => [cx + ox * d + tx * w, topY, cz + oz * d + tz * w];
+  function quad(a: Point, b: Point, c: Point, d: Point, normal: Point, width: number, height: number) {
+    const u = inset + scale * Math.min(1, width / 2.4);
+    const v = inset + scale * height / 4.8;
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = 0; i < 6; i++) normals.push(...normal);
+    uvs.push(inset, inset, u, inset, u, v, inset, inset, u, v, inset, v);
+  }
+  function wall(a: Point, b: Point) {
+    const dx = b[0] - a[0], dz = b[2] - a[2];
+    const length = Math.hypot(dx, dz);
+    quad(a, [a[0], bottomY, a[2]], [b[0], bottomY, b[2]], b,
+      [-dz / length, 0, dx / length], topY - bottomY, length);
+  }
+  // Restart UVs at atlas boundaries, never interpolate wrapped corner UVs across a whole lot.
+  for (let x = -halfDepth; x < halfDepth - 1e-6; x += 2.4) {
+    const endX = Math.min(halfDepth, x + 2.4);
+    for (let z = -halfWidth; z < halfWidth - 1e-6; z += 4.8) {
+      const endZ = Math.min(halfWidth, z + 4.8);
+      const a = point(x, z), b = point(x, endZ), c = point(endX, endZ), d = point(endX, z);
+      quad(b, c, d, a, [0, 1, 0], endX - x, endZ - z);
+      if (x === -halfDepth) wall(a, b);
+      if (endZ === halfWidth) wall(b, c);
+      if (endX === halfDepth) wall(c, d);
+      if (z === -halfWidth) wall(d, a);
     }
-  };
-  const top = ring.map(([x, z]) => [x, topY, z] as [number, number, number]);
-  const bot = ring.map(([x, z]) => [x, bottomY, z] as [number, number, number]);
-  pushTri(top[0], top[2], top[1], [0, 1, 0]);
-  pushTri(top[0], top[3], top[2], [0, 1, 0]);
-  for (let i = 0; i < 4; i += 1) {
-    const j = (i + 1) % 4;
-    const ex = ring[j][0] - ring[i][0];
-    const ez = ring[j][1] - ring[i][1];
-    const len = Math.hypot(ex, ez) || 1;
-    const n: [number, number, number] = [-ez / len, 0, ex / len];
-    pushTri(bot[i], top[j], bot[j], n);
-    pushTri(bot[i], top[i], top[j], n);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -599,8 +586,6 @@ function buildStorefrontFrontagePad(
   const oz = dz / dist;
   const inner = edge.edge - 0.12;
   const outer = Math.max(dist, edge.edge) + 1.6;
-  // Keep the gap filler beneath the flush sidewalk and authored shop paving.
-  const shopRow = edge.road.seg.fromNodeId === 'DU_MID_CURVE' && edge.road.seg.toNodeId === 'DU_BEBEK_ALI';
   return buildFrontageSlab(
     edge.frame.x + ox * (inner + outer) * 0.5,
     edge.frame.z + oz * (inner + outer) * 0.5,
@@ -608,7 +593,7 @@ function buildStorefrontFrontagePad(
     oz,
     (outer - inner) * 0.5,
     width * 0.5 + 0.08,
-    shopRow ? topY - 0.022 : topY,
+    topY,
     bottomY
   );
 }
@@ -698,32 +683,31 @@ function buildSidewalkTopAndCurbGeo(
     }
   }
 
-  // Curb face on the road-facing edge (whichever of latMin/latMax is closer to 0)
-  const curbLat = Math.abs(latMin) < Math.abs(latMax) ? latMin : latMax;
-  const sign = curbLat >= 0 ? -1 : 1;
-  const curbForward = sign > 0;
-  const sideSegs = curbPath.length - 1;
+  // Close both long edges and the exposed ends at driveways and intersections.
+  const sideSegs = curbPath.length * 2;
   const sidePositions = new Float32Array(sideSegs * 18);
   const sideNormals = new Float32Array(sideSegs * 18);
   const sideUvs = new Float32Array(sideSegs * 12);
 
+  function edgePoint(i: number) {
+    const forward = i < curbPath.length;
+    const frame = curbPath[forward ? i : sideSegs - 1 - i];
+    const lat = forward ? latMax : latMin;
+    return [frame.x + frame.nx * lat, frame.z + frame.nz * lat];
+  }
+  let u0 = 0;
   for (let s = 0; s < sideSegs; s += 1) {
-    const a = curbPath[s], b = curbPath[s + 1];
-    const sx0 = a.x + a.nx * curbLat, sz0 = a.z + a.nz * curbLat;
-    const sx1 = b.x + b.nx * curbLat, sz1 = b.z + b.nz * curbLat;
-    const nx = (a.nx + b.nx) * .5 * sign, nz = (a.nz + b.nz) * .5 * sign;
-    const u0 = (a.m - start) / 1.8;
-    const u1 = (b.m - start) / 1.8;
+    const [sx0, sz0] = edgePoint(s);
+    const [sx1, sz1] = edgePoint((s + 1) % sideSegs);
+    const length = Math.hypot(sx1 - sx0, sz1 - sz0) || 1;
+    const nx = (sz0 - sz1) / length, nz = (sx1 - sx0) / length;
+    const u1 = u0 + length / 1.8;
     const pi = s * 18;
     const ui = s * 12;
 
-    if (curbForward) {
-      sidePositions.set([sx0, bottomY, sz0, sx1, bottomY, sz1, sx1, topY, sz1, sx0, bottomY, sz0, sx1, topY, sz1, sx0, topY, sz0], pi);
-      sideUvs.set([u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1], ui);
-    } else {
-      sidePositions.set([sx0, bottomY, sz0, sx1, topY, sz1, sx1, bottomY, sz1, sx0, bottomY, sz0, sx0, topY, sz0, sx1, topY, sz1], pi);
-      sideUvs.set([u0, 0, u1, 1, u1, 0, u0, 0, u0, 1, u1, 1], ui);
-    }
+    sidePositions.set([sx0, bottomY, sz0, sx1, bottomY, sz1, sx1, topY, sz1, sx0, bottomY, sz0, sx1, topY, sz1, sx0, topY, sz0], pi);
+    sideUvs.set([u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1], ui);
+    u0 = u1;
     sideNormals.set([nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz], pi);
   }
 
@@ -982,7 +966,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       const gateway = isJuandaApproach(seg);
       const sekeloa = isSekeloaApproach(seg);
       const steepApproach = sekeloa || road.id === 'sekeloa-up' || road.id === 'sekeloa-down';
-      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway || steepApproach ? 2 : 8);
+      const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway || steepApproach ? 2 : 4);
       const hw = seg.halfWidth;
       const boulevard = isDuBoulevard(seg);
       const taper = isDuSouthTaper(seg);
@@ -1236,13 +1220,15 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh');
   addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true);
   const frontageParts: THREE.BufferGeometry[] = [];
+  // Keep overlapping filler edges below both the sidewalk tiles and shop floors.
+  const frontageY = SIDEWALK_Y - 0.015;
   for (const building of BANDUNG_DUMMY_BUILDINGS) {
-    const pad = buildBuildingFrontagePad(building, SIDEWALK_Y, BASE_GROUND_Y - 0.02);
+    const pad = buildBuildingFrontagePad(building, frontageY, BASE_GROUND_Y - 0.02);
     if (pad) frontageParts.push(pad);
   }
   for (const lot of getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS)) {
     if (lot.name === 'SPBU-Sekeloa') continue;
-    const pad = buildStorefrontFrontagePad(lot.x, lot.z, lot.width, SIDEWALK_Y + 0.012, BASE_GROUND_Y - 0.02);
+    const pad = buildStorefrontFrontagePad(lot.x, lot.z, lot.width, frontageY, BASE_GROUND_Y - 0.02);
     if (pad) frontageParts.push(pad);
   }
   addMergedMesh(frontageParts, sidewalkMat, 'BandungBuildingFrontageMesh', true);
