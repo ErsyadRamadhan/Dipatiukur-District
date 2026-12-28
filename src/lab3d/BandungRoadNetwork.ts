@@ -1,6 +1,6 @@
 import { getDagoLots } from './dagoLayout';
 import { buildRoadPaths, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadHalfWidthAt } from './bandungRoadPaths';
-import { changChainage, foreChainage } from './brotherChangFrontage';
+import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { ithbFrontageColliders } from './ithbFrontage';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
@@ -1690,7 +1690,7 @@ export function isPointInsideJuandaBoulevardLandmarks(x: number, z: number): boo
 
 function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
   return (
-    isPointInsideExistingDetailedZone(x, z) ||
+    isPointInsideExistingDetailedZone(x, z) || isInsideForeHouseLot(x, z) ||
     isPointInsideBorromeusCompound(x, z) ||
     isPointInsideUnpadCompound(x, z) ||
     isPointInsideMonjuCompound(x, z) ||
@@ -2976,6 +2976,9 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     cafeWall('col-fore-coffee-curb', 0, 0.3, foreChainage(74.3), foreChainage(79.1));
     cafeWall('col-fore-coffee-border', 0, 0.3, foreChainage(83.5), foreChainage(93.8));
     cafeWall('col-fore-coffee-divider', 0.45, 10.1, foreChainage(66.85), foreChainage(67.55));
+    for (const box of foreHouseColliders()) {
+      pushAsphaltSafeAabb(box.id, box.minX, box.maxX, box.minZ, box.maxZ);
+    }
 
     // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
     const m = BANDUNG_NODES.DU_MULTATULI;
@@ -3011,11 +3014,6 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       pushMultatuliLocal('col-indomaret80-pole-sign', -1.6, -22.1, 0.35);
       pushCurbPillar('col-indomaret80-gantry-west', 0.35, -22.48, 0.28);
       pushCurbPillar('col-indomaret80-gantry-east', 16.05, -22.48, 0.28);
-
-      // Jl. Multatuli North-East corner stone wall & manicured tall green hedge
-      for (const [idx, lx] of [17.8, 20.4, 23.0].entries()) {
-        pushMultatuliLocal(`col-multatuli-north-hedge-${idx}`, lx, -25.1, 1.15);
-      }
 
       // Jl. Multatuli South-East corner: Elif AIR MINUM billboard posts
       pushMultatuliLocal('col-multatuli-elif-billboard', 17.15, -37.0, 0.75);

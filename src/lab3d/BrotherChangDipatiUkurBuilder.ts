@@ -1,5 +1,6 @@
 import { changChainage, changFrontageOffset, changFrontageScale, foreChainage,
-  foreFrontageOffset, foreFrontageScale } from './brotherChangFrontage';
+  foreFrontageOffset, foreFrontageScale, duCafeFrontageOrigin, duCafeYaw,
+  foreHousePoint } from './brotherChangFrontage';
 import { loadDuBuilding } from './loadDuBuilding';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
@@ -28,9 +29,6 @@ export interface BrotherChangHandle {
 const LOT_WIDTH = 27;
 const CHANG_CENTER = 39.8 + LOT_WIDTH / 2;
 const FORE_CENTER = CHANG_CENTER + LOT_WIDTH;
-const DU_SOUTH_ROT_Y = -0.07815;
-const EAST_ORIGIN_X = -32.926;
-const EAST_ORIGIN_Z = -281.329;
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;
@@ -65,6 +63,7 @@ export function buildBrotherChangRow(options: {
   groundY: number;
   loadExternalModels?: boolean;
   streetDetail?: StreetSurfaceDetail;
+  onHouseLoaded?: () => void;
 }): BrotherChangHandle {
   const SW_Y = options.groundY;
   const group = new THREE.Group();
@@ -349,8 +348,8 @@ export function buildBrotherChangRow(options: {
   // =========================================================================
   const zone = new THREE.Group();
   zone.name = 'BrotherChangDipatiUkurRow';
-  zone.position.set(EAST_ORIGIN_X, SW_Y, EAST_ORIGIN_Z);
-  zone.rotation.y = DU_SOUTH_ROT_Y;
+  zone.position.set(duCafeFrontageOrigin.x, SW_Y, duCafeFrontageOrigin.z);
+  zone.rotation.y = duCafeYaw;
   group.add(zone);
 
   const carSlots: NorthToBetuahCarSlot[] = [];
@@ -864,16 +863,28 @@ export function buildBrotherChangRow(options: {
   }
 
   let disposed = false;
-  const storefronts = [chang, fore];
+  const house = new THREE.Group();
+  house.name = 'RumahForeMultatuli69And71A';
+  const houseOrigin = foreHousePoint(0, 0);
+  const across = foreHousePoint(1, 0);
+  const inland = foreHousePoint(0, 1);
+  house.matrixAutoUpdate = false;
+  house.matrix.set(
+    across.x - houseOrigin.x, 0, houseOrigin.x - inland.x, houseOrigin.x,
+    0, 1, 0, SW_Y,
+    across.z - houseOrigin.z, 0, houseOrigin.z - inland.z, houseOrigin.z,
+    0, 0, 0, 1,
+  );
+  group.add(house);
+  const storefronts = [chang, fore, house];
+  const resources = { disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail };
   const loadSite = async (lot: THREE.Group, center: number, file: string) => {
     const model = new THREE.Group();
     model.name = file;
     model.position.z = -center;
     model.rotation.y = -Math.PI / 2;
     try {
-      await loadDuBuilding(model, file, {
-        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
-      });
+      await loadDuBuilding(model, file, resources);
       if (disposed) return;
       lot.add(model);
       model.updateWorldMatrix(true, true);
@@ -888,6 +899,11 @@ export function buildBrotherChangRow(options: {
     ? Promise.all([
         loadSite(chang, CHANG_CENTER, 'Brother-Chang-ITHB.glb'),
         loadSite(fore, FORE_CENTER, 'Fore-ITHB.glb'),
+        loadDuBuilding(house, 'Rumah-ITHB-71A.glb', resources).then(() => {
+          if (disposed) return;
+          for (const geometry of applyBandungElevationToObject(house)) trackGeo(geometry);
+          options.onHouseLoaded?.();
+        }).catch(error => { if (!disposed) console.warn('Keeping Multatuli corner hedge', error); }),
       ]).then(() => undefined)
     : Promise.resolve();
 
@@ -897,6 +913,7 @@ export function buildBrotherChangRow(options: {
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone, minZ: -376, maxZ: -320.0, name: 'BrotherChangDipatiUkurRow' },
+    { group: house, minZ: -405, maxZ: -372, name: 'RumahForeMultatuli' },
   ];
 
   const dispose = () => {

@@ -4978,7 +4978,10 @@ export function buildDagoToUnikomStreetCorridor(
   staticGroup.add(yamahaSentraRow.group);
 
   // --- WORLD-SPACE EAST-SIDE BROTHER CHANG (NO. 73) & FORE COFFEE DIRECTLY ACROSS FROM ITHB ---
-  const brotherChangRow = buildBrotherChangRow({ groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail });
+  const brotherChangRow = buildBrotherChangRow({
+    groundY: SW_Y, loadExternalModels, streetDetail: options.streetDetail,
+    onHouseLoaded: () => { ithbToMakaroniRow.northCornerHedge.visible = false; },
+  });
   staticGroup.add(brotherChangRow.group);
 
   // --- WORLD-SPACE CONTINUATION FROM ITHB SOUTH END TO INDOMARET 80A, VILOUR 76A & MAKARONI NGEHE (world z = -370 .. -432) ---
@@ -5713,7 +5716,7 @@ export function buildDagoToUnikomStreetCorridor(
   splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
   splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
   const pendingStorefronts = loadExternalModels
-    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak]
+    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak, ithbToMakaroniRow.northCornerHedge]
     : dynamicSubtrees;
   for (const zone of culledBuildingZones) {
     const excludeList =

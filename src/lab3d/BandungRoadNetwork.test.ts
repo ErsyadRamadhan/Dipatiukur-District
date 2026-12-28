@@ -60,6 +60,7 @@ import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
 import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
+import { foreHousePoint } from './brotherChangFrontage';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIthbNeoclassicalMain } from './IthbNeoclassicalBuilder';
 import { buildIthbGreenGlassTower } from './IthbGlassTowerBuilder';
@@ -1297,7 +1298,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(handle.group.getObjectByName('BrotherChangMainRestaurant')).toBeTruthy();
     expect(handle.group.getObjectByName('BrotherChangSouthGardenHouse')).toBeTruthy();
     expect(handle.carSlots.length).toBe(5);
-    expect(handle.cullZones.length).toBe(1);
+    expect(handle.cullZones.map(zone => zone.name)).toEqual(['BrotherChangDipatiUkurRow', 'RumahForeMultatuli']);
     expect(handle.cullZones[0].minZ).toBe(-376);
     const lots = handle.storefronts.map((lot) => new THREE.Box3().setFromObject(lot));
     expect(lots[0].max.z - lots[0].min.z).toBeCloseTo(28.2);
@@ -1330,6 +1331,31 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const openSign = [...mats].find((m) => (m as THREE.MeshStandardMaterial).alphaTest === 0.45);
     expect(openSign).toBeDefined();
     expect(() => handle.dispose()).not.toThrow();
+  });
+
+  it('fits the house beside Fore and keeps the Multatuli bend and 71A opening clear', () => {
+    const root = buildBrotherChangRow({ groundY: 0 });
+    try {
+      const model = root.group.getObjectByName('RumahForeMultatuli69And71A')!;
+      root.group.updateMatrixWorld(true);
+      const sample = model.localToWorld(new THREE.Vector3(-15.56, 0, -12));
+      const target = foreHousePoint(-15.56, 12);
+      expect(sample.x).toBeCloseTo(target.x);
+      expect(sample.z).toBeCloseTo(target.z);
+      const walls = BANDUNG_CITY_COLLIDERS.filter(c => c.id.startsWith('col-fore-house'));
+      expect(walls.some(c => c.id.startsWith('col-fore-house-corner-hedge'))).toBe(true);
+      for (const wall of walls) {
+        expect(queryBandungRoadSurface((wall.minX + wall.maxX) / 2, (wall.minZ + wall.maxZ) / 2).onRoad).toBe(false);
+      }
+      const gate = foreHousePoint(6.48, 0);
+      expect(walls.some(c => gate.x >= c.minX && gate.x <= c.maxX &&
+        gate.z >= c.minZ && gate.z <= c.maxZ)).toBe(false);
+      const garden = foreHousePoint(-13.2, 10);
+      expect(BANDUNG_CITY_COLLIDERS.some(c => c.id.startsWith('col-dummy') &&
+        garden.x >= c.minX && garden.x <= c.maxX && garden.z >= c.minZ && garden.z <= c.maxZ)).toBe(false);
+    } finally {
+      root.dispose();
+    }
   });
 
   it('builds 1:1 ITHB Neoclassical Main & Kampus Harapan Bangsa Glass Tower cleanly with bounded materials, zero atlas overflow, zero multi-material arrays, and intact AkhbarToIthbRow cullZones/bikeSlots', () => {
