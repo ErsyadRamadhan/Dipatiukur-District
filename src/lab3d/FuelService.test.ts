@@ -38,6 +38,8 @@ describe('Pertamina forecourts', () => {
         poses.push({ position: position.clone(), walking });
       },
       hideFuelAttendant: vi.fn(),
+      updateLocalAvatar: vi.fn(),
+      reachForFuelProp: vi.fn(),
     };
     const scene = new FuelServiceScene(new THREE.Scene(), actors as unknown as RemoteAvatarManager);
     expect(nearestFuelPump(gate.x, gate.z)).toBeNull();
@@ -49,14 +51,30 @@ describe('Pertamina forecourts', () => {
       start.z > c.minZ - 0.28 && start.z < c.maxZ + 0.28)).toBe(false);
     for (const pump of PERTAMINA_PUMPS.filter(p => p.station === station)) {
       scene.stayNear(pump.x, pump.z, 0.016);
-      scene.standby(pump, 0.016);
     }
     for (const { position, walking } of poses) {
       expect(position.distanceTo(start)).toBe(0);
       expect(walking).toBe(false);
     }
+    const pumpIndex = PERTAMINA_PUMPS.findIndex(p => p.station === station);
+    const vehicleAtPump = vehicle('MATIC', pumpIndex);
+    const pump = PERTAMINA_PUMPS[pumpIndex];
+    const order = new FuelOrder(new FuelTank('MATIC', 1000), 500);
+    scene.update(vehicleAtPump, pump, order, new THREE.PerspectiveCamera(), 'player', '#123456', 0.016);
+    const servicePosition = poses[poses.length - 1].position;
+    const { x, z } = vehicleAtPump.visual.root.position;
+    scene.stayNear(x, z, 0.016);
+    expect(poses[poses.length - 1].position.distanceTo(servicePosition)).toBe(0);
+    expect(actors.hideFuelAttendant).not.toHaveBeenCalled();
+    const firstIdleFrame = poses.length;
+    for (let i = 0; i < 350; i++) scene.stayNear(gate.x, gate.z, 0.016);
+    for (let i = firstIdleFrame; i < poses.length; i++) {
+      expect(poses[i].position.distanceTo(poses[i - 1].position)).toBeLessThan(0.05);
+    }
+    expect(actors.hideFuelAttendant).not.toHaveBeenCalled();
     scene.stayNear(gate.x + 100, gate.z, 0.016);
     expect(actors.hideFuelAttendant).toHaveBeenCalledOnce();
+    scene.dispose();
   });
 
   it('uses the real Blender dispenser pairs, rear island and both Dago pumps', () => {

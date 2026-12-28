@@ -9881,17 +9881,14 @@ export class LabSceneEngine {
 
       const fuelView = useFuelStore.getState();
       const fuelVehicle = this.activeBike ?? this.activeCar;
-      if (this.remoteAvatars && lab.interactionMode === 'ROAMING') {
+      const fuelOrder = this.fuel.order;
+      const fuelPump = this.fuel.pump;
+      if (this.remoteAvatars) {
         this.fuelScene ??= new FuelServiceScene(this.scene, this.remoteAvatars);
-        if (this.fuel.order) {
-          // The fueling shot positions the attendant beside the vehicle.
-        } else if (fuelView.pump && fuelVehicle) {
-          this.fuelScene.standby(fuelView.pump, dtSec);
-        } else {
-          this.fuelScene.stayNear(this.playerPos.x, this.playerPos.z, dtSec);
+        if (!fuelOrder || !fuelPump || !fuelVehicle) {
+          const position = fuelVehicle?.visual.root.position ?? this.playerPos;
+          this.fuelScene.stayNear(position.x, position.z, dtSec);
         }
-      } else {
-        this.fuelScene?.hide();
       }
       const hasUiModalOpen =
         !!fuelView.service ||
@@ -10309,8 +10306,8 @@ export class LabSceneEngine {
           localAvatarPosX += Math.sin(broadcastYaw) * 0.11;
           localAvatarPosZ += Math.cos(broadcastYaw) * 0.11;
         }
-        if (this.fuelScene && this.fuel.order && fuelView.pump && fuelVehicle) {
-          this.fuelScene.update(fuelVehicle, fuelView.pump, this.fuel.order, this.camera,
+        if (this.fuelScene && fuelOrder && fuelPump && fuelVehicle) {
+          this.fuelScene.update(fuelVehicle, fuelPump, fuelOrder, this.camera,
             mpLocal.playerId || 'local-player', mpLocal.avatarColor || '#0B66E4', dtSec);
         } else this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',

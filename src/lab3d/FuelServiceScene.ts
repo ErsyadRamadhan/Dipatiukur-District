@@ -15,11 +15,25 @@ const mix = THREE.MathUtils.lerp;
 const turn = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 const facing = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(a.x - b.x, a.z - b.z);
 
-// Fixed posts on the clear sides of the front dispensers, inside each forecourt.
+// Put the attendant on the entrance-facing side of the first island.
 const attendantPosts = {
-  Sekeloa: { pump: PERTAMINA_PUMPS.find(p => p.station === 'Sekeloa' && p.number === 2)!, offset: 1.75 },
-  Dago: { pump: PERTAMINA_PUMPS.find(p => p.station === 'Dago' && p.number === 1)!, offset: -2.15 },
+  Sekeloa: { pump: PERTAMINA_PUMPS.find(p => p.station === 'Sekeloa' && p.number === 2)!, offset: 2.2, front: 2.6 },
+  Dago: { pump: PERTAMINA_PUMPS.find(p => p.station === 'Dago' && p.number === 1)!, offset: -2.5, front: 3.3 },
 };
+
+function clearStaffPath(from: THREE.Vector3, to: THREE.Vector3) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const samples = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.24));
+  const colliders = queryBandungCollidersNear((from.x + to.x) / 2, (from.z + to.z) / 2,
+    Math.max(Math.abs(dx), Math.abs(dz)) / 2 + 0.3);
+  for (let step = 0; step <= samples; step++) {
+    const x = from.x + dx * step / samples;
+    const z = from.z + dz * step / samples;
+    if (colliders.some(c => x > c.minX - 0.28 && x < c.maxX + 0.28 &&
+      z > c.minZ - 0.28 && z < c.maxZ + 0.28)) return false;
+  }
+  return true;
+}
 
 function pumpOutlet(pump: FuelPump, vehicle: FuelVehicle, out: THREE.Vector3) {
   const cos = Math.cos(pump.yaw), sin = Math.sin(pump.yaw);
@@ -38,6 +52,11 @@ export class FuelServiceScene {
   private readonly counter = new THREE.Vector3();
   private readonly staff = new THREE.Vector3();
   private readonly idlePosition = new THREE.Vector3();
+  private readonly post = new THREE.Vector3();
+  private idleYaw = 0;
+  private station: FuelPump['station'] | null = null;
+  private returnDelay = 0;
+  private canReturnToPost = false;
   private readonly customer = new THREE.Vector3();
   private readonly grip = new THREE.Vector3();
   private readonly playerHand = new THREE.Vector3();
@@ -59,38 +78,62 @@ export class FuelServiceScene {
       this.origin.z - sin * x + cos * z);
   }
 
-  private visible = false;
-
   private positionAtPost(station: FuelPump['station']) {
-    const { pump, offset } = attendantPosts[station];
-    const x = pump.x + Math.cos(pump.yaw) * offset;
-    const z = pump.z - Math.sin(pump.yaw) * offset;
-    this.idlePosition.set(x, getCourtyardGroundY(x, z), z);
+    const { pump, offset, front } = attendantPosts[station];
+    const cos = Math.cos(pump.yaw), sin = Math.sin(pump.yaw);
+    const x = pump.x + cos * offset + sin * front;
+    const z = pump.z - sin * offset + cos * front;
+    this.post.set(x, getCourtyardGroundY(x, z), z);
     return pump.yaw + Math.PI;
   }
 
-  private idleAt(station: FuelPump['station'], dt: number) {
+  private idleAt(station: FuelPump['station'], x: number, z: number, dt: number) {
     if (this.props) this.props.group.visible = false;
+    const postYaw = this.positionAtPost(station);
+    if (this.station !== station) {
+      this.idlePosition.copy(this.post);
+      this.idleYaw = postYaw;
+      this.station = station;
+      this.canReturnToPost = false;
+      this.returnDelay = 0;
+    } else if (this.shot) {
+      // Keep the same actor at the vehicle as the service camera cuts back.
+      this.returnDelay = 0.9;
+      this.canReturnToPost = clearStaffPath(this.idlePosition, this.post);
+    }
     this.shot = null;
-    this.visible = true;
-    const yaw = this.positionAtPost(station);
-    this.actors.updateFuelAttendant(this.idlePosition, yaw, false, dt);
+
+    this.returnDelay = Math.max(0, this.returnDelay - dt);
+    let walking = false;
+    let yaw = this.idleYaw;
+    const dx = this.post.x - this.idlePosition.x, dz = this.post.z - this.idlePosition.z;
+    const distance = Math.hypot(dx, dz);
+    if (this.canReturnToPost && !this.returnDelay && distance > 0.015) {
+      const step = Math.min(1, 1.25 * dt / distance);
+      const nextX = this.idlePosition.x + dx * step, nextZ = this.idlePosition.z + dz * step;
+      if (Math.hypot(nextX - x, nextZ - z) > 1.5) {
+        this.idlePosition.set(nextX, getCourtyardGroundY(nextX, nextZ), nextZ);
+        yaw = Math.atan2(-dx, -dz);
+        walking = true;
+      }
+    } else if (distance <= 0.015) {
+      const toPlayer = Math.hypot(this.idlePosition.x - x, this.idlePosition.z - z);
+      yaw = toPlayer < 18 ? Math.atan2(this.idlePosition.x - x, this.idlePosition.z - z) : postYaw;
+    }
+    this.idleYaw = turn(this.idleYaw, yaw, 1 - Math.exp(-5 * dt));
+    this.actors.updateFuelAttendant(this.idlePosition, this.idleYaw, walking, dt);
   }
 
-  standby(pump: FuelPump, dt: number) {
-    this.idleAt(pump.station, dt);
-  }
-
-  // The far edge of the Dago forecourt is well outside the 5.1 m service trigger.
+  // The attendant is visible from the road and around the whole lot, independently of the fuel prompt.
   stayNear(x: number, z: number, dt: number) {
-    let best = (this.visible ? 38 : 32) ** 2;
-    let nearest: FuelPump | undefined;
-    for (const pump of PERTAMINA_PUMPS) {
+    let best = (this.station ? 76 : 65) ** 2;
+    let nearest: FuelPump['station'] | undefined;
+    for (const { pump } of Object.values(attendantPosts)) {
       const d = (pump.x - x) ** 2 + (pump.z - z) ** 2;
-      if (d < best) { nearest = pump; best = d; }
+      if (d < best) { nearest = pump.station; best = d; }
     }
     if (!nearest) return this.hide();
-    this.idleAt(nearest.station, dt);
+    this.idleAt(nearest, x, z, dt);
   }
 
   private setup(vehicle: FuelVehicle, pump: FuelPump, order: FuelOrder) {
@@ -130,7 +173,7 @@ export class FuelServiceScene {
       const sz = this.staff.z + Math.cos(this.yaw) * 1.15;
       if (blocked(sx, sz)) {
         this.positionAtPost(pump.station);
-        this.staff.copy(this.idlePosition);
+        this.staff.copy(this.post);
       } else {
         this.staff.set(sx, getCourtyardGroundY(sx, sz), sz);
       }
@@ -206,7 +249,9 @@ export class FuelServiceScene {
 
     const staffYaw = turn(facing(this.staff, this.port), facing(this.staff, this.customer), turnToPay);
     this.actors.updateFuelAttendant(this.staff, staffYaw, false, dt);
-    this.visible = true;
+    this.station = pump.station;
+    this.idlePosition.copy(this.staff);
+    this.idleYaw = staffYaw;
 
     // Keep the handle in the right hand and guide the metal tip into the filler neck.
     this.grip.copy(this.staff);
@@ -260,8 +305,8 @@ export class FuelServiceScene {
 
   hide() {
     this.shot = null;
-    this.actors.hideFuelAttendant();
-    this.visible = false;
+    if (this.station) this.actors.hideFuelAttendant();
+    this.station = null;
     if (this.props) this.props.group.visible = false;
   }
 
