@@ -350,18 +350,39 @@ function roadSpeed(agent: TrafficAgent, road: BandungRoadSegment, density: numbe
   return roadLimit * vehiclePace[agent.kind] * preference * rushHourCaution;
 }
 
-function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: Pose, shift: number) {
-  for (const other of agents) {
-    if (other === agent || isTrafficAgentInactive(other)) continue;
-    const dx = other.root.position.x - pose.x, dz = other.root.position.z - pose.z;
+function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: Pose, shift: number,
+  player?: TrafficPlayerInput, pedestrians?: readonly TrafficPedestrianInput[],
+  obstacles?: readonly TrafficVehicleObstacle[]) {
+  const motor = agent.kind === 'MOTOR';
+  const safetyMargin = motor ? 0.22 : 0.32;
+  const lookahead = motor ? Math.max(8, agent.currentSpeed * 1.7) : 8 + agent.currentSpeed;
+
+  function blocksLane(x: number, z: number, width: number, length: number, speed: number) {
+    const dx = x - pose.x, dz = z - pose.z;
     const along = dx * pose.dirX + dz * pose.dirZ;
+    const gap = agent.halfLength + length;
+    if (along < -gap - 1.5 - speed || along > gap + lookahead) return false;
     const side = dx * pose.dirZ - dz * pose.dirX;
-    const gap = agent.halfLength + other.halfLength;
-    if (along < -gap - 2 - other.currentSpeed * 1.1 || along > gap + 8 + agent.currentSpeed) continue;
-    const clearance = agent.halfWidth + other.halfWidth + 0.24;
-    if (Math.abs(side - shift) < clearance ||
-        (Math.abs(along) < gap + 0.75 && side * shift > 0 && Math.abs(side) < Math.abs(shift))) return false;
+    const clearance = agent.halfWidth + width + safetyMargin;
+    if (Math.abs(side - shift) < clearance) return true;
+    // Also keep the part of the lateral move beside our current footprint clear.
+    return Math.abs(along) < gap + 0.45 && side * shift > 0 && Math.abs(side) < Math.abs(shift);
   }
+  for (const other of agents) {
+    if (other === agent || isTrafficAgentInactive(other) ||
+        Math.abs(other.root.position.y - agent.root.position.y) > 1.8) continue;
+    const { x, z } = other.root.position;
+    if (Math.abs(x - pose.x) > 30 || Math.abs(z - pose.z) > 30) continue;
+    const angle = other.root.rotation.y - pose.yaw;
+    const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+    if (blocksLane(x, z, c * other.halfWidth + s * other.halfLength,
+      c * other.halfLength + s * other.halfWidth, other.currentSpeed)) return false;
+  }
+  if (player && blocksLane(player.x, player.z, player.vehicleHalfWidth ?? 0.45,
+    player.vehicleHalfLength ?? 0.45, 0)) return false;
+  if (pedestrians?.some(p => blocksLane(p.x, p.z, p.radius ?? 0.45, p.radius ?? 0.45, 0))) return false;
+  if (obstacles?.some(o => !o.isPlayerOccupied && Math.abs(o.y - agent.root.position.y) < 1.8 &&
+    blocksLane(o.x, o.z, o.halfWidth, o.halfLength, 0))) return false;
   return true;
 }
 
@@ -371,6 +392,10 @@ function junctionTrim(length: number, node: BandungNodeId) {
 }
 
 const JUNCTION_CLEARANCE = 3.4;
+
+function brakingDistance(speed: number, deceleration: number) {
+  return speed ** 2 / (2 * deceleration);
+}
 
 function obeysStopSignal(agent: TrafficAgent, seg: BandungRoadSegment, node: BandungNodeId,
   room: number, seconds: number) {
@@ -412,10 +437,10 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
       grants.set(node, { agent, priority: Infinity });
       continue;
     }
-    const requestDistance = Math.max(8, agent.currentSpeed * 1.45);
-    if (room > holdingRoom + requestDistance || obeysStopSignal(agent, seg, node, room, seconds)) continue;
-    route.junctionWait = (route.junctionWait ?? 0) + dt;
-    const priority = route.junctionWait - (room - holdingRoom) * 0.8;
+    const approach = room - holdingRoom;
+    if (approach > 96 || obeysStopSignal(agent, seg, node, room, seconds)) continue;
+    if (approach < 3 && agent.currentSpeed < 1.5) route.junctionWait = (route.junctionWait ?? 0) + dt;
+    const priority = (route.junctionWait ?? 0) - approach / Math.max(4, agent.currentSpeed);
     if (priority <= (grants.get(node)?.priority ?? -Infinity)) continue;
     if (canLeaveJunction(agent, planNext(agent, route), trim, agents)) grants.set(node, { agent, priority });
   }
@@ -441,7 +466,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     const holdingRoom = trim + agent.halfLength + JUNCTION_CLEARANCE;
     limit = Math.min(limit, Math.max(0, room - holdingRoom));
   }
-  const lookahead = Math.max(60, Math.max(speed, target) ** 2 / (2 * deceleration) + trim);
+  const lookahead = Math.max(60, brakingDistance(Math.max(speed, target), deceleration) + trim);
   const next = room < lookahead ? planNext(agent, route) : undefined;
   if (next) {
     const end = cityRoutePose(next);
@@ -456,24 +481,32 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   }
   const pose = route.turn ? turnPose(route.turn, route.turn.distance) : cityRoutePose(route);
   const { dirX, dirZ } = pose;
+  const followingRange = Math.min(100, Math.max(16, brakingDistance(speed, deceleration) + 10));
+  const currentSegmentRange = route.turn ? 8 : Math.max(8, room - trim + 3);
   let gap = Infinity, leader: TrafficAgent | undefined;
   for (const other of agents) {
     if (other === agent || isTrafficAgentInactive(other)) continue;
     const dx = other.root.position.x - pose.x, dz = other.root.position.z - pose.z;
     const ahead = dx * dirX + dz * dirZ;
-    if (ahead <= 0 || ahead > 100) continue;
+    if (ahead <= 0 || ahead > followingRange) continue;
+    const sameLane = other.cityRoute?.segIndex === route.segIndex && other.cityRoute.forward === route.forward;
+    // Other approaches can line up with the tangent in the distance without being on our path.
+    if (!sameLane && ahead > currentSegmentRange) continue;
     const side = Math.abs(dx * dirZ - dz * dirX);
     if (side > agent.halfWidth + other.halfLength + 0.4) continue;
+    if (!sameLane && Math.abs(other.root.position.y - agent.root.position.y) > 2.2) continue;
     const angle = other.root.rotation.y - pose.yaw;
     const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
     if (side >= agent.halfWidth + other.halfWidth * cos + other.halfLength * sin + 0.22) continue;
+    if (ahead > 11 && !sameLane && other.roamCity && Math.cos(angle) < 0.72) continue;
     const distance = ahead - agent.halfLength - (other.halfLength * cos + other.halfWidth * sin);
     if (distance < gap) { gap = distance; leader = other; }
   }
   function obstacle(x: number, z: number, width: number, length: number) {
     const dx = x - pose.x, dz = z - pose.z;
     const ahead = dx * dirX + dz * dirZ;
-    if (ahead >= 0 && Math.abs(dx * dirZ - dz * dirX) < agent.halfWidth + width + 0.32) {
+    if (ahead >= 0 && ahead <= currentSegmentRange &&
+        Math.abs(dx * dirZ - dz * dirX) < agent.halfWidth + width + 0.32) {
       limit = Math.min(limit, Math.max(0, ahead - length - agent.halfLength - 0.95));
     }
   }
@@ -492,30 +525,38 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     obstacle(o.x, o.z, c * o.halfWidth + s * o.halfLength, s * o.halfWidth + c * o.halfLength);
   }
 
-  // Filter past a slow leader only on our half of the road, away from junctions.
+  const motor = agent.kind === 'MOTOR';
+  // Bikes can keep a filtering lane up to the stop bar. The signal and junction grant still apply.
   if (route.passLane !== undefined) {
     route.passSec = Math.max(0, (route.passSec ?? 0) - dt);
-    if ((!route.passSec || room < 17) && laneClear(agent, agents, pose, home - route.laneOffset)) {
+    if ((!route.passSec || (!motor && room < 17) || (motor && !leader && !mustStop)) &&
+        laneClear(agent, agents, pose, home - route.laneOffset, player, pedestrians, obstacles)) {
       route.passLane = undefined;
     }
-  } else if (leader && !leader.fuelStop && gap < 12 && gap > 0.55 && density > 0.4 &&
-      !mustStop && limit > 20 && room > 32 && route.dist > 8 && !route.turn &&
-      leader.currentSpeed < Math.min(agent.kind === 'MOTOR' ? 7.5 : 5.5, target * 0.65) &&
-      Math.cos(leader.root.rotation.y - pose.yaw) > 0.95) {
+  } else if (leader && !leader.fuelStop && gap < (motor ? 17 : 12) && gap > 0.35 && !route.turn &&
+      (motor ? room > trim + 1 && limit > 0.4 : !mustStop && limit > 20 && room > 32 && route.dist > 8) &&
+      leader.currentSpeed < Math.min(motor ? 7.5 : 5.5, target * 0.65) &&
+      Math.cos(leader.root.rotation.y - pose.yaw) > 0.93) {
     const side = (leader.root.position.x - pose.x) * dirZ - (leader.root.position.z - pose.z) * dirX;
     const clearance = leader.halfWidth + agent.halfWidth + 0.38;
     const min = agent.halfWidth + 0.28, max = seg.halfWidth - min;
-    for (const shift of [side - clearance, side + clearance]) {
+    const preferOuter = motor && hash01(`filter:${agent.id}:${route.visits}`) > 0.5;
+    const preferred = preferOuter ? 1 : -1;
+    for (const direction of [preferred, -preferred]) {
+      const shift = side + direction * clearance;
       const lane = route.laneOffset + shift;
-      // Leave room to steer diagonally before reaching the rear bumper.
-      if (gap < 0.95 + Math.abs(shift) / 0.42) continue;
-      if (lane >= min && lane <= max && laneClear(agent, agents, pose, shift)) {
+      // A stopped bike can ease sideways first and then roll past the bumper.
+      const steeringRoom = motor && speed < 1.2 ? 0.7 :
+        motor ? 0.42 + Math.abs(shift) * 0.55 : 0.95 + Math.abs(shift) / 0.42;
+      if (gap < steeringRoom) continue;
+      if (lane >= min && lane <= max && laneClear(agent, agents, pose, shift, player, pedestrians, obstacles)) {
         route.passLane = lane;
-        route.passSec = 4.5;
+        route.passSec = motor ? 5.5 : 4.5;
         break;
       }
     }
   }
+  if (motor && route.passLane !== undefined) target = Math.min(target, mustStop ? 5.6 : 8.3);
   let stoppingGap = limit;
   let pace = 0;
   if (leader) {
@@ -538,7 +579,9 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   if (next && room <= trim + 0.001 && !route.turn && !mustStop) startTurn(route, next, trim);
   const step = motion.distance;
   const lane = route.passLane ?? home;
-  const lateralStep = Math.min(1.3 * dt, step * 0.42, Math.abs(lane - route.laneOffset) * (1 - Math.exp(-5 * dt)));
+  const filteringAtLowSpeed = motor && route.passLane !== undefined && limit > 0.4 && !!leader;
+  const steeringStep = filteringAtLowSpeed ? Math.max(0.8 * dt, step * 0.85) : step * 0.42;
+  const lateralStep = Math.min(1.3 * dt, steeringStep, Math.abs(lane - route.laneOffset) * (1 - Math.exp(-5 * dt)));
   const shift = Math.max(-lateralStep, Math.min(lateralStep, lane - route.laneOffset));
   const prevDist = route.dist, prevOffset = route.laneOffset;
   const bend = route.turn;
@@ -556,7 +599,18 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   const yaw = root.rotation.y + Math.max(-2.4 * dt, Math.min(2.4 * dt, Math.atan2(Math.sin(delta), Math.cos(delta))));
   const hitsPlayer = player && Math.hypot(candidate.x - player.x, candidate.z - player.z) <
     agent.halfWidth + (player.inVehicle ? player.vehicleHalfWidth ?? 0.45 : 0.45);
-  if (hitsPlayer || overlapsAny(agent, agents, candidate.x, candidate.z, yaw)) {
+  const hitsDuringLaneChange = Math.abs(shift) > 0.0001 && (
+    pedestrians?.some(p => {
+      const dx = p.x - candidate.x, dz = p.z - candidate.z;
+      const radius = p.radius ?? 0.42;
+      return Math.abs(dx * dirX + dz * dirZ) < agent.halfLength + radius &&
+        Math.abs(dx * dirZ - dz * dirX) < agent.halfWidth + radius;
+    }) || obstacles?.some(o => !o.isPlayerOccupied &&
+      Math.abs(o.x - candidate.x) < 7 && Math.abs(o.z - candidate.z) < 7 &&
+      Math.abs(o.y - root.position.y) < 1.8 &&
+      resolveCarObbVsObb(trafficObb(agent, candidate.x, candidate.z, yaw), o).hit)
+  );
+  if (hitsPlayer || hitsDuringLaneChange || overlapsAny(agent, agents, candidate.x, candidate.z, yaw)) {
     route.dist = prevDist;
     route.laneOffset = prevOffset;
     agent.currentSpeed = 0;

@@ -139,6 +139,20 @@ describe('city traffic routes', () => {
     for (let i = 0; i < 90; i++) stepCityTraffic([follower], 0.05, undefined, 0.85, 1);
     expect(follower.currentSpeed * 3.6).toBeGreaterThan(38);
   });
+
+  it('keeps accelerating when a distant vehicle is crossing on another approach', () => {
+    const car = juandaCar('clear-through-lane', 115);
+    car.currentSpeed = 13;
+    const crossing = makeAgent(0, 0, 0);
+    const crossingSegment = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.roadId === 'teuku-umar');
+    beginCityRoute(crossing, { segIndex: crossingSegment, forward: true, dist: 20 });
+    const pose = cityRoutePose(car.cityRoute!);
+    crossing.root.position.set(pose.x + pose.dirX * 19, car.root.position.y, pose.z + pose.dirZ * 19);
+    crossing.root.rotation.y = pose.yaw + Math.PI / 2;
+    crossing.currentSpeed = 2;
+    stepCityTraffic([car, crossing], 0.08, undefined, 0.25, 1);
+    expect(car.currentSpeed).toBeGreaterThan(13);
+  });
 });
 
 function juandaCar(id: string, distanceToNode: number) {
@@ -224,9 +238,14 @@ describe('city traffic control', () => {
     }
     let brakingFrames = 0;
     let speed = vehicle.currentSpeed;
+    const heading = vehicle.root.rotation.y;
+    const left = { x: stopped.root.position.x + Math.cos(heading) * 1.6,
+      z: stopped.root.position.z - Math.sin(heading) * 1.6, radius: 0.45 };
+    const right = { x: stopped.root.position.x - Math.cos(heading) * 1.6,
+      z: stopped.root.position.z + Math.sin(heading) * 1.6, radius: 0.45 };
     for (let i = 0; i < 8 / dt; i++) {
       const before = vehicle.root.position.clone();
-      stepCityTraffic([vehicle, stopped], dt, undefined, 0.25, 1);
+      stepCityTraffic([vehicle, stopped], dt, undefined, 0.25, 1, [left, right]);
       if (vehicle.currentSpeed < speed) brakingFrames++;
       expect(speed - vehicle.currentSpeed).toBeLessThanOrEqual(9 * dt + 0.001);
       expect(Math.hypot(vehicle.root.position.x - before.x, vehicle.root.position.z - before.z)).toBeLessThanOrEqual(
@@ -261,5 +280,33 @@ describe('city traffic control', () => {
     expect(maxShift).toBeGreaterThan(1.7);
     expect(car.cityRoute!.dist).toBeGreaterThan(slow.cityRoute!.dist + 5);
     expect(car.cityRoute!.laneOffset).toBeCloseTo(home);
+  });
+
+  it('lets a bike filter to the front of a red-light queue without crossing the bar', () => {
+    const bike = juandaCar('filter-bike', 27.07);
+    bike.kind = 'MOTOR';
+    bike.halfWidth = 0.34;
+    bike.halfLength = 0.98;
+    bike.currentSpeed = 0;
+    beginCityRoute(bike, bike.cityRoute);
+    const front = juandaCar('queue-front', 17.6);
+    const rear = juandaCar('queue-rear', 23.2);
+    for (const car of [front, rear]) {
+      car.roamCity = false;
+      car.currentSpeed = 0;
+      car.root.position.y = bike.root.position.y;
+    }
+    const route = bike.cityRoute!;
+    const seg = BANDUNG_ROAD_SEGMENTS[route.segIndex];
+    const bar = signalSetback(seg.length, 'SIMPANG_DAGO');
+    for (let i = 0; i < 190; i++) {
+      stepCityTraffic([bike, front, rear], 0.05, undefined, 0.3, 24 + i * 0.05);
+      expect(seg.length - bike.cityRoute!.dist - bike.halfLength).toBeGreaterThanOrEqual(bar - 0.01);
+    }
+    expect(bike.cityRoute!.dist).toBeGreaterThan(front.cityRoute!.dist + 0.5);
+    expect(bike.currentSpeed).toBeLessThan(0.1);
+    expect(seg.length - bike.cityRoute!.dist - bike.halfLength).toBeCloseTo(bar, 1);
+    stepCityTraffic([bike, front, rear], 0.05, undefined, 0.3, 46);
+    expect(bike.currentSpeed).toBeGreaterThan(0);
   });
 });
