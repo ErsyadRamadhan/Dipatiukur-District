@@ -94,17 +94,50 @@ describe('city traffic routes', () => {
     expect(Math.hypot(agent.root.position.x - player.x, agent.root.position.z - player.z)).toBeGreaterThan(2.2);
   });
 
-  it('runs near 70 km/h on an open road and crawls when traffic is heavy', () => {
-    const open = makeAgent(-40, -90, 0);
-    beginCityRoute(open);
-    for (let i = 0; i < 80; i += 1) stepCityTraffic([open], 0.08, undefined, 0.25);
-    expect(open.currentSpeed).toBeGreaterThan(16);
+  it('runs at city-road speeds on a clear arterial even during the rush-hour wave', () => {
+    const open = juandaCar('free-arterial', 155);
+    const rushHour = juandaCar(open.id, 155);
+    for (let i = 0; i < 100; i++) {
+      stepCityTraffic([open], 0.05, undefined, 0.25, 1);
+      stepCityTraffic([rushHour], 0.05, undefined, 0.85, 1);
+    }
+    expect(open.currentSpeed * 3.6).toBeGreaterThan(48);
+    expect(open.currentSpeed * 3.6).toBeLessThanOrEqual(70);
+    expect(rushHour.currentSpeed * 3.6).toBeGreaterThan(43);
+    expect(rushHour.currentSpeed).toBeLessThan(open.currentSpeed);
+  });
 
-    const jammed = makeAgent(-40, -90, 0);
-    jammed.id = 'city-test-jam';
-    beginCityRoute(jammed);
-    for (let i = 0; i < 40; i += 1) stepCityTraffic([jammed], 0.08, undefined, 0.8);
-    expect(jammed.currentSpeed).toBeLessThan(4);
+  it('sets slower speeds on local roads and for angkot on the same arterial', () => {
+    const car = juandaCar('same-driver', 155);
+    const angkot = juandaCar(car.id, 155);
+    angkot.kind = 'ANGKOT';
+    const local = makeAgent(0, 0, 0);
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.category === 'LOCAL' && s.length > 123);
+    beginCityRoute(local, { segIndex, forward: true, dist: 12 });
+    for (let i = 0; i < 85; i++) {
+      for (const agent of [car, angkot, local]) stepCityTraffic([agent], 0.05, undefined, 0.45, 1);
+    }
+    expect(car.currentSpeed).toBeGreaterThan(angkot.currentSpeed + 3);
+    expect(angkot.currentSpeed).toBeGreaterThan(local.currentSpeed);
+    expect(local.currentSpeed * 3.6).toBeGreaterThan(20);
+    expect(local.currentSpeed * 3.6).toBeLessThanOrEqual(33);
+  });
+
+  it('crawls behind a slow queue and accelerates once the lane is clear', () => {
+    const follower = juandaCar('queue-follower', 145);
+    const leader = juandaCar('moving-queue', 137.85);
+    leader.roamCity = false;
+    leader.currentSpeed = follower.currentSpeed = 2.5;
+    const heading = cityRoutePose(leader.cityRoute!);
+    for (let i = 0; i < 60; i++) {
+      leader.root.position.x += heading.dirX * leader.currentSpeed * 0.05;
+      leader.root.position.z += heading.dirZ * leader.currentSpeed * 0.05;
+      stepCityTraffic([follower, leader], 0.05, undefined, 0.85, 1);
+    }
+    expect(follower.currentSpeed).toBeGreaterThan(1.8);
+    expect(follower.currentSpeed).toBeLessThan(3.6);
+    for (let i = 0; i < 90; i++) stepCityTraffic([follower], 0.05, undefined, 0.85, 1);
+    expect(follower.currentSpeed * 3.6).toBeGreaterThan(38);
   });
 });
 
@@ -215,12 +248,15 @@ describe('city traffic control', () => {
     slow.currentSpeed = 0;
     car.currentSpeed = 2;
     const home = car.cityRoute!.laneOffset;
+    const originalSegment = car.cityRoute!.segIndex;
     let maxShift = 0;
     for (let i = 0; i < 280; i++) {
       stepCityTraffic([car, slow], 0.05, undefined, 0.85, 1);
       const offset = car.cityRoute!.laneOffset;
       expect(offset).toBeGreaterThanOrEqual(car.halfWidth);
       maxShift = Math.max(maxShift, Math.abs(offset - home));
+      if (car.cityRoute!.segIndex === originalSegment &&
+          car.cityRoute!.dist > slow.cityRoute!.dist + 5 && Math.abs(offset - home) < 0.004) break;
     }
     expect(maxShift).toBeGreaterThan(1.7);
     expect(car.cityRoute!.dist).toBeGreaterThan(slow.cityRoute!.dist + 5);
