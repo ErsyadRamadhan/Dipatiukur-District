@@ -122,8 +122,9 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
     group.add(lot);
     if (typeof window === 'undefined' || import.meta.env.MODE === 'test') continue;
 
+    const version = name === 'SPBU-Sekeloa' ? '?v=plaster-1' : '';
     loader.load(
-      `${import.meta.env.BASE_URL}models/street/du/${name}.glb`,
+      `${import.meta.env.BASE_URL}models/street/du/${name}.glb${version}`,
       ({ scene }) => {
         if (disposed) {
           release(scene);
