@@ -376,19 +376,25 @@ export interface MotorcycleCrashResult {
  * Evaluates whether a motorcycle impact is severe enough to eject the rider off the bike
  * into a ragdoll fall, returning calibrated HP damage and throw speed.
  */
+export function evaluateMotorcycleTrafficCrash(speed: number) {
+  if (!Number.isFinite(speed) || speed < MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED) return null;
+  return {
+    shouldFallOff: true,
+    damage: Math.round(THREE.MathUtils.clamp((speed - 3.5) * 3.8, 14, 62)),
+    cause: 'Tabrakan Motor di Jl. Dipati Ukur',
+    throwSpeed: THREE.MathUtils.clamp(speed * 0.52, 2.6, 5.8),
+    isTrafficCrash: true,
+  };
+}
+
 export function evaluateMotorcycleCrash(input: MotorcycleCrashInput): MotorcycleCrashResult {
   const speed = Math.abs(Number.isFinite(input.preCrashSpeed) ? input.preCrashSpeed : 0);
   const blockedRatio =
     input.intendedDist > 0.01 ? 1 - Math.max(0, input.actualDist) / input.intendedDist : 0;
 
-  if (input.hitTraffic && speed >= MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED) {
-    return {
-      shouldFallOff: true,
-      damage: Math.round(THREE.MathUtils.clamp((speed - 3.5) * 3.8, 14, 62)),
-      cause: 'Tabrakan Motor di Jl. Dipati Ukur',
-      throwSpeed: THREE.MathUtils.clamp(speed * 0.52, 2.6, 5.8),
-      isTrafficCrash: true,
-    };
+  if (input.hitTraffic) {
+    const crash = evaluateMotorcycleTrafficCrash(speed);
+    if (crash) return crash;
   }
 
   if ((input.hitIndoorWall || blockedRatio >= 0.65) && speed >= MOTORCYCLE_WALL_CRASH_MIN_SPEED) {

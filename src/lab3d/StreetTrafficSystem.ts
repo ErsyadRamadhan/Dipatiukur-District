@@ -250,6 +250,10 @@ export interface TrafficPlayerInput {
   vehicleYaw?: number;
   vehicleHalfWidth?: number;
   vehicleHalfLength?: number;
+  vehicleSpeed?: number;
+  vehicleMassKg?: number;
+  onVehicleImpulse?: (dx: number, dz: number) => void;
+  onBikeImpact?: (agent: TrafficAgent, closingSpeed: number, pushX: number, pushZ: number) => void;
 }
 
 export interface TrafficVehicleObstacle {

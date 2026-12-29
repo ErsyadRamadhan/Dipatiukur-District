@@ -2,6 +2,7 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  queryBandungRoadSurface,
   type BandungNodeId,
   type BandungRoadSegment,
 } from './BandungRoadNetwork';
@@ -20,6 +21,7 @@ import { signalAt, signalSetback } from './cityTrafficSignals';
 import { getCourtyardGroundY } from './labLayout';
 import { updatePertaminaFuelQueue } from './pertaminaFuelQueue';
 import { integrateTrafficSpeed, trafficSpeedForGap } from './trafficBraking';
+import { collideVehicles, slideStep, trafficBody, trafficSlide, vehicleMass } from './vehicleContact';
 
 export interface CityTrafficRoute {
   segIndex: number;
@@ -301,6 +303,8 @@ function overlapsAny(agent: TrafficAgent, agents: readonly TrafficAgent[], x: nu
 
 function separateTrafficFromPlayer(agents: readonly TrafficAgent[], player: TrafficPlayerInput | undefined): void {
   if (!player?.inVehicle) return;
+  let strongest: TrafficAgent | undefined;
+  let closingSpeed = 0, pushX = 0, pushZ = 0;
   const playerObb = {
     x: player.x,
     z: player.z,
@@ -310,12 +314,25 @@ function separateTrafficFromPlayer(agents: readonly TrafficAgent[], player: Traf
   };
   for (const agent of agents) {
     if (isTrafficAgentInactive(agent)) continue;
+    if (Math.abs(agent.root.position.y-player.groundY) > 1.8) continue;
     const hit = resolveCarObbVsObb(trafficObb(agent), playerObb);
     if (!hit.hit) continue;
     displaceTraffic(agent, hit.pushX, hit.pushZ);
-    agent.currentSpeed = 0;
+    const speed = collideVehicles(trafficBody(agent), {
+      mass: player.vehicleMassKg ?? (playerObb.halfWidth < .6 ? vehicleMass.MOTOR : vehicleMass.CAR),
+      vx: Math.sin(playerObb.yaw)*(player.vehicleSpeed ?? 0),
+      vz: Math.cos(playerObb.yaw)*(player.vehicleSpeed ?? 0),
+      kick: player.onVehicleImpulse ?? (() => {}),
+    },hit.pushX,hit.pushZ);
+    if (player.onBikeImpact && speed > closingSpeed) {
+      strongest = agent;
+      closingSpeed = speed;
+      pushX = -hit.pushX;
+      pushZ = -hit.pushZ;
+    }
     seatTrafficAgentOnGround(agent);
   }
+  if (strongest) player.onBikeImpact?.(strongest, closingSpeed, pushX, pushZ);
 }
 
 type Pose = ReturnType<typeof cityRoutePose>;
@@ -891,6 +908,8 @@ export function stepCityTraffic(
     if (!agent.roamCity || isTrafficAgentInactive(agent)) continue;
     if (agent.kind === 'MOTOR' && agent.riderState && agent.riderState !== 'RIDING') {
       previousMotion.delete(agent);
+      const slide = trafficSlide(agent);
+      if (slide) slide.x = slide.z = 0;
       continue;
     }
     if (!agent.cityRoute && !agent.fuelStop) beginCityRoute(agent);
@@ -905,6 +924,16 @@ export function stepCityTraffic(
     prev.yaw = agent.root.rotation.y;
     prev.speed = agent.currentSpeed;
     if (!agent.fuelStop) driveCityLane(agent, agents, dt, densityLevel, seconds, grants, player, pedestrians, obstacles, horns);
+    const slide = trafficSlide(agent);
+    if (slide && (slide.x || slide.z)) {
+      const {dx,dz} = slideStep(slide,dt);
+      const x = agent.root.position.x+dx, z = agent.root.position.z+dz;
+      if (queryBandungRoadSurface(x,z).onRoad && !obstacles?.some(o => !o.isPlayerOccupied &&
+          Math.abs(o.y-agent.root.position.y)<1.8 && resolveCarObbVsObb(trafficObb(agent,x,z),o).hit)) {
+        displaceTraffic(agent,dx,dz);
+        seatTrafficAgentOnGround(agent);
+      } else slide.x = slide.z = 0;
+    }
   }
   updatePertaminaFuelQueue(agents, dt, player, obstacles);
   resolveTrafficAgainstTraffic(agents);
