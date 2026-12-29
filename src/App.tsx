@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
+import { usePool } from './lab3d/ForklikRoom';
 import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
 import { LabHud } from './components/lab/LabHud';
 import { MobileTouchControls } from './components/lab/MobileTouchControls';
@@ -67,6 +68,7 @@ const MobilePcRecommendationModal = lazy(() =>
   }))
 );
 const CableBench = lazy(() => import('./components/lab/CableBench'));
+const ForklikPool = lazy(() => import('./components/lab/ForklikPool'));
 const ServerCiscoModal = lazy(() =>
   import('./components/lab/ServerCiscoModal').then((m) => ({ default: m.ServerCiscoModal }))
 );
@@ -135,6 +137,7 @@ export function App() {
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
   const utpOpen = useLabStore((s) => s.utpOpen);
+  const poolTable = usePool(s => s.table);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
@@ -1170,6 +1173,7 @@ export function App() {
       )}
 
       <ProjectorControlModal />
+      {poolTable && <Suspense fallback={null}><ForklikPool id={poolTable}/></Suspense>}
       {utpOpen && focusedWorkstationId && deskReady && (
         <Suspense fallback={<div className="fixed inset-0 z-[9999] grid place-items-center bg-neutral-900 text-white">Menyiapkan meja UTP…</div>}>
           <CableBench key={focusedWorkstationId} pcId={focusedWorkstationId} readOnly={isSpectating} />

@@ -1,0 +1,55 @@
+dialog.fk-pool[open] {
+  --gold:#ffce40;
+  position:fixed; inset:0; margin:0; padding:env(safe-area-inset-top) 3vw env(safe-area-inset-bottom);
+  width:100%; height:100dvh; max-width:none; max-height:none; box-sizing:border-box;
+  color:#faf7ed; border:0; background:radial-gradient(ellipse at center,#16342d,#081716 75%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:clamp(6px,1.6vh,24px); font:600 clamp(14px,1.8vh,22px) Figtree,Arial,sans-serif;
+  user-select:none; overscroll-behavior:contain;
+}
+.fk-pool :is(header,footer,section) {
+  width:min(95vw,125vh); display:flex; align-items:center; justify-content:space-between; gap:1em;
+}
+.fk-pool strong { color:var(--gold); font-size:1.5em; letter-spacing:-.05em; }
+.fk-pool i { font:700 .54em monospace; letter-spacing:.04em; color:#d0ded8; margin-left:.5em }
+.fk-pool button {
+  border:1px solid #668079; padding:.62em 1.25em; font:inherit; color:inherit;
+  background:#142724; border-radius:4px; cursor:pointer; min-height:40px;
+}
+.fk-pool button:hover { filter:brightness(1.2) }
+.fk-pool button:active { transform:translateY(1px) }
+.fk-pool button:disabled { opacity:.5; cursor:default }
+.fk-pool :focus-visible { outline:2px solid white; outline-offset:3px }
+.fk-pool section { padding-top:.6em; border-top:1px solid #ffffff26 }
+.fk-pool section :is(span,small) { font:600 .82em monospace; color:#becdc7; white-space:nowrap }
+.fk-pool output { color:#ffe392; text-align:center }
+.fk-pool canvas {
+  width:min(94vw,113vh); aspect-ratio:2.952/1.702; height:auto; flex:none;
+  touch-action:none; cursor:crosshair; filter:drop-shadow(0 10px 13px #0006);
+}
+.fk-balls { display:flex; gap:.52em }
+.fk-balls span {
+  width:1.65em; aspect-ratio:1; display:grid; place-items:center; border-radius:50%;
+  font-weight:900; font-size:.96em; text-shadow:0 1px 3px #000; box-shadow:inset 0 -3px 4px #0005;
+}
+.fk-balls span:last-child { background:linear-gradient(#fff 18%,transparent 19% 81%,#fff 82%) }
+.fk-balls .target {outline:2px solid #fff; outline-offset:2px}
+.fk-balls .sunk {opacity:.24}
+.fk-pool footer {justify-content:center; gap:2em}
+.fk-pool label {display:flex; align-items:center; gap:1em}
+.fk-pool input {width:min(35vw,35vh); accent-color:var(--gold); cursor:pointer; height:36px}
+.fk-pool b {min-width:3em; color:var(--gold); font-variant-numeric:tabular-nums}
+.fk-pool .fk-shot {background:var(--gold); border-color:var(--gold); color:#121a18; min-width:8em; font-weight:850}
+.fk-pool p {font-size:.85em; color:#bfcec8; text-align:center; margin:0}
+@media(max-width:650px) {
+  .fk-pool header {flex-wrap:wrap}
+  .fk-balls {order:3; flex-basis:100%; justify-content:center}
+  .fk-pool footer,.fk-pool label {gap:.5em}
+  .fk-pool section small {display:none}
+}
+@media(max-height:560px) {
+  dialog.fk-pool[open] {gap:4px;font-size:13px}
+  .fk-pool p,.fk-pool .fk-balls {display:none}
+  .fk-pool section {padding-top:2px}
+  .fk-pool canvas {width:min(91vw,calc((100dvh - 124px)*1.734))}
+}

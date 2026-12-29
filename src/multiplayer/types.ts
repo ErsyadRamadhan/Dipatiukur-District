@@ -377,6 +377,7 @@ export interface VehicleFuelState {
 }
 
 export interface PlayerStateBroadcastPayload {
+  poolSeat?: 1 | 2;
   fuel?: VehicleFuelState;
   eventId: string;
   player_id: string;

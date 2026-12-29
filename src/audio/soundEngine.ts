@@ -64,6 +64,7 @@ export function findAudioBufferOnsetSec(
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private lastKeyAt = 0;
+  private lastPoolHit = -Infinity;
   private fanOsc: OscillatorNode | null = null;
   private fanGain: GainNode | null = null;
   private acNoiseSource: AudioBufferSourceNode | null = null;
@@ -225,6 +226,23 @@ class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.1);
+  }
+
+  playPoolHit(speed: number, pocket: boolean): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.getVolume() <= 0 || (!pocket && ctx.currentTime - this.lastPoolHit < .032)) return;
+    const now = this.lastPoolHit = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const duration = pocket ? .15 : .045;
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(pocket ? 240 : 1350 + 80 * speed, now);
+    osc.frequency.exponentialRampToValueAtTime(pocket ? 64 : 450, now + duration);
+    gain.gain.setValueAtTime(this.getVolume() * Math.min(.32, speed * .12), now);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
   }
 
   playKeyPress(): void {

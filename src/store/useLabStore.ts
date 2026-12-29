@@ -325,6 +325,7 @@ export type InteractablePart =
   | 'PARKED_MOTORCYCLE'
   | 'PARKED_CAR'
   | 'CAMPUS_NPC'
+  | 'FORKLIK'
   | 'KOST_BED';
 
 export interface ActiveNpcDialog {

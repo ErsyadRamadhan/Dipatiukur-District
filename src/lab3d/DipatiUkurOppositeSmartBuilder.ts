@@ -3,6 +3,7 @@ import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { createBotanicalLeafClusterTexture } from './CourtyardVisualAssets';
 import { JACKAL, jackalSurface } from './jackalLayout';
 import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
+import { loadDuBuilding } from './loadDuBuilding';
 
 const CIRCLE_K_FASCIA_URL = '/textures/unikom/circlek_fascia_banner.jpg';
 const CIRCLE_K_PYLON_K_URL = '/textures/unikom/circlek_pylon_k.webp';
@@ -1376,9 +1377,24 @@ export function buildDipatiUkurOppositeSmartBlock(
     brace.rotation.x = 0.72;
   }
   // Exposed dark steel girder ceiling slab & cantilevered soffit (y = 3.92 .. 4.26m, z = -85.4 .. -71.2) + exposed beams + linear lights
-  addBox(forklikGroup, 14.9, 0.34, 14.2, -15.65, 4.09, -78.3, darkSteelMat, undefined, true);
+  // Keep the opening at the same position as the two flights in Forklik-L2.blend.
+  const shaft = { x0: -22.44, x1: -18.72, z0: -81.06, z1: -79.19 };
+  function piercedSlab(width: number, depth: number, y: number, height: number, mat: THREE.Material) {
+    const left = -15.65 - width / 2, right = -15.65 + width / 2;
+    const back = -78.3 - depth / 2, front = -78.3 + depth / 2;
+    for (const [x0,x1,z0,z1] of [
+      [left,right,back,shaft.z0], [left,right,shaft.z1,front],
+      [left,shaft.x0,shaft.z0,shaft.z1], [shaft.x1,right,shaft.z0,shaft.z1],
+    ]) {
+      addBox(forklikGroup,x1-x0,height,z1-z0,(x0+x1)/2,y,(z0+z1)/2,mat);
+    }
+  }
+  piercedSlab(14.9,14.2,4.09,.34,darkSteelMat);
   for (const bx of [-22.6, -19.2, -15.8, -12.4, -9.0]) {
-    addBox(forklikGroup, 0.18, 0.22, 13.8, bx, 3.88, -78.3, darkSteelMat);
+    const spans = bx > shaft.x0 && bx < shaft.x1
+      ? [[-85.2,shaft.z0],[shaft.z1,-71.4]] : [[-85.2,-71.4]];
+    for (const [start,end] of spans)
+      addBox(forklikGroup,.18,.22,end-start,bx,3.88,(start+end)/2,darkSteelMat);
   }
   for (const lx of [-21.4, -17.6, -13.8]) {
     for (const lz of [-81.6, -77.6, -74.0]) {
@@ -1541,7 +1557,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   }
 
   // FLOORS 2, 3 & 4 (y = 4.26 .. 19.25m — EXACT 4-STORY HEIGHT MATCHING GEDUNG MIRACLE ~19.2m & WIDE 13.6m GLASS FACADE!)
-  addBox(forklikGroup, 14.2, 0.26, 13.6, -15.65, 4.39, -78.3, forklikInteriorWallMat);
+  piercedSlab(14.2,13.6,4.39,.26,forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 8.8, -78.3, forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 13.35, -78.3, forklikInteriorWallMat);
   // Roof deck + overhanging dark-steel canopy + crisp white top parapet crown (maxY = 19.25m!)
@@ -1552,15 +1568,16 @@ export function buildDipatiUkurOppositeSmartBlock(
   addBox(forklikGroup, 0.34, 19.05, 13.7, -8.55, 9.525, -78.3, forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 19.05, 0.34, -15.65, 9.525, -85.1, forklikPlanterMat);
 
-  // Continuous interior white structural columns rising cleanly through L2, L3, L4
+  // Span the second-floor doorway with the beam above the billiard lounge.
   for (const ix of [-20.8, -15.6, -10.8]) {
     for (const iz of [-82.2, -78.3, -74.4]) {
-      addBox(forklikGroup, 0.38, 14.4, 0.38, ix, 11.55, iz, brightWhiteMat);
+      const base = ix === -15.6 && iz === -78.3 ? 8.66 : 4.35;
+      addBox(forklikGroup, 0.38, 18.75-base, 0.38, ix, (18.75+base)/2, iz, brightWhiteMat);
     }
   }
 
   // Interior cafe/billiard tables across L2, L3, L4 + white potted indoor plants along L2 front glass sill!
-  for (const fy of [4.52, 8.94, 13.49]) {
+  for (const fy of [8.94, 13.49]) {
     for (const tz of [-82.4, -79.6, -76.8, -74.0]) {
       addBox(forklikGroup, 1.15, 0.06, 1.35, -19.6, fy + 0.72, tz, darkWoodMat);
       addBox(forklikGroup, 0.12, 0.72, 0.12, -19.6, fy + 0.36, tz, darkSteelMat);
@@ -1956,6 +1973,16 @@ export function buildDipatiUkurOppositeSmartBlock(
   forklikGroup.add(vineInst);
 
   group.add(forklikGroup);
+  const levelTwo = new THREE.Group();
+  levelTwo.name = 'Forklik-L2';
+  levelTwo.position.set(-22.75,4.52,-85.1);
+  levelTwo.rotation.y = -Math.PI / 2;
+  forklikGroup.add(levelTwo);
+  const floorReady = options.loadExternalModels
+    ? loadDuBuilding(levelTwo,'Forklik-L2.glb',{
+        disposed: () => blockDisposed, trackGeo, trackMat, trackTex,
+      }).catch(error => console.warn('Forklik L2',error))
+    : Promise.resolve();
 
   // =========================================================================
   // 4. STREET-FOOD & COFFEE GEROBACKS CONTAINER
@@ -1973,5 +2000,6 @@ export function buildDipatiUkurOppositeSmartBlock(
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, assetsReady: jackalComplex.assetsReady, carSlots, bikeSlots, dispose };
+  const assetsReady = Promise.all([jackalComplex.assetsReady,floorReady]).then(() => {});
+  return { group, assetsReady, carSlots, bikeSlots, dispose };
 }

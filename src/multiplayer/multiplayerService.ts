@@ -61,6 +61,7 @@ import type {
 import type { WorkstationId } from '../store/workstationRegistry';
 import type { VehicleFuelState } from './types';
 import { TrafficSync, type TrafficPacket } from './trafficSync';
+import { poolTables, type Shot, type TableId } from '../lab3d/forklikPool';
 import { validFuelMl } from '../lab3d/vehicleFuel';
 import { getDesk, type CableState } from '../lab3d/utp/desk';
 
@@ -105,6 +106,21 @@ function makeEventId(prefix: string): string {
 
 class MultiplayerService {
   private channel: RealtimeChannel | null = null;
+  private poolSeat?: TableId;
+
+  setPoolSeat(table?: TableId) {
+    this.poolSeat = table;
+    this.lastBroadcastKey = '';
+    this.sendCurrentPlayerStateImmediate();
+  }
+
+  sendPoolShot(shot: Shot, elapsed = 0) {
+    const store = useMultiplayerStore.getState();
+    if (this.channel && store.connectionState === 'connected') {
+      void this.channel.send({ type:'broadcast', event:'forklik_pool',
+        payload:{from:store.playerId, shot, elapsed} });
+    }
+  }
   readonly traffic = new TrafficSync();
   readonly sendTraffic = (payload: TrafficPacket) => {
     if (this.channel && useMultiplayerStore.getState().connectionState === 'connected')
@@ -341,6 +357,7 @@ class MultiplayerService {
     this.latestBike = null;
     this.latestCar = null;
     this.latestFuel = undefined;
+    this.poolSeat = undefined;
     this.latestHp = 100;
     this.latestWasted = false;
     this.latestRagdoll = false;
@@ -664,6 +681,7 @@ class MultiplayerService {
       emote: this.latestEmote,
       bike: this.latestBike,
       car: this.latestCar,
+      poolSeat: this.poolSeat,
       fuel: this.latestFuel && (this.latestFuel.id === this.latestCar?.worldCarId ||
         this.latestFuel.id === this.latestBike?.worldBikeId) ? this.latestFuel : undefined,
       hp: this.latestHp,
@@ -708,6 +726,9 @@ class MultiplayerService {
         // Immediately share our live pose & active room environment so newcomers sync without waiting
         this.sendCurrentPlayerStateImmediate();
         this.handlers.onPeerJoined?.(key);
+        for (const table of poolTables) {
+          if (table.last) this.sendPoolShot(table.last, table.elapsed);
+        }
         const mpNow = useMultiplayerStore.getState();
         if (this.latestRoomEnvironmentState !== null && mpNow.connectionState === 'connected') {
           void channel.send({
@@ -921,6 +942,15 @@ class MultiplayerService {
           { incrementUnread: false }
         );
       }
+    });
+
+    channel.on('broadcast', { event: 'forklik_pool' }, ({payload}) => {
+      const store = useMultiplayerStore.getState();
+      if (!payload?.shot || payload.from === store.playerId ||
+          (!store.onlinePlayerIds.includes(payload.from) && !store.remoteStates[payload.from]) ||
+          !Number.isFinite(payload.elapsed) || payload.elapsed < 0 || payload.elapsed > 16) return;
+      const table = poolTables.find(t => t.id === payload.shot.table);
+      table?.apply(payload.shot, payload.elapsed);
     });
 
     channel.on('broadcast', { event: 'city_traffic' }, ({payload}) => {

@@ -3,6 +3,7 @@ import { PERTAMINA_PUMPS } from './fuelStations';
 import { FuelService } from './FuelService';
 import { useFuelStore } from '../store/useFuelStore';
 import * as THREE from 'three';
+import { forklikAction, ForklikBalls, moveUpstairs, upstairs, usePool } from './ForklikRoom';
 import { GameplayScene } from './scenePerfUtils';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
@@ -356,6 +357,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   PARKED_CAR: 2,
   CAMPUS_NPC: 2,
   KOST_BED: 4,
+  FORKLIK: 2,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -599,6 +601,8 @@ function buildRoomInteractableHint(
     }
     case 'KOST_BED':
       return '[Klik / E] Tidur di Kasur';
+    case 'FORKLIK':
+      return '[Klik / E] Biliar Forklik';
     case 'BETUAH_ORDER_PAD':
       return lab.heldBetuahOrderSlip
         ? '[Klik / E] Buka & Edit Kertas Pesanan Bergaris'
@@ -661,6 +665,7 @@ export class LabSceneEngine {
   public readonly betuahTvMountEl: HTMLDivElement;
 
   private scene: THREE.Scene;
+  private poolBalls: ForklikBalls;
   private monitorCssScene = new THREE.Scene();
   private projectorCssScene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
@@ -1168,6 +1173,7 @@ export class LabSceneEngine {
     this.betuahTvMountEl.style.pointerEvents = 'none';
 
     this.scene = new GameplayScene();
+    this.poolBalls = new ForklikBalls(this.scene);
     this.scene.background = new THREE.Color(0xc8ddef);
     this.scene.fog = new THREE.Fog(0xb8cadc, 115, 360);
 
@@ -4068,6 +4074,24 @@ export class LabSceneEngine {
 
   private triggerHardwarePartAction(pcId: WorkstationId | null, part: InteractablePart): void {
     const lab = useLabStore.getState();
+    if (part === 'FORKLIK') {
+      const action = forklikAction(this.playerPos);
+      if (!action || lab.playerWasted || this.activeBike || this.activeCar || this.isAirborne) return;
+      this.clearMovementKeys();
+      lab.setHoveredTarget(null);
+      lab.setActiveEmote(null);
+      if (action.destination) {
+        this.playerPos.copy(action.destination);
+        this.yaw = upstairs(this.playerPos) ? Math.PI : Math.PI / 2;
+        this.localAvatarYaw = this.yaw;
+        this.pitch = -.15;
+        soundEngine.playPortalWarp();
+      } else if (action.table) {
+        this.exitPointerLock();
+        usePool.setState({table:action.table});
+      }
+      return;
+    }
     if (part === 'PARKED_MOTORCYCLE') {
       this.mountHoveredMotorcycle();
       return;
@@ -4527,6 +4551,7 @@ export class LabSceneEngine {
   };
 
   private onWheel = (e: WheelEvent) => {
+    if (usePool.getState().table) return;
     if (useFuelStore.getState().service) return;
     const lab = useLabStore.getState();
     const inTextInput = isTypingInTextField(document.activeElement);
@@ -4585,6 +4610,7 @@ export class LabSceneEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (usePool.getState().table) return;
     if (useFuelStore.getState().service) return;
     const lab = useLabStore.getState();
     if (
@@ -4920,6 +4946,7 @@ export class LabSceneEngine {
     if (code === 'KeyE') {
       e.preventDefault();
       const target = lab.hoveredTarget;
+      if (e.repeat && target?.part === 'FORKLIK') return;
       if (target) {
         this.triggerHardwarePartAction(target.pcId, target.part);
       }
@@ -5388,6 +5415,7 @@ export class LabSceneEngine {
   }
 
   private updateRoamingMovement(dtSec: number): void {
+    if (usePool.getState().table) return;
     const {
       interactionMode,
       moveSpeed,
@@ -5578,7 +5606,9 @@ export class LabSceneEngine {
       }
 
       const inBetuahZone = isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z);
-      if (inBetuahZone) {
+      if (upstairs(this.playerPos)) {
+        moveUpstairs(this.playerPos, dx, dz);
+      } else if (inBetuahZone) {
         const localCur = worldToBetuah(this.playerPos.x, this.playerPos.y, this.playerPos.z);
         const resolvedLocal = resolveBetuahMovement(
           localCur.x,
@@ -5803,7 +5833,7 @@ export class LabSceneEngine {
           return;
         }
       }
-    } else if (!isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
+    } else if (!upstairs(this.playerPos) && !isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
       const currentGroundY = this.playerPos.y - PLAYER_EYE_HEIGHT;
       const currentFeetY = currentGroundY + this.jumpOffsetY;
@@ -6053,7 +6083,7 @@ export class LabSceneEngine {
         ragdollCamRoll +
         (playerWasted ? THREE.MathUtils.clamp(this.wastedElapsedSec * 0.045, 0, 0.085) : 0) +
         (this.localHitRecoilSec > 0 ? Math.sin(this.localHitRecoilSec * 24) * 0.08 : 0),
-      cameraMode: useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
+      cameraMode: upstairs(this.playerPos) ? 'FPS' : useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
       tppDistance: playerWasted
         ? Math.max(storeNow.tppDistance, 4.4) + Math.min(1.6, this.wastedElapsedSec * 0.45)
         : useRagdollCrashCam
@@ -6083,6 +6113,13 @@ export class LabSceneEngine {
       return;
     }
 
+    if (!isRagdollActive && storeNow.activeLocation === 'LAB') {
+      const action = forklikAction(this.playerPos);
+      if (action || upstairs(this.playerPos)) {
+        storeNow.setHoveredTarget(action ? { pcId:null, part:'FORKLIK', actionHint:'[Klik / E] '+action.label } : null);
+        return;
+      }
+    }
     const tppReachBonus = this.lastTppEffectiveDist;
     const hoverNowMs = performance.now();
     const hoverKey = `${this.camera.position.x.toFixed(3)}|${this.camera.position.y.toFixed(3)}|${this.camera.position.z.toFixed(3)}|${this.camera.rotation.x.toFixed(3)}|${this.camera.rotation.y.toFixed(3)}|${storeNow.activeLocation}|${storeNow.heldUsbPcId ?? ''}|${storeNow.heldBetuahFood ?? ''}|${this.placedFoodHitboxes.size}`;
@@ -9821,6 +9858,14 @@ export class LabSceneEngine {
       }
 
       const tMoveStart = profActive ? performance.now() : 0;
+      this.poolBalls.update(dtSec, this.playerPos, (shot, elapsed) => {
+        if (shot.shooter === useMultiplayerStore.getState().playerId) {
+          multiplayerService.sendPoolShot(shot, elapsed);
+        }
+      });
+      if (usePool.getState().table && (lab.interactionMode !== 'ROAMING' || lab.playerWasted || !upstairs(this.playerPos))) {
+        usePool.setState({table:undefined});
+      }
       if (lab.interactionMode === 'TRANSITIONING') {
         this.updateTransition(nowMs);
       } else if (lab.interactionMode === 'ROAMING') {
@@ -12310,6 +12355,8 @@ export class LabSceneEngine {
     }
     this.reParkedCars = [];
     this.carCabin?.dispose();
+    this.poolBalls.dispose();
+    usePool.setState({table:undefined});
     this.drivableCarsGroup.parent?.remove(this.drivableCarsGroup);
     for (const parked of this.reParkedBikes) {
       parked.visual.dispose();
