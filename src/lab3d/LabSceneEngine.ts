@@ -9,6 +9,8 @@ import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRe
 import { soundEngine } from '../audio/soundEngine';
 import { createCarCabin } from './CarCabin';
 import { collideVehicles, driverBody, moveDriverSlide, trafficBody, vehicleMass } from './vehicleContact';
+import { BOARD_SPEED, PeerContacts, grantSeats, liveDriver, nearestRide, pillion, rideBounds, vehicleId } from './peerRides';
+import type { PassengerRequest, PlayerStateBroadcastPayload } from '../multiplayer/types';
 import {
   HitsRadioAudioEngine,
   computeHitsRadioProximity,
@@ -358,6 +360,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   CAMPUS_NPC: 2,
   KOST_BED: 4,
   FORKLIK: 2,
+  PASSENGER: 2,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -601,6 +604,8 @@ function buildRoomInteractableHint(
     }
     case 'KOST_BED':
       return '[Klik / E] Tidur di Kasur';
+    case 'PASSENGER':
+      return '[Klik / E] Nebeng';
     case 'FORKLIK':
       return '[Klik / E] Biliar Forklik';
     case 'BETUAH_ORDER_PAD':
@@ -1007,6 +1012,12 @@ export class LabSceneEngine {
   private carDriftScreechCooldownSec = 0;
   private readonly drivableCarsGroup = new THREE.Group();
   private carCabin?: ReturnType<typeof createCarCabin>;
+  private readonly peerContacts = new PeerContacts();
+  private seatRequest?: PassengerRequest;
+  private requestUntil = 0;
+  private rideDriver?: PlayerStateBroadcastPayload;
+  private seatVehicle?: string;
+  private passengers: string[] = [];
   private activeCar: {
     id: string;
     sourceParkedId: string | null;
@@ -4074,6 +4085,10 @@ export class LabSceneEngine {
 
   private triggerHardwarePartAction(pcId: WorkstationId | null, part: InteractablePart): void {
     const lab = useLabStore.getState();
+    if (part === 'PASSENGER' || this.seatRequest) {
+      if (part === 'PASSENGER') this.togglePassenger();
+      return;
+    }
     if (part === 'FORKLIK') {
       const action = forklikAction(this.playerPos);
       if (!action || lab.playerWasted || this.activeBike || this.activeCar || this.isAirborne) return;
@@ -4634,6 +4649,13 @@ export class LabSceneEngine {
     const inTextInput = isTypingInTextField(document.activeElement);
 
     const code = e.code;
+    if (this.seatRequest && !inTextInput) {
+      if (code === 'KeyE' && !e.repeat) {
+        e.preventDefault();
+        this.togglePassenger();
+      }
+      return;
+    }
     if (code === 'KeyF' && !inTextInput && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey &&
         lab.interactionMode === 'ROAMING' && !lab.playerWasted && (this.activeBike || this.activeCar) &&
         useFuelStore.getState().open()) {
@@ -4946,7 +4968,7 @@ export class LabSceneEngine {
     if (code === 'KeyE') {
       e.preventDefault();
       const target = lab.hoveredTarget;
-      if (e.repeat && target?.part === 'FORKLIK') return;
+      if (e.repeat && (target?.part === 'FORKLIK' || target?.part === 'PASSENGER')) return;
       if (target) {
         this.triggerHardwarePartAction(target.pcId, target.part);
       }
@@ -5043,6 +5065,7 @@ export class LabSceneEngine {
   };
 
   public triggerVirtualJump(): void {
+    if (this.seatRequest) return;
     const lab = useLabStore.getState();
     if (
       lab.interactionMode !== 'ROAMING' ||
@@ -5412,6 +5435,94 @@ export class LabSceneEngine {
       animation_state: 'idle',
       seated_pc_id: null,
     });
+  }
+
+  private contactSync(vehicle: string) {
+    return {id:useMultiplayerStore.getState().playerId, vehicle,
+      incoming:multiplayerService.takeRideImpact(), send:multiplayerService.sendRideImpact};
+  }
+
+  private togglePassenger(): void {
+    const lab = useLabStore.getState();
+    if (this.seatRequest) {
+      const driver = this.rideDriver;
+      if (!driver || Math.abs((driver.car ?? driver.bike)!.speed) <= BOARD_SPEED) this.leaveRide();
+      return;
+    }
+    if (lab.playerWasted || this.isAirborne || this.activeCar || this.activeBike ||
+        lab.interactionMode !== 'ROAMING' || this.ragdollTimerSec > 0) return;
+    const mp = useMultiplayerStore.getState();
+    const driver = nearestRide(mp.remoteStates, this.playerPos, Date.now());
+    if (!driver || mp.connectionState !== 'connected') return;
+    this.clearMovementKeys();
+    lab.setActiveEmote(null);
+    this.seatRequest = { driverId:driver.player_id, vehicleId:vehicleId(driver)! };
+    this.requestUntil = Date.now()+3000;
+  }
+
+  private leaveRide(): void {
+    const lab = useLabStore.getState();
+    if (this.rideDriver && lab.activeLocation === 'LAB' && lab.interactionMode === 'ROAMING') {
+      const {x,y,z} = this.playerPos;
+      const yaw = this.localAvatarYaw + Math.PI;
+      const ground = y - PLAYER_EYE_HEIGHT;
+      const fallbackX = x + Math.cos(yaw)*1.85, fallbackZ = z - Math.sin(yaw)*1.85;
+      const spot = this.rideDriver.car
+        ? findSafeCarDismountPosition(x,z,yaw,fallbackX,fallbackZ,lab.glassDoorOpen,lab.courtyardWcDoorsOpen,
+            ground,new Set(getTakenCarColliderIds()))
+        : findSafeDismountPosition(x,z,yaw,fallbackX,fallbackZ,lab.glassDoorOpen,lab.courtyardWcDoorsOpen,ground);
+      this.playerPos.set(spot.x,getCourtyardGroundY(spot.x,spot.z,ground)+PLAYER_EYE_HEIGHT,spot.z);
+    }
+    this.rideDriver = undefined;
+    this.seatRequest = undefined;
+    this.clearMovementKeys();
+    lab.setHoveredTarget(null);
+  }
+
+  private updatePassenger(dtSec: number): boolean {
+    const request = this.seatRequest;
+    if (!request) return false;
+    const lab = useLabStore.getState(), mp = useMultiplayerStore.getState();
+    const driver = mp.remoteStates[request.driverId];
+    const now = Date.now();
+    if (lab.playerWasted || this.ragdollTimerSec > 0 || this.activeCar || this.activeBike ||
+        lab.interactionMode !== 'ROAMING' || lab.activeLocation !== 'LAB' || mp.connectionState !== 'connected' ||
+        !liveDriver(driver, now) || vehicleId(driver) !== request.vehicleId) {
+      this.leaveRide();
+      return false;
+    }
+    if (!driver.passengers?.includes(mp.playerId)) {
+      if (this.rideDriver || now > this.requestUntil) {
+        this.leaveRide();
+        return false;
+      }
+      lab.setHoveredTarget({pcId:null,part:'PASSENGER',actionHint:'[Klik / E] Batalkan nebeng'});
+      return true;
+    }
+    const pose = this.remoteAvatars?.ridePose(request.driverId, dtSec);
+    const yaw = pose?.yaw ?? driver.rotation.yaw;
+    if (!this.rideDriver) { this.yaw = yaw; this.pitch = -.17; }
+    else this.yaw += yaw - this.localAvatarYaw;
+    this.rideDriver = driver;
+    this.localAvatarYaw = yaw;
+    this.playerPos.copy(driver.position);
+    if (pose) this.playerPos.set(pose.x,pose.y + PLAYER_EYE_HEIGHT,pose.z);
+    const cam = this.tppCamera.update({
+      anchorPos:this.playerPos, yaw:this.yaw, pitch:this.pitch, roll:0, cameraMode:'TPP',
+      tppDistance:Math.max(lab.tppDistance,driver.car ? 5.5 : 3.5), tppHeight:lab.tppHeight,
+      tppSmoothness:lab.tppSmoothness, dtSec,
+      collision:{ location:lab.activeLocation, playerInLabRoom:false, glassDoorOpen:lab.glassDoorOpen,
+        courtyardWcDoorsOpen:lab.courtyardWcDoorsOpen, betuahFloor:lab.betuahFloor, betuahInClub:lab.betuahInClub,
+        betuahWcDoorOpen:lab.betuahWcDoorOpen, betuahClubDoorOpen:lab.betuahClubDoorOpen },
+    });
+    this.camera.position.copy(cam.position);
+    this.camera.rotation.set(cam.pitch, cam.yaw, cam.roll, 'YXZ');
+    this.lastTppShowLocalAvatar = cam.shouldShowLocalAvatar;
+    this.lastTppHideFpViewmodel = true;
+    this.lastTppEffectiveDist = cam.effectiveDistance;
+    const stopped = Math.abs((driver.car ?? driver.bike)!.speed) <= BOARD_SPEED;
+    lab.setHoveredTarget(stopped ? {pcId:null,part:'PASSENGER',actionHint:'[Klik / E] Turun'} : null);
+    return true;
   }
 
   private updateRoamingMovement(dtSec: number): void {
@@ -6114,6 +6225,12 @@ export class LabSceneEngine {
     }
 
     if (!isRagdollActive && storeNow.activeLocation === 'LAB') {
+      const ride = !this.isAirborne && nearestRide(useMultiplayerStore.getState().remoteStates, this.playerPos, Date.now());
+      if (ride) {
+        const label = ride.car ? DRIVABLE_CAR_LABELS[ride.car.variant] : DRIVABLE_BIKE_LABELS[ride.bike!.variant];
+        storeNow.setHoveredTarget({pcId:null, part:'PASSENGER', actionHint:'[Klik / E] Nebeng '+label+' · '+ride.username});
+        return;
+      }
       const action = forklikAction(this.playerPos);
       if (action || upstairs(this.playerPos)) {
         storeNow.setHoveredTarget(action ? { pcId:null, part:'FORKLIK', actionHint:'[Klik / E] '+action.label } : null);
@@ -7845,6 +7962,22 @@ export class LabSceneEngine {
       }
     }
 
+    const peer = this.peerContacts.solve(useMultiplayerStore.getState().remoteStates, car.physics,
+      this.playerPos, nextX, nextZ, Date.now(), car.variant, car.targetLength, this.contactSync(car.id));
+    nextX = peer.x;
+    nextZ = peer.z;
+    if (peer.impact > 2 && shouldAllowCarCrashCooldown(nowMs, this.lastCarCrashMs, this.lastCarCrashSpeed, peer.impact)) {
+      const bounds = rideBounds(car.variant, car.targetLength);
+      const hit = classifyWorldImpactZone(nextX, nextZ, car.physics.yaw, nextX-peer.nx*bounds.halfLength,
+        nextZ-peer.nz*bounds.halfLength, bounds.halfLength, bounds.halfWidth);
+      const dent = car.visual.applyCrashImpact(hit.zone, hit.localOffsetX, peer.impact);
+      if (dent.applied) {
+        this.lastCarCrashMs = nowMs;
+        this.lastCarCrashSpeed = peer.impact;
+        soundEngine.playCarCrashCrunch(dent.dentStrength);
+        this.broadcastActiveCarWorldEvent('IMPACT');
+      }
+    }
     const nextGroundY = getCourtyardGroundY(nextX, nextZ, car.groundY);
     const carVert = stepVehicleVerticalPhysics(
       car.groundY,
@@ -9222,6 +9355,19 @@ export class LabSceneEngine {
     }
 
     // Follow outdoor terrain elevation & apply real gravity when riding off higher ledges onto lower roads
+    const peer = this.peerContacts.solve(useMultiplayerStore.getState().remoteStates, bike.physics,
+      this.playerPos, nextX, nextZ, Date.now(), undefined, undefined, this.contactSync(bike.id));
+    nextX = peer.x;
+    nextZ = peer.z;
+    const fall = evaluateMotorcycleTrafficCrash(peer.impact);
+    if (fall && !storeNow.playerWasted) {
+      this.crashOffMotorcycle({
+        throwVelX: peer.nx*fall.throwSpeed, throwVelZ: peer.nz*fall.throwSpeed,
+        impactSpeed: peer.impact, damage: fall.damage, cause: fall.cause,
+        isCarImpact: true, vehicleX: nextX, vehicleZ: nextZ,
+      });
+      return;
+    }
     const targetGroundY = getCourtyardGroundY(nextX, nextZ, bike.groundY);
     const bikeVert = stepVehicleVerticalPhysics(
       bike.groundY,
@@ -9272,7 +9418,7 @@ export class LabSceneEngine {
         const candidates: MotorcyclePlayerHitCandidate[] = [];
         for (let i = 0; i < remoteEntries.length; i += 1) {
           const r = remoteEntries[i];
-          if (!r || r.player_id === mpNow.playerId) continue;
+          if (!r || r.player_id === mpNow.playerId || r.car || r.bike || r.passenger) continue;
           candidates.push({
             playerId: r.player_id,
             x: r.position.x,
@@ -9866,10 +10012,11 @@ export class LabSceneEngine {
       if (usePool.getState().table && (lab.interactionMode !== 'ROAMING' || lab.playerWasted || !upstairs(this.playerPos))) {
         usePool.setState({table:undefined});
       }
+      if (this.seatRequest && lab.interactionMode !== 'ROAMING') this.leaveRide();
       if (lab.interactionMode === 'TRANSITIONING') {
         this.updateTransition(nowMs);
       } else if (lab.interactionMode === 'ROAMING') {
-        this.updateRoamingMovement(dtSec);
+        if (!this.updatePassenger(dtSec)) this.updateRoamingMovement(dtSec);
       } else if (lab.interactionMode === 'BETUAH_SEAT') {
         const nowSec = nowMs * 0.001;
         const danceRoll = lab.activeEmote === 'DANCE' ? Math.sin(nowSec * 3.6) * 0.024 : 0;
@@ -10220,7 +10367,7 @@ export class LabSceneEngine {
                 z: this.playerPos.z,
               };
         const broadcastYaw =
-          drivingCarNow
+          this.rideDriver ? this.localAvatarYaw : drivingCarNow
             ? drivingCarNow.physics.yaw
             : ridingBikeNow
             ? ridingBikeNow.physics.yaw
@@ -10236,6 +10383,19 @@ export class LabSceneEngine {
 
         const isRagdollNow = this.ragdollTimerSec > 0;
         const broadcastCarPayload = this.buildActiveCarRidePayload();
+        const driving = drivingCarNow ?? ridingBikeNow;
+        const network = useMultiplayerStore.getState();
+        const seatId = driving && !lab.playerWasted && !ridingBikeNow?.transition &&
+          network.connectionState === 'connected' ? driving.id : undefined;
+        if (this.seatVehicle !== seatId) {
+          this.seatVehicle = seatId;
+          this.passengers = [];
+        }
+        if (driving && seatId) {
+          this.passengers = grantSeats(network.remoteStates, this.passengers, network.playerId, seatId,
+            this.playerPos, driving.physics.yaw, driving.physics.speed, drivingCarNow?.variant, Date.now());
+        }
+        multiplayerService.setRideSeats(this.seatRequest, seatId, this.passengers);
         multiplayerService.setRideFuel(fuelVehicle ? {
           id: fuelVehicle.id,
           ml: this.fuel.tank(fuelVehicle.id, fuelVehicle.variant).ml,
@@ -10349,6 +10509,7 @@ export class LabSceneEngine {
         // Update local player 3D character for TPP AND True First-Person headless mode (FPP)
         const mpLocal = useMultiplayerStore.getState();
         const showLocalFppHeadless =
+          !this.rideDriver &&
           (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
           lab.cameraMode === 'FPS' &&
           !this.lastTppShowLocalAvatar &&
@@ -10441,13 +10602,13 @@ export class LabSceneEngine {
         } else this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
-          visible: showLocalChar,
+          visible: showLocalChar && !this.rideDriver?.car,
           hideHead: showLocalFppHeadless,
           armMask: localFppArmMask,
           position: {
-            x: localAvatarPosX,
+            x: this.rideDriver ? this.playerPos.x : localAvatarPosX,
             y: resolvedLocalCharFloorY,
-            z: localAvatarPosZ,
+            z: this.rideDriver ? this.playerPos.z : localAvatarPosZ,
           },
           yaw: ridingBikeNow ? ridingBikeNow.physics.yaw : broadcastYaw,
           animationState: animation_state,
@@ -10474,7 +10635,7 @@ export class LabSceneEngine {
                 groundY: ragdollGroundY,
               }
             : null,
-          bikeRide: ridingBikeNow
+          bikeRide: this.rideDriver?.bike ? pillion(this.rideDriver.bike) : ridingBikeNow
             ? {
                 variant: ridingBikeNow.variant,
                 bodyHex: ridingBikeNow.bodyHex,
@@ -10516,7 +10677,12 @@ export class LabSceneEngine {
           dtSec,
         });
       }
-      this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
+      this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId(), this.passengers.length ? {
+        seats:this.passengers, position:this.playerPos, yaw:this.localAvatarYaw, bike:this.activeBike && {
+          variant:this.activeBike.variant, bodyHex:this.activeBike.bodyHex, speed:this.activeBike.physics.speed,
+          leanZ:this.activeBike.physics.leanZ, pitchX:this.activeBike.slopePitchX,
+        },
+      } : undefined);
       this.fuelScene?.updatePeers(useMultiplayerStore.getState().remoteStates, this.camera, dtSec);
       this.updateVoiceSpatial(nowMs);
 
@@ -10665,18 +10831,11 @@ export class LabSceneEngine {
         for (const id in remoteDrivers) {
           const remote = remoteDrivers[id];
           const ride = remote.car ?? remote.bike;
-          if (!ride || Date.now()-remote.sent_at>6500 ||
-              !Object.hasOwn(remote.car ? DRIVABLE_CAR_LABELS : DRIVABLE_BIKE_LABELS, ride.variant) ||
-              !Number.isFinite(remote.position?.x) || !Number.isFinite(remote.position?.z) ||
-              !Number.isFinite(remote.position?.y) || !Number.isFinite(remote.rotation?.yaw) ||
-              !Number.isFinite(ride.speed)) continue;
-          const m = remote.car && getCarMetrics(remote.car.variant);
-          const length = remote.car?.targetLength;
+          if (!ride || !liveDriver(remote,Date.now())) continue;
           trafficObstacles.push({
             id:'peer-'+remote.player_id, x:remote.position.x, z:remote.position.z,
             y:remote.position.y-PLAYER_EYE_HEIGHT, yaw:remote.rotation.yaw,
-            halfWidth:m?.halfWidth ?? MOTORCYCLE_OBB_HALF_WIDTH,
-            halfLength:length && length > 1 && length < 12 ? length*.49 : m?.halfLength ?? MOTORCYCLE_OBB_HALF_LENGTH,
+            ...rideBounds(remote.car?.variant,remote.car?.targetLength),
             isCar:!!remote.car, speed:ride.speed,
           });
         }
@@ -10857,7 +11016,7 @@ export class LabSceneEngine {
           }
         }
         if (
-          trafficRes?.hit &&
+          trafficRes?.hit && !this.rideDriver &&
           !lab.playerWasted &&
           this.ragdollTimerSec <= 0 &&
           this.ragdollRecoveryGraceSec <= 0
@@ -11455,6 +11614,7 @@ export class LabSceneEngine {
   }
 
   public triggerMeleePunch(): boolean {
+    if (this.seatRequest) return false;
     const lab = useLabStore.getState();
     if (
       lab.interactionMode !== 'ROAMING' ||

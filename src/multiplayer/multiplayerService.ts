@@ -34,6 +34,7 @@ import type {
   PlayerPunchBroadcastPayload,
   PlayerRotation,
   PlayerStateBroadcastPayload,
+  RideImpact,
   PresenceMeta,
   RemoteBikeRideState,
   RemoteCarRideState,
@@ -107,12 +108,35 @@ function makeEventId(prefix: string): string {
 class MultiplayerService {
   private channel: RealtimeChannel | null = null;
   private poolSeat?: TableId;
+  private passenger?: PlayerStateBroadcastPayload['passenger'];
+  private seatVehicle?: string;
+  private passengers: string[] = [];
+
+  setRideSeats(request: PlayerStateBroadcastPayload['passenger'], vehicle: string | undefined, seats: string[]) {
+    if (this.passenger === request && this.seatVehicle === vehicle && this.passengers === seats) return;
+    this.passenger = request;
+    this.seatVehicle = vehicle;
+    this.passengers = seats;
+    this.lastBroadcastKey = '';
+  }
 
   setPoolSeat(table?: TableId) {
     this.poolSeat = table;
     this.lastBroadcastKey = '';
     this.sendCurrentPlayerStateImmediate();
   }
+
+  private pendingImpact?: { hit: RideImpact; received: number };
+  takeRideImpact() {
+    const pending = this.pendingImpact;
+    this.pendingImpact = undefined;
+    return pending && Date.now() - pending.received < 350 ? pending.hit : undefined;
+  }
+  readonly sendRideImpact = (hit: RideImpact) => {
+    if (this.channel && useMultiplayerStore.getState().connectionState === 'connected') {
+      void this.channel.send({type:'broadcast', event:'ride_impact', payload:{...hit,eventId:makeEventId('impact')}});
+    }
+  };
 
   sendPoolShot(shot: Shot, elapsed = 0) {
     const store = useMultiplayerStore.getState();
@@ -358,6 +382,8 @@ class MultiplayerService {
     this.latestCar = null;
     this.latestFuel = undefined;
     this.poolSeat = undefined;
+    this.setRideSeats(undefined, undefined, []);
+    this.pendingImpact = undefined;
     this.latestHp = 100;
     this.latestWasted = false;
     this.latestRagdoll = false;
@@ -682,6 +708,9 @@ class MultiplayerService {
       bike: this.latestBike,
       car: this.latestCar,
       poolSeat: this.poolSeat,
+      passenger: !this.latestCar && !this.latestBike ? this.passenger : undefined,
+      passengers: this.seatVehicle && this.seatVehicle ===
+        (this.latestCar?.worldCarId ?? this.latestBike?.worldBikeId) ? this.passengers : undefined,
       fuel: this.latestFuel && (this.latestFuel.id === this.latestCar?.worldCarId ||
         this.latestFuel.id === this.latestBike?.worldBikeId) ? this.latestFuel : undefined,
       hp: this.latestHp,
@@ -957,6 +986,16 @@ class MultiplayerService {
       const store = useMultiplayerStore.getState();
       if (payload && store.onlinePlayerIds.includes(payload.from))
         this.traffic.receive(payload,performance.now(),store.remoteStates[payload.from]);
+    });
+
+    channel.on('broadcast', {event:'ride_impact'}, ({payload}) => {
+      const mp = useMultiplayerStore.getState();
+      const source = mp.remoteStates[payload?.from];
+      if (!source || payload.to !== mp.playerId || !payload.eventId ||
+          payload.source !== (source.car?.worldCarId ?? source.bike?.worldBikeId) ||
+          payload.target !== (this.latestCar?.worldCarId ?? this.latestBike?.worldBikeId) ||
+          !this.recordEventId(payload.eventId)) return;
+      this.pendingImpact = {hit:payload, received:Date.now()};
     });
 
     channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {

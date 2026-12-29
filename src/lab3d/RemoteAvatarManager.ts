@@ -1,5 +1,7 @@
 import { fitFuelUniform } from './FuelAttendantUniform';
 import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
+import { liveDriver, pillion, vehicleId } from './peerRides';
+import type { RemoteBikeRideState } from '../multiplayer/types';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -1048,6 +1050,18 @@ function disposeObjectResources(root: THREE.Object3D): void {
 export class RemoteAvatarManager {
   private readonly parentGroup = new THREE.Group();
   private readonly avatars = new Map<string, AvatarEntry>();
+  private peers: Record<string, PlayerStateBroadcastPayload> = {};
+  private readonly riding = new Set<string>();
+
+  // Sample the same interpolated transform that update() will render this frame.
+  public ridePose(id: string, dt: number) {
+    const entry = this.avatars.get(id);
+    if (!entry?.carRide && !entry?.bikeRide) return;
+    const alpha = 1 - Math.exp(-14 * Math.min(dt,.1));
+    const {x,y,z} = entry.root.position;
+    return { x:x+(entry.targetPos.x-x)*alpha, y:y+(entry.targetPos.y-y)*alpha,
+      z:z+(entry.targetPos.z-z)*alpha, yaw:entry.currentYaw+normalizeAngleDelta(entry.currentYaw,entry.targetYaw)*alpha };
+  }
   private localAvatar: AvatarEntry | null = null;
   private readonly attendants = new Map<FuelPump, { entry: AvatarEntry; disposeUniform?: () => void }>();
   private readonly reachPoint = new THREE.Vector3();
@@ -1646,6 +1660,7 @@ export class RemoteAvatarManager {
     voiceStates: Record<string, { speaking?: boolean; localMuted?: boolean }> = {}
   ): void {
     const playerMap = new Map<string, GlobalPlayerRecord>();
+    this.peers = remoteStates;
     for (const p of players) {
       if (p.player_id !== localPlayerId && p.connection_status === 'online') {
         playerMap.set(p.player_id, p);
@@ -1663,6 +1678,7 @@ export class RemoteAvatarManager {
       if (!activeIds.has(uid)) {
         this.disposeEntry(entry);
         this.avatars.delete(uid);
+        this.riding.delete(uid);
       }
     }
 
@@ -1847,7 +1863,8 @@ export class RemoteAvatarManager {
   public update(
     dtSec: number,
     cameraPos?: THREE.Vector3,
-    hiddenSeatedPcId: WorkstationId | null = null
+    hiddenSeatedPcId: WorkstationId | null = null,
+    localRide?: {seats:string[]; position:THREE.Vector3; yaw:number; bike:RemoteBikeRideState | null}
   ): void {
     this.lastHiddenSeatedPcId = hiddenSeatedPcId;
     const clampedDt = Math.min(dtSec, 0.1);
@@ -1858,6 +1875,38 @@ export class RemoteAvatarManager {
       const yawDelta = normalizeAngleDelta(entry.currentYaw, entry.targetYaw);
       entry.currentYaw += yawDelta * alpha;
       entry.root.rotation.y = entry.currentYaw;
+    }
+
+    // Resolve occupants after all driver transforms, regardless of join order.
+    for (const entry of this.avatars.values()) {
+      const id = entry.playerId, peer = this.peers[id];
+      const request = peer?.passenger;
+      const driver = request && this.peers[request.driverId];
+      const remote = request && liveDriver(driver,Date.now()) && vehicleId(driver) === request.vehicleId &&
+        driver.passengers?.includes(id) ? this.avatars.get(request.driverId) : undefined;
+      const local = localRide?.seats.includes(id) ? localRide : undefined;
+      if ((local || remote) && !peer?.car && !peer?.bike && !peer?.wasted) {
+        this.riding.add(id);
+        if (local) {
+          entry.root.position.copy(local.position);
+          entry.root.position.y -= PLAYER_EYE_HEIGHT;
+          entry.currentYaw = local.yaw;
+        } else if (remote) {
+          entry.root.position.copy(remote.root.position);
+          entry.currentYaw = remote.currentYaw;
+        }
+        entry.root.rotation.y = entry.currentYaw;
+        const bike = local ? local.bike : driver?.bike;
+        entry.bodyGroup.visible = !!bike;
+        entry.bikeRide = bike ? pillion(bike) : null;
+        if (!bike) {
+          entry.root.visible = false;
+          continue;
+        }
+      } else if (this.riding.delete(id) && !entry.carRide && !entry.bikeVisual) {
+        entry.bodyGroup.visible = true;
+        entry.bikeRide = null;
+      }
 
       const hiddenForSeat =
         hiddenSeatedPcId !== null && entry.seatedPcId === hiddenSeatedPcId;
@@ -3781,6 +3830,7 @@ export class RemoteAvatarManager {
       this.disposeEntry(entry);
     }
     this.avatars.clear();
+    this.riding.clear();
     for (const { entry, disposeUniform } of this.attendants.values()) {
       disposeUniform?.();
       this.disposeEntry(entry);

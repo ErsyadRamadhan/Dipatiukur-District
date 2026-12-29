@@ -376,7 +376,24 @@ export interface VehicleFuelState {
   service?: { pump: number; startMl: number; amountMl: number; elapsed: number };
 }
 
+export interface RideImpact {
+  from: string;
+  to: string;
+  source: string;
+  target: string;
+  nx: number;
+  nz: number;
+  speed: number;
+}
+
+export interface PassengerRequest {
+  driverId: string;
+  vehicleId: string;
+}
+
 export interface PlayerStateBroadcastPayload {
+  passenger?: PassengerRequest;
+  passengers?: string[];
   poolSeat?: 1 | 2;
   fuel?: VehicleFuelState;
   eventId: string;
