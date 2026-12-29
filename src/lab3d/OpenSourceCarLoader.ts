@@ -1563,6 +1563,7 @@ export interface DrivableCarVisualHandle {
   ) => CarImpactEvaluation;
   updateEffects: (dtSec: number, carSpeed: number) => void;
   getDamageState: () => CarDamageState;
+  getCollisionBox: (x:number, z:number, yaw:number) => ReturnType<typeof computeDeformedCarObb>;
   getRecordedImpacts: () => WorldCarImpactRecord[];
   repair: () => void;
   dispose: () => void;
@@ -1611,8 +1612,8 @@ export function createDrivableCarVisual(
   const fallbackGroup = new THREE.Group();
   const profile = CAR_VARIANT_PROFILES[variant];
   const len = opts?.targetLength ?? profile.defaultLength;
-  const halfWidth = variant === 'CALYA' ? 0.825 : 0.92;
-  const halfLen = len * 0.49;
+  let halfWidth = .89;
+  let halfLen = len * .47;
   const bodyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.24, metalness: 0.45 })
   );
@@ -1753,6 +1754,10 @@ export function createDrivableCarVisual(
     isTraffic: true,
     castShadow: true,
     skipWorldCrashRegistry: true,
+    onBodyProfileReady: ({ size, doorOuterX }) => {
+      halfWidth = doorOuterX;
+      halfLen = size.z * .5;
+    },
     onWheelsReady: (wheels) => {
       glbWheels = wheels;
       syncWheelDamageVisuals();
@@ -1882,6 +1887,7 @@ export function createDrivableCarVisual(
       }
     },
     getDamageState: () => damageState,
+    getCollisionBox: (x,z,yaw) => computeDeformedCarObb(x,z,yaw,halfWidth,halfLen,damageState,false),
     getRecordedImpacts: () =>
       recordedImpacts.map((imp) => ({
         zone: imp.zone,

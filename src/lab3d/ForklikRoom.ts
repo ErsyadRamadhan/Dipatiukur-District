@@ -12,7 +12,7 @@ const tableZ = 9.12;
 
 // Local axes follow world X/Z, measured from the front left of the Blender floor.
 const solid = [
-  [0,4.16,1.88,5.99], [0,1.92,0,1.86], [4.63,4.76,0,1.96],
+  [0,4.16,1.88,3.98], [0,1.92,0,1.86], [4.63,4.76,0,1.96],
   [6.39,13.98,0,2.03], [10.31,11.12,1.97,4.94],
   [0,5.8,5.84,5.99], [7.15,14,5.84,5.99], [13.44,14,10.2,11.56],
   ...tableX.flatMap(x => [
@@ -45,14 +45,17 @@ export function moveUpstairs(p: THREE.Vector3, dx:number, dz:number) {
 }
 
 export function forklikAction(p:THREE.Vector3) {
-  if (!upstairs(p)) {
-    if (p.y < floor && p.x > west-9.6 && p.x < west-5 && Math.abs(p.z+76.9)<4.65)
-      return {label:'Naik ke Forklik · Biliar Lt. 2', destination:new THREE.Vector3(west+6.47,floor+PLAYER_EYE_HEIGHT,north+4.72)};
-    return;
-  }
   const x=p.x-west, z=p.z-north;
-  if (x<6.05 && x>4.12 && z<5.8 && z>1.9)
-    return {label:'Turun ke Jl. Dipati Ukur', destination:new THREE.Vector3(west-8.1,COURTYARD_UPPER_Y+.08+PLAYER_EYE_HEIGHT,-79.4)};
+  const upper = upstairs(p);
+  const ground = COURTYARD_UPPER_Y + .08;
+  if (x > 4.16 && x < 5.68 && Math.abs(z-2.99) < 1.03 &&
+      (upper || Math.abs(p.y-ground-PLAYER_EYE_HEIGHT)<.65)) {
+    return {
+      label:upper ? 'Lift turun · Parkir Lt. 1' : 'Lift naik · Biliar Lt. 2',
+      destination:new THREE.Vector3(west+5.05,(upper ? ground : floor)+PLAYER_EYE_HEIGHT,north+2.99),
+    };
+  }
+  if (!upper) return;
   if (z<6.05) return;
   for (const table of poolTables) {
     const dx=Math.max(0,Math.abs(x-tableX[table.id-1])-1.42);

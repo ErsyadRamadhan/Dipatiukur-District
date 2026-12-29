@@ -334,6 +334,8 @@ export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
  * Pass optional currentGroundY to resolve multi-level blue staircase & Pasca Sarjana L2 skybridge/classroom.
  */
 export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
+  if (z >= -89.4 && z <= -63.8 && x >= -29.6 + DIPATI_UKUR_SHIFT_X && x <= -8.2 + DIPATI_UKUR_SHIFT_X)
+    return COURTYARD_UPPER_Y + .08;
   if (z >= JACKAL.exit.street && z <= JACKAL.entry.right) {
     const ramp = jackalSurface(x - DIPATI_UKUR_SHIFT_X, z);
     if (ramp !== undefined) return COURTYARD_UPPER_Y + 0.08 + ramp;
@@ -1221,7 +1223,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-alley-white-hatchback', minX: -22.4 + DIPATI_UKUR_SHIFT_X, maxX: -18.4 + DIPATI_UKUR_SHIFT_X, minZ: -63.3, maxZ: -61.8 },
   // Forklik South Notaris/Guard corner (-65.4 .. -63.8) + walkable 6.4m wide Forklik South IN driveway (-71.8 .. -65.4) + Forklik/CircleK/Jackal front (-114.7 .. -71.8)
   { id: 'dipati-east-forklik-notaris-corner', minX: -29.2 + DIPATI_UKUR_SHIFT_X, maxX: -21.0 + DIPATI_UKUR_SHIFT_X, minZ: -65.4, maxZ: -63.8 },
-  { id: 'forklik-driveway-north-col-line', minX: -23.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -72.4, maxZ: -71.8 },
+  { id: 'forklik-lift', minX: -22.51 + DIPATI_UKUR_SHIFT_X, maxX: -18.59 + DIPATI_UKUR_SHIFT_X, minZ: -83.05, maxZ: -81.17 },
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.entry.right, maxZ: -71.8 },

@@ -1881,6 +1881,10 @@ export class RemoteAvatarManager {
     for (const entry of this.avatars.values()) {
       const id = entry.playerId, peer = this.peers[id];
       const request = peer?.passenger;
+      if (request?.seatedCar && !peer.car && !peer.bike && !peer.wasted) {
+        entry.root.visible = false;
+        continue;
+      }
       const driver = request && this.peers[request.driverId];
       const remote = request && liveDriver(driver,Date.now()) && vehicleId(driver) === request.vehicleId &&
         driver.passengers?.includes(id) ? this.avatars.get(request.driverId) : undefined;

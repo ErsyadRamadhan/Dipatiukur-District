@@ -31,6 +31,8 @@ export interface SharedCarImpactRecord {
 }
 
 export interface RemoteCarRideState {
+  /** Offset from the vehicle origin in world axes, and fitted half-extents in metres. */
+  collision?: { x:number; z:number; halfWidth:number; halfLength:number };
   variant: CarVariantId;
   bodyHex: number;
   speed: number;
@@ -389,6 +391,7 @@ export interface RideImpact {
 export interface PassengerRequest {
   driverId: string;
   vehicleId: string;
+  seatedCar?: boolean;
 }
 
 export interface PlayerStateBroadcastPayload {

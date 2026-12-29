@@ -1377,24 +1377,9 @@ export function buildDipatiUkurOppositeSmartBlock(
     brace.rotation.x = 0.72;
   }
   // Exposed dark steel girder ceiling slab & cantilevered soffit (y = 3.92 .. 4.26m, z = -85.4 .. -71.2) + exposed beams + linear lights
-  // Keep the opening at the same position as the two flights in Forklik-L2.blend.
-  const shaft = { x0: -22.44, x1: -18.72, z0: -81.06, z1: -79.19 };
-  function piercedSlab(width: number, depth: number, y: number, height: number, mat: THREE.Material) {
-    const left = -15.65 - width / 2, right = -15.65 + width / 2;
-    const back = -78.3 - depth / 2, front = -78.3 + depth / 2;
-    for (const [x0,x1,z0,z1] of [
-      [left,right,back,shaft.z0], [left,right,shaft.z1,front],
-      [left,shaft.x0,shaft.z0,shaft.z1], [shaft.x1,right,shaft.z0,shaft.z1],
-    ]) {
-      addBox(forklikGroup,x1-x0,height,z1-z0,(x0+x1)/2,y,(z0+z1)/2,mat);
-    }
-  }
-  piercedSlab(14.9,14.2,4.09,.34,darkSteelMat);
+  addBox(forklikGroup,14.9,.34,14.2,-15.65,4.09,-78.3,darkSteelMat);
   for (const bx of [-22.6, -19.2, -15.8, -12.4, -9.0]) {
-    const spans = bx > shaft.x0 && bx < shaft.x1
-      ? [[-85.2,shaft.z0],[shaft.z1,-71.4]] : [[-85.2,-71.4]];
-    for (const [start,end] of spans)
-      addBox(forklikGroup,.18,.22,end-start,bx,3.88,(start+end)/2,darkSteelMat);
+    addBox(forklikGroup,.18,.22,13.8,bx,3.88,-78.3,darkSteelMat);
   }
   for (const lx of [-21.4, -17.6, -13.8]) {
     for (const lz of [-81.6, -77.6, -74.0]) {
@@ -1557,7 +1542,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   }
 
   // FLOORS 2, 3 & 4 (y = 4.26 .. 19.25m — EXACT 4-STORY HEIGHT MATCHING GEDUNG MIRACLE ~19.2m & WIDE 13.6m GLASS FACADE!)
-  piercedSlab(14.2,13.6,4.39,.26,forklikInteriorWallMat);
+  addBox(forklikGroup,14.2,.26,13.6,-15.65,4.39,-78.3,forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 8.8, -78.3, forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 13.35, -78.3, forklikInteriorWallMat);
   // Roof deck + overhanging dark-steel canopy + crisp white top parapet crown (maxY = 19.25m!)

@@ -14,6 +14,25 @@ const bike = {variant:'MATIC' as const,worldBikeId:'v',leanZ:0,bodyHex:0,speed:0
 const car = {variant:'SEDAN' as const,worldCarId:'v',steer:0,bodyHex:0,speed:0};
 
 describe('shared vehicles',()=>{
+  it('keeps a seated passenger in the same car across a driver change',()=>{
+    const passenger = {...rider('a'), passenger:{driverId:'old',vehicleId:'v',seatedCar:true}};
+    const peers = {a:passenger};
+    expect(grantSeats(peers,[],'new','v',at,0,3,'SEDAN',now)).toEqual(['a']);
+    expect(grantSeats(peers,[],'new','other',at,0,0,'SEDAN',now)).toEqual([]);
+    expect(grantSeats(peers,[],'new','v',at,0,0,undefined,now)).toEqual([]);
+    expect(grantSeats({},['a'],'new','v',at,0,0,'SEDAN',now)).toEqual([]);
+  });
+  it('moves the front contact inward while preserving the rear after a frontal dent',()=>{
+    const damaged = {...car,collision:{x:0,z:.15,halfWidth:.86,halfLength:2.05}};
+    const peers = {d:{...peer('d'),car:damaged}};
+    const stop = (side:number) => new PeerContacts().solve(peers,{speed:12,yaw:side>0 ? 0 : Math.PI},
+      {...at,z:side*6},0,0,now);
+    expect(stop(-1).z).toBeCloseTo(-1.9-rideBounds().halfLength-.004);
+    expect(stop(1).z).toBeCloseTo(2.2+rideBounds().halfLength+.004);
+    const local = new PeerContacts().solve({d:{...peer('d'),bike}},{speed:12,yaw:0},
+      {...at,z:6},0,0,now,'SEDAN',undefined,undefined,{...damaged.collision,yaw:0});
+    expect(local.z).toBeCloseTo(1.9+rideBounds().halfLength+.004);
+  });
   it('reserves one pillion, retains it in motion and releases on disconnect',()=>{
     const peers = {a:rider('a'),b:rider('b')};
     const seats = grantSeats(peers,[],'d','v',at,0,0,undefined,now);

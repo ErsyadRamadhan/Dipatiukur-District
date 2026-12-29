@@ -648,15 +648,16 @@ export function resolveCarMovement3Circle(
   wcDoorsOpen: readonly boolean[],
   skipColliderIds?: ReadonlySet<string>,
   targetLength?: number,
-  damageState?: CarDamageState | null
+  damageState?: CarDamageState | null,
+  body?: CarObb2D
 ): CarCollisionMoveResult {
   const m = getCarMetrics(variant);
   const fwdX = -Math.sin(yaw);
   const fwdZ = -Math.cos(yaw);
   const baseHalfLength = targetLength ? targetLength * 0.49 : m.halfLength;
-  const obb = computeDeformedCarObb(candX, candZ, yaw, m.halfWidth, baseHalfLength, damageState);
-  const offsetX = obb.x - candX;
-  const offsetZ = obb.z - candZ;
+  const obb = body ?? computeDeformedCarObb(0, 0, yaw, m.halfWidth, baseHalfLength, damageState);
+  const offsetX = obb.x;
+  const offsetZ = obb.z;
   const halfWidth = obb.halfWidth;
   const halfLength = obb.halfLength;
   const boundR = Math.hypot(halfWidth, halfLength);

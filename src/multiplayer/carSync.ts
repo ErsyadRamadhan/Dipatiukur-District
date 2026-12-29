@@ -64,6 +64,13 @@ export function sanitizeCarImpactList(raw: unknown): SharedCarImpactRecord[] {
   return out;
 }
 
+export function validCarCollision(box: RemoteCarRideState['collision']) {
+  return box && Number.isFinite(box.x) && Number.isFinite(box.z) &&
+    Math.hypot(box.x,box.z) <= .5 && Number.isFinite(box.halfWidth) &&
+    box.halfWidth >= .5 && box.halfWidth <= 1.5 && Number.isFinite(box.halfLength) &&
+    box.halfLength >= 1 && box.halfLength <= 3.2;
+}
+
 export function sanitizeRemoteCarRideState(raw: unknown): RemoteCarRideState | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<RemoteCarRideState>;
@@ -99,6 +106,7 @@ export function sanitizeRemoteCarRideState(raw: unknown): RemoteCarRideState | n
   const impacts = sanitizeCarImpactList(r.impacts);
 
   return {
+    ...(validCarCollision(r.collision) ? {collision:r.collision} : {}),
     variant,
     bodyHex: Math.floor(clamp(r.bodyHex, 0, 0xffffff)),
     speed: Number(clamp(r.speed, -20, 45).toFixed(2)),

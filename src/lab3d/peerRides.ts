@@ -2,6 +2,8 @@ import type { CarVariantId, PlayerStateBroadcastPayload as Peer, RemoteBikeRideS
 import { DRIVABLE_CAR_LABELS, getCarMetrics, resolveCarObbVsObb } from './DrivableCarController';
 import { MOTORCYCLE_OBB_HALF_LENGTH, MOTORCYCLE_OBB_HALF_WIDTH } from './DrivableMotorcycleController';
 import { collideVehicles, driverBody, vehicleMass } from './vehicleContact';
+import { validCarCollision, sanitizeCarImpactList } from '../multiplayer/carSync';
+import { computeDeformedCarObb, createInitialCarDamageState, evaluateCarImpact, type DeformedCarObb } from './CarDamageSystem';
 
 type Point = { x: number; y: number; z: number };
 type Peers = Record<string, Peer>;
@@ -48,9 +50,19 @@ export function grantSeats(peers: Peers, seated: string[], driver: string, vehic
   at: Point, yaw: number, speed: number, car: CarVariantId | undefined, now: number) {
   const limit = seatLimit[car ?? 'MOTOR'];
   const requests = (p: Peer) => live(p, now) && !p.car && !p.bike && !p.seated_pc_id &&
-    p.passenger?.driverId === driver && p.passenger.vehicleId === vehicle;
+    p.passenger?.vehicleId === vehicle && (p.passenger.driverId === driver || (!!car && p.passenger.seatedCar));
   let result = seated;
   if (seated.some(id => !requests(peers[id]))) result = seated.filter(id => requests(peers[id]));
+  // A driver taking over a parked car inherits its seated occupants before new requests.
+  if (car && !seated.length) {
+    for (const id in peers) {
+      const p = peers[id];
+      if (result.length >= limit) break;
+      if (p.passenger?.seatedCar && requests(p) && inReach(p.position, at, yaw, car)) {
+        result = [...result, id];
+      }
+    }
+  }
   if (Math.abs(speed) <= BOARD_SPEED) {
     for (const id in peers) {
       if (result.length >= limit) break;
@@ -68,10 +80,20 @@ export function pillion(bike: RemoteBikeRideState) {
     riderBackOffset: bike.variant === 'MAXI' ? .48 : .41 };
 }
 
-export function rideBounds(car?: CarVariantId, length?: number) {
-  const m = car && getCarMetrics(car);
-  return { halfWidth: m?.halfWidth ?? MOTORCYCLE_OBB_HALF_WIDTH,
-    halfLength: m && length && length > 1 && length < 12 ? length*.49 : m?.halfLength ?? MOTORCYCLE_OBB_HALF_LENGTH };
+export function rideBounds(car?: CarVariantId, length?: number, yaw = 0, ride?: Peer['car']) {
+  if (!car) return { x:0, z:0, yaw, halfWidth:MOTORCYCLE_OBB_HALF_WIDTH, halfLength:MOTORCYCLE_OBB_HALF_LENGTH };
+  const box = ride?.collision;
+  if (box && validCarCollision(box)) {
+    return { x:box.x, z:box.z, yaw, halfWidth:box.halfWidth, halfLength:box.halfLength };
+  }
+  // Legacy clients only broadcast the model and the damage history.
+  const metrics = getCarMetrics(car);
+  let damage = createInitialCarDamageState();
+  for (const hit of sanitizeCarImpactList(ride?.impacts)) {
+    damage = evaluateCarImpact(damage, hit.impactSpeed, hit.zone, hit.localOffsetX).nextState;
+  }
+  const halfLength = length && length >= 3 && length <= 6 ? length/2 : metrics.halfLength;
+  return computeDeformedCarObb(0,0,yaw,metrics.halfWidth,halfLength,damage,false);
 }
 
 type Driver = { yaw: number; speed: number; lateralVel?: number };
@@ -84,7 +106,7 @@ export class PeerContacts {
   private driver?: Driver;
 
   solve(peers: Peers, state: Driver, from: Point, x: number, z: number, now: number,
-    car?: CarVariantId, length?: number, sync?: ContactSync) {
+    car?: CarVariantId, length?: number, sync?: ContactSync, localBox?: DeformedCarObb) {
     if (state !== this.driver) { this.last.clear(); this.driver = state; }
     let impact = 0, nx = 0, nz = 0;
     for (const id of this.last.keys()) {
@@ -105,8 +127,11 @@ export class PeerContacts {
       const sample = {vehicle, x:pos.x, z:pos.z, at:now, hit:continuous ? prev.hit : -Infinity};
       this.last.set(id, sample);
       const dx = x-from.x-(pos.x-px), dz = z-from.z-(pos.z-pz);
-      const a = { ...rideBounds(car,length), yaw:state.yaw, x, z };
-      const b = { ...rideBounds(p.car?.variant,p.car?.targetLength), yaw:p.rotation.yaw, x:pos.x, z:pos.z };
+      const body = localBox ?? rideBounds(car,length,state.yaw);
+      const a = { ...body };
+      const b = rideBounds(p.car?.variant,p.car?.targetLength,p.rotation.yaw,p.car);
+      b.x += pos.x;
+      b.z += pos.z;
       const localMass = vehicleMass[car ?? 'MOTOR'], otherMass = vehicleMass[p.car?.variant ?? 'MOTOR'];
       const incoming = sync?.incoming;
       // The other client can see contact first and brake before its next pose reaches us.
@@ -124,8 +149,8 @@ export class PeerContacts {
       const steps = Math.min(96, Math.max(1, Math.ceil(Math.hypot(dx,dz)/.24)));
       for (let i=0; i<=steps; i++) {
         const left = 1-i/steps;
-        a.x = x-dx*left;
-        a.z = z-dz*left;
+        a.x = x+body.x-dx*left;
+        a.z = z+body.z-dz*left;
         const hit = resolveCarObbVsObb(a,b);
         if (!hit.hit) continue;
         const len = Math.hypot(hit.pushX,hit.pushZ);

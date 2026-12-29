@@ -116,26 +116,20 @@ for y in [10.1,11.55]:
     pipe('Mulut kran',(.31,y,1.19),(.5,y,1.19),.023,inox)
     box('Cermin',(.23,y,1.63),(.045,1.13,.72),inox)
 
-group = collection('02 | Lift dan tangga')
+group = collection('01–02 | Lift Forklik')
 interior.append(group)
-box('Inti lift',(2.99,2.16,1.64),(1.87,3.84,3.28),chalk)
-for x in [2.64,3.34]:
-    box('Daun lift',(x,4.099,1.075),(.686,.035,2.15),inox)
-box('Indikator lift',(2.99,4.104,2.43),(.58,.052,.21),ink)
-box('Tombol lift',(3.79,4.107,1.14),(.09,.047,.2),gold)
-# Two flights descend to the parking deck; reach the landing from the cashier lobby.
-rise = 4.44 / 26
-for i in range(13):
-    for x,y,top in [(4.52,3.86-i*.243,-4.44+(i+1)*rise),
-                    (5.43,.944+i*.243,-2.22+(i+1)*rise)]:
-        box('Anak tangga',(x,y,top-.077),(.88,.25,.154),stone)
-box('Bordes',(4.975,.59,-2.30),(1.79,.48,.16),stone)
-for x,z0,z1 in [(4.08,-3.36,-1.16),(5.87,.96,-1.16)]:
-    pipe('Pegangan tangga',(x,3.91,z0),(x,.89,z1),.031,inox)
-    for t in (0,.5,1):
-        y=3.91-3.02*t
-        z=z0+(z1-z0)*t
-        pipe('Tiang pegangan',(x,y,z-.94),(x,y,z),.02,ink)
+box('Inti lift',(2.99,2.16,-.36),(1.87,3.84,8.16),chalk)
+for level,base in [(1,-4.44),(2,0)]:
+    box('Kusen lift',(2.99,4.095,base+1.12),(1.57,.05,2.24),ink)
+    for x in [2.64,3.34]:
+        box('Daun lift',(x,4.13,base+1.075),(.686,.035,2.15),inox)
+    box('Indikator lift',(2.99,4.112,base+2.48),(1.58,.075,.32),ink)
+    sign('LIFT  /  0'+str(level),2.99,4.16,base+2.41,.2,gold)
+    bpy.context.object.rotation_euler.z = math.pi
+    box('Panel lift',(3.82,4.11,base+1.14),(.13,.06,.3),ink)
+    box('Tombol lift',(3.82,4.15,base+1.14),(.075,.03,.075),gold)
+    box('Ambang lift',(2.99,4.21,base+.012),(1.6,.25,.024),inox)
+sign('LIFT   /   BILIAR LT. 2',2.99,.22,-1.97,.16,ink)
 
 group = collection('02 | Ruang biliar')
 interior.append(group)
@@ -179,8 +173,7 @@ for x in (.28,6.8,13.29):
 box('Pelataran',(6.8,4.85,-4.58),(17,20,.16),stone)
 shell=group
 group=collection('02 | Pelat dan tepi denah')
-for x0,x1,y0,y1 in [(0,4.04,0,14.2),(5.91,13.6,0,14.2),(4.04,5.91,4.03,14.2),(4.04,5.91,0,.31)]:
-    box('Pelat lantai',((x0+x1)/2,(y0+y1)/2,-.11),(x1-x0,y1-y0,.22),stone)
+box('Pelat lantai',(6.8,7.1,-.11),(13.6,14.2,.22),stone)
 for x in (.06,13.54):
     box('Tepi lantai',(x,7.1,.09),(.12,14.18,.18),ink)
 for y in (.06,14.14):
