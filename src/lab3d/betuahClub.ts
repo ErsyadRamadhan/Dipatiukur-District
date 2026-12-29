@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import {
   BETUAH_CLUB_BOUNDS,
   BETUAH_CLUB_DOOR_BOUNDS,
@@ -335,12 +336,11 @@ export function buildBetuahUndergroundClub(parent: THREE.Group): BetuahClubHandl
     new THREE.MeshStandardMaterial({ color: 0x090a10, roughness: 0.92, metalness: 0.08 })
   );
   const darkFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: floorTexSet ? 0xffffff : 0x0e1018,
       map: floorTexSet?.map ?? undefined,
       roughnessMap: floorTexSet?.roughnessMap ?? undefined,
-      roughness: 0.34,
-      metalness: 0.38,
+      roughness: 0.56,
     })
   );
   const darkStairMat = trackMat(

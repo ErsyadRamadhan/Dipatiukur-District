@@ -109,7 +109,7 @@ def graphic(name, y, points, color):
          [tuple(range(len(points))) if area > 0 else tuple(reversed(range(len(points))))], color)
 
 
-def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, resolution=1):
+def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, resolution=1, finish='Matte'):
     # Convert lettering to editable outlines so the blend does not require external fonts.
     if font not in fonts:
         fonts[font] = bpy.data.fonts.load('C:/Windows/Fonts/' + font)
@@ -129,7 +129,7 @@ def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, re
     cx, cy = (max(xs)+min(xs))/2, (max(ys)+min(ys))/2
     sx, sy = w/(max(xs)-min(xs)), h/(max(ys)-min(ys))
     verts = [pos(x+(p.co.x-cx)*sx, y-p.co.z, z+(p.co.y-cy)*sy) for p in mesh.vertices]
-    part(word, verts, [tuple(f.vertices) for f in mesh.polygons], color)
+    part(word, verts, [tuple(f.vertices) for f in mesh.polygons], color, finish)
     obj.to_mesh_clear()
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.curves.remove(curve)
@@ -193,7 +193,7 @@ def mapped_batches(materials, prefix):
     parts[:] = [(obj,kind) for obj,kind in parts if kind not in materials]
 
 
-def export(name, prefix, eye, target, lens, distance, by_section=False):
+def export(name, prefix, eye, target, lens, distance, by_section=False, split_sections=False, bake=None):
     # Keep the blend editable. Bake the untextured geometry by finish in the GLB.
     for font in fonts.values():
         bpy.data.fonts.remove(font)
@@ -233,7 +233,7 @@ def export(name, prefix, eye, target, lens, distance, by_section=False):
     for obj, kind in parts:
         if kind == 'Print':
             continue
-        label = obj.users_collection[0].name if by_section else prefix
+        label = obj.users_collection[0].name if by_section or split_sections else prefix
         batches.setdefault((label, kind), []).append(obj)
     for (label, finish), objects in batches.items():
         vertices, faces, colors = [], [], []
@@ -248,9 +248,11 @@ def export(name, prefix, eye, target, lens, distance, by_section=False):
         mesh = bpy.data.meshes.new(label + '-' + finish)
         mesh.from_pydata(vertices, [], faces)
         mesh.update()
-        attr = mesh.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
-        for item, color in zip(attr.data, colors):
-            item.color = color
+        attr = bake(mesh, colors) if bake else None
+        if attr is None:
+            attr = mesh.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
+            for item, color in zip(attr.data, colors):
+                item.color = color
         mesh.color_attributes.active_color = attr
         model = bpy.data.objects.new(mesh.name, mesh)
         model.data.materials.append(paint('ffe4ad' if finish == 'Lights' else 'ffffff', finish))
@@ -259,7 +261,13 @@ def export(name, prefix, eye, target, lens, distance, by_section=False):
         bpy.context.view_layer.objects.active = model
         print(mesh.name, 'triangles', len(mesh.loop_triangles))
 
-    target = ROOT / 'public/models/street/du' / (name+'.glb')
-    bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True,
-                              export_vertex_color='ACTIVE', export_texcoords=True,
-                              export_animations=False, export_extras=False, export_cameras=False)
+    # Optional per-collection GLBs let an enterable site share one editable file.
+    selected = list(bpy.context.selected_objects)
+    for file in dict.fromkeys(label for label, _ in batches) if split_sections else [name]:
+        if split_sections:
+            for obj in selected:
+                obj.select_set(obj.name.rsplit('-', 1)[0] == file)
+        target = ROOT / 'public/models/street/du' / (file+'.glb')
+        bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True,
+                                  export_vertex_color='ACTIVE', export_texcoords=True,
+                                  export_animations=False, export_extras=False, export_cameras=False)

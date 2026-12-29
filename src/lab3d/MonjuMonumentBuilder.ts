@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import { MONJU_PLAN as P, monjuLocalGroundOffset, monjuWingHeight } from './monjuLayout';
 
@@ -794,7 +795,7 @@ export function buildMonjuMonument(foundationDepth = 0): MonjuMonumentHandle {
   );
   const stoneMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.02 }));
   const graniteMat = track(
-    new THREE.MeshStandardMaterial({ color: graniteTex ? 0xffffff : 0x4b5452, map: graniteTex, vertexColors: true, roughness: 0.24, metalness: 0.12 })
+    polishedFloor({ color: graniteTex ? 0xffffff : 0x4b5452, map: graniteTex, vertexColors: true, roughness: 0.3 })
   );
   const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0.55 }));
 

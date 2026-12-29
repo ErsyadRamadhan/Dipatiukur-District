@@ -159,20 +159,20 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
     <aside
       data-testid="perf-stats-overlay"
       aria-label="Performance Stats & Profiler Logs"
-      className="fixed left-2.5 top-[58px] z-40 w-[348px] max-w-[calc(100vw-1.25rem)] max-h-[calc(100dvh-210px)] flex flex-col rounded-[4px] bg-[#08101e]/96 border border-sky-400/40 text-slate-100 shadow-[0_12px_30px_rgba(2,8,23,0.65)] font-mono text-[11px] leading-tight pointer-events-auto select-text"
+      className="du-profiler app-ui"
     >
       {/* Header Bar */}
-      <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-700/80 bg-[#0d192e]/95 shrink-0">
+      <div className="flex items-center justify-between gap-2 p-2 bg-tarmac border-l-4 border-traffic shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <Activity className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
           <span className={`font-bold text-[12px] ${getFpsColorClass(snapshot.fps)}`}>
             {snapshot.fps.toFixed(1)} FPS
           </span>
-          <span className="text-slate-400 text-[10px]">
+          <span className="text-slate-300 text-[11.5px]">
             (1%: {snapshot.low1PctFps.toFixed(0)})
           </span>
           <span
-            className={`px-1.5 py-0.5 rounded-[2px] border text-[9px] font-bold tracking-wide ${badge.cls}`}
+            className={`px-1.5 py-0.5 rounded-[2px] border text-[11px] font-bold tracking-wide ${badge.cls}`}
           >
             {badge.label}
           </span>
@@ -227,7 +227,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
       </div>
 
       {/* Compact Quick Line */}
-      <div className="px-2.5 py-1 bg-[#0b1526]/90 border-b border-slate-800 flex items-center justify-between text-[10px] text-slate-300 shrink-0">
+      <div className="px-2.5 py-1 bg-[#0b1526]/90 border-b border-slate-800 flex items-center justify-between text-[11.5px] text-slate-300 shrink-0">
         <span>
           FT <strong className="text-white">{snapshot.avgFrameMs.toFixed(1)}ms</strong> (p95:{' '}
           {snapshot.p95FrameMs.toFixed(1)})
@@ -254,13 +254,13 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
       {!compact && (
         <div className="overflow-y-auto p-2.5 space-y-2.5">
           {/* Diagnosis Banner */}
-          <div className={`px-2 py-1.5 rounded-[3px] border text-[10px] leading-snug ${badge.cls}`}>
+          <div className={`px-2 py-1.5 rounded-[3px] border text-[11.5px] leading-snug ${badge.cls}`}>
             {snapshot.bottleneckReason}
           </div>
 
           {/* Frame-Time Sparkline (last 60 frames) */}
           <div className="rounded-[3px] bg-slate-950/70 border border-slate-800 p-1.5">
-            <div className="flex items-center justify-between text-[9.5px] text-slate-400 mb-1">
+            <div className="flex items-center justify-between text-[9.5px] text-slate-300 mb-1">
               <span>FRAME TIME GRAPH (60f)</span>
               <span>
                 {snapshot.viewport.width}x{snapshot.viewport.height} @
@@ -293,21 +293,21 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
           </div>
 
           {/* WebGL & Memory Grid */}
-          <div className="grid grid-cols-3 gap-1 text-[10px]">
+          <div className="grid grid-cols-3 gap-1 text-[11.5px]">
             <div className="rounded bg-slate-900/80 border border-slate-800 px-1.5 py-1">
-              <div className="text-slate-400 text-[9px]">GEOS / TEX</div>
+              <div className="text-slate-300 text-[11px]">GEOS / TEX</div>
               <div className="text-slate-100 font-semibold">
                 {snapshot.render.geometries} / {snapshot.render.textures}
               </div>
             </div>
             <div className="rounded bg-slate-900/80 border border-slate-800 px-1.5 py-1">
-              <div className="text-slate-400 text-[9px]">SHADERS / SHD</div>
+              <div className="text-slate-300 text-[11px]">SHADERS / SHD</div>
               <div className="text-slate-100 font-semibold">
                 {snapshot.render.programs} / {snapshot.render.shadowUpdatesPerSec}/s
               </div>
             </div>
             <div className="rounded bg-slate-900/80 border border-slate-800 px-1.5 py-1">
-              <div className="text-slate-400 text-[9px]">JS HEAP</div>
+              <div className="text-slate-300 text-[11px]">JS HEAP</div>
               <div className="text-slate-100 font-semibold">
                 {snapshot.memory.heapUsedMb !== null
                   ? `${snapshot.memory.heapUsedMb.toFixed(0)} MB`
@@ -318,7 +318,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
 
           {/* CPU Phase Breakdown */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[9.5px] text-slate-400">
+            <div className="flex items-center justify-between text-[9.5px] text-slate-300">
               <span>CPU PHASE BREAKDOWN</span>
               <span>
                 POS ({snapshot.player.x.toFixed(0)}, {snapshot.player.z.toFixed(0)})
@@ -328,7 +328,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
               {phaseRows.map((row) => {
                 const pct = Math.min(100, (row.ms / maxPhaseScale) * 100);
                 return (
-                  <div key={row.label} className="flex items-center gap-1.5 text-[10px]">
+                  <div key={row.label} className="flex items-center gap-1.5 text-[11.5px]">
                     <span className="w-[62px] text-slate-300 shrink-0">{row.label}</span>
                     <div className="flex-1 h-2 rounded-[2px] bg-slate-800 overflow-hidden">
                       <div
@@ -347,7 +347,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
 
           {/* Active Zone Culling Status */}
           <div className="space-y-1">
-            <div className="text-[9.5px] text-slate-400">ZONA CULLING</div>
+            <div className="text-[9.5px] text-slate-300">ZONA CULLING</div>
             <div className="flex flex-wrap gap-1">
               {snapshot.zones.map((z) => (
                 <span
@@ -355,7 +355,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
                   className={`px-1.5 py-0.5 rounded-[2px] border text-[9.5px] ${
                     z.visible
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
-                      : 'bg-slate-800/80 border-slate-700 text-slate-400'
+                      : 'bg-slate-800/80 border-slate-700 text-slate-300'
                   }`}
                 >
                   {z.name}: {z.visible ? 'ON' : 'CULLED'}
@@ -367,20 +367,20 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
 
           {/* Top 6 Heaviest Visible 3D Groups */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[9.5px] text-slate-400">
+            <div className="flex items-center justify-between text-[9.5px] text-slate-300">
               <span>TOP OBJEK TERBERAT (VISIBLE)</span>
               <span>TRIS / MESH</span>
             </div>
             <div className="rounded-[3px] bg-slate-950/70 border border-slate-800 divide-y divide-slate-800/80">
               {snapshot.heavyGroups.length === 0 ? (
-                <div className="px-2 py-1.5 text-[10px] text-slate-400">
+                <div className="px-2 py-1.5 text-[11.5px] text-slate-300">
                   Klik tombol Scan untuk analisis mesh...
                 </div>
               ) : (
                 snapshot.heavyGroups.map((g, i) => (
                   <div
                     key={`${g.name}-${i}`}
-                    className="px-2 py-1 flex items-center justify-between gap-2 text-[10px]"
+                    className="px-2 py-1 flex items-center justify-between gap-2 text-[11.5px]"
                   >
                     <span className="truncate text-slate-200" title={g.name}>
                       {i + 1}. {g.name}
@@ -401,16 +401,16 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-1">
               <div className="flex items-center gap-1">
-                <span className="text-[9.5px] text-slate-400">LOGS ({filteredLogs.length})</span>
+                <span className="text-[9.5px] text-slate-300">LOGS ({filteredLogs.length})</span>
                 {(['ALL', 'SPIKE', 'WARN'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setLogFilter(tab)}
-                    className={`px-1.5 py-0.5 rounded-[2px] text-[9px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer ${
+                    className={`px-1.5 py-0.5 rounded-[2px] text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer ${
                       logFilter === tab
                         ? 'bg-sky-500/30 text-sky-200 border border-sky-400/50'
-                        : 'bg-slate-800/80 text-slate-400 border border-slate-700 hover:text-slate-200'
+                        : 'bg-slate-800/80 text-slate-300 border border-slate-700 hover:text-slate-200'
                     }`}
                   >
                     {tab}
@@ -422,7 +422,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
                 title="Bersihkan logs"
                 aria-label="Bersihkan logs"
                 onClick={handleClearLogs}
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
               >
                 <Trash2 className="w-2.5 h-2.5" aria-hidden="true" />
                 Clear
@@ -433,13 +433,13 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
               className="max-h-[135px] overflow-y-auto rounded-[3px] bg-slate-950/85 border border-slate-800 p-1.5 space-y-1 text-[9.5px]"
             >
               {filteredLogs.length === 0 ? (
-                <div className="text-slate-400 py-1 text-center">
+                <div className="text-slate-300 py-1 text-center">
                   Belum ada log {logFilter === 'ALL' ? '' : logFilter}, performa berjalan normal.
                 </div>
               ) : (
                 filteredLogs.map((log) => (
                   <div key={log.id} className="leading-snug break-words">
-                    <span className="text-slate-400 mr-1">{log.timeStr}</span>
+                    <span className="text-slate-300 mr-1">{log.timeStr}</span>
                     <span
                       className={`inline-block px-1 rounded-[2px] border text-[8.5px] font-bold mr-1 ${getLogLevelClass(log.level)}`}
                     >

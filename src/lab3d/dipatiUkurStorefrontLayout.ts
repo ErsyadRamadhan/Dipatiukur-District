@@ -160,7 +160,9 @@ export function getDipatiUkurStorefrontLots(segments: readonly BandungRoadSegmen
 
 type Lot = ReturnType<typeof getDipatiUkurStorefrontLots>[number];
 
-export function overlapsDipatiUkurStorefront(building: BandungDummyBuilding, lot: Lot): boolean {
+export function overlapsDipatiUkurStorefront(
+  building: Pick<BandungDummyBuilding, 'cx' | 'cz' | 'width' | 'depth' | 'rotY'>, lot: Lot,
+): boolean {
   const ux = Math.cos(lot.yaw), uz = -Math.sin(lot.yaw);
   const vx = -uz, vz = ux;
   const dx = building.cx - lot.x + vx * lot.depth / 2;

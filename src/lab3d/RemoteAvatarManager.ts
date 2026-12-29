@@ -1,5 +1,5 @@
 import { fitFuelUniform } from './FuelAttendantUniform';
-import type { FuelPump } from './fuelStations';
+import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -1108,6 +1108,8 @@ export class RemoteAvatarManager {
     metalness: 0.05,
   });
 
+  readonly assetsReady: Promise<void>;
+
   constructor(scene: THREE.Scene, options?: RemoteAvatarManagerOptions) {
     this.parentGroup.name = 'remote-player-avatars';
     scene.add(this.parentGroup);
@@ -1116,9 +1118,7 @@ export class RemoteAvatarManager {
       typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent ?? '');
     const shouldAutoLoad =
       options?.autoLoadAssets ?? (typeof window !== 'undefined' && !isJsdom);
-    if (shouldAutoLoad) {
-      void this.preloadTemplates();
-    }
+    this.assetsReady = shouldAutoLoad ? this.preloadTemplates() : Promise.resolve();
   }
 
   private async preloadTemplates(): Promise<void> {
@@ -1784,7 +1784,7 @@ export class RemoteAvatarManager {
           }
           entry.carAppliedImpactCount = impacts.length;
           entry.bodyGroup.visible = false;
-          const groundY = Math.max(LAB_FLOOR_Y, live.position.y - PLAYER_EYE_HEIGHT);
+          const groundY = live.position.y - PLAYER_EYE_HEIGHT;
           entry.targetPos.set(live.position.x, groundY, live.position.z);
           entry.targetYaw = live.rotation.yaw;
         } else if (remoteBike) {
@@ -1814,7 +1814,7 @@ export class RemoteAvatarManager {
             entry.bikeVisualSig = bikeSig;
             entry.root.add(entry.bikeVisual.root);
           }
-          const groundY = Math.max(LAB_FLOOR_Y, live.position.y - PLAYER_EYE_HEIGHT);
+          const groundY = live.position.y - PLAYER_EYE_HEIGHT;
           entry.targetPos.set(live.position.x, groundY, live.position.z);
           entry.targetYaw = live.rotation.yaw;
         } else {
@@ -2114,7 +2114,13 @@ export class RemoteAvatarManager {
   }
 
   // Each pump has its own skeleton and mixer, sharing the loaded model and clips.
-  public updateFuelAttendant(pump: FuelPump, position: THREE.Vector3, yaw: number, walking: boolean, dt: number) {
+  /** Draw one real uniform during preload to warm skinned and shadow variants. */
+  public showFuelAttendantForWarmup(): void {
+    const pump = PERTAMINA_PUMPS[0];
+    if (pump) this.getFuelAttendant(pump).root.visible = true;
+  }
+
+  private getFuelAttendant(pump: FuelPump): AvatarEntry {
     let attendant = this.attendants.get(pump);
     if (!attendant) {
       const id = `${pump.station}-${pump.number}`;
@@ -2125,7 +2131,11 @@ export class RemoteAvatarManager {
       attendant = { entry, disposeUniform: entry.rigged ? fitFuelUniform(entry.rigged.model) : undefined };
       this.attendants.set(pump, attendant);
     }
-    const { entry: npc } = attendant;
+    return attendant.entry;
+  }
+
+  public updateFuelAttendant(pump: FuelPump, position: THREE.Vector3, yaw: number, walking: boolean, dt: number) {
+    const npc = this.getFuelAttendant(pump);
     npc.root.visible = true;
     npc.root.position.copy(position);
     npc.targetPos.copy(position);
@@ -2139,9 +2149,33 @@ export class RemoteAvatarManager {
   }
 
   // Resolve the grip after the normal walk/idle mixer so the prop can follow the real palm.
-  public reachForFuelProp(actor: 'player' | FuelPump, target: THREE.Vector3,
+  public poseFuelCustomer(id: string, position?: THREE.Vector3, yaw = 0, open = 0, dt = 0) {
+    const entry = this.avatars.get(id);
+    if (!entry) return;
+    entry.bikeVisual?.setSeatOpen?.(open);
+    entry.bodyGroup.visible = !!position || !entry.carRide;
+    if (!position) {
+      entry.bodyGroup.position.set(0,0,0);
+      entry.bodyGroup.rotation.set(0,0,0);
+      return;
+    }
+    // Pose just the person beside the stationary vehicle, keeping the vehicle attached.
+    const {carRide,bikeRide,animationState} = entry;
+    entry.carRide = entry.bikeRide = null;
+    entry.animationState = 'idle';
+    try {
+      this.animateAvatarEntry(entry,dt,1,false,0);
+    } finally {
+      Object.assign(entry,{carRide,bikeRide,animationState});
+    }
+    entry.root.worldToLocal(entry.bodyGroup.position.copy(position));
+    entry.bodyGroup.rotation.y = yaw - entry.root.rotation.y;
+  }
+
+  public reachForFuelProp(actor: string | FuelPump, target: THREE.Vector3,
     weight: number, palmOut: THREE.Vector3, lean = 0, left = false) {
-    const entry = actor === 'player' ? this.localAvatar : this.attendants.get(actor)?.entry;
+    const entry = actor === 'player' ? this.localAvatar : typeof actor === 'string'
+      ? this.avatars.get(actor) : this.attendants.get(actor)?.entry;
     const rig = entry?.rigged;
     if (!entry || !rig) {
       if (entry?.fallback) (left ? entry.fallback.leftArm : entry.fallback.rightArm).rotation.x = -weight * 1.32;
@@ -2167,7 +2201,7 @@ export class RemoteAvatarManager {
       left ? bones.leftForeArm : bones.rightForeArm, left ? bones.leftHand : bones.rightHand,
       this.reachPoint, left ? 1 : -1, palm, left ? bones.leftFingers : bones.rightFingers, weight * 0.55);
     const hand = left ? bones.leftHand : bones.rightHand;
-    if (hand && (actor === 'player' || left)) hand.rotation.x -= 0.52 * weight;
+    if (hand && (typeof actor === 'string' || left)) hand.rotation.x -= 0.52 * weight;
     palm.getWorldPosition(palmOut);
   }
 

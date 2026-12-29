@@ -171,7 +171,8 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
   return (
     <div
       data-testid="mobile-touch-controls"
-      className="pointer-events-none fixed inset-0 z-15 app-ui select-none"
+      className="du-touch pointer-events-none fixed inset-0 z-15 app-ui select-none"
+      data-driving={!!ridingMotorcycle}
     >
       {/* Bottom-Left Analog Joystick + Sprint Toggle */}
       <div
@@ -192,8 +193,8 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
           onPointerCancel={handleStickPointerUp}
           className={`pointer-events-auto relative ${stickSizeClass} rounded-full border-2 transition-colors duration-120 touch-none flex items-center justify-center ${
             stickEngaged
-              ? 'bg-[#0A1D3D]/55 border-[#60A5FA] shadow-[0_0_0_2px_rgba(11,102,228,0.3)]'
-              : 'bg-[#0A1D3D]/42 border-white/45 shadow-[var(--shadow-md)]'
+                ? 'bg-district/80 border-traffic'
+              : 'bg-district/42 border-white/45 shadow-[var(--shadow-md)]'
           }`}
         >
           {/* Directional compass ticks */}
@@ -218,15 +219,15 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
           <div
             className={`pointer-events-none size-[46px] rounded-full border-2 flex items-center justify-center shadow-[var(--shadow-md)] transition-colors duration-100 ${
               stickEngaged
-                ? 'bg-[#0046A8] border-white'
-                : 'bg-white/92 border-[#0046A8]'
+                  ? 'bg-traffic border-district'
+                : 'bg-white/92 border-wayfinding'
             }`}
             style={{
               transform: `translate3d(${knobOffset.x.toFixed(1)}px, ${knobOffset.y.toFixed(1)}px, 0)`,
             }}
           >
             <span
-              className={`size-2.5 rounded-full ${stickEngaged ? 'bg-[#93C5FD]' : 'bg-[#0046A8]'}`}
+              className={`size-2.5 rounded-full ${stickEngaged ? 'bg-district' : 'bg-wayfinding'}`}
               aria-hidden="true"
             />
           </div>
@@ -244,8 +245,8 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
           }}
           className={`pointer-events-auto min-h-[44px] min-w-[44px] px-2.5 rounded-[3px] border-2 flex flex-col items-center justify-center gap-0.5 text-[10px] app-mono font-bold transition-colors touch-none shadow-[var(--shadow-md)] ${
             sprintLocked
-              ? 'bg-[#0046A8] border-white text-white'
-              : 'bg-white/92 border-[#8EB6E8] text-[#0B1D3A] active:bg-[#EAF2FF]'
+              ? 'bg-wayfinding border-white text-white'
+              : 'bg-white/92 border-rule text-print active:bg-mist'
           }`}
         >
           <Footprints className="w-4 h-4" aria-hidden="true" />
@@ -255,7 +256,7 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
 
       {/* Bottom-Right Voice & Context Interact Buttons */}
       <div
-        className="pointer-events-none fixed flex flex-col items-end gap-2"
+        className="du-thumb pointer-events-none fixed flex flex-col items-end gap-2"
         style={{
           right: 'max(0.85rem, env(safe-area-inset-right))',
           bottom: 'max(0.95rem, env(safe-area-inset-bottom))',
@@ -277,7 +278,7 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
             <span>Tonjok</span>
           </button>
         )}
-        {hoveredTarget && (
+        {hoveredTarget && !ridingMotorcycle && (
           <button
             type="button"
             data-testid="mobile-interact-btn"
@@ -285,7 +286,7 @@ export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouch
             onClick={() => {
               onInteract();
             }}
-            className="pointer-events-auto min-h-[48px] max-w-[210px] px-4 py-2 rounded-[3px] bg-[#0046A8] active:bg-[#002B6B] border-2 border-white text-white shadow-[var(--shadow-lg)] inline-flex items-center gap-2 text-[12px] font-semibold touch-none modal-panel-enter"
+            className="du-interact pointer-events-auto min-h-[48px] px-4 py-2 rounded-[3px] inline-flex items-center gap-2 touch-none modal-panel-enter"
           >
             <Hand className="w-4 h-4 shrink-0 text-[#BAE6FD]" aria-hidden="true" />
             <span className="truncate">{formatCompactActionLabel(hoveredTarget.actionHint)}</span>

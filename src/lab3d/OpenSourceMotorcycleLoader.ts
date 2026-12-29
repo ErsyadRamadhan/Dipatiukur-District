@@ -225,6 +225,8 @@ export function createReversibleParkedBikeBatch(
       linkedEntries[i].bikeRoot.visible = !linkedEntries[i].taken;
     }
     container.updateMatrixWorld(true);
+    const wasVisible = container.visible;
+    container.visible = true;
     currentBatch = batchStaticMeshes(container, {
       includeNamedMeshes: true,
       batchNamePrefix: prefix,
@@ -232,6 +234,7 @@ export function createReversibleParkedBikeBatch(
       mergeByColor: true,
       includeTransparent: true,
     });
+    container.visible = wasVisible;
     freezeStaticTransforms(container);
   };
 

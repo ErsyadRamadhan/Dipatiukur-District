@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
@@ -51,7 +52,7 @@ export function LecturerSeatBar() {
       data-testid="lecturer-seat-bar"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2 sm:px-2.5 py-1.5 shadow-[var(--shadow-md)]">
+        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-rule px-2 sm:px-2.5 py-1.5 shadow-[var(--shadow-md)]">
           <Button
             variant="secondary"
             size="sm"
@@ -59,20 +60,20 @@ export function LecturerSeatBar() {
             data-testid="leave-lecturer-seat-btn"
             className="min-h-[36px] sm:min-h-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+            <ArrowLeft className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
             <span>Berdiri</span>
             <Kbd className="hidden sm:inline-flex">ESC</Kbd>
           </Button>
           <span className="h-4 w-px bg-[#C5D9F2]" aria-hidden="true" />
-          <span className="app-display text-[11.5px] sm:text-[12px] font-bold px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white">
+          <span className="app-display text-[13px] sm:text-[13px] font-bold px-2 py-0.5 rounded-[2px] bg-wayfinding text-white">
             MEJA DOSEN
           </span>
-          <span className="app-mono text-[11px] text-[#334E73] hidden sm:inline">
+          <span className="app-mono text-[12px] text-copy hidden sm:inline">
             Klik Laptop atau Buku Absen di meja
           </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-[3px] bg-white/95 border border-[#8EB6E8] p-1 shadow-[var(--shadow-md)]">
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-[3px] bg-white/95 border border-rule p-1 shadow-[var(--shadow-md)]">
           <Button
             variant="primary"
             size="sm"
@@ -96,7 +97,7 @@ export function LecturerSeatBar() {
             data-testid="open-attendance-book-btn"
             className="min-h-[36px] sm:min-h-0"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+            <BookOpen className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
             <span>Buku Absen</span>
           </Button>
         </div>
@@ -104,7 +105,7 @@ export function LecturerSeatBar() {
 
       {hoveredTarget && (
         <div className="flex justify-center">
-          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11.5px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)]">
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-wayfinding text-[13px] font-semibold text-print app-mono shadow-[var(--shadow-md)]">
             {hoveredTarget.actionHint}
           </div>
         </div>
@@ -129,7 +130,8 @@ export function AttendanceBookModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="attendance-book-modal"
       role="dialog"
       aria-modal="true"
@@ -138,15 +140,15 @@ export function AttendanceBookModal() {
         if (e.target === e.currentTarget) setLecturerModal(null);
       }}
     >
-      <div className="w-full max-w-3xl max-h-[92dvh] rounded-[4px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+      <div className="du-sheet max-w-3xl">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0 pr-2">
-            <BookOpen className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <BookOpen className="w-4 h-4 text-mist shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <h2 id="attendance-modal-title" className="app-display text-[14.5px] sm:text-[15px] font-bold text-white truncate">
                 Buku Absen &amp; Monitor Praktikum Lab UNIKOM
               </h2>
-              <p className="text-[11px] text-[#DBEAFE] truncate">
+              <p className="text-[12px] text-mist truncate">
                 Daftar hadir praktikan online serta status 16 meja PC (PC-01 s/d PC-16)
               </p>
             </div>
@@ -162,9 +164,9 @@ export function AttendanceBookModal() {
           </Button>
         </div>
 
-        <div className="p-3 sm:p-4 overflow-y-auto app-scroll space-y-3.5 sm:space-y-4 bg-[#F4F8FF]">
+        <div className="p-3 sm:p-4 overflow-y-auto app-scroll space-y-3.5 sm:space-y-4 bg-newsprint">
           <div className="rounded-[3px] bg-white border border-[#C5D9F2] p-3 space-y-2">
-            <div className="flex items-center justify-between text-[12px] font-semibold text-[#0046A8]">
+            <div className="flex items-center justify-between text-[13px] font-semibold text-wayfinding">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="w-4 h-4" />
                 Daftar Hadir Praktikan Online ({onlinePlayers.length || (myUsername ? 1 : 0)})
@@ -172,21 +174,21 @@ export function AttendanceBookModal() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {onlinePlayers.length === 0 ? (
-                <span className="px-2.5 py-1 rounded-[2px] bg-[#EAF2FF] border border-[#C5D9F2] app-mono text-[11px] text-[#0046A8]">
+                <span className="px-2.5 py-1 rounded-[2px] bg-mist border border-[#C5D9F2] app-mono text-[12px] text-wayfinding">
                   {myUsername || 'Dosen / Lokal'} (Hadir)
                 </span>
               ) : (
                 onlinePlayers.map((p) => (
                   <span
                     key={p.player_id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#EAF2FF] border border-[#C5D9F2] app-mono text-[11px] text-[#0B1D3A]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-mist border border-[#C5D9F2] app-mono text-[12px] text-print"
                   >
                     <span
                       className="size-2 rounded-full"
                       style={{ backgroundColor: p.avatar_color }}
                     />
                     <span className="font-semibold">{p.username}</span>
-                    <span className="text-[#0046A8]">
+                    <span className="text-wayfinding">
                       ({p.seated_pc_id ?? p.animation_state})
                     </span>
                   </span>
@@ -209,12 +211,12 @@ export function AttendanceBookModal() {
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="app-display text-[13px] font-bold text-[#0046A8]">{pcId}</span>
+                        <span className="app-display text-[13px] font-bold text-wayfinding">{pcId}</span>
                         <StatusBadge tone={snap.state === 'OFF' ? 'neutral' : 'info'}>
                           {statusLabel}
                         </StatusBadge>
                       </div>
-                      <div className="app-mono text-[11px] text-[#334E73] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <div className="app-mono text-[12px] text-copy flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>{occupant ? occupant.username : 'Kosong'}</span>
                         <span>·</span>
                         {completed ? (
@@ -223,7 +225,7 @@ export function AttendanceBookModal() {
                             Selesai
                           </span>
                         ) : (
-                          <span className="text-[#526C91]">Belum selesai</span>
+                          <span className="text-note">Belum selesai</span>
                         )}
                       </div>
                     </div>
@@ -241,8 +243,8 @@ export function AttendanceBookModal() {
             </div>
           ) : (
             <div className="rounded-[3px] bg-white border border-[#C5D9F2] overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[11.5px]">
-                <thead className="bg-[#0A1D3D] text-white app-mono text-[10.5px]">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead className="bg-district text-white app-mono text-[12px]">
                   <tr>
                     <th className="py-2 px-3">PC</th>
                     <th className="py-2 px-3">Operator</th>
@@ -258,10 +260,10 @@ export function AttendanceBookModal() {
                     const occupant = onlinePlayers.find((p) => p.seated_pc_id === pcId);
                     const completed = Boolean(partitionCompletedByPc[pcId]);
                     return (
-                      <tr key={pcId} className="hover:bg-[#F4F8FF]">
-                        <td className="py-1.5 px-3 app-display font-bold text-[#0046A8]">{pcId}</td>
-                        <td className="py-1.5 px-3 app-mono text-[#0B1D3A]">
-                          {occupant ? occupant.username : <span className="text-[#526C91]">Kosong</span>}
+                      <tr key={pcId} className="hover:bg-newsprint">
+                        <td className="py-1.5 px-3 app-display font-bold text-wayfinding">{pcId}</td>
+                        <td className="py-1.5 px-3 app-mono text-print">
+                          {occupant ? occupant.username : <span className="text-note">Kosong</span>}
                         </td>
                         <td className="py-1.5 px-3">
                           <StatusBadge tone={snap.state === 'OFF' ? 'neutral' : 'info'}>
@@ -275,7 +277,7 @@ export function AttendanceBookModal() {
                               Selesai
                             </span>
                           ) : (
-                            <span className="text-[#526C91] app-mono">Belum selesai</span>
+                            <span className="text-note app-mono">Belum selesai</span>
                           )}
                         </td>
                         <td className="py-1.5 px-3 text-right">
@@ -362,7 +364,8 @@ export function LecturerLaptopModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="lecturer-laptop-modal"
       role="dialog"
       aria-modal="true"
@@ -371,10 +374,10 @@ export function LecturerLaptopModal() {
         if (e.target === e.currentTarget) setLecturerModal(null);
       }}
     >
-      <div className="w-full max-w-[520px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+      <div className="du-sheet max-w-[520px]">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Laptop className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <Laptop className="w-4 h-4 text-mist shrink-0" aria-hidden="true" />
             <h2 id="lecturer-laptop-title" className="app-display text-[15px] font-bold text-white truncate">
               Laptop Dosen · Kontrol Kelas
             </h2>
@@ -392,7 +395,7 @@ export function LecturerLaptopModal() {
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
           {!mainPowerOn && (
-            <div className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]">
+            <div className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[13px] font-medium text-[#B91C1C]">
               Listrik Lab sedang padam (MCB OFF). Kontrol fasilitas menunggu daya utama kembali menyala.
             </div>
           )}
@@ -424,7 +427,7 @@ export function LecturerLaptopModal() {
               }}
               data-testid="lecturer-open-ac-btn"
             >
-              <Snowflake className="w-3.5 h-3.5 text-[#0046A8]" />
+              <Snowflake className="w-3.5 h-3.5 text-wayfinding" />
               <span>AC: {acPoweredOn ? `${acTemperature}°C` : 'OFF'}</span>
             </Button>
 
@@ -437,18 +440,18 @@ export function LecturerLaptopModal() {
               }}
               data-testid="lecturer-open-projector-btn"
             >
-              <Projector className="w-3.5 h-3.5 text-[#0046A8]" />
+              <Projector className="w-3.5 h-3.5 text-wayfinding" />
               <span>Proyektor: {projectorPoweredOn ? 'ON' : 'OFF'}</span>
             </Button>
           </div>
 
           {/* Broadcast Live Class Announcement */}
-          <form onSubmit={handleSendAnnouncement} className="space-y-2 border-t border-[#D6E4F7] pt-3.5">
+          <form onSubmit={handleSendAnnouncement} className="space-y-2 border-t border-rule pt-3.5">
             <label
               htmlFor="lecturer-announcement-input"
-              className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0B1D3A]"
+              className="flex items-center gap-1.5 text-[12.5px] font-semibold text-print"
             >
-              <Megaphone className="w-4 h-4 text-[#0046A8]" />
+              <Megaphone className="w-4 h-4 text-wayfinding" />
               <span>Kirim Pengumuman ke Semua Pemain</span>
             </label>
             <div className="flex items-center gap-2">
@@ -460,7 +463,7 @@ export function LecturerLaptopModal() {
                 onChange={(e) => setAnnouncementDraft(e.target.value)}
                 placeholder="Contoh: Silakan partisi 3 drive lalu install Windows 10..."
                 data-testid="lecturer-announcement-input"
-                className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-3 py-2 sm:py-1.5 text-[16px] sm:text-[12px] text-[#0B1D3A] focus:bg-white focus:border-[#0046A8] focus:outline-none"
+                className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-newsprint px-3 py-2 sm:py-1.5 text-[16px] sm:text-[13px] text-print focus:bg-white focus:border-wayfinding focus:outline-none"
               />
               <Button
                 type="submit"
@@ -475,9 +478,9 @@ export function LecturerLaptopModal() {
           </form>
 
           {/* Class-Wide Partition Practical Challenge */}
-          <div className="rounded-[3px] border border-[#C5D9F2] bg-[#F4F8FF] p-3.5 space-y-2.5">
+          <div className="rounded-[3px] border border-[#C5D9F2] bg-newsprint p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#0046A8]">
+              <div className="flex items-center gap-2 text-[12.5px] font-semibold text-wayfinding">
                 <ClipboardCheck className="w-4 h-4" />
                 <span>Tantangan Praktikum Partisi (1 Kelas)</span>
               </div>
@@ -485,12 +488,12 @@ export function LecturerLaptopModal() {
                 <StatusBadge tone="info">Aktif</StatusBadge>
               )}
             </div>
-            <p className="text-[11.5px] text-[#334E73] leading-relaxed">
+            <p className="text-[13px] text-copy leading-relaxed">
               Kirim 1 soal pembagian 3 partisi (toleransi +/-5 GB) secara serentak ke popup seluruh
               workstation mahasiswa.
             </p>
             {sharedPartitionChallenge && (
-              <div className="rounded-[2px] bg-white border border-[#BDD3F0] px-2.5 py-1.5 app-mono text-[11px] text-[#0B1D3A]">
+              <div className="rounded-[2px] bg-white border border-rule px-2.5 py-1.5 app-mono text-[12px] text-print">
                 Target aktif:{' '}
                 {sharedPartitionChallenge.question.targets
                   .map((t) =>
@@ -514,7 +517,7 @@ export function LecturerLaptopModal() {
           </div>
         </div>
 
-        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between gap-2 text-[11px] text-[#526C91] shrink-0">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-newsprint border-t border-rule flex items-center justify-between gap-2 text-[12px] text-note shrink-0">
           <span>Kontrol dosen tersinkronisasi real-time ke seluruh ruangan</span>
           <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
             <Kbd>ESC</Kbd> Tutup

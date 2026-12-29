@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLOOR_ALPHA_BIAS } from './floorMaterial';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -112,12 +113,13 @@ const FUSED_FRAGMENT_SHADER = /* glsl */ `
                  + contact(vUv+vec2(0.,r.y),z)+contact(vUv-vec2(0.,r.y),z);
         hdr *= 1.-.077*ao*(1.-smoothstep(22.,42.,z));
       }
-      // Project a reflected view ray only on upward-facing horizontal planes.
+      // Flat geometry alone cannot distinguish polished tiles from pavement.
+      float polish = base.a - ${FLOOR_ALPHA_BIAS}.0;
       vec3 ray = vec3((vUv*2.-1.)/uLens.zw,-1.);
       vec3 pos = ray*z;
       vec3 nrm = normalize(cross(dFdx(pos),dFdy(pos)));
       float flatness = smoothstep(.965,.999,dot(nrm,uUp));
-      if (uDetail > 1. && flatness > .01 && z < 26. && dot(ray,uUp)<-.04) {
+      if (uDetail > 1. && polish > .01 && polish <= 1. && flatness > .01 && z < 26. && dot(ray,uUp)<-.04) {
         vec3 bounce = reflect(ray,uUp);
         for(int i=1;i<=4;i++) {
           float t = float(i*i)*.42;
@@ -128,7 +130,7 @@ const FUSED_FRAGMENT_SHADER = /* glsl */ `
           float diff = -hit.z-viewDepth(uv);
           if(diff>0. && diff<.22+t*.55) {
             float fade = flatness*(1.-smoothstep(12.,26.,z));
-            hdr = mix(hdr,safeHdr(texture2D(tDiffuse,uv).rgb),.085*fade);
+            hdr = mix(hdr,safeHdr(texture2D(tDiffuse,uv).rgb),.085*fade*polish);
             break;
           }
         }
@@ -168,7 +170,7 @@ const FUSED_FRAGMENT_SHADER = /* glsl */ `
     float vig = 1.0 - smoothstep(0.45, 1.85, distSq) * uVignetteStrength;
     col *= vig;
 
-    outputColor = vec4(clamp(col, 0.0, 1.0), base.a);
+    outputColor = vec4(clamp(col, 0.0, 1.0), min(base.a, 1.0));
   }
 `;
 
@@ -381,6 +383,7 @@ class QuarterBloomPass extends Pass {
 
 export interface PostProcessingHandle {
   isActive: () => boolean;
+  compileScene: () => Promise<THREE.Object3D>;
   setSize: (width: number, height: number, pixelRatio: number) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   setMode: (mode: PostProcessSceneMode) => void;
@@ -514,6 +517,18 @@ export function createPostProcessingPipeline(
 
     return {
       isActive: () => enabled,
+      compileScene: () => {
+        // The scene pass writes linear color. Compiling for the canvas instead
+        // would leave the composer variants to link on their first visible frame.
+        const previous = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(enabled ? composer.readBuffer : null);
+          return renderer.compileAsync(scene, camera);
+        } finally {
+          // compileAsync queues the programs synchronously, then polls readiness.
+          renderer.setRenderTarget(previous);
+        }
+      },
       setSize,
       applyQuality: (quality: GraphicsQuality) => {
         currentQuality = quality;

@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -89,7 +90,8 @@ export function ClubDjModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#090A0C]/75 p-3 sm:p-4 app-ui"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="club-dj-modal"
       role="dialog"
       aria-modal="true"
@@ -98,11 +100,11 @@ export function ClubDjModal() {
         if (e.target === e.currentTarget) setOpen(false);
       }}
     >
-      <div className="w-full max-w-[520px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-[#111214] border border-[#2A2D34] shadow-[0_24px_60px_rgba(0,0,0,0.72)] overflow-hidden text-[#F3F4F6] modal-panel-enter">
+      <div className="du-sheet du-dark max-w-[520px]">
         {/* Flat Anodized Hardware Header */}
-        <header className="bg-[#16181C] px-4 py-3 flex items-center justify-between gap-3 border-b border-[#262A31] shrink-0">
+        <header className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Disc3 className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
+            <Disc3 className="w-4 h-4 text-traffic shrink-0" aria-hidden="true" />
             <div className="flex items-baseline gap-2 min-w-0">
               <h2
                 id="dj-modal-title"
@@ -110,7 +112,7 @@ export function ClubDjModal() {
               >
                 BETUAH NIGHT CLUB
               </h2>
-              <span className="text-[12px] text-[#9CA3AF] shrink-0">DJ Deck</span>
+              <span className="text-[13px] text-[#9CA3AF] shrink-0">DJ Deck</span>
             </div>
           </div>
 
@@ -119,7 +121,7 @@ export function ClubDjModal() {
             onClick={() => setOpen(false)}
             aria-label="Tutup DJ Deck"
             data-testid="close-dj-modal-btn"
-            className="inline-flex items-center justify-center size-9 sm:size-8 rounded-[2px] text-[#9CA3AF] hover:text-[#F9FAFB] hover:bg-[#232730] active:bg-[#1B1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
+            className="inline-flex items-center justify-center size-9 sm:size-8 rounded-[2px] text-[#9CA3AF] hover:text-[#F9FAFB] hover:bg-[#232730] active:bg-[#1B1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-traffic"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -132,7 +134,7 @@ export function ClubDjModal() {
             aria-label="Kontrol pemutar aktif"
             className="rounded-[4px] bg-[#17191D] border border-[#282C34] p-3.5 space-y-3"
           >
-            <div className="flex items-center justify-between gap-2 text-[12px]">
+            <div className="flex items-center justify-between gap-2 text-[13px]">
               <div className="inline-flex items-center gap-2 text-[#D1D5DB] font-medium">
                 <span
                   className={`size-2 rounded-full shrink-0 ${
@@ -146,7 +148,7 @@ export function ClubDjModal() {
                 </span>
                 <span className="text-[#9CA3AF]">Tersinkron ke semua player</span>
               </div>
-              <span className="app-mono text-[11px] tabular-nums text-[#9CA3AF] shrink-0">
+              <span className="app-mono text-[12px] tabular-nums text-[#9CA3AF] shrink-0">
                 {formatTrackNumber(activeIdx)} / {formatTrackNumber(Math.max(0, tracks.length - 1))}
               </span>
             </div>
@@ -159,7 +161,7 @@ export function ClubDjModal() {
                 >
                   {trackTitle}
                 </div>
-                <div className="mt-0.5 text-[11.5px] app-mono text-[#9CA3AF] truncate">
+                <div className="mt-0.5 text-[13px] app-mono text-[#9CA3AF] truncate">
                   {activeTrack.subtitle}
                 </div>
               </div>
@@ -170,7 +172,7 @@ export function ClubDjModal() {
                   onClick={() => stepTrack(-1)}
                   aria-label="Lagu sebelumnya"
                   data-testid="dj-prev-btn"
-                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
+                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-traffic focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
                 >
                   <SkipBack className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -180,10 +182,10 @@ export function ClubDjModal() {
                   onClick={togglePlay}
                   aria-pressed={musicPlaying}
                   data-testid="dj-play-pause-btn"
-                  className={`inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 min-w-[96px] px-3.5 rounded-[2px] text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D] ${
+                  className={`inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 min-w-[96px] px-3.5 rounded-[2px] text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-traffic focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D] ${
                     musicPlaying
-                      ? 'bg-[#242830] hover:bg-[#2E333E] active:bg-[#1C1F26] border border-[#F59E0B] text-[#FBBF24]'
-                      : 'bg-[#F59E0B] hover:bg-[#FBBF24] active:bg-[#D97706] border border-[#F59E0B] text-[#111214]'
+                      ? 'bg-[#242830] hover:bg-[#2E333E] active:bg-[#1C1F26] border border-traffic text-traffic'
+                      : 'bg-traffic hover:bg-traffic active:bg-[#D97706] border border-traffic text-[#111214]'
                   }`}
                 >
                   {musicPlaying ? (
@@ -204,7 +206,7 @@ export function ClubDjModal() {
                   onClick={() => stepTrack(1)}
                   aria-label="Lagu berikutnya"
                   data-testid="dj-next-btn"
-                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
+                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-traffic focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
                 >
                   <SkipForward className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -217,7 +219,7 @@ export function ClubDjModal() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0">
                 <h3 className="text-[13px] font-semibold text-[#E5E7EB]">Daftar Lagu</h3>
-                <span className="text-[12px] text-[#9CA3AF]">
+                <span className="text-[13px] text-[#9CA3AF]">
                   {tracks.length} lagu · {customCount} custom
                 </span>
               </div>
@@ -227,7 +229,7 @@ export function ClubDjModal() {
                 onClick={() => void loadFolder()}
                 disabled={loading}
                 data-testid="dj-refresh-folder-btn"
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] bg-[#1C1F25] hover:bg-[#262A33] active:bg-[#17191E] border border-[#323742] text-[12px] font-medium text-[#E5E7EB] disabled:opacity-55 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] bg-[#1C1F25] hover:bg-[#262A33] active:bg-[#17191E] border border-[#323742] text-[13px] font-medium text-[#E5E7EB] disabled:opacity-55 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-traffic"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-[#9CA3AF] ${loading ? 'animate-spin' : ''}`}
@@ -240,7 +242,7 @@ export function ClubDjModal() {
             {loadError && (
               <div
                 role="alert"
-                className="rounded-[4px] bg-[#261416] border border-[#7F1D1D] px-3 py-2.5 flex items-start justify-between gap-3 text-[12px] text-[#FCA5A5]"
+                className="rounded-[4px] bg-[#261416] border border-[#7F1D1D] px-3 py-2.5 flex items-start justify-between gap-3 text-[13px] text-[#FCA5A5]"
               >
                 <div className="flex items-start gap-2 min-w-0">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F87171]" aria-hidden="true" />
@@ -249,7 +251,7 @@ export function ClubDjModal() {
                 <button
                   type="button"
                   onClick={() => void loadFolder()}
-                  className="shrink-0 px-2 py-1 rounded-[2px] bg-[#3B1D20] hover:bg-[#4D2428] text-[#FECACA] text-[11.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F87171]"
+                  className="shrink-0 px-2 py-1 rounded-[2px] bg-[#3B1D20] hover:bg-[#4D2428] text-[#FECACA] text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F87171]"
                 >
                   Coba Lagi
                 </button>
@@ -270,15 +272,15 @@ export function ClubDjModal() {
                     onClick={() => selectTrack(track)}
                     data-testid={`dj-track-item-${idx}`}
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`w-full min-h-[48px] text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F59E0B] ${
+                    className={`w-full min-h-[48px] text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-traffic ${
                       isSelected
-                        ? 'bg-[#1E2128] border-l-2 border-l-[#F59E0B] text-[#F9FAFB]'
+                        ? 'bg-[#1E2128] border-l-2 border-l-traffic text-[#F9FAFB]'
                         : 'border-l-2 border-l-transparent text-[#D1D5DB] hover:bg-[#1B1E24]'
                     }`}
                   >
                     <span
-                      className={`app-mono text-[11px] tabular-nums shrink-0 w-5 ${
-                        isSelected ? 'text-[#F59E0B] font-semibold' : 'text-[#8B93A1]'
+                      className={`app-mono text-[12px] tabular-nums shrink-0 w-5 ${
+                        isSelected ? 'text-traffic font-semibold' : 'text-[#8B93A1]'
                       }`}
                     >
                       {formatTrackNumber(idx)}
@@ -288,15 +290,15 @@ export function ClubDjModal() {
                       <div className="text-[13px] font-medium leading-snug truncate">
                         {track.title}
                       </div>
-                      <div className="text-[11px] app-mono text-[#9CA3AF] truncate">
+                      <div className="text-[12px] app-mono text-[#9CA3AF] truncate">
                         {track.subtitle}
                       </div>
                     </div>
 
                     <span
-                      className={`shrink-0 app-mono text-[11px] ${
+                      className={`shrink-0 app-mono text-[12px] ${
                         isSelected
-                          ? 'text-[#FBBF24] font-semibold'
+                          ? 'text-traffic font-semibold'
                           : 'text-[#8B93A1]'
                       }`}
                     >
@@ -311,14 +313,14 @@ export function ClubDjModal() {
           {/* Custom Folder Guide (Full Callout when empty, compact path line when custom tracks exist) */}
           {customCount === 0 && !loadError ? (
             <div className="rounded-[4px] bg-[#16181C] border border-[#262A31] px-3.5 py-3 flex items-start gap-2.5">
-              <FolderOpen className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="space-y-1 text-[12px] leading-relaxed text-[#9CA3AF]">
+              <FolderOpen className="w-4 h-4 text-traffic shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1 text-[13px] leading-relaxed text-[#9CA3AF]">
                 <div className="font-medium text-[#E5E7EB]">
                   Belum ada lagu custom di folder
                 </div>
                 <p>
                   Salin file MP3, WAV, OGG, M4A, FLAC, atau WEBM ke{' '}
-                  <code className="app-mono text-[11.5px] text-[#F3F4F6] bg-[#22252C] border border-[#323742] px-1.5 py-0.5 rounded-[2px]">
+                  <code className="app-mono text-[13px] text-[#F3F4F6] bg-[#22252C] border border-[#323742] px-1.5 py-0.5 rounded-[2px]">
                     {CLUB_AUDIO_FOLDER_HINT}
                   </code>{' '}
                   lalu klik <span className="text-[#E5E7EB] font-medium">Refresh Folder</span>.
@@ -326,9 +328,9 @@ export function ClubDjModal() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#9CA3AF] px-0.5">
+            <div className="flex items-center justify-between gap-2 text-[13px] text-[#9CA3AF] px-0.5">
               <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                <FolderOpen className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                <FolderOpen className="w-3.5 h-3.5 text-traffic shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   Folder lagu:{' '}
                   <code className="app-mono text-[#D1D5DB]">{CLUB_AUDIO_FOLDER_HINT}</code>
@@ -339,10 +341,10 @@ export function ClubDjModal() {
         </div>
 
         {/* Quiet Hardware Footer */}
-        <footer className="bg-[#14161A] px-4 py-2 border-t border-[#262A31] flex items-center justify-between gap-2 text-[11.5px] text-[#9CA3AF] shrink-0">
+        <footer className="bg-[#14161A] px-4 py-2 border-t border-[#262A31] flex items-center justify-between gap-2 text-[13px] text-[#9CA3AF] shrink-0">
           <span>Pilih lagu untuk langsung memutar ke seluruh ruangan</span>
           <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
-            <kbd className="app-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-[2px] bg-[#22252C] border border-[#343944] text-[#E5E7EB]">
+            <kbd className="app-mono text-[12px] font-semibold px-1.5 py-0.5 rounded-[2px] bg-[#22252C] border border-[#343944] text-[#E5E7EB]">
               ESC
             </kbd>
             <span>Tutup</span>

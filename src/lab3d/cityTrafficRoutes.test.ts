@@ -4,8 +4,10 @@ import { BANDUNG_NODES, BANDUNG_ROAD_SEGMENTS, queryBandungRoadSurface } from '.
 import { buildCityTrafficSignals, signalAt, signalSetback } from './cityTrafficSignals';
 import { beginCityRoute, cityRoutePose, cityRouteRoadId, resolveTrafficAgainstTraffic, stepCityTraffic } from './cityTrafficRoutes';
 import { resolveCarObbVsObb } from './DrivableCarController';
+import { collideVehicles, driverBody, slideStep, trafficBody, vehicleMass } from './vehicleContact';
 import { getCourtyardGroundY } from './labLayout';
 import type { TrafficAgent, TrafficHornEvent, TrafficVehicleObstacle } from './StreetTrafficSystem';
+import { knockDownTrafficMotorcyclist, stepStreetTraffic } from './StreetTrafficSystem';
 
 function makeAgent(x: number, z: number, yaw: number): TrafficAgent {
   const root = new THREE.Group();
@@ -32,6 +34,21 @@ function makeAgent(x: number, z: number, yaw: number): TrafficAgent {
 }
 
 describe('city traffic routes', () => {
+  it('continues downhill into Sekeloa and reserves the uphill ramp for outbound traffic', () => {
+    for (const forward of [true, false]) {
+      const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s => forward
+        ? s.toNodeId === 'SEKELOA_FORK' : s.fromNodeId === 'SEKELOA_FORK' && s.roadId === 'sekeloa');
+      for (let i = 0; i < 16; i++) {
+        const car = makeAgent(0, 0, 0);
+        car.id = 'sekeloa-' + i;
+        beginCityRoute(car, { segIndex, forward, dist: BANDUNG_ROAD_SEGMENTS[segIndex].length - 5 });
+        stepCityTraffic([car], .05, undefined, .5, 1);
+        expect(BANDUNG_ROAD_SEGMENTS[car.cityRoute!.next!.segIndex].roadId)
+          .toBe(forward ? 'sekeloa' : 'sekeloa-up');
+      }
+    }
+  });
+
   it('drives beyond the old Dipati Ukur corridor and stays on the road network', () => {
     const juanda = BANDUNG_NODES.SIMPANG_DU_SEL;
     const agent = makeAgent(juanda.x, juanda.z, 0);
@@ -64,8 +81,32 @@ describe('city traffic routes', () => {
       { x: b.root.position.x, z: b.root.position.z, yaw: b.root.rotation.y + Math.PI, halfWidth: b.halfWidth, halfLength: b.halfLength }
     );
     expect(hit.hit).toBe(false);
-    expect(a.currentSpeed).toBeLessThan(2);
-    expect(b.currentSpeed).toBeLessThan(2);
+    // The shallowest separation axis is lateral. No forward momentum is lost.
+    expect(a.currentSpeed).toBe(6);
+    expect(b.currentSpeed).toBe(5);
+  });
+
+  it('transfers momentum in proportion to mass and only while closing', () => {
+    const van = {speed:15,yaw:Math.PI};
+    const hatch = makeAgent(0,0,0);
+    hatch.carModel = 'HATCHBACK';
+    hatch.currentSpeed = 0;
+    const hit = () => collideVehicles(driverBody(van,vehicleMass.VAN),trafficBody(hatch),0,-1);
+    expect(hit()).toBe(15);
+    expect(hatch.currentSpeed).toBeGreaterThan(15-van.speed);
+    expect(van.speed*vehicleMass.VAN+hatch.currentSpeed*vehicleMass.HATCHBACK)
+      .toBeCloseTo(15*vehicleMass.VAN);
+    expect(hit()).toBe(0);
+  });
+
+  it('dissipates sideways impact speed over braking distance independent of frame rate', () => {
+    for (const dt of [.08,1/60]) {
+      const v = {x:6.5,z:0};
+      let distance = 0;
+      for (let i=0;i<80;i++) distance += slideStep(v,dt).dx;
+      expect(distance).toBeCloseTo(3.25);
+      expect(v.x).toBe(0);
+    }
   });
 
   it('stops before a player standing in the lane', () => {
@@ -170,6 +211,48 @@ function juandaCar(id: string, distanceToNode: number) {
 }
 
 describe('city traffic control', () => {
+  it('keeps a roaming motorcycle and rider at the crash site through remount', () => {
+    const bike = juandaCar('roaming-bike',110);
+    bike.kind = 'MOTOR';
+    bike.riderGroup = new THREE.Group();
+    bike.seatedRiderGroup = new THREE.Group();
+    const start = bike.root.position.clone();
+    bike.roadMinX = start.x + 100;
+    bike.roadMaxX = start.x + 110;
+    bike.minZ = start.z + 200;
+    bike.maxZ = start.z + 300;
+    expect(knockDownTrafficMotorcyclist(bike,start.x-1,start.z,9)).toBe(true);
+    for (let i=0;i<300;i++) {
+      const { x,z } = bike.root.position;
+      stepStreetTraffic([bike],.04);
+      stepCityTraffic([bike],.04);
+      expect(bike.root.visible).toBe(true);
+      expect(Math.hypot(bike.root.position.x-x,bike.root.position.z-z)).toBeLessThan(.13);
+      if (bike.riderState === 'RIDING') break;
+      expect(bike.riderGroup.visible).toBe(true);
+      expect(bike.riderGroup.position.length()).toBeLessThan(10);
+    }
+    expect(bike.riderState).toBe('RIDING');
+    expect(bike.seatedRiderGroup.visible).toBe(true);
+  });
+  it.each(['CAR','MOTOR'] as const)('brakes before a sudden cut-in without freezing (%s)', kind => {
+    const agent = juandaCar('following',110);
+    agent.kind = kind;
+    if (kind === 'MOTOR') { agent.halfLength = 1; agent.halfWidth = .35; }
+    agent.currentSpeed = 12;
+    const {x,z,yaw} = cityRoutePose(agent.cityRoute!);
+    const ahead = agent.halfLength + 2 + 2.5;
+    const player = {x:x+Math.sin(yaw)*ahead,z:z+Math.cos(yaw)*ahead,groundY:agent.root.position.y,
+      isRagdoll:false,inVehicle:true,vehicleHalfWidth:.9,vehicleHalfLength:2,
+      vehicleSpeed:0,vehicleYaw:yaw+Math.PI};
+    for (let i=0;i<4;i++) {
+      const before = agent.currentSpeed;
+      stepCityTraffic([agent],.05,player);
+      expect(agent.currentSpeed).toBeLessThan(before);
+      expect(agent.currentSpeed).toBeGreaterThanOrEqual(before-.451);
+    }
+    expect(Math.hypot(agent.root.position.x-x,agent.root.position.z-z)).toBeGreaterThan(2);
+  });
   it('releases green Juanda traffic while Teuku Umar waits at its red bar', () => {
     function waitingAt(segIndex: number, forward: boolean, room: number) {
       const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
@@ -265,7 +348,8 @@ describe('city traffic control', () => {
       expect(main === 'red' || cross === 'red').toBe(true);
     }
     expect(signalAt('SIMPANG_DAGO', 'ir-h-juanda', 19)).toBe('amber');
-    expect(signalAt('SIMPANG_DAGO', 'siliwangi', 22)).toBe('red');
+    expect(signalAt('SIMPANG_DAGO', 'siliwangi', 21.99)).toBe('red');
+    expect(signalAt('SIMPANG_DAGO', 'siliwangi', 22)).toBe('redAmber');
     expect(signalAt('SIMPANG_DAGO', 'siliwangi', 23)).toBe('green');
     signals.dispose();
   });
@@ -446,8 +530,9 @@ describe('city traffic control', () => {
     expect(car.cityRoute!.dist).toBeGreaterThanOrEqual(wreckDist + 7);
   });
 
-  it('switches to a clear junction exit when the planned one stays blocked', () => {
-    const car = juandaCar('find-another-exit', 14.6);
+  it.each([false, true])('finds an open junction exit (all lanes blocked: %s)', allLanesBlocked => {
+    const car = juandaCar('find-another-exit', 16.69);
+    car.root.position.y = getCourtyardGroundY(car.root.position.x, car.root.position.z);
     car.currentSpeed = 0;
     const original = car.cityRoute!;
     const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
@@ -456,13 +541,222 @@ describe('city traffic control', () => {
     const blocked = cityRoutePose({ ...original.next, dist: 10.5 });
     const wreck: TrafficVehicleObstacle = {
       id: 'blocked-exit', x: blocked.x, z: blocked.z, y: getCourtyardGroundY(blocked.x, blocked.z),
-      yaw: blocked.yaw, halfWidth: 0.9, halfLength: 2, isCar: true, speed: 0,
+      yaw: blocked.yaw, halfWidth: allLanesBlocked ? 6 : 0.9, halfLength: 2, isCar: true, speed: 0,
     };
+    for (let i = 0; i < 20; i++) {
+      stepCityTraffic([car], .05, undefined, .4, 45 + i * .05, undefined, [wreck]);
+      expect(car.currentSpeed).toBe(0);
+    }
+    if (!allLanesBlocked) expect(original.exitLane).toBeDefined();
     for (let i = 0; i < 240 && car.cityRoute === original; i++) {
-      stepCityTraffic([car], 0.05, undefined, 0.4, 1, undefined, [wreck]);
+      stepCityTraffic([car], 0.05, undefined, 0.4, 46 + i * .05, undefined, [wreck]);
+      const { x, z } = car.root.position;
+      expect(resolveCarObbVsObb({ x, z, yaw: car.root.rotation.y + Math.PI,
+        halfWidth: car.halfWidth, halfLength: car.halfLength }, wreck).hit).toBe(false);
     }
     expect(car.cityRoute).not.toBe(original);
-    expect(car.cityRoute!.segIndex).not.toBe(segIndex);
+    if (allLanesBlocked) expect(car.cityRoute!.segIndex).not.toBe(segIndex);
+    else {
+      expect(car.cityRoute!.segIndex).toBe(segIndex);
+      expect(Math.abs(car.cityRoute!.laneOffset - 2.94)).toBeGreaterThan(1.8);
+    }
+  });
+
+  it('keeps a denied green behind the painted bar and waits for the next green', () => {
+    const car = juandaCar('blocked-green', 16.69);
+    car.currentSpeed = 0;
+    car.root.position.y = getCourtyardGroundY(car.root.position.x, car.root.position.z);
+    const route = car.cityRoute!;
+    const start = route.dist;
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === 'ir-h-juanda-north-cap');
+    route.next = { segIndex, forward: true, dist: 0, laneOffset: route.laneOffset, visits: 1 };
+    const exit = cityRoutePose({ ...route.next, dist: 11 });
+    const wreck = { ...exit, id: 'wreck', y: getCourtyardGroundY(exit.x, exit.z),
+      halfWidth: 8, halfLength: 2, isCar: true };
+    for (let i = 0; i < 100; i++) {
+      stepCityTraffic([car], .05, undefined, .5, 16 + i * .05, undefined, [wreck]);
+      expect(route.dist, `frame ${i}`).toBeCloseTo(start, 5);
+    }
+    // A bumper nudged across the paint by the queue is still waiting for a green.
+    route.dist += .08;
+    for (let i = 0; i < 40; i++) stepCityTraffic([car], .05, undefined, .5, 21 + i * .05);
+    expect(route.dist).toBeCloseTo(start + .08, 5);
+    stepCityTraffic([car], .05, undefined, .5, 46);
+    expect(car.currentSpeed).toBeGreaterThan(0);
+  });
+
+  it('releases side-by-side DU traffic into Siliwangi on green and clears the junction after a phase change', () => {
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.roadId === 'dipati-ukur-north' && s.toNodeId === 'SIMPANG_DAGO');
+    const exit = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.roadId === 'siliwangi' && s.fromNodeId === 'SIMPANG_DAGO');
+    const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+    const queue = [1.4, 2.72, 3.6].map((laneOffset, i) => {
+      const agent = makeAgent(0, 0, 0);
+      agent.id = 'du-' + i;
+      if (i) { agent.kind = 'MOTOR'; agent.halfLength = .98; agent.halfWidth = .34; }
+      agent.currentSpeed = 0;
+      agent.cityRoute = { segIndex, forward: true, laneOffset, visits: 0,
+        dist: seg.length - signalSetback(seg.length, 'SIMPANG_DAGO') - agent.halfLength,
+        next: { segIndex: exit, forward: true, dist: 0, laneOffset: 2.2, visits: 1 } };
+      const pose = cityRoutePose(agent.cityRoute);
+      agent.root.position.set(pose.x, getCourtyardGroundY(pose.x, pose.z), pose.z);
+      agent.root.rotation.y = pose.yaw;
+      return agent;
+    });
+    for (let i = 0; i < 20; i++) stepCityTraffic(queue, .05, undefined, .5, 22 + i * .05);
+    expect(queue.every(a => a.currentSpeed === 0)).toBe(true);
+    stepCityTraffic(queue, .05, undefined, .5, 23);
+    expect(queue.every(a => a.currentSpeed > 0)).toBe(true);
+    for (let i = 1; i < 20; i++) stepCityTraffic(queue, .05, undefined, .5, 23 + i * .05);
+    expect(queue[0].currentSpeed).toBeGreaterThan(3.5);
+    // The two closely spaced bikes still respect their side clearance.
+    expect(queue[1].currentSpeed).toBeGreaterThan(4.2);
+    expect(queue[2].currentSpeed).toBeGreaterThan(4.2);
+    for (let i = 0; i < 120; i++) stepCityTraffic(queue, .05, undefined, .5, 45 + i * .05);
+    expect(queue.every(a => a.cityRoute!.segIndex === exit)).toBe(true);
+  });
+
+  it('passes the green to a free lane if the first turn is stuck behind a pedestrian', () => {
+    const turn = juandaCar('blocked-turn', 16.69);
+    const straight = juandaCar('free-through', 16.72);
+    turn.cityRoute!.laneOffset = 1.4;
+    straight.cityRoute!.laneOffset = 3.5;
+    for (const agent of [turn, straight]) {
+      const route = agent.cityRoute!;
+      const road = agent === turn ? 'siliwangi' : 'ir-h-juanda-north-cap';
+      const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === road);
+      route.next = { segIndex, forward: true, dist: 0, laneOffset: route.laneOffset, visits: 1 };
+      const pose = cityRoutePose(route);
+      agent.root.position.set(pose.x, getCourtyardGroundY(pose.x, pose.z), pose.z);
+      agent.currentSpeed = 0;
+    }
+    const ped = cityRoutePose({ ...turn.cityRoute!, dist: turn.cityRoute!.dist + 2.9 });
+    for (let i = 0; i < 40; i++) stepCityTraffic([turn, straight], .05, undefined, .5, 1 + i * .05, [ped]);
+    expect(turn.currentSpeed).toBe(0);
+    expect(straight.currentSpeed).toBeGreaterThan(1);
+    for (let i = 0; i < 200; i++) stepCityTraffic([turn, straight], .05, undefined, .5, 3 + i * .05);
+    expect(cityRouteRoadId(turn)).toBe('siliwangi');
+  });
+
+  it('releases a queue smoothly regardless of frame rate or agent order', () => {
+    const exit = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === 'ir-h-juanda-north-cap');
+    function run(fps: number, reverse: boolean) {
+      const dt = 1 / fps;
+      const queue = Array.from({ length: 7 }, (_, i) => {
+        const car = juandaCar('convoy-' + i, 16.69 + i * (4.08 + .85));
+        car.currentSpeed = 0;
+        car.root.position.y = getCourtyardGroundY(car.root.position.x, car.root.position.z);
+        const route = car.cityRoute!;
+        route.next = { segIndex: exit, forward: true, dist: 0, laneOffset: route.laneOffset, visits: 1 };
+        return car;
+      });
+      const agents = reverse ? [...queue].reverse() : queue;
+      const starts = queue.map(() => -1);
+      const initial = queue.map(a => a.root.position.clone());
+      let minGap = Infinity, maxBrake = 0;
+      for (let tick = -fps; tick < fps * 11; tick++) {
+        const before = queue.map(a => a.currentSpeed);
+        stepCityTraffic(agents, dt, undefined, .5, 46 + tick * dt);
+        for (const [i, car] of queue.entries()) {
+          if (car.currentSpeed > .01 && starts[i] < 0) starts[i] = tick * dt;
+          if (i) minGap = Math.min(minGap, car.root.position.distanceTo(queue[i - 1].root.position) - 4.08);
+          if (tick >= 0) maxBrake = Math.max(maxBrake, (before[i] - car.currentSpeed) / dt);
+        }
+      }
+      expect(Math.min(...starts)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...starts)).toBeLessThan(.55);
+      expect(starts[1]).toBeGreaterThan(starts[0]);
+      expect(minGap).toBeGreaterThan(.6);
+      expect(maxBrake).toBeLessThan(1);
+      expect(queue.every(a => a.cityRoute!.visits > 0 || a.cityRoute!.turn?.next.segIndex === exit)).toBe(true);
+      expect(queue.at(-1)!.currentSpeed).toBeGreaterThan(5);
+      return queue.map((a, i) => a.root.position.distanceTo(initial[i]));
+    }
+    const reference = run(60, false);
+    for (const [fps, reverse] of [[60, true], [30, true], [120, false]] as const) {
+      const distances = run(fps, reverse);
+      distances.forEach((d, i) => expect(Math.abs(d - reference[i])).toBeLessThan(fps === 60 ? .08 : .65));
+    }
+  });
+
+  it('lets a turning queue follow the same path without stopping each car at the bar', () => {
+    const exit = BANDUNG_ROAD_SEGMENTS.findIndex(s => s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === 'siliwangi');
+    const queue = Array.from({ length: 4 }, (_, i) => {
+      const car = juandaCar('turn-queue-' + i, 16.69 + i * 4.93);
+      car.currentSpeed = 0;
+      car.root.position.y = getCourtyardGroundY(car.root.position.x, car.root.position.z);
+      car.cityRoute!.next = { segIndex: exit, forward: true, dist: 0, laneOffset: 2, visits: 1 };
+      return car;
+    });
+    let slowest = Infinity, clearance = Infinity;
+    for (let tick = -30; tick < 300; tick++) {
+      stepCityTraffic(queue, 1 / 30, undefined, .5, 46 + tick / 30);
+      for (let i = 1; i < queue.length; i++) {
+        const car = queue[i], front = queue[i - 1];
+        if (tick >= 45) slowest = Math.min(slowest, car.currentSpeed);
+        clearance = Math.min(clearance, car.root.position.distanceTo(front.root.position) - 4.08);
+      }
+    }
+    expect(slowest).toBeGreaterThan(.8);
+    expect(clearance).toBeGreaterThan(.2);
+    expect(queue.every(a => cityRouteRoadId(a) === 'siliwangi')).toBe(true);
+  });
+
+  it('brakes a moving queue to rest on red without closing the bumper clearance', () => {
+    const queue = Array.from({ length: 4 }, (_, i) => {
+      const car = juandaCar('braking-line-' + i, 65 + i * 17);
+      car.currentSpeed = 14;
+      car.root.position.y = getCourtyardGroundY(car.root.position.x, car.root.position.z);
+      return car;
+    });
+    const dt = 1 / 30;
+    let maxBrake = 0, minGap = Infinity;
+    const settled = new Set<TrafficAgent>();
+    for (let tick = 0; tick < 480; tick++) {
+      const before = queue.map(a => a.currentSpeed);
+      stepCityTraffic(queue, dt, undefined, .5, 24 + tick * dt);
+      for (const [i, car] of queue.entries()) {
+        maxBrake = Math.max(maxBrake, (before[i] - car.currentSpeed) / dt);
+        if (i) minGap = Math.min(minGap, queue[i - 1].cityRoute!.dist - car.cityRoute!.dist - 4.08);
+        if (settled.has(car)) expect(car.currentSpeed).toBe(0);
+        if (car.currentSpeed === 0) settled.add(car);
+      }
+    }
+    expect(settled.size).toBe(queue.length);
+    expect(minGap).toBeGreaterThan(.8);
+    expect(maxBrake).toBeLessThan(5);
+    const front = queue[0].cityRoute!;
+    expect(BANDUNG_ROAD_SEGMENTS[front.segIndex].length - front.dist).toBeCloseTo(16.69, 2);
+  });
+
+  it('releases parallel cars from the same green stop line without merging them together', () => {
+    const inner = juandaCar('green-inner', 16.71);
+    const outer = juandaCar('green-outer', 16.74);
+    const incoming = inner.cityRoute!.segIndex;
+    const outgoing = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.fromNodeId === 'SIMPANG_DAGO' && s.roadId === 'ir-h-juanda-north-cap');
+    outer.cityRoute!.laneOffset += 1.76;
+    for (const car of [outer, inner]) {
+      const route = car.cityRoute!;
+      const pose = cityRoutePose(route);
+      car.root.position.set(pose.x, getCourtyardGroundY(pose.x, pose.z), pose.z);
+      car.root.rotation.y = pose.yaw;
+      car.currentSpeed = 0;
+      route.next = { segIndex: outgoing, forward: true, dist: 0, laneOffset: route.laneOffset, visits: 1 };
+    }
+    for (let frame = 0; frame < 200; frame++) {
+      stepCityTraffic([outer, inner], .05, undefined, .5, 1);
+      const obb = (agent: TrafficAgent) => ({
+        x: agent.root.position.x, z: agent.root.position.z, yaw: agent.root.rotation.y + Math.PI,
+        halfLength: agent.halfLength, halfWidth: agent.halfWidth,
+      });
+      expect(resolveCarObbVsObb(obb(inner), obb(outer)).overlap).toBeLessThan(.015);
+    }
+    expect(outer.cityRoute!.segIndex).not.toBe(incoming);
+    expect(inner.cityRoute!.segIndex).not.toBe(incoming);
+    expect(Math.min(outer.currentSpeed, inner.currentSpeed)).toBeGreaterThan(2);
   });
 
   it('lets a bike filter to the front of a red-light queue without crossing the bar', () => {

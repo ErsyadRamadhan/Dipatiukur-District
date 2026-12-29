@@ -8,7 +8,8 @@ import type { FuelVehicle } from './FuelService';
 import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
 import { getCourtyardGroundY } from './labLayout';
 import type { AvatarBikeRideParams, RemoteAvatarManager } from './RemoteAvatarManager';
-import type { FuelOrder } from './vehicleFuel';
+import { FUEL_SPECS, FuelOrder, FuelTank } from './vehicleFuel';
+import type { PlayerStateBroadcastPayload } from '../multiplayer/types';
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -68,12 +69,16 @@ export class FuelServiceScene {
   private readonly port = new THREE.Vector3();
   private readonly counter = new THREE.Vector3();
   private readonly staff = new THREE.Vector3();
-  private readonly attendants = new Map(PERTAMINA_PUMPS.map(pump => {
-    const home = standbyPosition(pump);
-    const post: AttendantPost = { pump, home, position: home.clone(), yaw: pump.yaw + Math.PI,
-      returnDelay: 0, returnVia: null, canReturn: false };
-    return [pump, post];
-  }));
+  private readonly attendants: Map<FuelPump, AttendantPost>;
+  private readonly busy = new Set<FuelPump>();
+  private static createPosts() {
+    return new Map(PERTAMINA_PUMPS.map(pump => {
+      const home = standbyPosition(pump);
+      const post: AttendantPost = { pump, home, position: home.clone(), yaw: pump.yaw + Math.PI,
+        returnDelay: 0, returnVia: null, canReturn: false };
+      return [pump, post];
+    }));
+  }
   private station: FuelPump['station'] | null = null;
   private serving: FuelPump | null = null;
   private readonly customer = new THREE.Vector3();
@@ -88,7 +93,62 @@ export class FuelServiceScene {
   private isCar = false;
   private yaw = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly actors: RemoteAvatarManager) {}
+  private readonly peers = new Map<string, FuelServiceScene>();
+  constructor(private readonly scene: THREE.Scene, private readonly actors: RemoteAvatarManager,
+    private readonly remote?: FuelServiceScene) {
+    this.attendants = remote?.attendants ?? FuelServiceScene.createPosts();
+  }
+
+  updatePeers(states: Record<string, PlayerStateBroadcastPayload>, camera: THREE.PerspectiveCamera, dt: number) {
+    if (!this.station && !this.peers.size) return;
+    const now = Date.now();
+    const busy = this.busy;
+    busy.clear();
+    if (this.serving) busy.add(this.serving);
+    for (const id in states) {
+      const state = states[id], fuel = state.fuel, service = fuel?.service;
+      const ride = state.car ?? state.bike;
+      if (!service || !ride || !state.position || !Number.isFinite(state.rotation?.yaw) ||
+          !Object.hasOwn(FUEL_SPECS,ride.variant) || now-state.sent_at > 3500 ||
+          fuel.id !== (state.car?.worldCarId ?? state.bike?.worldBikeId)) continue;
+      const pump = PERTAMINA_PUMPS[service.pump];
+      const {startMl, amountMl, elapsed} = service;
+      if (!Number.isInteger(service.pump) || !pump || pump.station !== this.station || busy.has(pump) ||
+          Math.hypot(state.position.x-pump.x,state.position.z-pump.z)>10 ||
+          !Number.isInteger(startMl) || startMl < 0 || !Number.isInteger(amountMl) || amountMl <= 0 ||
+          startMl + amountMl > FUEL_SPECS[ride.variant].capacityMl ||
+          !Number.isFinite(elapsed) || elapsed < 0 || elapsed > 16) continue;
+      let peer = this.peers.get(id);
+      if (!peer) {
+        peer = new FuelServiceScene(this.scene,this.actors,this);
+        this.peers.set(id,peer);
+      }
+      const last = peer.shot;
+      const order = last && peer.serving === pump && last.startMl === startMl &&
+        last.amountMl === amountMl && last.tank.variant === ride.variant ? last :
+        new FuelOrder(new FuelTank(ride.variant,startMl),amountMl);
+      order.elapsed = elapsed + Math.min(.35,Math.max(0,now-state.sent_at)/1000);
+      if (order.finished) continue;
+      busy.add(pump);
+      peer.update({
+        id:fuel.id, variant:ride.variant, bodyHex:ride.bodyHex, targetLength:state.car?.targetLength,
+        visual:{root:{position:state.position}}, physics:{speed:0,yaw:state.rotation.yaw},
+        groundY:getCourtyardGroundY(state.position.x,state.position.z),
+      },pump,order,camera,id,state.avatar_color,dt);
+      peer.updated = true;
+    }
+    for (const [id,peer] of this.peers) {
+      if (peer.updated) {
+        peer.updated = false;
+        continue;
+      }
+      this.actors.poseFuelCustomer(id);
+      if (peer.serving && !busy.has(peer.serving)) peer.finishService();
+      peer.dispose();
+      this.peers.delete(id);
+    }
+  }
+  private updated = false;
 
   // Vehicle space has +X on the rider's right and +Z towards the tail.
   private local(out: THREE.Vector3, x: number, y: number, z: number) {
@@ -160,7 +220,8 @@ export class FuelServiceScene {
 
   private updateStandby(x: number, z: number, dt: number) {
     for (const post of this.attendants.values()) {
-      if (post.pump.station === this.station && post.pump !== this.serving) this.idleAt(post, x, z, dt);
+      if (post.pump.station === this.station && post.pump !== this.serving &&
+          !this.busy.has(post.pump)) this.idleAt(post, x, z, dt);
     }
   }
 
@@ -272,11 +333,11 @@ export class FuelServiceScene {
     playerId: string, avatarColor: string, dt: number) {
     if (order !== this.shot) {
       if (this.shot) this.finishService();
-      this.showStation(pump.station);
+      if (!this.remote) this.showStation(pump.station);
       this.setup(vehicle, pump, order);
       this.serving = pump;
     }
-    this.updateStandby(this.origin.x, this.origin.z, dt);
+    if (!this.remote) this.updateStandby(this.origin.x, this.origin.z, dt);
     const props = this.props!;
     const t = order.elapsed, pay = t - order.fillEnd, done = t - order.payEnd;
     const seat = order.tank.spec.port === 'seat';
@@ -289,7 +350,8 @@ export class FuelServiceScene {
     vehicle.visual.setSeatOpen?.(seat ? open : 0);
     props.cap.visible = seat ? open > 0.1 : insert > 0.05;
     const playerFacing = turn(this.yaw - this.side * 1.52, facing(this.customer, this.staff) + this.side * 0.12, stand);
-    this.actors.updateLocalAvatar({
+    if (this.remote) this.actors.poseFuelCustomer(playerId,rider ? undefined : this.customer,playerFacing,seat ? open : 0,dt);
+    else this.actors.updateLocalAvatar({
       playerId, avatarColor, visible: true, position: rider ? this.origin : this.customer,
       yaw: rider ? this.yaw : playerFacing, animationState: rider ? 'seated' : 'idle',
       bikeRide: rider, emote: null, isAirborne: false, verticalVelocity: 0, dtSec: dt,
@@ -327,7 +389,7 @@ export class FuelServiceScene {
       this.grip.copy(this.till);
       this.grip.x -= right;
       this.grip.z -= back;
-      this.actors.reachForFuelProp('player', this.grip, exchange, this.playerHand);
+      this.actors.reachForFuelProp(this.remote ? playerId : 'player', this.grip, exchange, this.playerHand);
       this.grip.x += 2 * right;
       this.grip.z += 2 * back;
       this.actors.reachForFuelProp(pump, this.grip, exchange, this.staffHand, 0, true);
@@ -338,6 +400,10 @@ export class FuelServiceScene {
       props.cash.position.y += 0.016;
     }
 
+    if (this.remote) {
+      props.cash.quaternion.copy(camera.quaternion);
+      return;
+    }
     const closeUp = smooth(pay, 0.58, 1.43) * (1 - smooth(pay, 2.26, 2.95));
     this.aim.lerpVectors(this.port, this.till, mix(0.52, 1, closeUp));
     this.aim.y = this.origin.y + mix(0.9, 1.22, closeUp);
@@ -360,6 +426,8 @@ export class FuelServiceScene {
   }
 
   dispose() {
+    for (const peer of this.peers.values()) peer.dispose();
+    this.peers.clear();
     this.hide();
     this.props?.dispose();
   }

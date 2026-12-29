@@ -12,8 +12,12 @@ describe('installInvisibleDirectLightSkip', () => {
       expect(installInvisibleDirectLightSkip()).toBe(true);
       const patched = THREE.ShaderChunk.lights_fragment_begin;
       const guarded = patched.match(/if \( directLight\.visible \) \{ RE_Direct\(/g)?.length ?? 0;
-      expect(guarded).toBe(unguardedCalls);
-      expect(patched.match(/\bRE_Direct\(/g)?.length).toBe(unguardedCalls);
+      // One extra guarded call in the compact alternative for unshadowed points.
+      expect(guarded).toBe(unguardedCalls + 1);
+      expect(patched.match(/\bRE_Direct\(/g)?.length).toBe(guarded);
+      expect(patched).toMatch(/NUM_POINT_LIGHT_SHADOWS > 0\s+#pragma unroll_loop_start/);
+      expect(patched).toMatch(/#else\s+for \( int i = 0; i < NUM_POINT_LIGHTS;/);
+      expect(patched).toContain('pointLight.distance > 0.0');
 
       expect(installInvisibleDirectLightSkip()).toBe(true);
       expect(THREE.ShaderChunk.lights_fragment_begin).toBe(patched);

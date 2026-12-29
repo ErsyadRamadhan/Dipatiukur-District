@@ -150,7 +150,7 @@ export function VehicleSpeedometerHud({
     integrity >= 60
       ? 'bg-[#22c55e]'
       : integrity >= 30
-        ? 'bg-[#f59e0b]'
+        ? 'bg-traffic'
         : 'bg-[#ef4444]';
   const integrityTextClass =
     integrity >= 60
@@ -160,20 +160,20 @@ export function VehicleSpeedometerHud({
         : 'text-[#fecaca]';
 
   const activeStrokeColor = vehicle.boosting
-    ? '#f59e0b'
+    ? 'var(--du-yellow)'
     : inRedline
       ? '#ef4444'
-      : '#f8fafc';
+      : 'var(--du-mint)';
 
   const dashOffset = FULL_ARC_LEN * (1 - speedRatio);
-  const keycapCls =
-    'inline-flex items-center justify-center app-mono text-[9px] font-bold leading-none px-1 py-0.5 rounded-[1px] bg-white/12 border border-white/25 text-[#f1f5f9]';
+  const actionClass = showTouchControls ? 'min-h-[40px]' : 'min-h-[34px]';
 
   return (
     <aside
       data-testid="motorcycle-riding-hud"
       aria-label={isCar ? 'Speedometer Mobil' : 'Speedometer Motor'}
-      className="pointer-events-auto fixed z-20 select-none modal-panel-enter"
+      className="du-driving-dial app-ui"
+      data-touch={showTouchControls}
       style={{
         right: showTouchControls
           ? 'max(0.75rem, env(safe-area-inset-right))'
@@ -183,30 +183,14 @@ export function VehicleSpeedometerHud({
           : '1rem',
       }}
     >
-      <div
-        className={`flex flex-col gap-1 bg-transparent ${
-          showTouchControls ? 'w-[184px]' : 'w-[214px]'
-        }`}
-      >
-        {/* Top Translucent Eyebrow: Vehicle Nameplate & Boost State */}
-        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[2px] bg-[#090c11]/70 border border-white/15">
-          <span className="app-mono text-[10px] font-semibold tracking-[0.02em] text-[#f1f5f9] truncate">
-            {vehicle.label}
-          </span>
-          <span
-            data-testid="vehicle-boost-telltale"
-            className={`shrink-0 app-mono text-[8.5px] font-bold uppercase tracking-[0.1em] px-1.5 py-0.5 rounded-[1px] border transition-colors duration-120 ease-out motion-reduce:!transition-none ${
-              vehicle.boosting
-                ? 'bg-[#f59e0b]/26 border-[#f59e0b]/75 text-[#fde68a]'
-                : 'bg-[#090c11]/55 border-white/15 text-[#cbd5e1]'
-            }`}
-          >
-            {isCar ? 'TURBO' : 'BOOST'}
-          </span>
-        </div>
-
-        {/* Open Smoked-Polycarbonate Floating Dial */}
-        <div className="relative">
+      <div className="du-cluster bg-transparent">
+        <div className="du-instruments">
+          <div className="du-car-title">
+            <span>{vehicle.label}</span>
+            <span data-testid="vehicle-boost-telltale" data-boost={vehicle.boosting}>
+              {isCar ? 'TURBO' : 'BOOST'}
+            </span>
+          </div>
           <svg
             viewBox="0 0 184 140"
             className="w-full h-auto block overflow-visible"
@@ -215,10 +199,10 @@ export function VehicleSpeedometerHud({
           >
             <defs>
               <radialGradient id={scrimGradientId} cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#090c11" stopOpacity="0.68" />
-                <stop offset="56%" stopColor="#090c11" stopOpacity="0.42" />
-                <stop offset="84%" stopColor="#090c11" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#090c11" stopOpacity="0" />
+                <stop offset="0%" stopColor="#020e10" stopOpacity="0.68" />
+                <stop offset="56%" stopColor="#020e10" stopOpacity="0.42" />
+                <stop offset="84%" stopColor="#020e10" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#020e10" stopOpacity="0" />
               </radialGradient>
             </defs>
 
@@ -297,7 +281,7 @@ export function VehicleSpeedometerHud({
                     y={t.labelY + 3}
                     textAnchor="middle"
                     className="app-mono"
-                    fontSize="8.5"
+                    fontSize="11"
                     fontWeight="700"
                     fill={t.redline ? '#fecaca' : '#f1f5f9'}
                     stroke="rgba(5,7,11,0.92)"
@@ -347,58 +331,27 @@ export function VehicleSpeedometerHud({
             <circle cx={DIAL_CX} cy={DIAL_CY} r="2" fill="#f8fafc" />
           </svg>
 
-          {/* Lower-bay smoked digital speed & gear readout */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center">
-            <div className="inline-flex items-center justify-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#090c11]/74 border border-white/16 shadow-[0_6px_16px_rgba(0,0,0,0.42)]">
-              <span
-                data-testid="motorcycle-speed-readout"
-                className={`inline-flex items-baseline gap-1 app-mono font-bold tabular-nums ${
-                  vehicle.boosting
-                    ? 'text-[#fde68a]'
-                    : inRedline
-                      ? 'text-[#fecaca]'
-                      : 'text-[#f8fafc]'
-                }`}
-              >
-                <span
-                  className={
-                    showTouchControls
-                      ? 'text-[20px] leading-none tracking-tight'
-                      : 'text-[24px] leading-none tracking-tight'
-                  }
-                >
-                  {vehicle.speedKmh}
-                </span>
-                <span className="text-[8.5px] font-semibold text-[#cbd5e1] uppercase tracking-[0.06em]">
-                  km/h
-                </span>
-              </span>
-
-              {isCar && vehicle.gear && (
-                <span
-                  data-testid="car-gear-readout"
-                  className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-[1px] bg-[#0d1118]/90 border border-[#f59e0b]/45 app-mono text-[11px] font-bold text-[#fde68a]"
-                >
-                  {vehicle.gear}
-                </span>
-              )}
-            </div>
+          <div className="du-speed">
+            <span data-testid="motorcycle-speed-readout" data-fast={inRedline}>
+              <b>{vehicle.speedKmh}</b> km/h
+            </span>
+            {isCar && vehicle.gear && (
+              <span data-testid="car-gear-readout" className="du-gear">{vehicle.gear}</span>
+            )}
           </div>
         </div>
-
         <VehicleFuelHud touch={showTouchControls} />
-        {/* Car Body Integrity Micro-Bar (Cars Only) */}
         {isCar && (
-          <div className="rounded-[2px] bg-[#090c11]/70 border border-white/15 px-2 py-1 space-y-1">
+          <div className="du-integrity">
             <div className="flex items-center justify-between gap-2">
               <span
                 data-testid="car-integrity-readout"
-                className={`app-mono text-[9.5px] font-semibold uppercase tracking-[0.05em] tabular-nums ${integrityTextClass}`}
+                className={`app-mono text-[12px] font-semibold uppercase tracking-[0.05em] tabular-nums ${integrityTextClass}`}
               >
                 Bodi {integrity}%
               </span>
               {integrity < 60 && (
-                <span className="app-mono text-[8.5px] font-bold uppercase tracking-[0.06em] text-[#fecaca]">
+                <span className="app-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#fecaca]">
                   {integrity < 30 ? 'KRITIS' : 'PENYOK'}
                 </span>
               )}
@@ -419,8 +372,7 @@ export function VehicleSpeedometerHud({
           </div>
         )}
 
-        {/* Detached Translucent Control Strip */}
-        <div className="flex items-center gap-1.5">
+        <div className="du-car-buttons">
           {showRepair && (
             <button
               type="button"
@@ -428,12 +380,10 @@ export function VehicleSpeedometerHud({
               data-testid="car-repair-btn"
               title="Perbaiki bodi dan roda mobil (R)"
               aria-label="Perbaiki bodi dan roda mobil"
-              className={`flex-1 px-1.5 rounded-[2px] bg-[#090c11]/76 hover:bg-[#f59e0b]/25 active:scale-[0.97] border border-[#f59e0b]/70 text-[#fde68a] app-mono text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-[background-color,border-color,transform] duration-120 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fbbf24] motion-reduce:!transition-none ${
-                showTouchControls ? 'min-h-[40px]' : 'min-h-[30px]'
-              }`}
+              className={actionClass}
             >
               <span>Perbaiki</span>
-              {!showTouchControls && <kbd className={keycapCls}>R</kbd>}
+              {!showTouchControls && <kbd>R</kbd>}
             </button>
           )}
           <button
@@ -444,12 +394,10 @@ export function VehicleSpeedometerHud({
             data-testid="motorcycle-horn-btn"
             title="Bunyikan klakson (H)"
             aria-label="Bunyikan klakson"
-            className={`flex-1 px-1.5 rounded-[2px] bg-[#090c11]/72 hover:bg-[#090c11]/88 active:scale-[0.97] border border-white/18 hover:border-white/35 text-[#f1f5f9] app-mono text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition-[background-color,border-color,transform] duration-120 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fbbf24] motion-reduce:!transition-none ${
-              showTouchControls ? 'min-h-[40px]' : 'min-h-[30px]'
-            }`}
+            className={actionClass}
           >
             <span>Klakson</span>
-            {!showTouchControls && !showRepair && <kbd className={keycapCls}>H</kbd>}
+            {!showTouchControls && <kbd>H</kbd>}
           </button>
           <button
             type="button"
@@ -457,12 +405,10 @@ export function VehicleSpeedometerHud({
             data-testid="motorcycle-dismount-btn"
             title={isCar ? 'Keluar dari mobil (E)' : 'Turun dari motor (E)'}
             aria-label={isCar ? 'Keluar dari mobil' : 'Turun dari motor'}
-            className={`flex-1 px-1.5 rounded-[2px] bg-[#090c11]/76 hover:bg-[#090c11]/92 active:scale-[0.97] border border-white/28 hover:border-[#f59e0b]/70 text-white hover:text-[#fde68a] app-mono text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-[background-color,border-color,color,transform] duration-120 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fbbf24] motion-reduce:!transition-none ${
-              showTouchControls ? 'min-h-[40px]' : 'min-h-[30px]'
-            }`}
+            className={actionClass}
           >
             <span>{isCar ? 'Keluar' : 'Turun'}</span>
-            {!showTouchControls && <kbd className={keycapCls}>E</kbd>}
+            {!showTouchControls && <kbd>E</kbd>}
           </button>
         </div>
       </div>

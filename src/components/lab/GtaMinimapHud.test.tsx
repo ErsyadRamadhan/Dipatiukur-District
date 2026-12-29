@@ -341,7 +341,8 @@ describe('GtaMinimapHud', () => {
     expect(behind.x - cx).toBeGreaterThan(ahead.x - cx);
 
     // Every sprite ID resolves to an existing project-owned SVG in public/images/map-icons/
-    expect(GTA_BLIP_SPRITE_IDS).toHaveLength(18);
+    expect(GTA_BLIP_SPRITE_IDS).toHaveLength(19);
+    expect(getGtaBlipUrl('radar_sneaker')).toBe('/images/map-icons/sneaker.svg');
     for (const id of GTA_BLIP_SPRITE_IDS) {
       const url = getGtaBlipUrl(id);
       expect(url).toMatch(/^\/images\/map-icons\/[a-z-]+\.svg$/);

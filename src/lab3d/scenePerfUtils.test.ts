@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { batchStaticMeshes, freezeStaticTransforms, GameplayScene } from './scenePerfUtils';
 import { createSignAtlas } from './signAtlas';
 import { FusedOutputFinishPass } from './PostProcessingPipeline';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -10,6 +10,43 @@ import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import { createAtmosphericSkyDome } from './GraphicsEnvironment';
 
 describe('scenePerfUtils', () => {
+  it('skips hidden groups and brings frozen descendants up to date before their next draw', () => {
+    const scene = new GameplayScene();
+    const block = new THREE.Group();
+    const prop = new THREE.Mesh();
+    scene.add(block);
+    block.add(prop);
+    prop.position.x = 3;
+    freezeStaticTransforms(block);
+    block.visible = false;
+    scene.position.x = 20;
+    scene.updateMatrixWorld();
+    expect(prop.matrixWorld.elements[12]).toBe(3);
+    block.visible = true;
+    scene.updateMatrixWorld();
+    expect(prop.matrixWorld.elements[12]).toBe(23);
+    block.visible = false;
+    scene.position.x = 50;
+    scene.updateMatrixWorld(true);
+    expect(prop.matrixWorld.elements[12]).toBe(53);
+  });
+
+  it('updates both levels before a moving vehicle switches LOD and respects custom mesh hooks', () => {
+    const scene = new GameplayScene();
+    const lod = new THREE.LOD();
+    const near = new THREE.Mesh();
+    const far = new THREE.Mesh();
+    lod.addLevel(near, 0).addLevel(far, 30);
+    far.visible = false;
+    lod.position.z = -42;
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.z = 4;
+    scene.add(lod, camera);
+    scene.updateMatrixWorld();
+    expect(far.matrixWorld.elements[14]).toBe(-42);
+    expect(camera.matrixWorldInverse.elements[14]).toBe(-4);
+  });
+
   it('keeps indexed PBR vertices and mixes flat and mirrored triangles without losing faces', () => {
     const root = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.3 });

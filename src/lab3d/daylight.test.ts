@@ -5,6 +5,7 @@ import { batchStaticMeshes } from './scenePerfUtils';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createDriftingLeavesSystem } from './CourtyardVisualAssets';
 import { createPostProcessingPipeline } from './PostProcessingPipeline';
+import { FLOOR_ALPHA_BIAS, polishedFloor } from './floorMaterial';
 
 function compile(material: THREE.Material) {
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0];
@@ -13,6 +14,19 @@ function compile(material: THREE.Material) {
 }
 
 describe('Outdoor rendering budgets', () => {
+  it('tags only polished floors for reflections, using roughness after texture sampling', () => {
+    const cement = new THREE.MeshStandardMaterial({ roughness: .97 });
+    const tile = polishedFloor({ roughness: .34 });
+    const marker = `gl_FragColor.a = ${FLOOR_ALPHA_BIAS}.0`;
+    const shader = compile(tile).fragmentShader;
+    expect(shader).toContain(marker);
+    expect(shader.indexOf(marker)).toBeGreaterThan(shader.indexOf('#include <roughnessmap_fragment>'));
+    expect(compile(cement).fragmentShader).not.toContain(marker);
+    expect(tile.customProgramCacheKey()).not.toBe(cement.customProgramCacheKey());
+    tile.dispose();
+    cement.dispose();
+  });
+
   it('preserves bindings for the cached matte program across LOW and keeps glass sampler-free', () => {
     const detail = createDagoSurfaceDetail();
     const matte = new THREE.MeshStandardMaterial();

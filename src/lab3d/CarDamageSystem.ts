@@ -1235,6 +1235,7 @@ export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[
 }
 
 export interface CarCrashEffectsHandle {
+  setCabinView: (eyeHeight?: number) => void;
   triggerImpactBurst: (zone: CarDamageZone, localOffsetX: number, strength: number) => void;
   triggerLampDetachBurst: (corners: readonly CarLampCorner[]) => void;
   syncHoodBounds: (bounds: CarHoodBounds) => void;
@@ -1670,6 +1671,17 @@ export function createCarCrashEffects(
       applyEngineBayCrushLayout();
     },
 
+    setCabinView: (eyeHeight) => {
+      if (eyeHeight === undefined) {
+        crackMesh.position.set(0,1.12,forwardSign*carHalfLength*.24);
+        crackMesh.scale.setScalar(1);
+        crackMesh.rotation.x = forwardSign === -1 ? -.68 : .68;
+      } else {
+        crackMesh.position.set(0,eyeHeight-.04,-carHalfLength*.38);
+        crackMesh.scale.set(1.27,1.18,1);
+        crackMesh.rotation.x = .78;
+      }
+    },
     syncDamageVisuals: (state) => {
       crackMesh.visible = state.windshieldCracked && Boolean(crackTex);
       smokeIntensity = state.hoodSmokeIntensity;

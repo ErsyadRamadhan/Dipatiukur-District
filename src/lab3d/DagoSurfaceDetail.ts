@@ -88,7 +88,10 @@ export function createDagoSurfaceDetail() {
               float painted = weight * step(0.001, paint.g);
               diffuseColor.rgb *= 1.0 + (texel.b - 0.5) * 0.76 * weight
                                      + (paint.rgb * 2.0 - 1.0) * painted;
-              roughnessFactor = clamp(roughnessFactor + (paint.a - 0.773) * 2.2 * painted, 0.04, 1.0);
+              // Plaster variation must not turn rough concrete into glass.
+              float finish = clamp(roughnessFactor + (paint.a - 0.773) * 0.45,
+                                   max(0.78, roughnessFactor - 0.05), 1.0);
+              roughnessFactor = mix(roughnessFactor, finish, painted);
               cavity = mix(1.0, texel.a, weight);
               vec2 slope = (texel.rg - 0.5) * (1.32 * weight);
               vec3 offset = vDagoPlane.z > 1.5 ? vec3(0.0, slope.yx)

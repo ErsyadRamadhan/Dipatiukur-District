@@ -263,7 +263,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
         {recentMessages.map((msg) => (
           <div
             key={msg.id}
-            className="rounded-[2px] bg-[#0A1D3D]/92 border-l-2 border-[#0B66E4] px-2.5 py-1.5 text-[11.5px] text-white shadow-[var(--shadow-sm)] leading-snug break-words"
+            className="rounded-[2px] bg-district/92 border-l-2 border-wayfinding px-2.5 py-1.5 text-[11.5px] text-white shadow-[var(--shadow-sm)] leading-snug break-words"
           >
             {msg.kind === 'system' ? (
               <span className="app-mono text-[10.5px] text-[#BAE6FD]">{msg.text}</span>
@@ -277,7 +277,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
                   />
                   <span>{msg.username}:</span>
                 </span>
-                <span className="text-[#F4F8FF]">{msg.text}</span>
+                <span className="text-newsprint">{msg.text}</span>
               </>
             )}
           </div>
@@ -297,7 +297,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
     mpConn === 'connected'
       ? 'bg-[#34D399]'
       : mpConn === 'connecting' || mpConn === 'reconnecting'
-        ? 'bg-[#FBBF24]'
+        ? 'bg-traffic'
         : 'bg-[#93C5FD]';
 
   const showCharCounter = draft.length >= 160;
@@ -310,21 +310,12 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
       role="dialog"
       aria-label="Obrolan Dipatiukur District"
       onKeyDown={handlePanelKeyDown}
-      className={`fixed z-40 flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden app-ui ${
-        showTouchControls
-          ? 'left-2.5 right-2.5 bottom-2.5 max-h-[min(68dvh,440px)]'
-          : 'bottom-12 left-4 w-[364px] max-w-[calc(100vw-2rem)] h-[420px] max-h-[calc(100dvh-6rem)]'
-      }`}
-      style={
-        showTouchControls
-          ? { bottom: 'max(0.625rem, env(safe-area-inset-bottom))' }
-          : undefined
-      }
+        className="du-chat app-ui"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0e131b] text-white border-b-2 border-[#f59e0b] shrink-0">
+        <div className="du-sheet-title">
         <div className="flex items-center gap-2 min-w-0">
-          <MessageSquare className="w-4 h-4 text-[#fbbf24] shrink-0" aria-hidden="true" />
+          <MessageSquare className="w-4 h-4 text-traffic shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="app-display text-[13.5px] font-bold leading-tight truncate">
               Obrolan Distrik
@@ -337,7 +328,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <Kbd className="hidden sm:inline-flex !bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#e2e8f0] !shadow-none">
+          <Kbd className="hidden sm:inline-flex !bg-[#161d29] !border-white/20 !border-b-traffic !text-[#e2e8f0] !shadow-none">
             ESC
           </Kbd>
           <Button
@@ -354,7 +345,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
       </div>
 
       {/* Message Feed */}
-      <div className="relative flex-1 min-h-0 bg-[#F4F8FF] flex flex-col">
+      <div className="relative flex-1 min-h-0 bg-newsprint flex flex-col">
         <ol
           ref={listRef}
           onScroll={handleListScroll}
@@ -368,19 +359,19 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
           {chatMessages.length === 0 ? (
             <li
               data-testid="chat-empty-state"
-              className="rounded-[3px] bg-white border border-[#D6E4F7] p-3.5 text-center space-y-2.5"
+                className="du-greetings"
             >
-              <p className="text-[12px] text-[#334E73] leading-relaxed">
-                Belum ada pesan. Sapa pemain lain di Dipatiukur District atau diskusi seputar lab BIOS.
+              <p className="text-sm text-copy leading-relaxed">
+                Belum ada pesan. Sapa pemain lain di distrik.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <div>
                 {QUICK_STARTERS.map((starter, idx) => (
                   <button
                     key={starter}
                     type="button"
                     data-testid={`chat-quick-starter-${idx}`}
                     onClick={() => submitMessage(starter)}
-                    className="rounded-[2px] border border-[#B8D0EE] bg-[#F4F8FF] hover:bg-[#EAF2FF] hover:border-[#0B66E4] px-2.5 py-1.5 text-[11px] font-medium text-[#0046A8] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+                      className="du-starter"
                   >
                     {starter}
                   </button>
@@ -406,7 +397,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
             type="button"
             onClick={scrollToBottom}
             data-testid="chat-jump-bottom-btn"
-            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-[2px] bg-[#0046A8] hover:bg-[#00388A] text-white border border-[#93C5FD] px-2.5 py-1 text-[11px] font-semibold shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-[2px] bg-wayfinding hover:bg-pressed text-white border border-[#93C5FD] px-2.5 py-1 text-[11px] font-semibold shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding"
           >
             <ArrowDown className="w-3 h-3" aria-hidden="true" />
             <span>Pesan baru</span>
@@ -417,19 +408,19 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
       {/* Composer */}
       <form
         onSubmit={handleSubmit}
-        className="p-2.5 bg-white border-t border-[#D6E4F7] space-y-1.5 shrink-0"
+        className="p-2.5 bg-white border-t border-rule space-y-1.5 shrink-0"
       >
         {replyTarget && (
           <div
             data-testid="chat-reply-banner"
-            className="flex items-start justify-between gap-2 rounded-[2px] bg-[#EAF2FF] border border-[#9BBCE8] border-l-[3px] border-l-[#0046A8] px-2.5 py-1.5 text-[11px]"
+            className="flex items-start justify-between gap-2 rounded-[2px] bg-mist border border-[#9BBCE8] border-l-[3px] border-l-wayfinding px-2.5 py-1.5 text-[11px]"
           >
             <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1 font-semibold text-[#0046A8]">
+              <div className="inline-flex items-center gap-1 font-semibold text-wayfinding">
                 <CornerUpLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">Membalas {replyTarget.username}</span>
               </div>
-              <div className="text-[#334E73] truncate">{replyTarget.text}</div>
+              <div className="text-copy truncate">{replyTarget.text}</div>
             </div>
             <button
               type="button"
@@ -439,7 +430,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
               }}
               data-testid="chat-cancel-reply-btn"
               aria-label="Batalkan balasan"
-              className="p-1 rounded-[2px] text-[#334E73] hover:text-[#0046A8] hover:bg-white/70 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+              className="p-1 rounded-[2px] text-copy hover:text-wayfinding hover:bg-white/70 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -464,8 +455,8 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
               setDraft(e.target.value);
               if (errorText) setErrorText(null);
             }}
-            placeholder="Ketik pesan ke semua praktikan..."
-            className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-2.5 py-2 sm:py-1.5 text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30 focus:outline-none"
+            placeholder="Tulis pesan…"
+            className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-newsprint px-2.5 py-2 sm:py-1.5 text-[16px] sm:text-[12.5px] text-print placeholder:text-note focus:bg-white focus:border-wayfinding focus:ring-2 focus:ring-wayfinding/30 focus:outline-none"
           />
           <Button
             type="submit"
@@ -497,7 +488,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
               <span />
             )}
             {showCharCounter && (
-              <span className="app-mono text-[10.5px] text-[#526C91] tabular-nums shrink-0">
+              <span className="app-mono text-[10.5px] text-note tabular-nums shrink-0">
                 {draft.length}/{MAX_CHAT_MESSAGE_LENGTH}
               </span>
             )}
@@ -528,7 +519,7 @@ function ChatMessageRow({
         data-chat-msg-id={msg.id}
         className="text-center py-0.5"
       >
-        <span className="inline-block rounded-[2px] bg-[#E8F1FD] border border-[#D6E4F7] px-2 py-0.5 app-mono text-[10.5px] text-[#334E73]">
+        <span className="inline-block rounded-[2px] bg-mist border border-rule px-2 py-0.5 app-mono text-[10.5px] text-copy">
           {msg.text}
         </span>
       </li>
@@ -547,10 +538,10 @@ function ChatMessageRow({
       data-chat-msg-id={msg.id}
       className={`rounded-[3px] border px-2.5 py-2 space-y-1 transition-colors duration-150 ${
         isHighlighted
-          ? 'bg-[#DBEAFE] border-[#0046A8] ring-2 ring-[#0B66E4]/35'
+          ? 'bg-mist border-wayfinding ring-2 ring-wayfinding/35'
           : isSelf
-            ? 'bg-[#EAF2FF] border-[#9BBCE8]'
-            : 'bg-white border-[#D6E4F7]'
+            ? 'bg-mist border-[#9BBCE8]'
+            : 'bg-white border-rule'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -560,18 +551,18 @@ function ChatMessageRow({
             style={{ backgroundColor: msg.avatar_color }}
             aria-hidden="true"
           />
-          <span className="text-[11.5px] font-semibold text-[#0B1D3A] truncate">
+          <span className="text-[11.5px] font-semibold text-print truncate">
             {msg.username}
-            {isSelf && <span className="font-normal text-[#334E73]"> (Anda)</span>}
+            {isSelf && <span className="font-normal text-copy"> (Anda)</span>}
           </span>
           {contextTag && (
-            <span className="rounded-[2px] bg-[#F4F8FF] border border-[#BDD3F0] px-1 py-0.25 app-mono text-[9.5px] font-semibold text-[#0046A8] shrink-0">
+            <span className="rounded-[2px] bg-newsprint border border-rule px-1 py-0.25 app-mono text-[9.5px] font-semibold text-wayfinding shrink-0">
               {contextTag}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <time className="app-mono text-[10px] text-[#526C91] tabular-nums">
+          <time className="app-mono text-[10px] text-note tabular-nums">
             {formatChatTime(msg.sent_at)}
           </time>
           <button
@@ -580,7 +571,7 @@ function ChatMessageRow({
             data-testid={`chat-reply-btn-${msg.id}`}
             aria-label={`Balas pesan dari ${msg.username}`}
             title="Balas pesan ini"
-            className="inline-flex items-center gap-0.5 rounded-[2px] px-1.5 py-0.5 text-[10px] font-medium text-[#334E73] hover:text-[#0046A8] hover:bg-[#DCEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+            className="inline-flex items-center gap-0.5 rounded-[2px] px-1.5 py-0.5 text-[10px] font-medium text-copy hover:text-wayfinding hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding"
           >
             <Reply className="w-3 h-3" aria-hidden="true" />
             <span className="sr-only sm:not-sr-only">Balas</span>
@@ -593,17 +584,17 @@ function ChatMessageRow({
           type="button"
           onClick={() => onJumpToMessage(msg.reply_to!.id)}
           data-testid={`chat-reply-quote-${msg.id}`}
-          className="w-full text-left rounded-[2px] bg-[#F4F8FF] hover:bg-[#DCEAFE]/70 border border-[#D6E4F7] border-l-2 border-l-[#0B66E4] px-2 py-1 space-y-0.5 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+          className="w-full text-left rounded-[2px] bg-newsprint hover:bg-mist/70 border border-rule border-l-2 border-l-wayfinding px-2 py-1 space-y-0.5 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding"
         >
-          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0046A8]">
+          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-wayfinding">
             <CornerUpLeft className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{msg.reply_to.username}</span>
           </div>
-          <div className="text-[11px] text-[#334E73] truncate">{msg.reply_to.text}</div>
+          <div className="text-[11px] text-copy truncate">{msg.reply_to.text}</div>
         </button>
       )}
 
-      <p className="text-[12.5px] text-[#0B1D3A] leading-snug break-words whitespace-pre-wrap select-text">
+      <p className="text-[12.5px] text-print leading-snug break-words whitespace-pre-wrap select-text">
         {msg.text}
       </p>
     </li>

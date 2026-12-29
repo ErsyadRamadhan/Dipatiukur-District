@@ -19,6 +19,23 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     useMultiplayerStore.getState().resetSessionState();
   });
 
+  it('keeps PC controls out of the start menu and hides them on leaving the lab', () => {
+    render(<App />);
+    expect(screen.queryByTestId('toggle-locator-btn')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(useLabStore.getState().locatorOpen).toBe(false);
+    act(() => useLabStore.getState().startRoaming());
+    expect(screen.queryByTestId('active-pc-badge')).not.toBeInTheDocument();
+    act(() => useLabStore.getState().setPlayerInLabRoom(true));
+    expect(screen.getByTestId('active-pc-badge')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('toggle-locator-btn'));
+    expect(screen.getByTestId('workstation-locator-modal')).toBeInTheDocument();
+    act(() => useLabStore.getState().setPlayerInLabRoom(false));
+    expect(screen.queryByTestId('workstation-locator-modal')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('active-pc-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-locator-btn')).not.toBeInTheDocument();
+  });
+
   it('operates BIOS SETUP UTILITY strictly via keyboard while mouse interaction inside PC screen is disabled', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -26,7 +43,10 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('lab-start-screen')).toBeInTheDocument();
     expect(screen.queryByTestId('exam-briefing-screen')).not.toBeInTheDocument();
 
-    // Open Workstation Locator & Operate PC-01 (outer 3D lab HUD still uses pointer)
+    act(() => {
+      useLabStore.getState().startRoaming();
+      useLabStore.getState().setPlayerInLabRoom(true);
+    });
     await user.click(screen.getByTestId('toggle-locator-btn'));
     expect(screen.getByTestId('workstation-locator-modal')).toBeInTheDocument();
     await user.click(screen.getByTestId('quick-operate-PC-01'));
@@ -643,6 +663,8 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     pc1().transitionTo('BIOS_POST');
     pc1().transitionTo('BIOS_SETUP');
 
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().setPlayerInLabRoom(true);
     render(<App />);
     await user.click(screen.getByTestId('toggle-locator-btn'));
     expect(screen.getByTestId('locator-cell-PC-01')).toHaveTextContent('In use by StudentA');

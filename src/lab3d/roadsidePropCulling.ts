@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Keep one draw per prop type. Cells hold the original instance IDs so a turn
 // can restore culled props, including the original per-tree foliage colors.
-export function createPropCuller(mesh: THREE.InstancedMesh) {
+export function createPropCuller(mesh: THREE.InstancedMesh, shadowReach = 92) {
   const matrices = mesh.instanceMatrix.array.slice();
   const colors = mesh.instanceColor?.array.slice();
   const cells = new Map<string, { bounds: THREE.Box3; ids: number[]; visible: boolean }>();
@@ -28,9 +28,9 @@ export function createPropCuller(mesh: THREE.InstancedMesh) {
     let changed = previousLimit !== limit;
     previousLimit = limit;
     for (const cell of cells.values()) {
-      // Keep nearby off-camera casters for the courtyard sun's 120 m shadow range.
+      // Allow for the sun's 38m half-width, camera snap and angled shadows.
       const visible = !frustum || frustum.intersectsBox(cell.bounds) ||
-        (mesh.castShadow && cell.bounds.distanceToPoint(eye) <= 145);
+        (mesh.castShadow && cell.bounds.distanceToPoint(eye) <= shadowReach);
       if (visible !== cell.visible) changed = true;
       cell.visible = visible;
     }

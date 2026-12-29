@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Film,
@@ -155,7 +156,8 @@ export function BetuahTvControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="betuah-tv-modal"
       role="dialog"
       aria-modal="true"
@@ -166,8 +168,8 @@ export function BetuahTvControlModal() {
         }
       }}
     >
-      <div className="w-full max-w-xl max-h-[90dvh] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
-        <div className="bg-[#991B1B] px-4 py-3 text-white border-b-2 border-[#F59E0B] flex items-center justify-between gap-3 shrink-0">
+      <div className="du-sheet max-w-xl">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
             <Tv className="w-5 h-5 text-[#FDE68A] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
@@ -177,7 +179,7 @@ export function BetuahTvControlModal() {
               >
                 Smart TV Warmindo Betuah (Lantai 2)
               </h2>
-              <p className="text-[11px] text-[#FEE2E2] truncate">
+              <p className="text-[12px] text-[#FEE2E2] truncate">
                 Putar YouTube, Kick.com, Video URL/Lokal, atau Channel TV sambil makan mie
               </p>
             </div>
@@ -195,14 +197,14 @@ export function BetuahTvControlModal() {
 
         <div className="p-4 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
           {/* Status + Power + Volume */}
-          <div className="rounded-[3px] bg-[#F4F8FF] border border-[#D6E4F7] p-3 space-y-3">
+          <div className="rounded-[3px] bg-newsprint border border-rule p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[10.5px] app-mono font-bold uppercase tracking-wider text-[#526C91]">
+                <div className="text-[12px] app-mono font-bold uppercase tracking-wider text-note">
                   Status Layar TV
                 </div>
                 <div
-                  className="text-[13px] font-bold text-[#0B1D3A] truncate"
+                  className="text-[13px] font-bold text-print truncate"
                   data-testid="betuah-tv-status-label"
                 >
                   {activeSourceLabel}
@@ -231,7 +233,7 @@ export function BetuahTvControlModal() {
                   {muted ? (
                     <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
                   ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <Volume2 className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
                   )}
                   <span>{muted ? 'Muted' : 'Audio'}</span>
                 </Button>
@@ -254,7 +256,7 @@ export function BetuahTvControlModal() {
             <div
               role="alert"
               data-testid="betuah-tv-error"
-              className="rounded-[3px] bg-[#FEF2F2] border border-[#FCA5A5] px-3 py-2 text-[12px] font-medium text-[#B91C1C]"
+              className="rounded-[3px] bg-[#FEF2F2] border border-[#FCA5A5] px-3 py-2 text-[13px] font-medium text-[#B91C1C]"
             >
               {errorMsg}
             </div>
@@ -265,7 +267,7 @@ export function BetuahTvControlModal() {
             onSubmit={handlePlayYoutube}
             className="rounded-[3px] border border-[#CBD5E1] bg-white p-3 space-y-2.5"
           >
-            <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#0046A8]">
+            <div className="flex items-center gap-2 text-[12.5px] font-bold text-wayfinding">
               <Play className="w-4 h-4 text-[#DC2626]" aria-hidden="true" />
               <span>YouTube / Kick.com</span>
             </div>
@@ -278,7 +280,7 @@ export function BetuahTvControlModal() {
                   value={youtubeInput}
                   onChange={(e) => setYoutubeInput(e.target.value)}
                   data-testid="tv-youtube-url-input"
-                  className="w-full h-9 rounded-[2px] border border-[#8EB6E8] bg-white px-2.5 text-[12.5px] text-[#0B1D3A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0B66E4]"
+                  className="w-full h-9 rounded-[2px] border border-rule bg-white px-2.5 text-[12.5px] text-print placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-wayfinding"
                 />
               </div>
               <Button
@@ -293,14 +295,14 @@ export function BetuahTvControlModal() {
               </Button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#526C91]">Cepat:</span>
+              <span className="text-[12px] text-note">Cepat:</span>
               {BETUAH_TV_YOUTUBE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   data-testid={`tv-preset-${preset.id}`}
                   onClick={() => handlePlayPreset(preset.url, preset.mediaKey, preset.label)}
-                  className="rounded-[2px] border border-[#C5D9F2] bg-[#F4F8FF] hover:bg-[#EAF2FF] hover:border-[#0B66E4] px-2 py-1 text-[11px] font-semibold text-[#0046A8] cursor-pointer"
+                  className="rounded-[2px] border border-[#C5D9F2] bg-newsprint hover:bg-mist hover:border-wayfinding px-2 py-1 text-[12px] font-semibold text-wayfinding cursor-pointer"
                 >
                   {preset.label}
                 </button>
@@ -314,7 +316,7 @@ export function BetuahTvControlModal() {
             className="rounded-[3px] border border-[#CBD5E1] bg-white p-3 space-y-2.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#0B1D3A]">
+              <div className="flex items-center gap-2 text-[12.5px] font-bold text-print">
                 <Film className="w-4 h-4 text-[#991B1B]" aria-hidden="true" />
                 <span>Putar Video (URL .mp4/.webm atau File Lokal)</span>
               </div>
@@ -328,7 +330,7 @@ export function BetuahTvControlModal() {
                   value={videoUrlInput}
                   onChange={(e) => setVideoUrlInput(e.target.value)}
                   data-testid="tv-video-url-input"
-                  className="w-full h-9 rounded-[2px] border border-[#8EB6E8] bg-white px-2.5 text-[12.5px] text-[#0B1D3A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0B66E4]"
+                  className="w-full h-9 rounded-[2px] border border-rule bg-white px-2.5 text-[12.5px] text-print placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-wayfinding"
                 />
               </div>
               <Button
@@ -338,12 +340,12 @@ export function BetuahTvControlModal() {
                 data-testid="tv-play-video-url-btn"
                 className="shrink-0"
               >
-                <Link2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                <Link2 className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
                 <span>Putar Video URL</span>
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <span className="text-[11px] text-[#526C91]">
+              <span className="text-[12px] text-note">
                 Atau pilih video langsung dari perangkat Anda (hanya tampil di layar Anda):
               </span>
               <input
@@ -369,7 +371,7 @@ export function BetuahTvControlModal() {
 
           {/* 3. Built-in Betuah TV Channels */}
           <div className="rounded-[3px] border border-[#CBD5E1] bg-white p-3 space-y-2">
-            <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#0B1D3A]">
+            <div className="flex items-center gap-2 text-[12.5px] font-bold text-print">
               <Radio className="w-4 h-4 text-[#047857]" aria-hidden="true" />
               <span>Channel TV Bawaan</span>
             </div>
@@ -382,10 +384,10 @@ export function BetuahTvControlModal() {
                     type="button"
                     data-testid={`tv-channel-btn-${ch.number}`}
                     onClick={() => handleSelectChannel(idx)}
-                    className={`rounded-[2px] border px-2.5 py-2 text-[11.5px] app-mono font-bold transition-colors cursor-pointer ${
+                    className={`rounded-[2px] border px-2.5 py-2 text-[13px] app-mono font-bold transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-[#0046A8] border-[#0046A8] text-white'
-                        : 'bg-[#F4F8FF] border-[#D6E4F7] text-[#0B1D3A] hover:border-[#0B66E4]'
+                        ? 'bg-wayfinding border-wayfinding text-white'
+                        : 'bg-newsprint border-rule text-print hover:border-wayfinding'
                     }`}
                   >
                     CH 0{ch.number}
@@ -397,7 +399,7 @@ export function BetuahTvControlModal() {
         </div>
 
         <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] text-[#526C91] app-mono">
+          <span className="text-[12px] text-note app-mono">
             Tekan ESC untuk kembali · N/P ganti channel
           </span>
           <Button

@@ -67,8 +67,17 @@ export function VoiceControlWidget({
         setSettingsOpen(false);
       }
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopImmediatePropagation();
+      setSettingsOpen(false);
+    };
     window.addEventListener('mousedown', onPointerDown);
-    return () => window.removeEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onEscape, true);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onEscape, true);
+    };
   }, [settingsOpen]);
 
   useEffect(() => {
@@ -119,7 +128,7 @@ export function VoiceControlWidget({
   let primaryVariant: 'primary' | 'secondary' | 'destructiveSolid' = 'secondary';
   let iconNode = (
     <Headphones
-      className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#cbd5e1]' : 'text-[#0046A8]'}`}
+      className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#cbd5e1]' : 'text-wayfinding'}`}
       aria-hidden="true"
     />
   );
@@ -133,7 +142,7 @@ export function VoiceControlWidget({
     primaryVariant = 'secondary';
     iconNode = (
       <Headphones
-        className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-[#526C91]'}`}
+        className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-note'}`}
         aria-hidden="true"
       />
     );
@@ -147,7 +156,7 @@ export function VoiceControlWidget({
             ? 'text-[#10b981]'
             : isGameHud
               ? 'text-[#e2e6ee]'
-              : 'text-[#0046A8]'
+              : 'text-wayfinding'
         }`}
         aria-hidden="true"
       />
@@ -162,7 +171,7 @@ export function VoiceControlWidget({
       primaryVariant = 'secondary';
       iconNode = (
         <MicOff
-          className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-[#526C91]'}`}
+          className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-note'}`}
           aria-hidden="true"
         />
       );
@@ -238,18 +247,8 @@ export function VoiceControlWidget({
                   ? 'Bisukan mikrofon voice chat'
                   : 'Nyalakan mikrofon voice chat'
         }
-        className={`relative ${
-          isGameHud
-            ? 'min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !text-[11px] !shadow-none'
-            : 'min-h-[34px] sm:min-h-0'
-        } ${
-          isGameHud && primaryVariant === 'secondary'
-            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#cbd5e1] hover:!text-white'
-            : ''
-        } ${
-          isTransmitting && (localSpeaking || pttActive)
-            ? 'ring-2 ring-[#10B981]/70 bg-[#047857] hover:bg-[#065F46] border-[#059669]'
-            : ''
+        className={`relative ${isGameHud ? 'du-action' : 'min-h-[34px] sm:min-h-0'} ${
+          isTransmitting && (localSpeaking || pttActive) ? 'ring-2 ring-[#10B981]/70' : ''
         }`}
       >
         {iconNode}
@@ -289,27 +288,17 @@ export function VoiceControlWidget({
         data-testid="voice-settings-toggle-btn"
         aria-expanded={settingsOpen}
         aria-label="Pengaturan Voice Chat"
-        className={`${
-          isGameHud
-            ? 'min-h-[30px] sm:h-[26px] !px-1.5 !rounded-[2px] !shadow-none'
-            : 'min-h-[34px] sm:min-h-0 px-1.5'
-        } ${
-          isGameHud
-            ? settingsOpen
-              ? '!bg-[#f59e0b]/20 !border-[#f59e0b]/55 !text-[#fde68a]'
-              : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#94a3b8] hover:!text-white'
-            : ''
-        }`}
+        className={isGameHud ? 'du-action' : 'min-h-[34px] sm:min-h-0 px-1.5'}
       >
         <SlidersHorizontal
           className={`w-3.5 h-3.5 ${
             settingsOpen
               ? isGameHud
-                ? 'text-[#fbbf24]'
+                ? 'text-traffic'
                 : 'text-white'
               : isGameHud
                 ? 'text-[#94a3b8]'
-                : 'text-[#0046A8]'
+                : 'text-wayfinding'
           }`}
           aria-hidden="true"
         />
@@ -318,7 +307,7 @@ export function VoiceControlWidget({
       {pttHintVisible && !settingsOpen && (
         <div
           data-testid="voice-ptt-hint"
-          className="absolute right-0 top-full mt-1.5 w-56 rounded-[3px] bg-[#0B1D3A]/95 border border-[#38BDF8] px-2.5 py-1.5 text-[11px] text-white shadow-[var(--shadow-lg)] z-30"
+          className="absolute right-0 top-full mt-1.5 w-56 rounded-[3px] bg-print/95 border border-[#38BDF8] px-2.5 py-1.5 text-[11px] text-white shadow-[var(--shadow-lg)] z-30"
         >
           Mode Push-to-Talk aktif. Tahan tombol <span className="app-mono font-bold">V</span> untuk berbicara.
         </div>
@@ -327,9 +316,9 @@ export function VoiceControlWidget({
       {settingsOpen && (
         <div
           data-testid="voice-settings-popover"
-          className="absolute right-0 top-full mt-1.5 w-[min(320px,calc(100vw-1.25rem))] rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] overflow-hidden z-40 app-ui"
+          className="du-flyout du-voice app-scroll"
         >
-          <div className="bg-[#0046A8] px-3 py-2 text-white flex items-center justify-between gap-2">
+          <div className="bg-wayfinding px-3 py-2 text-white flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <Radio className="w-3.5 h-3.5 text-[#93C5FD] shrink-0" aria-hidden="true" />
               <span className="app-display text-[12px] font-bold truncate">Voice Chat 3D</span>
@@ -350,29 +339,29 @@ export function VoiceControlWidget({
             </button>
           </div>
 
-          <div className="p-3 space-y-3 text-[#0B1D3A]">
-            <div className="flex items-center justify-between gap-2 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-2.5 py-1.5 text-[11px]">
-              <span className="text-[#334E73]">
+          <div className="p-3 space-y-3 text-print">
+            <div className="flex items-center justify-between gap-2 rounded-[2px] bg-newsprint border border-rule px-2.5 py-1.5 text-[11px]">
+              <span className="text-copy">
                 {role === 'LISTENER' && joined
                   ? 'Mode Dengar aktif (tanpa mikrofon)'
                   : joined
                     ? 'Terhubung ke saluran suara'
                     : 'Voice chat nonaktif'}
               </span>
-              <span className="app-mono font-semibold text-[#0046A8] shrink-0">
+              <span className="app-mono font-semibold text-wayfinding shrink-0">
                 {activeVoicePeerCount} peer
               </span>
             </div>
 
             <div className="space-y-1.5" data-testid="voice-input-mode-control">
-              <div className="text-[11.5px] font-semibold text-[#0B1D3A]">Mode Input</div>
+              <div className="text-[11.5px] font-semibold text-print">Mode Input</div>
               <SegmentedControl
                 value={voiceInputMode}
                 options={VOICE_INPUT_MODE_OPTIONS}
                 onChange={(mode) => updateSettings({ voiceInputMode: mode })}
                 ariaLabel="Mode Input Voice"
               />
-              <div className="text-[10.5px] text-[#526C91]">
+              <div className="text-[10.5px] text-note">
                 {voiceInputMode === 'PUSH_TO_TALK'
                   ? 'Tahan tombol V untuk bicara, lepas untuk diam.'
                   : 'Tekan V atau klik tombol Mic untuk nyalakan/bisukan mikrofon.'}
@@ -380,14 +369,14 @@ export function VoiceControlWidget({
             </div>
 
             <div className="space-y-1.5" data-testid="voice-spatial-mode-control">
-              <div className="text-[11.5px] font-semibold text-[#0B1D3A]">Jangkauan Suara</div>
+              <div className="text-[11.5px] font-semibold text-print">Jangkauan Suara</div>
               <SegmentedControl
                 value={voiceSpatialMode}
                 options={VOICE_SPATIAL_MODE_OPTIONS}
                 onChange={(mode) => updateSettings({ voiceSpatialMode: mode })}
                 ariaLabel="Jangkauan Voice Chat"
               />
-              <div className="text-[10.5px] text-[#526C91]">
+              <div className="text-[10.5px] text-note">
                 {voiceSpatialMode === 'PROXIMITY'
                   ? 'Suara 3D mengikuti jarak, lantai, dan ruangan (Lab / Betuah / WC / Club).'
                   : 'Semua praktikan terdengar jelas tanpa batasan jarak.'}
@@ -397,7 +386,7 @@ export function VoiceControlWidget({
             <div className="space-y-1">
               <label
                 htmlFor="voice-mic-device-select"
-                className="block text-[11.5px] font-semibold text-[#0B1D3A]"
+                className="block text-[11.5px] font-semibold text-print"
               >
                 Perangkat Mikrofon
               </label>
@@ -406,7 +395,7 @@ export function VoiceControlWidget({
                 data-testid="voice-mic-device-select"
                 value={voiceMicDeviceId}
                 onChange={(e) => voiceChatService.selectMicDevice(e.target.value)}
-                className="w-full rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-2 py-1.5 text-[11.5px] text-[#0B1D3A] focus:bg-white focus:border-[#0046A8] focus:outline-none"
+                className="w-full rounded-[2px] border border-[#9BBCE8] bg-newsprint px-2 py-1.5 text-[11.5px] text-print focus:bg-white focus:border-wayfinding focus:outline-none"
               >
                 <option value="">Default Mikrofon</option>
                 {inputDevices.map((dev) => (
@@ -452,7 +441,7 @@ export function VoiceControlWidget({
               </div>
             )}
 
-            <div className="pt-1 border-t border-[#D6E4F7] flex items-center justify-between gap-2">
+            <div className="pt-1 border-t border-rule flex items-center justify-between gap-2">
               {joined ? (
                 <>
                   {role === 'LISTENER' && (
@@ -585,13 +574,13 @@ export function CompactVoiceMicButton({
             ? 'bg-[#DC2626] border-white text-white'
             : isTransmitting
               ? 'bg-[#047857] border-[#A7F3D0] text-white'
-              : 'bg-white/92 border-[#8EB6E8] text-[#0B1D3A] active:bg-[#EAF2FF]'
+              : 'bg-white/92 border-rule text-print active:bg-mist'
         } ${className}`}
       >
         {voiceDeafened ? (
           <HeadphoneOff className="w-4 h-4" aria-hidden="true" />
         ) : !joined || role === 'LISTENER' ? (
-          <Headphones className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
+          <Headphones className="w-4 h-4 text-wayfinding" aria-hidden="true" />
         ) : isTransmitting ? (
           <Mic className="w-4 h-4" aria-hidden="true" />
         ) : (
@@ -656,7 +645,7 @@ export function CompactVoiceMicButton({
         <HeadphoneOff className={isFocus ? 'w-3 h-3' : 'w-3.5 h-3.5'} aria-hidden="true" />
       ) : !joined || role === 'LISTENER' ? (
         <Headphones
-          className={`${isFocus ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-[#0046A8]`}
+          className={`${isFocus ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-wayfinding`}
           aria-hidden="true"
         />
       ) : isTransmitting ? (

@@ -1,6 +1,34 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+// Three normally updates every descendant before frustum culling, even when
+// an entire district has already been hidden by the game's visibility pass.
+function updateVisibleBranch(node: THREE.Object3D, parentChanged: boolean): void {
+  if (!node.visible && !(node instanceof THREE.Bone)) {
+    if (parentChanged) node.matrixWorldNeedsUpdate = true;
+    return;
+  }
+  // LOD can switch children later during rendering. Skinned meshes, cameras
+  // and custom update hooks also need Three's normal subtree update.
+  if (node instanceof THREE.LOD || node.updateMatrixWorld !== THREE.Object3D.prototype.updateMatrixWorld) {
+    node.updateMatrixWorld(parentChanged);
+    return;
+  }
+  const changed = parentChanged || node.matrixAutoUpdate || node.matrixWorldNeedsUpdate;
+  if (changed) node.updateWorldMatrix(false, false, parentChanged);
+  const children = node.children;
+  for (let i = 0; i < children.length; i++) updateVisibleBranch(children[i], changed);
+}
+
+export class GameplayScene extends THREE.Scene {
+  override updateMatrixWorld(force = false): void {
+    if (force) return super.updateMatrixWorld(true);
+    const changed = this.matrixAutoUpdate || this.matrixWorldNeedsUpdate;
+    this.updateWorldMatrix(false, false);
+    for (let i = 0; i < this.children.length; i++) updateVisibleBranch(this.children[i], changed);
+  }
+}
+
 export interface StaticBatchOptions {
   /** Subtrees that animate or toggle visibility independently and must NOT be merged into parent batches */
   excludeSubtrees?: Iterable<THREE.Object3D>;

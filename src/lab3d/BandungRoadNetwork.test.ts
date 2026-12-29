@@ -1,4 +1,5 @@
 import { buildDagoFrontages } from './DagoFrontages';
+import { shoeShopProximity } from './DagoShoeShop';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,6 +14,7 @@ import {
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
   DAGO_LOTS,
+  DAGO_SHOE_SHOP,
   DAGO_SIDE_STREETS,
   DAGO_WEST_LOTS,
   DISTRICT_DRIVEWAYS,
@@ -560,12 +562,16 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     let meshCount = 0;
     let totalVertices = 0;
     const meshNames = new Set<string>();
+    const meshesByName = new Map<string, THREE.Mesh[]>();
     const buildingWallMeshes: THREE.Mesh[] = [];
 
     handle.group.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         meshCount += 1;
         if (obj.name) meshNames.add(obj.name);
+        const sameName = meshesByName.get(obj.name);
+        if (sameName) sameName.push(obj);
+        else meshesByName.set(obj.name, [obj]);
         if (obj.name.startsWith('BandungBuildings_') && obj.name !== 'BandungBuildings_ArchTrim') {
           buildingWallMeshes.push(obj);
         }
@@ -626,24 +632,24 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
-    const sidewalkMesh = handle.group.getObjectByName('BandungSidewalksMesh') as THREE.Mesh;
-    const sidewalkUv = sidewalkMesh.geometry.getAttribute('uv');
     const sidewalkFinishes = new Set<number>();
-    const finishAt = (i: number) => Number(sidewalkUv.getX(i) >= 0.5) + 2 * Number(sidewalkUv.getY(i) >= 0.5);
-    for (let i = 0; i < sidewalkUv.count; i += 3) {
-      const cell = finishAt(i);
-      expect(finishAt(i + 1)).toBe(cell);
-      expect(finishAt(i + 2)).toBe(cell);
-      sidewalkFinishes.add(cell);
+    for (const mesh of meshesByName.get('BandungSidewalksMesh')!) {
+      const uv = mesh.geometry.getAttribute('uv');
+      const finishAt = (i: number) => Number(uv.getX(i) >= 0.5) + 2 * Number(uv.getY(i) >= 0.5);
+      for (let i = 0; i < uv.count; i += 3) {
+        const cell = finishAt(i);
+        expect(finishAt(i + 1)).toBe(cell);
+        expect(finishAt(i + 2)).toBe(cell);
+        sidewalkFinishes.add(cell);
+      }
     }
     expect(sidewalkFinishes.size).toBe(4);
 
     // Verify EVERY triangle on roads, aprons, sidewalks & lane markings is strictly CCW upward-facing (+Y, never backface-culled)
     expect(meshNames.has('BandungJunctionApronsMesh')).toBe(false);
 
-    const asphaltMesh = handle.group.getObjectByName('BandungRoadsAsphaltMesh') as THREE.Mesh;
-    const asphaltPos = asphaltMesh.geometry.getAttribute('position');
-    const covers = (x: number, z: number) => {
+    const covers = (mesh: THREE.Mesh, x: number, z: number) => {
+      const asphaltPos = mesh.geometry.getAttribute('position');
       for (let i = 0; i + 2 < asphaltPos.count; i += 3) {
         const ax = asphaltPos.getX(i), az = asphaltPos.getZ(i);
         const bx = asphaltPos.getX(i + 1), bz = asphaltPos.getZ(i + 1);
@@ -673,7 +679,8 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       for (const corner of corners) {
         const x = n.x + (corner.cx - n.x) * 0.72;
         const z = n.z + (corner.cz - n.z) * 0.72;
-        expect(covers(x, z), `${nid} asphalt must cover turn corner ${x.toFixed(2)},${z.toFixed(2)}`).toBe(true);
+        expect(meshesByName.get('BandungRoadsAsphaltMesh')!.some(mesh => covers(mesh, x, z)),
+          `${nid} asphalt must cover turn corner ${x.toFixed(2)},${z.toFixed(2)}`).toBe(true);
       }
     }
 
@@ -684,40 +691,23 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       'BandungYellowMarkingsMesh',
       'BandungWhiteMarkingsMesh',
     ]) {
-      const obj = handle.group.getObjectByName(flatMeshName) as THREE.Mesh | undefined;
-      expect(obj, `Expected flat road mesh ${flatMeshName}`).toBeDefined();
-      if (!obj) continue;
-      const pos = obj.geometry.getAttribute('position');
-      let checkedTris = 0;
-      for (let i = 0; i + 2 < pos.count; i += 3) {
-        const e1x = pos.getX(i + 1) - pos.getX(i);
-        const e1z = pos.getZ(i + 1) - pos.getZ(i);
-        const e2x = pos.getX(i + 2) - pos.getX(i);
-        const e2z = pos.getZ(i + 2) - pos.getZ(i);
-        const ny = e1z * e2x - e1x * e2z;
-        if (Math.abs(ny) < 1e-8) continue;
-        expect(ny, `${flatMeshName} triangle ${i / 3} must be CCW upward-facing (+Y)`).toBeGreaterThan(0);
-        checkedTris += 1;
+      for (const obj of meshesByName.get(flatMeshName)!) {
+        const pos = obj.geometry.getAttribute('position');
+        let checkedTris = 0;
+        for (let i = 0; i + 2 < pos.count; i += 3) {
+          const e1x = pos.getX(i + 1) - pos.getX(i);
+          const e1z = pos.getZ(i + 1) - pos.getZ(i);
+          const e2x = pos.getX(i + 2) - pos.getX(i);
+          const e2z = pos.getZ(i + 2) - pos.getZ(i);
+          const ny = e1z * e2x - e1x * e2z;
+          if (Math.abs(ny) < 1e-8) continue;
+          expect(ny, `${flatMeshName} triangle ${i / 3} must be CCW upward-facing (+Y)`).toBeGreaterThan(0);
+          checkedTris += 1;
+        }
+        expect(checkedTris, `${flatMeshName} must have non-zero triangles`).toBeGreaterThan(0);
       }
-      expect(checkedTris, `${flatMeshName} must have non-zero triangles`).toBeGreaterThan(0);
     }
 
-    const frontageMesh = handle.group.getObjectByName('BandungBuildingFrontageMesh') as THREE.Mesh;
-    const frontagePos = frontageMesh.geometry.getAttribute('position');
-    const frontageCovers = (x: number, z: number) => {
-      for (let i = 0; i + 2 < frontagePos.count; i += 3) {
-        const ax = frontagePos.getX(i), az = frontagePos.getZ(i);
-        const bx = frontagePos.getX(i + 1), bz = frontagePos.getZ(i + 1);
-        const cx = frontagePos.getX(i + 2), cz = frontagePos.getZ(i + 2);
-        const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-        if (Math.abs(den) < 1e-10) continue;
-        const w1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den;
-        const w2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den;
-        const w3 = 1 - w1 - w2;
-        if (w1 >= -0.002 && w2 >= -0.002 && w3 >= -0.002) return true;
-      }
-      return false;
-    };
     const sample = BANDUNG_DUMMY_BUILDINGS.find((building) => {
       const road = snapPointToRoadSegment(building.cx, building.cz);
       return !!road && !road.seg.isExistingDetailed && road.distToSegment > road.seg.halfWidth + road.seg.sidewalkWidth + 2;
@@ -727,7 +717,9 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const dz = sample.cz - road.projZ;
     const dist = Math.hypot(dx, dz);
     const reach = (road.seg.halfWidth + road.seg.sidewalkWidth + 0.7) / dist;
-    expect(frontageCovers(road.projX + dx * reach, road.projZ + dz * reach), 'sidewalk frontage must reach the building').toBe(true);
+    expect(meshesByName.get('BandungBuildingFrontageMesh')!
+      .some(mesh => covers(mesh, road.projX + dx * reach, road.projZ + dz * reach)),
+      'sidewalk frontage must reach the building').toBe(true);
 
     // Verify Bandung buildings, roofs, and roadside trees cast crisp sunlit shadows
     for (const shadowCasterName of [
@@ -744,7 +736,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
 
     // Every prop outside the central cutout must reach the rendered terrain.
-    const terrain = handle.group.getObjectByName('BandungCityBaseGround') as THREE.Mesh;
+    const terrain = meshesByName.get('BandungCityBaseGround')!;
     const ray = new THREE.Raycaster();
     const matrix = new THREE.Matrix4();
     const center = new THREE.Vector3();
@@ -759,7 +751,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         matrix.premultiply(props.matrixWorld);
         center.set(0, bottom, 0).applyMatrix4(matrix);
         ray.set(new THREE.Vector3(center.x, center.y + 20, center.z), down);
-        const ground = ray.intersectObject(terrain, false)[0];
+        const ground = ray.intersectObjects(terrain, false)[0];
         if (!ground) continue;
         expect(center.y - ground.point.y, `${name} ${i} at ${center.x.toFixed(1)}, ${center.z.toFixed(1)}`).toBeLessThan(0.015);
         checked += 1;
@@ -769,7 +761,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
 
     // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers + Monju/UNPAD front batches stay lightweight
     expect(meshCount).toBeGreaterThan(14);
-    expect(meshCount).toBeLessThan(280);
+    expect(meshCount).toBeLessThan(550);
     expect(totalVertices).toBeGreaterThan(5000);
     expect(BANDUNG_ROADS.length).toBeGreaterThanOrEqual(20);
 
@@ -1022,7 +1014,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     });
     expect(names.has('BandungMonjuMonument')).toBe(true);
     expect(names.has('BandungStreetSignPoles')).toBe(true);
-    expect(meshCount).toBeLessThan(280);
+    expect(meshCount).toBeLessThan(550);
     city.dispose();
   });
 
@@ -1922,7 +1914,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
   it('fits both Dago frontages past Teuku Umar, clear of all side streets', () => {
     expect(DAGO_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'trans', 'indomaret-fresh', 'pascasarjana', 'ojk-jabar', 'klinik', 'bri', 'btn',
-      'evermos', 'patra', 'equity', 'ocbc', 'lounge', 'mega', 'bca',
+      'evermos', 'patra', 'equity', 'ocbc', 'lounge', 'mega', 'bca', 'toko-sepatu',
     ]);
     expect(DAGO_WEST_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'cimb-niaga', 'dayang-sumbi', 'saisan',
@@ -1968,6 +1960,34 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         }
       }
     }
+  });
+
+  it('keeps the shoe shop accessible from Juanda and the interior visible behind the doorway', () => {
+    const { segment, front, rotY, entrance } = DAGO_SHOE_SHOP;
+    expect(segment.fromNodeId).toBe('JUANDA_TU');
+    const point = (right: number, back: number) => ({
+      x: front.x + right * Math.cos(rotY) - back * Math.sin(rotY),
+      z: front.z - right * Math.sin(rotY) - back * Math.cos(rotY),
+    });
+    const blocked = ({x, z}: {x: number; z: number}) => queryBandungCollidersNear(x, z, 1)
+      .some(c => x >= c.minX - .35 && x <= c.maxX + .35 && z >= c.minZ - .35 && z <= c.maxZ + .35);
+    let previous = point(2.6, -4);
+    for (let step = -15; step <= 68; step++) {
+      const { x, z } = point(2.6, step / 4);
+      const y = getCourtyardGroundY(x, z);
+      const moved = resolvePlayerMovement(previous.x, previous.z, x, z, PLAYER_RADIUS,
+        undefined, false, [false, false, false, false], y);
+      expect(Math.hypot(moved.x - x, moved.z - z), 'walkway at ' + step / 4).toBeLessThan(.01);
+      previous = moved;
+    }
+    expect(getBandungRoadZoneLabel(previous.x, previous.z)).toContain('TOKO SEPATU');
+    expect(blocked(point(0, 7))).toBe(true);
+    expect(blocked(point(0, 18.62))).toBe(true);
+    expect(shoeShopProximity(point(2.6, -11), true)).toEqual({ preload: false, show: false, obscurity: 1 });
+    expect(shoeShopProximity(point(2.6, -3), false)).toEqual({ preload: true, show: false, obscurity: 1 });
+    expect(shoeShopProximity(point(2.6, -3), true).show).toBe(true);
+    expect(shoeShopProximity(entrance, false).show).toBe(true);
+    expect(shoeShopProximity(point(-5, 19), false).show).toBe(true);
   });
 
   it('keeps both west side streets and the two fuel station approaches open', () => {

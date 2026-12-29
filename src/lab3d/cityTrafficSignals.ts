@@ -8,15 +8,15 @@ const offsets: Partial<Record<BandungNodeId, number>> = {
   JUANDA_TU: 2,
 };
 
-export type TrafficLight = 'red' | 'amber' | 'green';
+export type TrafficLight = 'red' | 'redAmber' | 'amber' | 'green';
 
-// Opposing approaches share a phase. Two seconds of all-red clear the box.
+// Both approaches stay stopped for two seconds. Amber joins red in the last second.
 export function signalAt(node: BandungNodeId, road: string, seconds: number): TrafficLight | undefined {
   const offset = offsets[node];
   if (offset === undefined) return undefined;
   const main = road.startsWith('ir-h-juanda');
   const t = (seconds + offset + (main ? 0 : 23)) % 46;
-  return t < 18 ? 'green' : t < 21 ? 'amber' : 'red';
+  return t < 18 ? 'green' : t < 21 ? 'amber' : t < 45 ? 'red' : 'redAmber';
 }
 
 export function signalSetback(length: number, node: BandungNodeId) {
@@ -72,8 +72,11 @@ export function buildCityTrafficSignals() {
       const phase = signalAt(node, seg.roadId, seconds);
       if (phase === previous[i]) return;
       previous[i] = phase;
-      const active = phase === 'red' ? 0 : phase === 'amber' ? 1 : 2;
-      for (let j = 0; j < 3; j++) lenses.setColorAt(i * 3 + j, j === active ? lit[j] : off);
+      const active = phase === 'green' ? 2 : phase === 'amber' ? 1 : 0;
+      for (let j = 0; j < 3; j++) {
+        const on = j === active || (phase === 'redAmber' && j === 1);
+        lenses.setColorAt(i * 3 + j, on ? lit[j] : off);
+      }
       lenses.instanceColor!.needsUpdate = true;
     });
   }

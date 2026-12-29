@@ -1,11 +1,28 @@
 @import "tailwindcss";
+@import "@fontsource/anton/latin.css";
+@import "@fontsource-variable/figtree";
+@import "./district.css";
+
+@theme inline {
+  --color-district: var(--du-ink);
+  --color-traffic: var(--du-yellow);
+  --color-tarmac: var(--du-panel);
+  --color-wayfinding: var(--du-action);
+  --color-newsprint: var(--du-paper);
+  --color-print: var(--du-print);
+  --color-pressed: #064840;
+  --color-copy: #395551;
+  --color-note: #4b6563;
+  --color-rule: #bfceca;
+  --color-mist: #e1ebe6;
+}
 
 @theme {
   --font-bios: 'Consolas', 'Lucida Console', 'Courier New', monospace;
   --font-win: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
-  --font-display: 'Chakra Petch', 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  --font-app: 'IBM Plex Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono-app: 'IBM Plex Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  --font-display: 'Figtree Variable', 'Segoe UI', sans-serif;
+  --font-app: 'Figtree Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono-app: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
 
   /* Award / Phoenix BIOS Classic Palette */
   --color-bios-blue: #0000aa;
@@ -597,33 +614,6 @@ body,
   animation: portal-warp-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes gta-ken-burns-left {
-  0% {
-    transform: scale(1.03) translate3d(0%, 0%, 0);
-  }
-  100% {
-    transform: scale(1.12) translate3d(-2.2%, -1.0%, 0);
-  }
-}
-
-@keyframes gta-ken-burns-right {
-  0% {
-    transform: scale(1.03) translate3d(-1.6%, 0%, 0);
-  }
-  100% {
-    transform: scale(1.12) translate3d(1.4%, -1.2%, 0);
-  }
-}
-
-.gta-slide-ken-burns-a {
-  animation: gta-ken-burns-left 9s linear forwards;
-  will-change: transform;
-}
-
-.gta-slide-ken-burns-b {
-  animation: gta-ken-burns-right 9s linear forwards;
-  will-change: transform;
-}
 
 @keyframes damage-vignette-flash {
   0% {
@@ -741,77 +731,7 @@ body,
   animation: respawn-fade-in 520ms ease-out forwards;
 }
 
-/* Authentic GTA V Loading Screen: dual-layer opposing parallax (inspired by bt0r/fivem-gta-loading) */
-@keyframes gta-bg-drift-left {
-  0% {
-    transform: translate3d(2.5%, 0%, 0) scale(1.06);
-  }
-  100% {
-    transform: translate3d(-2.5%, -0.8%, 0) scale(1.13);
-  }
-}
 
-@keyframes gta-bg-drift-right {
-  0% {
-    transform: translate3d(-2.5%, 0%, 0) scale(1.06);
-  }
-  100% {
-    transform: translate3d(2.5%, -0.8%, 0) scale(1.13);
-  }
-}
-
-@keyframes gta-char-drift-right {
-  0% {
-    transform: translate3d(-3.5%, 1.2%, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(4.5%, 0%, 0) scale(1.07);
-  }
-}
-
-@keyframes gta-char-drift-left {
-  0% {
-    transform: translate3d(3.5%, 1.2%, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(-4.5%, 0%, 0) scale(1.07);
-  }
-}
-
-@keyframes gta-v-spinner-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.gta-bg-drift-left {
-  animation: gta-bg-drift-left 14s linear forwards;
-  will-change: transform;
-}
-
-.gta-bg-drift-right {
-  animation: gta-bg-drift-right 14s linear forwards;
-  will-change: transform;
-}
-
-.gta-char-drift-right {
-  animation: gta-char-drift-right 14s linear forwards;
-  will-change: transform;
-}
-
-.gta-char-drift-left {
-  animation: gta-char-drift-left 14s linear forwards;
-  will-change: transform;
-}
-
-.gta-v-spinner-spin {
-  animation: gta-v-spinner-spin 0.96s steps(12, end) infinite;
-}
-
-/* Area name reveal (bottom-right HUD): fade/slide in, hold, fade out */
 @keyframes location-reveal {
   0% {
     opacity: 0;
@@ -858,13 +778,6 @@ body,
   .drawer-panel-enter,
   .backdrop-fade-enter,
   .portal-warp-flash,
-  .gta-slide-ken-burns-a,
-  .gta-slide-ken-burns-b,
-  .gta-bg-drift-left,
-  .gta-bg-drift-right,
-  .gta-char-drift-right,
-  .gta-char-drift-left,
-  .gta-v-spinner-spin,
   .damage-vignette-flash,
   .wasted-gray-desaturate,
   .wasted-shock-flash,

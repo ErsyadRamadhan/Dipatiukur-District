@@ -97,6 +97,7 @@ function isPlayerOnStreetLevel(player: TrafficPlayerInput): boolean {
 export interface TrafficAgent {
   id: string;
   kind: TrafficVehicleKind;
+  carModel?: import('./OpenSourceCarLoader').OpenSourceCarVariant;
   root: THREE.Group;
   pitchGroup?: THREE.Group;
   brakeLights?: THREE.Object3D[];
@@ -199,6 +200,9 @@ export interface TrafficAgent {
   /** Residual asphalt slide velocity of tipped motorcycle (world m/s) */
   bikeSlideVelX?: number;
   bikeSlideVelZ?: number;
+  fallYaw?: number;
+  skidX?: number;
+  skidZ?: number;
   /** Driving temperament: NORMAL commuter vs occasional RECKLESS ("ugal-ugalan") speeder */
   driverStyle?: TrafficDriverStyle;
   /** Remaining duration (sec) of an active reckless speeding run */
@@ -641,21 +645,18 @@ export function knockDownTrafficMotorcyclist(
     throwDirX += (impactVelX / velLen) * 0.72;
     throwDirZ += (impactVelZ / velLen) * 0.72;
   }
-  throwDirZ += agent.dirZ * 0.28;
+  const yaw = agent.roamCity ? agent.root.rotation.y : agent.dirZ === 1 ? 0 : Math.PI;
+  agent.fallYaw = yaw;
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  throwDirX += sin * .28;
+  throwDirZ += cos * .28;
 
   // Ensure a clean lateral separation so rider lands beside the tipped bike rather than on top of it
-  const sideSign: 1 | -1 =
-    Math.abs(throwDirX) > 0.14
-      ? throwDirX >= 0
-        ? 1
-        : -1
-      : Math.abs(awayX) > 0.04
-        ? awayX >= 0
-          ? 1
-          : -1
-        : agent.dirZ;
-  if (Math.abs(throwDirX) < 0.36) {
-    throwDirX = sideSign * 0.48;
+  const lateral = throwDirX*cos - throwDirZ*sin;
+  const sideSign = (Math.abs(lateral) > .14 ? lateral : awayX*cos-awayZ*sin) >= 0 ? 1 : -1;
+  if (Math.abs(lateral) < .36) {
+    throwDirX += (sideSign*.48-lateral)*cos;
+    throwDirZ -= (sideSign*.48-lateral)*sin;
   }
 
   const normLen = Math.hypot(throwDirX, throwDirZ) || 1;
@@ -666,7 +667,7 @@ export function knockDownTrafficMotorcyclist(
   const launchVy = THREE.MathUtils.clamp(2.35 + spd * 0.22, 2.45, 4.35);
 
   // Local tip side: +1 tips top toward local -X, -1 tips toward local +X
-  const bikeTipSide: 1 | -1 = sideSign * agent.dirZ >= 0 ? -1 : 1;
+  const bikeTipSide: 1 | -1 = sideSign > 0 ? -1 : 1;
 
   agent.riderState = 'FALLING';
   agent.riderStateTimerSec = 0;
@@ -708,11 +709,14 @@ export function knockDownTrafficMotorcyclist(
 }
 
 function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
-  const baseYaw = agent.dirZ === 1 ? 0 : Math.PI;
-  const minRoadX = (agent.roadMinX ?? DEFAULT_ROAD_MIN_X) + agent.halfWidth;
-  const maxRoadX = (agent.roadMaxX ?? DEFAULT_ROAD_MAX_X) - agent.halfWidth;
-  const riderMinX = (agent.roadMinX ?? DEFAULT_ROAD_MIN_X) - 1.35;
-  const riderMaxX = (agent.roadMaxX ?? DEFAULT_ROAD_MAX_X) + 1.35;
+  // A roaming bike may be kilometres from its original straight spawn lane.
+  const baseYaw = agent.fallYaw ?? agent.root.rotation.y;
+  const left = agent.roamCity ? -Infinity : agent.roadMinX ?? DEFAULT_ROAD_MIN_X;
+  const right = agent.roamCity ? Infinity : agent.roadMaxX ?? DEFAULT_ROAD_MAX_X;
+  const minZ = agent.roamCity ? -Infinity : agent.minZ;
+  const maxZ = agent.roamCity ? Infinity : agent.maxZ;
+  const minRoadX = left + agent.halfWidth, maxRoadX = right - agent.halfWidth;
+  const riderMinX = left - 1.35, riderMaxX = right + 1.35;
   const tipSide = agent.bikeTipSide ?? 1;
   const targetTipRad = tipSide * MOTOR_TIP_ANGLE_RAD;
   const limbs = agent.riderLimbs;
@@ -736,6 +740,7 @@ function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
     const sx = agent.bikeSlideVelX ?? 0;
     const sz = agent.bikeSlideVelZ ?? 0;
     if (Math.abs(sx) > 0.01 || Math.abs(sz) > 0.01) {
+      const beforeX = agent.root.position.x, beforeZ = agent.root.position.z;
       agent.root.position.x = THREE.MathUtils.clamp(
         agent.root.position.x + sx * dtSec,
         minRoadX,
@@ -743,9 +748,14 @@ function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
       );
       agent.root.position.z = THREE.MathUtils.clamp(
         agent.root.position.z + sz * dtSec,
-        agent.minZ + 2,
-        agent.maxZ - 2
+        minZ + 2,
+        maxZ - 2
       );
+      if (agent.roamCity) {
+        agent.skidX = (agent.skidX ?? 0) + (agent.root.position.x-beforeX);
+        agent.skidZ = (agent.skidZ ?? 0) + (agent.root.position.z-beforeZ);
+        seatTrafficAgentOnGround(agent);
+      }
       agent.bikeSlideVelX = sx * slideDecay;
       agent.bikeSlideVelZ = sz * slideDecay;
     }
@@ -773,8 +783,8 @@ function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
     );
     agent.riderWorldZ = THREE.MathUtils.clamp(
       (agent.riderWorldZ ?? agent.root.position.z) + agent.riderVelZ * dtSec,
-      agent.minZ + 1,
-      agent.maxZ - 1
+      minZ + 1,
+      maxZ - 1
     );
     agent.riderAirY = (agent.riderAirY ?? 0) + agent.riderVelY * dtSec;
 
@@ -816,8 +826,8 @@ function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
     );
     agent.riderWorldZ = THREE.MathUtils.clamp(
       (agent.riderWorldZ ?? agent.root.position.z) + agent.riderVelZ * dtSec,
-      agent.minZ + 1,
-      agent.maxZ - 1
+      minZ + 1,
+      maxZ - 1
     );
     agent.riderAirY = 0;
     agent.riderPitch = THREE.MathUtils.lerp(agent.riderPitch ?? Math.PI * 0.495, Math.PI * 0.495, Math.min(1, dtSec * 9));
@@ -1643,7 +1653,8 @@ export function stepStreetTraffic(
   player?: TrafficPlayerInput,
   pedestrians?: readonly TrafficPedestrianInput[],
   vehicleObstacles?: readonly TrafficVehicleObstacle[],
-  trafficDensityLevel?: number
+  trafficDensityLevel?: number,
+  replayCity = false
 ): TrafficFrameResult {
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
   const effectiveDensity = THREE.MathUtils.clamp(trafficDensityLevel ?? 0.45, 0, 1);
@@ -1684,6 +1695,13 @@ export function stepStreetTraffic(
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
 
+    // A viewer still animates the rider, but must not respawn or move a host vehicle.
+    if (replayCity && a.roamCity) {
+      if (a.kind === 'MOTOR' && a.riderState && a.riderState !== 'RIDING') {
+        stepDownedMotorcyclist(a, clampedDt);
+      }
+      continue;
+    }
     // Intermittent emergency vehicle standby & dispatch lifecycle (Ambulance 118 / Polisi Patroli)
     if (a.emergencyRole && a.emergencyActive === false) {
       a.root.visible = false;

@@ -1,9 +1,12 @@
 import { FuelServiceScene } from './FuelServiceScene';
+import { PERTAMINA_PUMPS } from './fuelStations';
 import { FuelService } from './FuelService';
 import { useFuelStore } from '../store/useFuelStore';
 import * as THREE from 'three';
+import { GameplayScene } from './scenePerfUtils';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
+import { createCarCabin } from './CarCabin';
 import { collideVehicles, driverBody, moveDriverSlide, trafficBody, vehicleMass } from './vehicleContact';
 import {
   HitsRadioAudioEngine,
@@ -48,6 +51,7 @@ import {
   getWorkstationStore,
   type WorkstationId,
 } from '../store/workstationRegistry';
+import { getDesk } from './utp/desk';
 import {
   DIPATI_UKUR_SHIFT_X,
   LAB_FLOOR_Y,
@@ -66,6 +70,7 @@ import {
   getCourtyardGroundY,
   getWorkstationSlot,
   isInsideLabRoom,
+  shouldShowLabInterior,
   resolvePlayerMovement,
 } from './labLayout';
 import {
@@ -309,6 +314,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   CABINET_ITEM_CABLE: 1,
   SERVER_ROUTER_SWITCH: 1,
   SERVER_CISCO_CONSOLE: 1,
+  UTP_BENCH: 1,
   GLASS_DOOR_LOCK: 2,
   USB_PORT: 2,
   AC_REMOTE_HOLDER: 2,
@@ -440,7 +446,7 @@ function buildActionHint(
     }
     return `[Port USB Kosong] Ambil USB SanDisk dari meja dulu (${pcId})`;
   }
-  return `[Klik / E] Gunakan ${pcId} (${statusLabel})`;
+  return `[Klik / E] Gunakan ${pcId} (${getDesk(pcId).mode === 'rj45' ? 'Jaringan RJ45' : statusLabel})`;
 }
 
 function buildRoomInteractableHint(
@@ -489,6 +495,8 @@ function buildRoomInteractableHint(
       return lab.labNetworkOnline
         ? '[Klik / E] Core Router Lab (Aktif): Matikan Jaringan'
         : '[Klik / E] Core Router Lab (Mati): Nyalakan Jaringan';
+    case 'UTP_BENCH':
+      return '[Klik / E] Praktikum RJ45 di meja kosong';
     case 'SERVER_CISCO_CONSOLE':
       if (!lab.mainPowerOn) {
         return '[Listrik Padam] Cisco Core Switch & Rack Server (MCB Mati)';
@@ -677,7 +685,7 @@ export class LabSceneEngine {
   private betuahHandle: BetuahHandle | null = null;
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
-  private isOutsideKampusDago = false;
+  private labInteriorVisible = true;
   private preloadListeners = new Set<(state: { stage: string; detail: string; done: boolean }) => void>();
   private preloadState: { stage: string; detail: string; done: boolean } = {
     stage: 'Memuat Dunia Bandung & UNIKOM',
@@ -993,6 +1001,7 @@ export class LabSceneEngine {
   private lastBikeHornBroadcastMs = 0;
   private carDriftScreechCooldownSec = 0;
   private readonly drivableCarsGroup = new THREE.Group();
+  private carCabin?: ReturnType<typeof createCarCabin>;
   private activeCar: {
     id: string;
     sourceParkedId: string | null;
@@ -1158,7 +1167,7 @@ export class LabSceneEngine {
     this.betuahTvMountEl.style.background = '#050810';
     this.betuahTvMountEl.style.pointerEvents = 'none';
 
-    this.scene = new THREE.Scene();
+    this.scene = new GameplayScene();
     this.scene.background = new THREE.Color(0xc8ddef);
     this.scene.fog = new THREE.Fog(0xb8cadc, 115, 360);
 
@@ -1521,6 +1530,8 @@ export class LabSceneEngine {
         void this.runPreloadAndShaderWarmup()
           .catch((error: unknown) => console.warn('[DIPATIUKUR-DISTRICT] Scene warmup failed:', error))
           .finally(() => this.finishPreload());
+      } else {
+        this.finishPreload();
       }
     } catch {
       // Fallback cleanly in constrained environments
@@ -1582,8 +1593,8 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // Optional assets and GPU warmup share a budget. The start screen opens
-    // only after warmup exits and restores the camera.
+    // The street models bring their own materials. Wait for them before
+    // compiling, but don't let a slow optional download prevent compilation.
     this.emitPreloadProgress(
       'Memuat Model 3D & Aset Kendaraan',
       'Mengunduh mobil, motor, NPC, dan interior Warmindo Betuah...',
@@ -1594,7 +1605,7 @@ export class LabSceneEngine {
     let assetTimeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        Promise.allSettled([courtyardAssets, betuahAssets]),
+        Promise.allSettled([courtyardAssets, betuahAssets, this.remoteAvatars?.assetsReady]),
         new Promise<void>((resolve) => {
           assetTimeout = setTimeout(resolve, Math.max(0, deadline - performance.now()));
         }),
@@ -1602,10 +1613,7 @@ export class LabSceneEngine {
     } finally {
       clearTimeout(assetTimeout);
     }
-    if (!canWarmUp()) return;
-
-    await nextFrame();
-    if (!canWarmUp()) return;
+    if (this.disposed) return;
 
     // Warm the GPU using representative views of the district.
     if (this.webglRenderer) {
@@ -1620,6 +1628,14 @@ export class LabSceneEngine {
       const savedCamQuat = this.camera.quaternion.clone();
 
       try {
+        this.remoteAvatars?.showFuelAttendantForWarmup();
+        // Compile with the gameplay lights before exposing the interior zones.
+        const shaders = this.postProcess
+          ? this.postProcess.compileScene()
+          : this.webglRenderer.compileAsync(this.scene, this.camera);
+        let linked = false;
+        void shaders.then(() => { linked = true; });
+        if (!canWarmUp()) return;
         if (this.roomHandle) this.roomHandle.setGeometryVisible(true);
         if (this.workstations) this.workstations.group.visible = true;
         if (this.courtyardHandle) {
@@ -1628,11 +1644,11 @@ export class LabSceneEngine {
         }
         if (this.betuahHandle) this.betuahHandle.setGeometryVisible(true);
 
-        this.webglRenderer.compile(this.scene, this.camera);
         this.webglRenderer.shadowMap.needsUpdate = true;
 
-        // Pre-upload every unique Texture / CanvasTexture in the entire scene to GPU in non-blocking chunks
-        // so walking down Jl. Dipati Ukur never stalls on synchronous texImage2D + generateMipmaps!
+        // Leave enough time for the first street draw (driver linking) and
+        // the next view's vehicle and shadow variants on the Sekeloa approach.
+        const firstDrawAt = deadline - 4000;
         if (typeof this.webglRenderer.initTexture === 'function') {
           const texSet = new Set<THREE.Texture>();
           const texSlots = [
@@ -1660,7 +1676,7 @@ export class LabSceneEngine {
           });
           const allTextures = Array.from(texSet);
           for (let ti = 0; ti < allTextures.length; ti += 16) {
-            if (!canWarmUp()) break;
+            if (this.disposed || performance.now() >= firstDrawAt) break;
             const end = Math.min(allTextures.length, ti + 16);
             for (let j = ti; j < end; j += 1) {
               try {
@@ -1673,28 +1689,34 @@ export class LabSceneEngine {
           }
         }
 
-        // Sweep 8 key world viewpoints covering both West & East sides via EffectComposer so ANGLE/D3D11
-        // pre-compiles EVERY MSAA HalfFloat pipeline state, VAO, and texture mipmap upfront!
-        const warmupViews: ReadonlyArray<{ pos: [number, number, number]; look: [number, number, number] }> = [
-          { pos: [0, 1.75, 2.2], look: [0, 1.5, -5.0] }, // 1. Lab Komputer UNIKOM
-          { pos: [-2.0, 3.4, 22.0], look: [-2.0, 2.2, 42.0] }, // 2. Kampus Dago & Lapang Parkir
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.2, 10.0], look: [-32.0 + DIPATI_UKUR_SHIFT_X, 3.0, -35.0] }, // 3. Unikommart, Heritage & Warung SPG
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -40.0], look: [-44.0 + DIPATI_UKUR_SHIFT_X, 4.2, -92.0] }, // 4. UNIKOM Miracle & Forklik
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -110.0], look: [-36.0 + DIPATI_UKUR_SHIFT_X, 3.8, -148.0] }, // 5. UNIKOM Smart, Harald & Richeese
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -142.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 4.0, -200.0] }, // 6. Indomaret, Mixue, Aragon & Kabobs
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -195.0], look: [-38.5 + DIPATI_UKUR_SHIFT_X, 3.8, -228.0] }, // 7. REZ, Heritage 90, Kios DU, Halte TMB & RaraySae
-          { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, BETUAH_WORLD_ANCHOR.z], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, BETUAH_WORLD_ANCHOR.z] }, // 8. Warmindo Betuah
+        // Leave time for first draws even on drivers that only finish linking
+        // some programs when a draw is submitted.
+        while (!linked && !this.disposed && performance.now() < firstDrawAt) await nextFrame();
+
+        // Warm representative views with the same render target as gameplay.
+        const warmupViews: ReadonlyArray<{
+          pos: [number, number, number];
+          look: [number, number, number];
+          indoor?: boolean;
+        }> = [
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -195.0], look: [-38.5 + DIPATI_UKUR_SHIFT_X, 3.8, -228.0] }, // REZ, Heritage 90, Kios DU, Halte TMB & RaraySae
+          { pos: [-41, 4, -395], look: [-73, -3, -533] }, // Sekeloa and Pertamina
+          { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, BETUAH_WORLD_ANCHOR.z], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, BETUAH_WORLD_ANCHOR.z] }, // Warmindo Betuah
+          { pos: [38, 5, 166], look: [-10, 4, 166] }, // Simpang Dago
+          { pos: [0, 1.75, 2.2], look: [0, 1.5, -5.0], indoor: true }, // Lab Komputer UNIKOM
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.2, 10.0], look: [-32.0 + DIPATI_UKUR_SHIFT_X, 3.0, -35.0] }, // Unikommart, Heritage & Warung SPG
+          { pos: [-2.0, 3.4, 22.0], look: [-2.0, 2.2, 42.0] }, // Kampus Dago & Lapang Parkir
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -40.0], look: [-44.0 + DIPATI_UKUR_SHIFT_X, 4.2, -92.0] }, // UNIKOM Miracle & Forklik
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -110.0], look: [-36.0 + DIPATI_UKUR_SHIFT_X, 3.8, -148.0] }, // UNIKOM Smart, Harald & Richeese
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -142.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 4.0, -200.0] }, // Indomaret, Mixue, Aragon & Kabobs
         ];
-        for (let vi = 0; vi < warmupViews.length; vi += 1) {
-          const view = warmupViews[vi];
+        for (const view of warmupViews) {
           if (!canWarmUp()) break;
-          // Warm View 1 with indoor Lab envMap/mode and Views 2-8 with outdoor envMap/COURTYARD mode
-          // so BOTH indoor & outdoor PBR shader variants and post-processing pipelines compile upfront!
           if (this.sceneEnvs) {
             this.scene.environment =
-              vi === 0 ? this.sceneEnvs.indoorEnvMap : this.sceneEnvs.outdoorEnvMap;
+              view.indoor ? this.sceneEnvs.indoorEnvMap : this.sceneEnvs.outdoorEnvMap;
           }
-          this.postProcess?.setMode(vi === 0 ? 'LAB' : 'COURTYARD');
+          this.postProcess?.setMode(view.indoor ? 'LAB' : 'COURTYARD');
           this.camera.position.set(view.pos[0], view.pos[1], view.pos[2]);
           this.camera.lookAt(view.look[0], view.look[1], view.look[2]);
           this.camera.updateMatrixWorld(true);
@@ -1710,6 +1732,7 @@ export class LabSceneEngine {
         }
       } finally {
         if (!this.disposed) {
+          this.remoteAvatars?.hideFuelAttendants();
           this.camera.position.copy(savedCamPos);
           this.camera.quaternion.copy(savedCamQuat);
           this.camera.updateMatrixWorld(true);
@@ -1750,6 +1773,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.serverCiscoModalOpen ||
+      lab.utpOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -3424,6 +3448,7 @@ export class LabSceneEngine {
       projectorModalOpen,
       acModalOpen,
       serverCiscoModalOpen,
+      utpOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
@@ -3441,6 +3466,7 @@ export class LabSceneEngine {
       projectorModalOpen ||
       acModalOpen ||
       serverCiscoModalOpen ||
+      utpOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
@@ -3532,6 +3558,7 @@ export class LabSceneEngine {
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
       !lab.serverCiscoModalOpen &&
+      !lab.utpOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
@@ -3700,6 +3727,7 @@ export class LabSceneEngine {
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
       !lab.serverCiscoModalOpen &&
+      !lab.utpOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
@@ -3812,6 +3840,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.serverCiscoModalOpen ||
+      lab.utpOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -4131,6 +4160,15 @@ export class LabSceneEngine {
       soundEngine.playRouterSwitch(nextOnline);
       lab.setLabNetworkOnline(nextOnline);
       broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'UTP_BENCH') {
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      // The demonstration bench routes to a real, lockable workstation.
+      const free = WORKSTATION_IDS.find(id => !getRemoteWorkstationOccupant(id));
+      if (free) lab.focusWorkstation(free, true);
+      else lab.spectateWorkstation(WORKSTATION_IDS.find(id => getDesk(id).mode === 'rj45') ?? WORKSTATION_IDS[0]);
       return;
     }
     if (part === 'SERVER_CISCO_CONSOLE') {
@@ -4499,6 +4537,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.serverCiscoModalOpen ||
+      lab.utpOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -4554,6 +4593,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.serverCiscoModalOpen ||
+      lab.utpOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -5092,6 +5132,7 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     const dagoZone = this.courtyardHandle?.group.getObjectByName('DagoStreetCullZone');
     const kampusInnerZone = this.courtyardHandle?.group.getObjectByName('KampusDagoInnerCullZone');
+    const kampusExterior = this.courtyardHandle?.group.getObjectByName('KampusDagoExterior');
     const zones: PerfZoneStatus[] = [
       {
         name: 'Lab + 36 PC',
@@ -5099,7 +5140,8 @@ export class LabSceneEngine {
       },
       {
         name: 'Kampus Dago',
-        visible: Boolean(kampusInnerZone ? kampusInnerZone.visible : this.courtyardHandle?.group.visible),
+        visible: Boolean(this.courtyardHandle?.group.visible && (kampusInnerZone?.visible || kampusExterior?.visible)),
+        detail: kampusExterior?.visible ? 'Eksterior LOD' : undefined,
       },
       {
         name: 'Jl. Dipati Ukur',
@@ -5207,41 +5249,39 @@ export class LabSceneEngine {
     }
   }
 
+  private syncLabInteriorVisibility(location: WorldLocation, force = false): void {
+    const visible = location === 'LAB' &&
+      shouldShowLabInterior(this.playerPos.x, this.playerPos.z, this.labInteriorVisible);
+    if (!force && visible === this.labInteriorVisible) return;
+    const changed = visible !== this.labInteriorVisible;
+    this.labInteriorVisible = visible;
+    this.roomHandle?.setGeometryVisible(visible);
+    if (this.workstations) this.workstations.group.visible = visible;
+    if (!visible) {
+      if (this.projectorCssObject) this.projectorCssObject.visible = false;
+      if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
+      if (this.projectorCssRenderer && !this.betuahTvCssObject?.visible) {
+        this.projectorCssRenderer.domElement.style.visibility = 'hidden';
+      }
+      this.lastProjectorVisible = false;
+      this.lastProjCamKey = '';
+    }
+    if (changed) {
+      this.shadowDirty = true;
+      this.pushPerfLog('INFO', 'CULL', visible ? 'Lab Interior + 36 PC aktif kembali'
+        : 'Lab Interior + 36 PC dilepas (jauh dari pintu Lab)');
+    }
+  }
+
   private applyLocationVisibility(location: WorldLocation): void {
     const inBetuah = location === 'BETUAH';
     if (inBetuah || this.playerPos.z < -125) {
       this.ensureBetuahBuilt();
     }
-    const insideLabNow = isInsideLabRoom(this.playerPos.x, this.playerPos.z);
-    if (
-      inBetuah ||
-      (!insideLabNow &&
-        (this.playerPos.x < -25.5 ||
-          this.playerPos.x > 48.0 ||
-          this.playerPos.z < -10.5 ||
-          this.playerPos.z > 36.0))
-    ) {
-      this.isOutsideKampusDago = true;
-    } else if (
-      !inBetuah &&
-      (insideLabNow ||
-        (this.playerPos.x > -23.5 &&
-          this.playerPos.x < 44.0 &&
-          this.playerPos.z > -8.5 &&
-          this.playerPos.z < 32.0))
-    ) {
-      this.isOutsideKampusDago = false;
-    }
-    const showLabInterior = !this.isOutsideKampusDago;
-    if (this.roomHandle) {
-      this.roomHandle.setGeometryVisible(showLabInterior);
-    }
+    this.syncLabInteriorVisibility(location, true);
     // Seamless unified world: NEVER hide the campus/Dipati Ukur courtyard!
     if (this.courtyardHandle) {
       this.courtyardHandle.group.visible = true;
-    }
-    if (this.workstations) {
-      this.workstations.group.visible = showLabInterior;
     }
     const curRenderDistance = useLabStore.getState().renderDistance;
     if (this.betuahHandle) {
@@ -5357,6 +5397,7 @@ export class LabSceneEngine {
       projectorModalOpen,
       acModalOpen,
       serverCiscoModalOpen,
+      utpOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
@@ -5376,6 +5417,7 @@ export class LabSceneEngine {
       projectorModalOpen ||
       acModalOpen ||
       serverCiscoModalOpen ||
+      utpOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
@@ -6158,7 +6200,7 @@ export class LabSceneEngine {
     }
 
     // Skip all Lab & Kampus Dago interactable raycasts when strictly out on Jl. Dipati Ukur
-    if (this.isOutsideKampusDago && this.playerPos.x < -28.0) {
+    if (!this.labInteriorVisible && this.playerPos.x < -28.0) {
       storeNow.setNearExitPortal(false);
       if (
         this.tryHoverNearbyKostBed(storeNow) ||
@@ -6176,7 +6218,7 @@ export class LabSceneEngine {
     // Raycast from crosshair for interactables (reach-aware in TPP)
     if (this.workstations) {
       this.raycaster.setFromCamera(this.screenCenter, this.camera);
-      if (!this.isOutsideKampusDago) {
+      if (this.labInteriorVisible) {
         this.raycaster.far = 2.7 + tppReachBonus;
         const hits = this.raycaster
           .intersectObjects(this.workstations.interactableMeshes, false)
@@ -6190,7 +6232,7 @@ export class LabSceneEngine {
             pcId: picked.data.pcId,
             part: picked.data.part,
             actionHint: occupant
-              ? `[Klik / E] Lihat layar ${occupant} di ${picked.data.pcId} (Hanya Lihat)`
+              ? `[Klik / E] Lihat ${getDesk(picked.data.pcId).mode === 'rj45' ? 'RJ45' : 'layar'} ${occupant} di ${picked.data.pcId} (Hanya Lihat)`
               : buildActionHint(
                   picked.data.pcId,
                   picked.data.part,
@@ -6404,6 +6446,7 @@ export class LabSceneEngine {
       impactVelZ
     );
     if (!knocked) return false;
+    multiplayerService.traffic.report(agent.id,impactVelX,impactVelZ,impactSpeed);
     if (playCrunch) {
       soundEngine.playCarCrashCrunch(THREE.MathUtils.clamp(impactSpeed / 12, 0.32, 0.78));
     }
@@ -6872,6 +6915,8 @@ export class LabSceneEngine {
     this.lastCarToggleMs = nowMs;
 
     this.fuel.reset();
+    car.visual.setCabinView();
+    if (this.carCabin) this.carCabin.root.visible = false;
     const carX = car.visual.root.position.x;
     const carZ = car.visual.root.position.z;
     const carY = car.groundY;
@@ -7081,6 +7126,7 @@ export class LabSceneEngine {
         ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>>['hitAgent']
       >;
       const hitTrafficAgents: HitTrafficAgent[] = [];
+      const trafficNormals = new Map<HitTrafficAgent, [number, number]>();
       type HitWorldParkedCar = {
         id: string;
         x: number;
@@ -7147,6 +7193,7 @@ export class LabSceneEngine {
           for (const ag of agentsHit) {
             if (!hitTrafficAgents.includes(ag)) {
               hitTrafficAgents.push(ag);
+              trafficNormals.set(ag,[nextX-beforeTrafficX,nextZ-beforeTrafficZ]);
             }
           }
         }
@@ -7337,13 +7384,24 @@ export class LabSceneEngine {
         hitParkedBike;
       const hardBlocked = wallEval.wallCrashTriggered || anyVehicleHit;
 
+      let maxTrafficRelSpeed = 0;
+      const closingSpeeds = new Map<HitTrafficAgent,number>();
       for (const ta of hitTrafficAgents) {
-        if (ta.kind === 'MOTOR' && (preSpeed >= 2.2 || ta.currentSpeed >= 2.2)) {
+        const [nx,nz] = trafficNormals.get(ta)!;
+        const before = trafficBody(ta);
+        const relSpd = collideVehicles(driverBody(car.physics,vehicleMass[car.variant]),before,nx,nz);
+        if (relSpd>0.4) {
+          const after = trafficBody(ta);
+          multiplayerService.traffic.report(ta.id,after.vx-before.vx,after.vz-before.vz);
+        }
+        closingSpeeds.set(ta,relSpd);
+        if (relSpd > maxTrafficRelSpeed) maxTrafficRelSpeed = relSpd;
+        if (ta.kind === 'MOTOR' && relSpd >= 2.2) {
           this.triggerTrafficMotorKnockdown(
             ta,
             nextX,
             nextZ,
-            Math.max(preSpeed, ta.currentSpeed, 4.2),
+            Math.max(relSpd, 4.2),
             driveFwdX * preSignedSpeed,
             driveFwdZ * preSignedSpeed,
             preSpeed < 3.2
@@ -7351,14 +7409,6 @@ export class LabSceneEngine {
         }
       }
 
-      let maxTrafficRelSpeed = 0;
-      for (const ta of hitTrafficAgents) {
-        const relSpd = Math.hypot(
-          driveFwdX * preSignedSpeed - (ta.lateralVelX ?? 0),
-          driveFwdZ * preSignedSpeed - ta.dirZ * ta.currentSpeed
-        );
-        if (relSpd > maxTrafficRelSpeed) maxTrafficRelSpeed = relSpd;
-      }
       const vehPushMag = Math.hypot(vehPushX, vehPushZ);
       const vehClosingSpeed =
         vehPushMag > 1e-4
@@ -7377,7 +7427,9 @@ export class LabSceneEngine {
         vehPushMag < 0.045 &&
         vehClosingSpeed < 2.2 &&
         maxTrafficRelSpeed < 3.5;
-      const effectiveImpactSpeed = isParallelVehicleGraze
+      const trafficOnly = hitTrafficAgents.length > 0 && !hitWorldParkedCars.length &&
+        !hitOtherCars.length && !hitParkedBike && !wallEval.wallCrashTriggered;
+      const effectiveImpactSpeed = trafficOnly ? maxTrafficRelSpeed : isParallelVehicleGraze
         ? 0
         : anyVehicleHit
           ? Math.max(
@@ -7492,7 +7544,7 @@ export class LabSceneEngine {
               crashEval.dentStrength >= 0.55 ? 'large' : 'medium',
               0.7 + crashEval.dentStrength * 0.5
             );
-            car.physics.speed = -Math.sign(preSignedSpeed || 1) * Math.min(2.6, preSpeed * 0.22);
+            if (!trafficOnly) car.physics.speed = -Math.sign(preSignedSpeed || 1) * Math.min(2.6, preSpeed * 0.22);
             if (crashEval.cabinDamage > 0 && !storeNow.playerWasted) {
               storeNow.applyPlayerDamage(crashEval.cabinDamage, 'Benturan Keras di Dalam Mobil');
               if (useLabStore.getState().playerWasted) {
@@ -7579,15 +7631,13 @@ export class LabSceneEngine {
             ta.root.position.x,
             ta.root.position.z
           );
-          const taRelSpd = Math.hypot(
-            driveFwdX * preSignedSpeed - (ta.lateralVelX ?? 0),
-            driveFwdZ * preSignedSpeed - ta.dirZ * ta.currentSpeed
-          );
+          const taRelSpd = closingSpeeds.get(ta) ?? 0;
+          if (taRelSpd < 2.4) continue;
           const dent = damageWorldCarAtPoint(
             ta.crashCarId,
             taContact.x,
             taContact.z,
-            Math.max(taRelSpd, preSpeed, 5.2),
+            taRelSpd,
             nowMs
           );
           if (dent?.applied && !playerCrashPlayed) {
@@ -7603,7 +7653,7 @@ export class LabSceneEngine {
         void contactOnPlayer;
       } else if (hitIndoorWall) {
         car.physics.speed *= 0.15;
-      } else if (blockedAlongTravel) {
+      } else if (blockedAlongTravel && !trafficOnly) {
         if (preSpeed > 6.5) {
           this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
         }
@@ -7848,14 +7898,19 @@ export class LabSceneEngine {
       this.camera.updateProjectionMatrix();
     }
 
-    if (storeNow.cameraMode === 'FPS') {
-      // Clean hood/windshield cockpit perspective so car roof/pillars never obstruct view
-      this.camera.position.set(
-        nextX + fwdX * metrics.hoodForwardOffset,
-        car.groundY + metrics.hoodEyeHeight,
-        nextZ + fwdZ * metrics.hoodForwardOffset
-      );
-      this.camera.rotation.set(this.pitch, this.yaw, car.physics.bodyRollZ * 0.3, 'YXZ');
+    const inCabin = storeNow.cameraMode === 'FPS';
+    car.visual.setCabinView(inCabin ? metrics.hoodEyeHeight : undefined);
+    if (this.carCabin) this.carCabin.root.visible = inCabin;
+    if (inCabin) {
+      if (!this.carCabin) {
+        this.carCabin = createCarCabin();
+        this.drivableCarsGroup.add(this.carCabin.root);
+      }
+      this.carCabin.update(this.camera, car.visual.root, metrics,
+        car.slopePitchX + car.physics.accelPitchX, car.physics.bodyRollZ,
+        step.visualSteerAngle, car.physics.speed, car.visual.getDamageState(), car.targetLength,
+        car.visual.getRecordedImpacts);
+      this.camera.rotation.set(this.pitch + car.slopePitchX, this.yaw, car.physics.bodyRollZ * 0.3, 'YXZ');
       this.lastTppShowLocalAvatar = false;
       this.lastTppHideFpViewmodel = true;
       this.lastTppEffectiveDist = 0;
@@ -8872,9 +8927,14 @@ export class LabSceneEngine {
         nextX = tHit.x;
         nextZ = tHit.z;
         const dx = nextX - beforeBikeTrafficX, dz = nextZ - beforeBikeTrafficZ;
-        const speed = tHit.hitAgent
-          ? collideVehicles(driverBody(bike.physics, vehicleMass.MOTOR), trafficBody(tHit.hitAgent), dx, dz)
+        const before = tHit.hitAgent && trafficBody(tHit.hitAgent);
+        const speed = before
+          ? collideVehicles(driverBody(bike.physics, vehicleMass.MOTOR), before, dx, dz)
           : 0;
+        if (before && tHit.hitAgent && speed>0.4) {
+          const after = trafficBody(tHit.hitAgent);
+          multiplayerService.traffic.report(tHit.hitAgent.id,after.vx-before.vx,after.vz-before.vz);
+        }
         if (!trafficHit || speed > closingSpeed) {
           trafficHit = tHit;
           closingSpeed = speed;
@@ -9728,6 +9788,12 @@ export class LabSceneEngine {
     const frame = (nowMs: number) => {
       if (this.disposed) return;
       try {
+      // The loading screen covers the canvas. Leave the camera and renderer
+      // to the warmup pass until it restores the real player view.
+      if (!this.preloadState.done) {
+        lastTime = nowMs;
+        return;
+      }
       const profActive = this.perfProfilerEnabled || Boolean(this.perfHudEl);
       const frameStartCpuMs = profActive ? performance.now() : 0;
       const rawDeltaMs = Math.max(0.1, nowMs - lastTime);
@@ -9741,6 +9807,11 @@ export class LabSceneEngine {
       let phaseCss3dMs = 0;
 
       const lab = useLabStore.getState();
+      // The full-screen workbench has its own on-demand renderer.
+      if (lab.utpOpen) {
+        this.updateVoiceSpatial(nowMs);
+        return;
+      }
       if (lab.interactionMode === 'WORKSTATION' && lab.isFocusMode && this.isFlatFocusActive) {
         this.updateHeldUsbPose(nowMs, null);
         this.firstPersonEmoteHands?.update(nowMs, dtSec, null, false);
@@ -9901,6 +9972,7 @@ export class LabSceneEngine {
         lab.projectorModalOpen ||
         lab.acModalOpen ||
         lab.serverCiscoModalOpen ||
+        lab.utpOpen ||
         lab.betuahDjModalOpen ||
         lab.betuahCashierModalOpen ||
         lab.betuahFridgeModalOpen ||
@@ -10119,6 +10191,14 @@ export class LabSceneEngine {
 
         const isRagdollNow = this.ragdollTimerSec > 0;
         const broadcastCarPayload = this.buildActiveCarRidePayload();
+        multiplayerService.setRideFuel(fuelVehicle ? {
+          id: fuelVehicle.id,
+          ml: this.fuel.tank(fuelVehicle.id, fuelVehicle.variant).ml,
+          service: fuelOrder && fuelPump ? {
+            pump: PERTAMINA_PUMPS.indexOf(fuelPump), startMl: fuelOrder.startMl,
+            amountMl: fuelOrder.amountMl, elapsed: Math.round(fuelOrder.elapsed * 100) / 100,
+          } : undefined,
+        } : undefined);
         const broadcastBikePayload =
           !drivingCarNow && ridingBikeNow
             ? {
@@ -10392,6 +10472,7 @@ export class LabSceneEngine {
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
+      this.fuelScene?.updatePeers(useMultiplayerStore.getState().remoteStates, this.camera, dtSec);
       this.updateVoiceSpatial(nowMs);
 
       // Simultaneous seat-race tie-breaker: never allow two players to stay overlapping on the same chair
@@ -10415,40 +10496,13 @@ export class LabSceneEngine {
       }
       // Unified seamless world: Lab/Courtyard culling + Dipati Ukur traffic always stay live
       {
-        // Cull entire interior Lab room & workstations once outside Lab sightlines (with hysteresis; NEVER cull while inside Lab!)
-        const insideLabNow = isInsideLabRoom(this.playerPos.x, this.playerPos.z);
-        const inBetuahNow = lab.activeLocation === 'BETUAH';
-        if (
-          !this.isOutsideKampusDago &&
-          (inBetuahNow ||
-            (!insideLabNow &&
-              (this.playerPos.x < -25.5 || this.playerPos.z < -10.5 || this.playerPos.z > 36.0)))
-        ) {
-          this.isOutsideKampusDago = true;
-          if (this.roomHandle) this.roomHandle.setGeometryVisible(false);
-          if (this.workstations) this.workstations.group.visible = false;
-          if (this.projectorCssObject) this.projectorCssObject.visible = false;
-          if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
-          this.shadowDirty = true;
-          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC dilepas (keluar area Lab/Kampus Dago)');
-        } else if (
-          this.isOutsideKampusDago &&
-          !inBetuahNow &&
-          (insideLabNow ||
-            (this.playerPos.x > -23.5 && this.playerPos.z > -8.5 && this.playerPos.z < 32.0))
-        ) {
-          this.isOutsideKampusDago = false;
-          if (this.roomHandle) this.roomHandle.setGeometryVisible(true);
-          if (this.workstations) this.workstations.group.visible = true;
-          this.shadowDirty = true;
-          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC aktif kembali');
-        }
+        this.syncLabInteriorVisibility(lab.activeLocation);
         // Accurate 4-sided indoor/outdoor blend around Lab room (x in [-5.1..+5.1], z in [-7.4..+6.8], ramp 1.4m)
         const distOutsideX = Math.max(0, Math.abs(this.playerPos.x) - 5.1);
         const distOutsideZ = Math.max(0, this.playerPos.z - 6.8, -7.4 - this.playerPos.z);
         const outdoorBlend = THREE.MathUtils.clamp(Math.max(distOutsideX, distOutsideZ) / 1.4, 0, 1);
 
-        const showLabInterior = !this.isOutsideKampusDago;
+        const showLabInterior = this.labInteriorVisible;
         const tLabStart = profActive ? performance.now() : 0;
         if (showLabInterior) {
           this.roomHandle?.updateRealtimeClock();
@@ -10472,6 +10526,8 @@ export class LabSceneEngine {
             dtSec,
             nowMs
           );
+        } else {
+          this.roomHandle?.updateEntrance(lab.glassDoorOpen, lab.glassDoorLocked, dtSec);
         }
         if (profActive) {
           phaseLabMs = performance.now() - tLabStart;
@@ -10559,6 +10615,26 @@ export class LabSceneEngine {
           });
         }
 
+        // The traffic host also needs the other drivers' footprints, including at the pumps.
+        const remoteDrivers = useMultiplayerStore.getState().remoteStates;
+        for (const id in remoteDrivers) {
+          const remote = remoteDrivers[id];
+          const ride = remote.car ?? remote.bike;
+          if (!ride || Date.now()-remote.sent_at>6500 ||
+              !Object.hasOwn(remote.car ? DRIVABLE_CAR_LABELS : DRIVABLE_BIKE_LABELS, ride.variant) ||
+              !Number.isFinite(remote.position?.x) || !Number.isFinite(remote.position?.z) ||
+              !Number.isFinite(remote.position?.y) || !Number.isFinite(remote.rotation?.yaw) ||
+              !Number.isFinite(ride.speed)) continue;
+          const m = remote.car && getCarMetrics(remote.car.variant);
+          const length = remote.car?.targetLength;
+          trafficObstacles.push({
+            id:'peer-'+remote.player_id, x:remote.position.x, z:remote.position.z,
+            y:remote.position.y-PLAYER_EYE_HEIGHT, yaw:remote.rotation.yaw,
+            halfWidth:m?.halfWidth ?? MOTORCYCLE_OBB_HALF_WIDTH,
+            halfLength:length && length > 1 && length < 12 ? length*.49 : m?.halfLength ?? MOTORCYCLE_OBB_HALF_LENGTH,
+            isCar:!!remote.car, speed:ride.speed,
+          });
+        }
         this.camera.updateMatrixWorld(true);
         const occupied = trafficObstacles[0]?.isPlayerOccupied ? trafficObstacles[0] : undefined;
         const driver = this.activeCar ?? this.activeBike;
@@ -11131,6 +11207,7 @@ export class LabSceneEngine {
             audioVolume: lab.audioVolume,
             audioMuted: lab.audioMuted,
             inBetuah: nearBetuahZone,
+            distanceToVenue: betuahDist,
             floor: lab.betuahFloor,
           },
           dtSec
@@ -11344,6 +11421,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.serverCiscoModalOpen ||
+      lab.utpOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -12231,6 +12309,7 @@ export class LabSceneEngine {
       parked.visual.dispose();
     }
     this.reParkedCars = [];
+    this.carCabin?.dispose();
     this.drivableCarsGroup.parent?.remove(this.drivableCarsGroup);
     for (const parked of this.reParkedBikes) {
       parked.visual.dispose();

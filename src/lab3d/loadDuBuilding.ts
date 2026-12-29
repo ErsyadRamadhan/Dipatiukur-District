@@ -44,8 +44,10 @@ export async function loadDuBuilding(
     resources.trackMat(material);
     mesh.castShadow = mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Satin') ||
       mesh.name.endsWith('-Wall') || mesh.name.endsWith('-Wood');
-    if (mesh.castShadow || mesh.name.endsWith('-Glass')) {
-      resources.streetDetail?.apply(material, !mesh.name.endsWith('-Matte'));
+    // Wood and satin trim keep their authored finish, without the glass rim.
+    const glass = mesh.name.endsWith('-Glass');
+    if (glass || mesh.name.endsWith('-Matte') || mesh.name.endsWith('-Wall')) {
+      resources.streetDetail?.apply(material, glass);
     }
     mesh.receiveShadow = !material.transparent;
     if (material.transparent) mesh.renderOrder = 2;

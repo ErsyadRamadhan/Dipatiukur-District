@@ -59,6 +59,10 @@ import type {
   WorldCarEventPayload,
 } from './types';
 import type { WorkstationId } from '../store/workstationRegistry';
+import type { VehicleFuelState } from './types';
+import { TrafficSync, type TrafficPacket } from './trafficSync';
+import { validFuelMl } from '../lab3d/vehicleFuel';
+import { getDesk, type CableState } from '../lab3d/utp/desk';
 
 export const GLOBAL_CHANNEL_NAME = 'global-lab-world';
 
@@ -77,7 +81,8 @@ export interface MultiplayerHandlers {
   onRemotePartitionChallenge?: (challenge: SharedPartitionChallengeBroadcast) => void;
   onRemoteWhiteboardBroadcast?: (payload: WhiteboardBroadcastPayload) => void;
   onRemoteWhiteboardSync?: (state: SharedWhiteboardState) => void;
-  onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload) => void;
+  onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload, claiming?: boolean) => void;
+  onCablePreview?: (id: WorkstationId, stamp: number, cable: CableState) => void;
   onRemoteChatMessage?: (message: SharedChatMessage) => void;
   onRemoteVoiceState?: (payload: VoiceStateBroadcastPayload) => void;
   onRemoteVoiceOffer?: (senderId: string, payload: VoiceOfferPayload) => void;
@@ -100,6 +105,11 @@ function makeEventId(prefix: string): string {
 
 class MultiplayerService {
   private channel: RealtimeChannel | null = null;
+  readonly traffic = new TrafficSync();
+  readonly sendTraffic = (payload: TrafficPacket) => {
+    if (this.channel && useMultiplayerStore.getState().connectionState === 'connected')
+      void this.channel.send({type:'broadcast',event:'city_traffic',payload});
+  };
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pruneTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -115,6 +125,9 @@ class MultiplayerService {
   private lastStateBroadcastAt = 0;
   private lastBroadcastKey = '';
   private readonly workstationThrottleMap = new Map<WorkstationId, number>();
+  private seatRequest = Promise.resolve();
+  private confirmedSeat: WorkstationId | null = null;
+  private workstationWrites = Promise.resolve();
   private lastAppliedProjectorUpdatedAt = 0;
   private lastAppliedProjectorSig = '';
   private latestProjectorState: SharedProjectorState | null = null;
@@ -144,6 +157,22 @@ class MultiplayerService {
   private latestEmote: PlayerEmoteId | null = null;
   private latestBike: RemoteBikeRideState | null = null;
   private latestCar: RemoteCarRideState | null = null;
+  private latestFuel?: VehicleFuelState;
+
+  public setRideFuel(fuel?: VehicleFuelState) {
+    this.latestFuel = fuel;
+  }
+
+  private updateRideTank(state: PlayerStateBroadcastPayload) {
+    const fuel = state.fuel;
+    if (!fuel || !Number.isInteger(fuel.ml)) return;
+    const car = state.car?.worldCarId === fuel.id && this.worldCars.get(fuel.id);
+    const bike = state.bike?.worldBikeId === fuel.id && this.worldBikes.get(fuel.id);
+    if (car && car.driverId === state.player_id && validFuelMl(car.variant,fuel.ml) === fuel.ml)
+      car.fuelMl = fuel.ml;
+    if (bike && bike.riderId === state.player_id && validFuelMl(bike.variant,fuel.ml) === fuel.ml)
+      bike.fuelMl = fuel.ml;
+  }
   private latestHp = 100;
   private latestWasted = false;
   private latestRagdoll = false;
@@ -244,6 +273,7 @@ class MultiplayerService {
   }
 
   private async teardownChannelOnly(): Promise<void> {
+    this.traffic.reset();
     const client = getSupabaseClient();
     const active = this.channel;
     this.channel = null;
@@ -257,6 +287,7 @@ class MultiplayerService {
   }
 
   public async disconnect(notifyServer = true): Promise<void> {
+    this.confirmedSeat = null;
     this.isDisconnecting = true;
     this.clearTimers();
     this.unbindNetworkEvents();
@@ -309,6 +340,7 @@ class MultiplayerService {
     this.latestEmote = null;
     this.latestBike = null;
     this.latestCar = null;
+    this.latestFuel = undefined;
     this.latestHp = 100;
     this.latestWasted = false;
     this.latestRagdoll = false;
@@ -469,7 +501,6 @@ class MultiplayerService {
 
   private applyWorldHydration(world: GlobalWorldStateRecord | undefined | null): void {
     if (!world) return;
-    const myId = useMultiplayerStore.getState().playerId;
     if (world.projector) {
       this.applyRemoteProjector(world.projector, false);
     }
@@ -478,7 +509,7 @@ class MultiplayerService {
     }
     if (world.workstations) {
       for (const ws of Object.values(world.workstations)) {
-        if (ws && ws.updatedBy !== myId) {
+        if (ws) {
           this.handlers.onRemoteWorkstation?.(ws);
         }
       }
@@ -597,6 +628,10 @@ class MultiplayerService {
       this.updateServerClockOffset(reqStartMs, reqEndMs, res.players, store.playerId);
       store.setLastHeartbeatAt(Date.now());
       store.applyWorldSnapshot(this.filterRecentlyLeft(res));
+      // A missed final broadcast (including a desk left empty) heals on heartbeat.
+      for (const ws of Object.values(res.world?.workstations ?? {})) {
+        if (ws?.mode) this.handlers.onRemoteWorkstation?.(ws);
+      }
       if (res.world?.projector) {
         this.applyRemoteProjector(res.world.projector, true);
       }
@@ -629,12 +664,15 @@ class MultiplayerService {
       emote: this.latestEmote,
       bike: this.latestBike,
       car: this.latestCar,
+      fuel: this.latestFuel && (this.latestFuel.id === this.latestCar?.worldCarId ||
+        this.latestFuel.id === this.latestBike?.worldBikeId) ? this.latestFuel : undefined,
       hp: this.latestHp,
       wasted: this.latestWasted,
       ragdoll: this.latestRagdoll,
       sent_at: Date.now(),
     };
 
+    this.updateRideTank(payload);
     void channel.send({
       type: 'broadcast',
       event: 'player_state',
@@ -885,10 +923,17 @@ class MultiplayerService {
       }
     });
 
+    channel.on('broadcast', { event: 'city_traffic' }, ({payload}) => {
+      const store = useMultiplayerStore.getState();
+      if (payload && store.onlinePlayerIds.includes(payload.from))
+        this.traffic.receive(payload,performance.now(),store.remoteStates[payload.from]);
+    });
+
     channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {
       const state = payload as PlayerStateBroadcastPayload | undefined;
       if (!state || state.player_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(state.eventId)) return;
+      this.updateRideTank(state);
       // Stamp with receiver's local clock so cross-device clock skew never prunes live peers
       useMultiplayerStore.getState().upsertRemoteState({
         ...state,
@@ -980,9 +1025,23 @@ class MultiplayerService {
       this.handlers.onRemotePartitionChallenge?.(env.payload);
     });
 
+    channel.on('broadcast', { event: 'cable_preview' }, ({ payload }) => {
+      const store = useMultiplayerStore.getState();
+      if (!payload || payload.sender_id === store.playerId) return;
+      const live = store.remoteStates[payload.sender_id];
+      const seat = live ? live.seated_pc_id : store.players.find(p => p.player_id === payload.sender_id)?.seated_pc_id;
+      if (!seat || seat !== payload.pcId) return;
+      this.handlers.onCablePreview?.(payload.pcId, payload.updatedAt, payload.cable);
+    });
+
     channel.on('broadcast', { event: 'workstation_state' }, ({ payload }) => {
       const env = payload as BroadcastEnvelope<RemoteWorkstationStatePayload> | undefined;
       if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!env.payload || env.payload.updatedBy !== env.sender_id) return;
+      const {players,remoteStates} = useMultiplayerStore.getState();
+      const owner = players.find(p =>
+        (remoteStates[p.player_id] ?? p).seated_pc_id === env.payload.pcId && p.connection_status === 'online');
+      if (owner && owner.player_id !== env.sender_id) return;
       if (!this.recordEventId(env.eventId)) return;
       this.handlers.onRemoteWorkstation?.(env.payload);
     });
@@ -1215,25 +1274,34 @@ class MultiplayerService {
   }
 
   public async claimWorkstation(pcId: WorkstationId | null): Promise<GlobalWorldSnapshotRpcResult> {
-    this.latestSeatedPcId = pcId;
+    this.confirmedSeat = null;
+    const token = useMultiplayerStore.getState().sessionToken;
+    const request = this.seatRequest.then(async () => {
+      await this.workstationWrites;
+      if (token !== useMultiplayerStore.getState().sessionToken) return {ok:false,error:'SESSION_CHANGED'};
+      const result = await this.requestSeat(pcId);
+      if (token !== useMultiplayerStore.getState().sessionToken) return {ok:false,error:'SESSION_CHANGED'};
+      this.confirmedSeat = this.latestSeatedPcId = result.ok ? pcId : null;
+      if (result.ok && pcId) {
+        this.latestAnimation = 'seated';
+        const saved = result.world?.workstations?.[pcId];
+        if (saved?.pcId === pcId) this.handlers.onRemoteWorkstation?.(saved,true);
+      }
+      if (result.ok) this.sendCurrentPlayerStateImmediate();
+      return result;
+    }).catch(() => ({ ok: false, error: 'RPC_FAILED' }));
+    this.seatRequest = request.then(() => {});
+    return request;
+  }
+
+  private async requestSeat(pcId: WorkstationId | null): Promise<GlobalWorldSnapshotRpcResult> {
     const client = getSupabaseClient();
     const store = useMultiplayerStore.getState();
     if (!client || !store.sessionToken) {
       return { ok: true };
     }
 
-    if (pcId) {
-      const occupant = store.players.find(
-        (p) =>
-          p.seated_pc_id === pcId &&
-          p.player_id !== store.playerId &&
-          p.connection_status === 'online'
-      );
-      if (occupant) {
-        return { ok: false, error: 'SEAT_TAKEN', holder_id: occupant.player_id };
-      }
-    }
-
+    // The last heartbeat may still show a player who has already left this seat.
     const { data, error } = await client.rpc('global_claim_workstation', {
       p_player_id: store.playerId,
       p_session_token: store.sessionToken,
@@ -1264,7 +1332,7 @@ class MultiplayerService {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
     this.latestAnimation = input.animation_state;
-    this.latestSeatedPcId = input.seated_pc_id;
+    this.latestSeatedPcId = input.seated_pc_id === this.confirmedSeat ? this.confirmedSeat : null;
     if (input.emote !== undefined) {
       this.latestEmote = input.emote;
     }
@@ -1303,7 +1371,7 @@ class MultiplayerService {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
     this.latestAnimation = input.animation_state;
-    this.latestSeatedPcId = input.seated_pc_id;
+    this.latestSeatedPcId = input.seated_pc_id === this.confirmedSeat ? this.confirmedSeat : null;
     if (input.emote !== undefined) {
       this.latestEmote = input.emote;
     }
@@ -1341,11 +1409,13 @@ class MultiplayerService {
       ? `${c.variant}:${c.bodyHex}:${c.steer.toFixed(2)}:${(c.pitchX ?? 0).toFixed(2)}:${(c.rollZ ?? 0).toFixed(2)}:${c.braking ? 1 : 0}:${c.boosting ? 1 : 0}:${c.worldCarId ?? ''}:${carImpLen}:${lastCarImp ? `${lastCarImp.zone}${lastCarImp.impactSpeed.toFixed(1)}` : ''}`
       : '';
     const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${carSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}|${this.latestRagdoll ? 1 : 0}`;
-    if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
+    const elapsed = this.latestFuel?.service?.elapsed;
+    const rideKey = key + '|' + (elapsed === undefined ? this.latestFuel?.ml ?? '' : 'pump' + Math.floor(elapsed * 6));
+    if (rideKey === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }
 
-    this.lastBroadcastKey = key;
+    this.lastBroadcastKey = rideKey;
     this.lastStateBroadcastAt = now;
     this.sendCurrentPlayerStateImmediate();
   }
@@ -1751,14 +1821,20 @@ class MultiplayerService {
     const store = useMultiplayerStore.getState();
     if (!client || !store.sessionToken) return;
     try {
-      await client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: patchType,
-        p_payload: payload,
+      const send = () => client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId, p_session_token: store.sessionToken,
+        p_patch_type: patchType, p_payload: payload,
       });
+      let result = await send();
+      if (patchType !== 'workstation') return;
+      if (result.error && useMultiplayerStore.getState().sessionToken === store.sessionToken) {
+        await new Promise(resolve => setTimeout(resolve, 350));
+        result = await send();
+      }
+      if (result.error || !result.data?.ok)
+        store.setLastError(result.data?.error ?? 'WORKSTATION_SYNC_FAILED');
     } catch {
-      // Non-fatal persistence failure; next sync or heartbeat will recover
+      if (patchType === 'workstation') store.setLastError('WORKSTATION_SYNC_FAILED');
     }
   }
 
@@ -1949,6 +2025,16 @@ class MultiplayerService {
     }
   }
 
+  public broadcastCablePreview(pcId: WorkstationId): void {
+    const store = useMultiplayerStore.getState();
+    if (!this.channel || store.connectionState !== 'connected' || this.confirmedSeat !== pcId) return;
+    const desk = getDesk(pcId);
+    void this.channel.send({
+      type: 'broadcast', event: 'cable_preview',
+      payload: {pcId, sender_id: store.playerId, updatedAt: desk.nextStamp(this.getSyncedNowMs()), cable: desk.snapshot(true)},
+    });
+  }
+
   public broadcastWorkstationState(
     payload: Omit<RemoteWorkstationStatePayload, 'updatedBy' | 'updatedAt'>,
     forcePersist = false
@@ -1956,17 +2042,20 @@ class MultiplayerService {
     const channel = this.channel;
     const client = getSupabaseClient();
     const store = useMultiplayerStore.getState();
-    if (!store.sessionToken) return;
+    if (!store.sessionToken || this.confirmedSeat !== payload.pcId) return;
 
     const now = performance.now();
     const prev = this.workstationThrottleMap.get(payload.pcId) ?? 0;
     if (!forcePersist && now - prev < 200) return;
     this.workstationThrottleMap.set(payload.pcId, now);
 
+    const desk = getDesk(payload.pcId);
     const fullPayload: RemoteWorkstationStatePayload = {
       ...payload,
+      mode: desk.mode,
+      cable: desk.snapshot(true),
       updatedBy: store.playerId,
-      updatedAt: Date.now(),
+      updatedAt: desk.nextStamp(this.getSyncedNowMs()),
     };
 
     if (channel && store.connectionState === 'connected') {
@@ -1983,7 +2072,11 @@ class MultiplayerService {
     }
 
     if (forcePersist && client) {
-      void this.persistWorldStatePatch('workstation', fullPayload);
+      const saved = { ...fullPayload, cable: desk.snapshot() };
+      this.workstationWrites = this.workstationWrites.then(async () => {
+        if (useMultiplayerStore.getState().sessionToken === store.sessionToken)
+          await this.persistWorldStatePatch('workstation', saved);
+      });
     }
   }
 

@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { Coffee, CupSoda, Droplets, Snowflake, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
@@ -29,7 +30,8 @@ export function BetuahFridgeModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="betuah-fridge-modal"
       role="dialog"
       aria-modal="true"
@@ -40,8 +42,8 @@ export function BetuahFridgeModal() {
         }
       }}
     >
-      <div className="w-full max-w-lg max-h-[90dvh] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
-        <div className="bg-[#0046A8] px-4 py-3 text-white border-b-2 border-[#38BDF8] flex items-center justify-between gap-3 shrink-0">
+      <div className="du-sheet max-w-lg">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
             <Snowflake className="w-5 h-5 text-[#BAE6FD] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
@@ -51,7 +53,7 @@ export function BetuahFridgeModal() {
               >
                 Kulkas Minuman Dingin Betuah (4°C)
               </h2>
-              <p className="text-[11px] text-[#DBEAFE] truncate">
+              <p className="text-[12px] text-mist truncate">
                 Ambil botol minuman dingin langsung dari showcase chiller Lantai 1
               </p>
             </div>
@@ -69,7 +71,7 @@ export function BetuahFridgeModal() {
 
         <div className="p-4 space-y-3 overflow-y-auto app-scroll flex-1 min-h-0">
           {heldSpec && (
-            <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[11.5px] text-[#92400E]">
+            <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[13px] text-[#92400E]">
               Sedang memegang <strong>{heldSpec.name}</strong>. Mengambil botol baru akan mengganti item di tangan.
             </div>
           )}
@@ -89,24 +91,24 @@ export function BetuahFridgeModal() {
                   data-testid={`betuah-fridge-card-${item.id}`}
                   className={`rounded-[3px] border p-3 flex items-center justify-between gap-3 transition-colors ${
                     isHeld
-                      ? 'bg-[#EAF2FF] border-[#0046A8]'
-                      : 'bg-[#F8FAFC] border-[#CBD5E1] hover:border-[#0B66E4]'
+                      ? 'bg-mist border-wayfinding'
+                      : 'bg-[#F8FAFC] border-[#CBD5E1] hover:border-wayfinding'
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="size-10 rounded-[3px] bg-[#0046A8] text-[#BAE6FD] flex items-center justify-center shrink-0">
+                    <div className="size-10 rounded-[3px] bg-wayfinding text-[#BAE6FD] flex items-center justify-center shrink-0">
                       <Icon className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[13.5px] font-bold text-[#0B1D3A]">
+                        <span className="text-[13.5px] font-bold text-print">
                           {item.name}
                         </span>
-                        <span className="app-mono text-[11px] font-bold text-[#0046A8] bg-[#EAF2FF] border border-[#BDD3F0] px-1.5 py-0.5 rounded-[2px]">
+                        <span className="app-mono text-[12px] font-bold text-wayfinding bg-mist border border-rule px-1.5 py-0.5 rounded-[2px]">
                           {formatRupiah(item.priceRp)}
                         </span>
                       </div>
-                      <p className="text-[11.5px] text-[#475569] leading-snug mt-0.5">
+                      <p className="text-[13px] text-[#475569] leading-snug mt-0.5">
                         {item.description}
                       </p>
                     </div>
@@ -126,8 +128,8 @@ export function BetuahFridgeModal() {
             })}
           </div>
 
-          <div className="rounded-[3px] bg-[#F4F8FF] border border-[#D6E4F7] px-3 py-2.5 text-[11.5px] text-[#334E73] space-y-1">
-            <div className="font-semibold text-[#0046A8]">Tips Minuman Kulkas:</div>
+          <div className="rounded-[3px] bg-newsprint border border-rule px-3 py-2.5 text-[13px] text-copy space-y-1">
+            <div className="font-semibold text-wayfinding">Tips Minuman Kulkas:</div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
                 <Kbd>F</Kbd> Minum Dingin
@@ -143,7 +145,7 @@ export function BetuahFridgeModal() {
         </div>
 
         <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] text-[#526C91] app-mono">
+          <span className="text-[12px] text-note app-mono">
             Tekan ESC untuk menutup pintu kulkas
           </span>
           <Button

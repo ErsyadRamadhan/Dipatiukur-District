@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { LabChatPanel } from './components/lab/LabChatPanel';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
@@ -47,9 +48,7 @@ const GtaMinimapHud = lazy(() =>
 const PerfStatsOverlay = lazy(() =>
   import('./components/lab/PerfStatsOverlay').then((m) => ({ default: m.PerfStatsOverlay }))
 );
-const LabChatPanel = lazy(() =>
-  import('./components/lab/LabChatPanel').then((m) => ({ default: m.LabChatPanel }))
-);
+
 const AttendanceBookModal = lazy(() =>
   import('./components/lab/LecturerDeskModals').then((m) => ({ default: m.AttendanceBookModal }))
 );
@@ -67,6 +66,7 @@ const MobilePcRecommendationModal = lazy(() =>
     default: m.MobilePcRecommendationModal,
   }))
 );
+const CableBench = lazy(() => import('./components/lab/CableBench'));
 const ServerCiscoModal = lazy(() =>
   import('./components/lab/ServerCiscoModal').then((m) => ({ default: m.ServerCiscoModal }))
 );
@@ -74,16 +74,19 @@ const HardwareBenchPanel = lazy(() =>
   import('./components/shell/HardwareBenchPanel').then((m) => ({ default: m.HardwareBenchPanel }))
 );
 import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
+import { getDesk } from './lab3d/utp/desk';
 import { useVoiceStore } from './multiplayer/useVoiceStore';
 import { voiceChatService } from './multiplayer/voiceChatService';
 import {
   WorkstationProvider,
+  WORKSTATION_IDS,
   getWorkstationStore,
   tickBackgroundWorkstations,
   useLabStore,
   type WorkstationId,
 } from './store';
 import { getBiosScreenSnapshot, setBiosScreenSnapshot } from './store/biosScreenSync';
+import { getBootMenuUiSnapshot, getSetupUiSnapshot, setBootMenuUiSnapshot, setSetupUiSnapshot } from './store/screenUiSync';
 import { getDesktopScreenSnapshot, setDesktopScreenSnapshot } from './store/desktopScreenSync';
 
 export function App() {
@@ -99,6 +102,8 @@ export function App() {
   const prevMpConnRef = useRef(useMultiplayerStore.getState().connectionState);
 
   const mpConnectionState = useMultiplayerStore((s) => s.connectionState);
+  const session = useMultiplayerStore(s => s.sessionToken);
+  const [seat, setSeat] = useState<WorkstationId | null>(null);
   const voiceInputMode = useLabStore((s) => s.voiceInputMode);
   const voiceSpatialMode = useLabStore((s) => s.voiceSpatialMode);
   const voiceVolume = useLabStore((s) => s.voiceVolume);
@@ -129,6 +134,7 @@ export function App() {
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
+  const utpOpen = useLabStore((s) => s.utpOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
@@ -492,18 +498,33 @@ export function App() {
       onRemoteWhiteboardSync: (wbState) => {
         engineRef.current?.syncRemoteWhiteboard(wbState);
       },
-      onRemoteWorkstation: (payload) => {
+      onCablePreview: (id, stamp, cable) => {
+        const lab = useLabStore.getState();
+        if (!WORKSTATION_IDS.includes(id) || (lab.focusedWorkstationId === id && !lab.isSpectating)) return;
+        const desk = getDesk(id);
+        if (desk.mode === 'rj45') desk.receive(stamp,'rj45',cable);
+      },
+      onRemoteWorkstation: (payload, claiming) => {
+        if (!WORKSTATION_IDS.includes(payload.pcId)) return;
         const lab = useLabStore.getState();
         if (
-          lab.interactionMode === 'WORKSTATION' &&
+          !claiming && lab.interactionMode === 'WORKSTATION' &&
           lab.focusedWorkstationId === payload.pcId &&
           !lab.isSpectating
         ) {
           return;
         }
+        if (!getDesk(payload.pcId).receive(payload.updatedAt,payload.mode ?? 'pc',payload.cable)) return;
+        if (payload.bootSelection !== undefined)
+          setBootMenuUiSnapshot(payload.pcId,payload.bootSelection);
+        if (payload.setupScreen)
+          setSetupUiSnapshot(payload.pcId,payload.setupScreen);
         const wsStore = getWorkstationStore(payload.pcId);
         wsStore.setState({
           state: payload.state,
+          ...(payload.hardware && {hardware: payload.hardware}),
+          ...(payload.simulationSpeed && {simulationSpeed: payload.simulationSpeed}),
+          ...(payload.postInstallPhase !== undefined && {postInstallPhase: payload.postInstallPhase}),
           monitorPoweredOn: payload.monitorPoweredOn,
           bios: payload.bios,
           disks: payload.disks,
@@ -612,26 +633,49 @@ export function App() {
   }, [interactionMode]);
 
   // Authoritative workstation seat claim / release (never claim when spectating)
+  const targetPcId = interactionMode === 'WORKSTATION' && !isSpectating ? focusedWorkstationId : null;
   useEffect(() => {
-    const mp = useMultiplayerStore.getState();
-    if (!mp.sessionToken) return;
+    setSeat(null);
+    if (!session || mpConnectionState !== 'connected') return;
     let cancelled = false;
-    const targetPcId =
-      interactionMode === 'WORKSTATION' && !isSpectating ? focusedWorkstationId : null;
     void multiplayerService.claimWorkstation(targetPcId).then((res) => {
-      if (!cancelled && !res.ok && res.error === 'SEAT_TAKEN' && targetPcId) {
+      if (cancelled || !targetPcId) return;
+      if (!res.ok) {
         useLabStore.getState().leaveWorkstation();
+        return;
       }
+      setSeat(targetPcId);
     });
     return () => {
       cancelled = true;
     };
-  }, [focusedWorkstationId, interactionMode, isSpectating]);
+  }, [targetPcId, session, mpConnectionState]);
+
+  const deskReady = interactionMode === 'WORKSTATION' && focusedWorkstationId !== null &&
+    (isSpectating || !session || seat === focusedWorkstationId);
+  useEffect(() => {
+    if (!focusedWorkstationId || !deskReady) return;
+    const desk = getDesk(focusedWorkstationId);
+    const lab = useLabStore.getState();
+    if (!isSpectating && lab.requestCableMode) {
+      useLabStore.setState({ requestCableMode: false });
+      desk.setMode('rj45');
+    }
+    if (!isSpectating) desk.practice.cancel();
+    const reflect = () => {
+      const current = useLabStore.getState();
+      if (current.interactionMode === 'WORKSTATION' && current.utpOpen !== (desk.mode === 'rj45'))
+        current.setUtpOpen(desk.mode === 'rj45');
+    };
+    reflect();
+    return desk.subscribe(reflect);
+  }, [deskReady,focusedWorkstationId,isSpectating]);
 
   // Synchronize active workstation state with other connected players (skip in Spectate)
   useEffect(() => {
-    if (interactionMode !== 'WORKSTATION' || !focusedWorkstationId || isSpectating) return;
+    if (!deskReady || !focusedWorkstationId || isSpectating || !session) return;
     const pcId = focusedWorkstationId;
+    const desk = getDesk(pcId);
     let prevBootState = '';
 
     const pushState = (forcePersist = false) => {
@@ -644,11 +688,20 @@ export function App() {
 
       const biosSnap = getBiosScreenSnapshot(pcId);
       const desktopSnap = getDesktopScreenSnapshot(pcId);
+      const setup = getSetupUiSnapshot(pcId);
 
       multiplayerService.broadcastWorkstationState(
         {
           pcId,
           state: s.state,
+          hardware: s.hardware,
+          postInstallPhase: s.postInstallPhase,
+          simulationSpeed: s.simulationSpeed,
+          bootSelection: s.state === 'BOOT_MENU' ? getBootMenuUiSnapshot(pcId)?.selectedIndex : undefined,
+          setupScreen: setup ? {
+            edition: setup.edition, licenseAccepted: setup.licenseAccepted,
+            upgradeDialogOpen: setup.upgradeDialogOpen,
+          } : undefined,
           monitorPoweredOn: s.monitorPoweredOn,
           bios: s.bios,
           disks: s.disks,
@@ -666,6 +719,8 @@ export function App() {
                 helpText: biosSnap.helpText,
                 shortcutActionLine: biosSnap.shortcutActionLine,
                 statusMsg: biosSnap.statusMsg,
+                options: biosSnap.options,
+                activeOption: biosSnap.activeOption,
               }
             : null,
           desktopScreen: desktopSnap
@@ -683,13 +738,29 @@ export function App() {
     };
 
     pushState(true);
-    const id = window.setInterval(() => pushState(false), 250);
-    return () => window.clearInterval(id);
-  }, [focusedWorkstationId, interactionMode, isSpectating]);
+    const off = desk.subscribe(kind => {
+      if (kind === 'local') pushState(true);
+      if (kind === 'preview') multiplayerService.broadcastCablePreview(pcId);
+    });
+    let tick = 0;
+    const id = window.setInterval(() => {
+      if (desk.mode === 'pc' || ++tick % 4 === 0) pushState(false);
+    }, 250);
+    return () => {
+      off();
+      window.clearInterval(id);
+      if (useLabStore.getState().interactionMode !== 'WORKSTATION') pushState(true);
+    };
+  }, [focusedWorkstationId, deskReady, isSpectating, session]);
 
   // Global ESC / Shift+ESC / Tab / T (Chat) navigation between 3D room, Pause Menu, Locator, Chat, and Workstation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (useLabStore.getState().utpOpen) {
+        if (e.key === 'Escape' && !document.querySelector('dialog.utp[open]'))
+          useLabStore.getState().leaveWorkstation();
+        return;
+      }
       const activeEl = document.activeElement;
       const typingInField =
         activeEl instanceof HTMLElement &&
@@ -729,14 +800,13 @@ export function App() {
 
       if (e.key === 'Tab') {
         if (chatOpen) return;
-        if (interactionMode === 'ROAMING' || interactionMode === 'PAUSED' || interactionMode === 'START') {
+        // Let keyboard users move through focused UI controls. Tab in the world still opens the lab plan.
+        if (activeEl?.closest('button, input, select, textarea, [role="dialog"], [role="alertdialog"]')) return;
+        if (interactionMode === 'ROAMING' || interactionMode === 'PAUSED') {
           const st = useLabStore.getState();
-          // Desk map: inside the Lab while roaming, or from the main menu (the player spawns in the kost)
-          const insideLab =
-            st.activeLocation === 'LAB' && (st.playerInLabRoom || st.interactionMode === 'START');
-          if (!insideLab && !st.locatorOpen) return;
+          if (st.activeLocation !== 'LAB' || !st.playerInLabRoom) return;
           e.preventDefault();
-          const nextOpen = insideLab ? !st.locatorOpen : false;
+          const nextOpen = !st.locatorOpen;
           setLocatorOpen(nextOpen);
           if (nextOpen) {
             engineRef.current?.exitPointerLock();
@@ -939,6 +1009,7 @@ export function App() {
         betuahOrderSlipModalOpen ||
         betuahDjModalOpen ||
         serverCiscoModalOpen ||
+        utpOpen ||
         lecturerModal !== null
       ) {
         return false;
@@ -999,6 +1070,7 @@ export function App() {
     betuahOrderSlipModalOpen,
     betuahDjModalOpen,
     serverCiscoModalOpen,
+    utpOpen,
     lecturerModal,
   ]);
 
@@ -1035,8 +1107,8 @@ export function App() {
     <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
       <div ref={containerRef} className="w-full h-full relative" />
       {engineInitError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0d12]/95 text-slate-100 p-6">
-          <div className="max-w-md w-full rounded-md border border-white/15 bg-[#111620] p-6 shadow-2xl space-y-3">
+        <div className="du-overlay du-front app-ui">
+          <div className="du-sheet du-dark max-w-md p-6 space-y-3 overflow-y-auto">
             <div className="text-xs font-mono uppercase tracking-widest text-amber-400">
               DIPATIUKUR DISTRICT · WebGL 3D
             </div>
@@ -1055,7 +1127,11 @@ export function App() {
         </div>
       )}
 
-      {screenMountEl &&
+      {interactionMode === 'WORKSTATION' && !deskReady &&
+        <div className="fixed inset-0 z-[9999] grid place-items-center bg-neutral-900/80 text-white">
+          <button onClick={() => useLabStore.getState().leaveWorkstation()}>Menghubungkan {focusedWorkstationId}… · Batal</button>
+        </div>}
+      {screenMountEl && !utpOpen && deskReady &&
         focusedWorkstationId &&
         createPortal(
           <WorkstationProvider pcId={focusedWorkstationId}>
@@ -1064,7 +1140,7 @@ export function App() {
           screenMountEl
         )}
 
-      {interactionMode === 'WORKSTATION' && focusedWorkstationId && (
+      {deskReady && !utpOpen && focusedWorkstationId && (
         <WorkstationProvider pcId={focusedWorkstationId}>
           <WorkstationOperatorBar onBottomBarHeightChange={setOperatorBarHeightPx} />
           <Suspense fallback={null}>
@@ -1073,7 +1149,7 @@ export function App() {
               onHeightChange={setMobileKeyboardHeightPx}
             />
           </Suspense>
-          <PartitionQuestionPopup />
+          <PartitionQuestionPopup bottomReserve={Math.max(36, operatorBarHeightPx) + mobileKeyboardHeightPx} />
         </WorkstationProvider>
       )}
 
@@ -1094,6 +1170,11 @@ export function App() {
       )}
 
       <ProjectorControlModal />
+      {utpOpen && focusedWorkstationId && deskReady && (
+        <Suspense fallback={<div className="fixed inset-0 z-[9999] grid place-items-center bg-neutral-900 text-white">Menyiapkan meja UTP…</div>}>
+          <CableBench key={focusedWorkstationId} pcId={focusedWorkstationId} readOnly={isSpectating} />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <AcControlModal />
         <ServerCiscoModal />
@@ -1132,8 +1213,8 @@ export function App() {
           onPlaceBetuahFood={() => engineRef.current?.placeOrDropHeldBetuahFood()}
         />
       )}
+      <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
       <Suspense fallback={null}>
-        <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
         <MobilePcRecommendationModal />
       </Suspense>
 

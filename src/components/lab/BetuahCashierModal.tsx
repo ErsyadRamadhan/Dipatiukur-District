@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { ClipboardList, CupSoda, ShoppingBag, Soup, Utensils, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
@@ -37,7 +38,8 @@ export function BetuahCashierModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="betuah-cashier-modal"
       role="dialog"
       aria-modal="true"
@@ -48,8 +50,8 @@ export function BetuahCashierModal() {
         }
       }}
     >
-      <div className="w-full max-w-lg max-h-[90dvh] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
-        <div className="bg-[#991B1B] px-4 py-3 text-white border-b-2 border-[#F59E0B] flex items-center justify-between gap-3 shrink-0">
+      <div className="du-sheet max-w-lg">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
             <ShoppingBag className="w-5 h-5 text-[#FDE68A] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
@@ -59,7 +61,7 @@ export function BetuahCashierModal() {
               >
                 Kasir Warmindo Betuah (Lantai 1)
               </h2>
-              <p className="text-[11px] text-[#FEE2E2] truncate">
+              <p className="text-[12px] text-[#FEE2E2] truncate">
                 Pesan Indomie hangat atau Es Teh Manis, bawa jalan atau duduk di L1/L2
               </p>
             </div>
@@ -78,14 +80,14 @@ export function BetuahCashierModal() {
         <div className="p-4 space-y-3 overflow-y-auto app-scroll flex-1 min-h-0">
           <div className="rounded-[3px] bg-[#FFFDF5] border border-[#D97706] p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-start gap-2.5 min-w-0 flex-1">
-              <div className="size-9 rounded-[3px] bg-[#FEF3C7] border border-[#F59E0B] text-[#991B1B] flex items-center justify-center shrink-0">
+              <div className="size-9 rounded-[3px] bg-[#FEF3C7] border border-traffic text-[#991B1B] flex items-center justify-center shrink-0">
                 <ClipboardList className="w-4.5 h-4.5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="text-[12.5px] font-bold text-[#7F1D1D]">
                   Kertas Nota Pesanan Bergaris (Antar ke Meja &lt; 30 dtk)
                 </div>
-                <p className="text-[11px] text-[#78350F] leading-snug">
+                <p className="text-[12px] text-[#78350F] leading-snug">
                   Ambil kertas kosong bergaris tabel, tulis nama, no. meja &amp; menu lalu serahkan ke kasir.
                 </p>
               </div>
@@ -102,7 +104,7 @@ export function BetuahCashierModal() {
           </div>
 
           {heldSpec && (
-            <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[11.5px] text-[#92400E] flex items-center justify-between gap-2">
+            <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[13px] text-[#92400E] flex items-center justify-between gap-2">
               <span>
                 Sedang memegang <strong>{heldSpec.name}</strong>. Pesanan baru akan mengganti item di tangan.
               </span>
@@ -134,14 +136,14 @@ export function BetuahCashierModal() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[13.5px] font-bold text-[#0B1D3A]">
+                        <span className="text-[13.5px] font-bold text-print">
                           {item.name}
                         </span>
-                        <span className="app-mono text-[11px] font-bold text-[#991B1B] bg-[#FEE2E2] border border-[#FECACA] px-1.5 py-0.5 rounded-[2px]">
+                        <span className="app-mono text-[12px] font-bold text-[#991B1B] bg-[#FEE2E2] border border-[#FECACA] px-1.5 py-0.5 rounded-[2px]">
                           {formatRupiah(item.priceRp)}
                         </span>
                       </div>
-                      <p className="text-[11.5px] text-[#475569] leading-snug mt-0.5">
+                      <p className="text-[13px] text-[#475569] leading-snug mt-0.5">
                         {item.description}
                       </p>
                     </div>
@@ -161,8 +163,8 @@ export function BetuahCashierModal() {
             })}
           </div>
 
-          <div className="rounded-[3px] bg-[#F4F8FF] border border-[#D6E4F7] px-3 py-2.5 text-[11.5px] text-[#334E73] space-y-1">
-            <div className="font-semibold text-[#0046A8]">Cara Menikmati Pesanan:</div>
+          <div className="rounded-[3px] bg-newsprint border border-rule px-3 py-2.5 text-[13px] text-copy space-y-1">
+            <div className="font-semibold text-wayfinding">Cara Menikmati Pesanan:</div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
                 <Kbd>F</Kbd> Makan / Minum
@@ -181,7 +183,7 @@ export function BetuahCashierModal() {
         </div>
 
         <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] text-[#526C91] app-mono">
+          <span className="text-[12px] text-note app-mono">
             Tekan ESC untuk kembali ke Warmindo
           </span>
           <Button

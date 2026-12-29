@@ -1,6 +1,7 @@
 import { createTreeTrunk, createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { createDagoAirParticles, createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildDagoFrontages } from './DagoFrontages';
+import { buildDagoShoeShop } from './DagoShoeShop';
 import { createPropCuller } from './roadsidePropCulling';
 import { DU_BOULEVARD, DU_FORK_HALF_WIDTH, isDuBoulevard, isDuSouthTaper, isJuandaApproach, isSekeloaApproach, roadHalfWidthAt, roadFrameAt, buildSegmentRibbonGeo, buildJunctionCornerFillGeos, pathSlice, straightPath, type RoadFrame } from './bandungRoadPaths';
 import * as THREE from 'three';
@@ -10,6 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   BANDUNG_DIPATI_ANGLE_RAD,
   BANDUNG_DUMMY_BUILDINGS,
+  BANDUNG_FRONTAGE_LINKS,
   BANDUNG_NODES,
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
@@ -87,7 +89,7 @@ export interface BandungCityMapHandle {
     renderDistance: number,
     quality: GraphicsQuality
   ) => void;
-  updateViewCulling: (camera: THREE.Camera) => void;
+  updateViewCulling: (camera: THREE.Camera, fogFar?: number) => void;
   setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   dispose: () => void;
 }
@@ -111,6 +113,47 @@ function finalizeMeshBuffer(buf: DynamicMeshBuffer): THREE.BufferGeometry | null
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
   return geo;
+}
+
+const SURFACE_CELL_METERS = 192;
+
+// Assign whole triangles to cells so UVs, normals and road seams stay intact.
+function partitionSurface(geometry: THREE.BufferGeometry): THREE.BufferGeometry[] {
+  if (geometry.index) return [geometry];
+  const position = geometry.getAttribute('position');
+  const cells = new Map<string, number[]>();
+  for (let i = 0; i < position.count; i += 3) {
+    const x = (position.getX(i) + position.getX(i + 1) + position.getX(i + 2)) / 3;
+    const z = (position.getZ(i) + position.getZ(i + 1) + position.getZ(i + 2)) / 3;
+    const key = Math.floor(x / SURFACE_CELL_METERS) + ',' + Math.floor(z / SURFACE_CELL_METERS);
+    let triangles = cells.get(key);
+    if (!triangles) {
+      triangles = [];
+      cells.set(key, triangles);
+    }
+    triangles.push(i);
+  }
+  if (cells.size <= 1) return [geometry];
+
+  const surfaces: THREE.BufferGeometry[] = [];
+  for (const triangles of cells.values()) {
+    const surface = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      const stride = attribute.itemSize;
+      const data = new Float32Array(triangles.length * 3 * stride);
+      let offset = 0;
+      for (const triangle of triangles) {
+        const first = triangle * stride;
+        for (let j = first; j < first + 3 * stride; j += 1) {
+          data[offset++] = attribute.array[j];
+        }
+      }
+      surface.setAttribute(name, new THREE.BufferAttribute(data, stride, attribute.normalized));
+    }
+    surfaces.push(surface);
+  }
+  geometry.dispose();
+  return surfaces;
 }
 
 /**
@@ -799,6 +842,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     [15, CUT_MAX_X, CUT_MIN_Z, -27],
   ];
   const groundParts: THREE.BufferGeometry[] = [];
+  const surfaceMeshes: THREE.Mesh[] = [];
   for (const [x0, x1, z0, z1] of groundSlabs) {
     const w = x1 - x0;
     const d = z1 - z0;
@@ -821,11 +865,13 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const mergedGround = mergeGeometries(groundParts, false);
   for (const g of groundParts) g.dispose();
   if (mergedGround) {
-    trackGeo(mergedGround);
-    const groundMesh = new THREE.Mesh(mergedGround, groundMat);
-    groundMesh.name = 'BandungCityBaseGround';
-    groundMesh.receiveShadow = true;
-    group.add(groundMesh);
+    for (const geometry of partitionSurface(mergedGround)) {
+      const groundMesh = new THREE.Mesh(trackGeo(geometry), groundMat);
+      groundMesh.name = 'BandungCityBaseGround';
+      groundMesh.receiveShadow = true;
+      surfaceMeshes.push(groundMesh);
+      group.add(groundMesh);
+    }
   }
 
   // =========================================================================
@@ -1198,18 +1244,20 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     parts: THREE.BufferGeometry[],
     mat: THREE.Material,
     name: string,
-    receiveShadow = true
+    receiveShadow = true,
+    partition = false
   ) => {
     if (parts.length === 0) return;
     const merged = mergeGeometries(parts, false);
     for (const p of parts) p.dispose();
     if (!merged) return;
-    trackGeo(merged);
-    const mesh = new THREE.Mesh(merged, mat);
-    mesh.name = name;
-    mesh.receiveShadow = receiveShadow;
-    mesh.castShadow = false;
-    group.add(mesh);
+    for (const geometry of partition ? partitionSurface(merged) : [merged]) {
+      const mesh = new THREE.Mesh(trackGeo(geometry), mat);
+      mesh.name = name;
+      mesh.receiveShadow = receiveShadow;
+      group.add(mesh);
+      if (partition) surfaceMeshes.push(mesh);
+    }
   };
 
   addMergedMesh(asphaltParts, asphaltMat, 'BandungRoadsAsphaltMesh', true);
@@ -1217,8 +1265,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const sidewalkMat = trackMat(new THREE.MeshStandardMaterial(createPbrMaterialParams(
     { color: sidewalkPair ? 0xffffff : 0xa6a49c, roughness: 0.93, metalness: 0 }, sidewalkPair, 0.026
   )));
-  addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh');
-  addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true);
+  addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh', true, true);
+  addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true, true);
   const frontageParts: THREE.BufferGeometry[] = [];
   // Keep overlapping filler edges below both the sidewalk tiles and shop floors.
   const frontageY = SIDEWALK_Y - 0.015;
@@ -1231,7 +1279,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     const pad = buildStorefrontFrontagePad(lot.x, lot.z, lot.width, frontageY, BASE_GROUND_Y - 0.02);
     if (pad) frontageParts.push(pad);
   }
-  addMergedMesh(frontageParts, sidewalkMat, 'BandungBuildingFrontageMesh', true);
+  addMergedMesh(frontageParts, sidewalkMat, 'BandungBuildingFrontageMesh', true, true);
   addMergedMesh(yellowLineParts, yellowLineMat, 'BandungYellowMarkingsMesh', false);
 
   // RS Santo Borromeus satellite site plan: paved parking/driveways + painted bays + inner courtyard gardens
@@ -1521,7 +1569,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     );
   }
 
-  addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
+  addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false, true);
 
   // =========================================================================
   // 3. COHESIVE METRIC-UV ARCHITECTURAL BUILDINGS (8 DRAW CALLS FOR 450+ BLOCKS!)
@@ -1762,6 +1810,14 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       }
     }
 
+    for (const link of BANDUNG_FRONTAGE_LINKS) {
+      const trim = getBuildingChunk(link.cx, link.cz).trim;
+      tmpColor.setHex(link.colorHex).lerp(white, 0.28);
+      pushMetricBox(trim, link.cx, BASE_GROUND_Y, link.cz, link.width, link.height, link.depth,
+        link.rotY, 3, [tmpColor.r, tmpColor.g, tmpColor.b]);
+      pushMetricBox(trim, link.cx, BASE_GROUND_Y + link.height, link.cz, link.width, .13,
+        link.depth + .12, link.rotY, 3, [.19, .18, .17]);
+    }
     const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
     const signBuffer = createMeshBuffer();
     sites.forEach((b, index) => {
@@ -1843,7 +1899,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
               color: 0xffffff,
               vertexColors: true,
               roughness: facadePair?.roughnessMap ? 1.0 : kind === 'OFFICE' || kind === 'HOSPITAL' ? 0.68 : 0.82,
-              metalness: kind === 'OFFICE' ? 0.14 : 0.06,
+              // Glass is already defined by the facade roughness map.
+              metalness: 0,
             },
             facadePair,
             0.065
@@ -2178,6 +2235,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const dagoFrontages = [
     buildDagoFrontages(SIDEWALK_Y, false, dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, true, dagoDetail),
+    buildDagoShoeShop(SIDEWALK_Y, dagoDetail),
   ];
   const particleAnchors = DAGO_WEST_LOTS.filter((_, index) => index % 2 === 0).map(({ entrance }) =>
     new THREE.Vector3(entrance.x, SIDEWALK_Y + getBandungElevationDeltaY(entrance.x, entrance.z), entrance.z));
@@ -2238,6 +2296,11 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const propFrustum = new THREE.Frustum();
   const propProjection = new THREE.Matrix4();
   const localEye = new THREE.Vector3();
+  const localToView = new THREE.Matrix4();
+  const surfaceBounds = surfaceMeshes.map(mesh => {
+    mesh.geometry.computeBoundingBox();
+    return { mesh, bounds: mesh.geometry.boundingBox! };
+  });
   let lowTrees = false;
   const propCullers = group.children
     .filter((obj): obj is THREE.InstancedMesh => obj instanceof THREE.InstancedMesh &&
@@ -2253,6 +2316,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     forceAllLandmarksVisible = forceAll;
     if (forceAll) for (const cull of propCullers) cull(null);
     if (forceAll) {
+      for (const mesh of surfaceMeshes) mesh.visible = true;
       for (let i = 0; i < culledLandmarks.length; i += 1) {
         culledLandmarks[i].object.visible = true;
         culledLandmarks[i].distanceVisible = true;
@@ -2322,11 +2386,22 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     }
   };
 
-  const updateViewCulling = (camera: THREE.Camera): void => {
+  const updateViewCulling = (camera: THREE.Camera, fogFar = Infinity): void => {
     if (forceAllLandmarksVisible) return;
     viewCuller.update(camera, buildingChunkTargets);
-    propProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(group.matrixWorld);
+    localToView.multiplyMatrices(camera.matrixWorldInverse, group.matrixWorld);
+    propProjection.multiplyMatrices(camera.projectionMatrix, localToView);
     propFrustum.setFromProjectionMatrix(propProjection, camera.coordinateSystem);
+    const view = localToView.elements;
+    for (const { mesh, bounds } of surfaceBounds) {
+      // Linear fog uses view-space depth. Test the closest corner to avoid
+      // clipping road surfaces at the edges of the camera's field of view.
+      const closestZ = view[2] * (view[2] < 0 ? bounds.min.x : bounds.max.x) +
+        view[6] * (view[6] < 0 ? bounds.min.y : bounds.max.y) +
+        view[10] * (view[10] < 0 ? bounds.min.z : bounds.max.z) + view[14];
+      const withinFog = mesh.name === 'BandungCityBaseGround' || closestZ >= -fogFar - 10;
+      mesh.visible = withinFog && propFrustum.intersectsBox(bounds);
+    }
     localEye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(propProjection.copy(group.matrixWorld).invert());
     for (const cull of propCullers) cull(propFrustum);
     viewCuller.update(camera, landmarkTargets);

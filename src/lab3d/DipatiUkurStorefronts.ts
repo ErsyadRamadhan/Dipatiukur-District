@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadIndomaretSign } from './IndomaretSign';
+import { fitFrontage, frontageJoints } from './frontageJoints';
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 
@@ -88,6 +89,39 @@ export function applyStorefrontDetail(scene: THREE.Object3D, detail: StreetSurfa
   });
 }
 
+function fitShopApron(scene: THREE.Group, name: string, front: number) {
+  if (!name.endsWith('-DU') || /Gang-|Gerobak-|Alfamart-|Fotokopi-Gugum|Sambal-Lalap/.test(name)) return;
+  const slabs = scene.children.filter((obj): obj is THREE.Mesh =>
+    obj instanceof THREE.Mesh && obj.name.startsWith('box') && obj.position.y <= 0 &&
+    obj.scale.x > 1 && obj.scale.y < .5 && obj.scale.z > .5 &&
+    Math.abs(obj.position.y + obj.scale.y / 2) < .035 &&
+    obj.position.z + obj.scale.z / 2 >= front - 1);
+  if (!slabs.length) return;
+  // Move the shop, keeping the outer edge of the concrete flush with the sidewalk.
+  const advance = Math.min(.75, Math.max(0, Math.max(...slabs.map(s => s.scale.z)) - 1.55));
+  scene.position.z += advance;
+  // Keep recessed gutter strips behind the sidewalk boundary too.
+  for (const strip of scene.children) {
+    if (strip.name.startsWith('box') && strip.position.y < 0 && strip.scale.x > 1 &&
+        strip.position.y + strip.scale.y / 2 < -.035 && strip.scale.z < 1) {
+      strip.position.z -= advance;
+    }
+  }
+  const cement = new THREE.MeshStandardMaterial({color: 0xa7a8a6, roughness: .92});
+  for (const slab of slabs) {
+    const back = slab.position.z - slab.scale.z / 2;
+    const depth = front - advance - back;
+    if (depth <= 0) {
+      slab.visible = false;
+      continue;
+    }
+    slab.scale.z = depth;
+    slab.position.z = back + depth / 2;
+    slab.position.y = .012 - slab.scale.y / 2;
+    slab.material = cement;
+  }
+}
+
 export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfaceDetail) {
   const group = new THREE.Group();
   group.name = 'Dipati Ukur storefronts';
@@ -115,7 +149,10 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
     textures.forEach((texture) => texture.dispose());
   };
 
-  for (const { name, width, x, z, yaw } of getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS)) {
+  const fronts = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
+  const joints = frontageJoints(fronts);
+  for (const front of fronts) {
+    const { name, width, x, z, yaw } = front;
     const lot = new THREE.Group();
     lot.name = name;
     lot.position.set(x, name === 'SPBU-Sekeloa' ? groundY + SPBU_SEKELOA_RISE_M : groundY, z);
@@ -161,6 +198,7 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
           scene.scale.x = width / (right - left);
           scene.position.x = -(left + right) * scene.scale.x / 2;
           scene.position.z = -bounds.max.z;
+          fitShopApron(scene, name, bounds.max.z);
         }
         if (name === 'Indomaret-Gang-Cabang-DU') {
           const sign = await loadIndomaretSign(3.3, 0, 2.92, Math.PI);
@@ -191,6 +229,7 @@ export function buildDipatiUkurStorefronts(groundY: number, detail?: StreetSurfa
             materials.forEach((material) => material.dispose());
           });
         }
+        fitFrontage(lot, front, joints);
         applyBandungElevationToObject(lot);
         scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;

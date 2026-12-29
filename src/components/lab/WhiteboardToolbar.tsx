@@ -50,11 +50,11 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
       }}
     >
       <div className="flex justify-center">
-        <div className="pointer-events-auto inline-flex items-center gap-2 max-w-[calc(100vw-1.25rem)] rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3 py-1.5 text-[11.5px] sm:text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)]">
-          <PenTool className="w-3.5 h-3.5 text-[#0046A8] shrink-0" aria-hidden="true" />
-          <span className="app-display font-bold text-[#0046A8] shrink-0">Papan Tulis</span>
-          <span className="text-[#BDD3F0] shrink-0">/</span>
-          <span className="text-[#334E73] text-[11px] sm:text-[11.5px] truncate">
+        <div className="du-tools-heading">
+          <PenTool className="w-3.5 h-3.5 text-wayfinding shrink-0" aria-hidden="true" />
+          <span className="app-display font-bold text-wayfinding shrink-0">Papan Tulis</span>
+          <span className="text-rule shrink-0">/</span>
+          <span className="text-copy text-[11px] sm:text-[11.5px] truncate">
             {showTouchControls
               ? 'Geser jari untuk menulis · Pilih Penghapus untuk menghapus'
               : 'Tahan klik kiri untuk menulis · Tahan klik kanan untuk menghapus cepat'}
@@ -65,10 +65,10 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
       <div className="flex justify-center max-w-full">
         <div
           data-testid="whiteboard-toolbar"
-          className="pointer-events-auto inline-flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible items-center justify-start sm:justify-center gap-2 max-w-[calc(100vw-1rem)] rounded-[3px] bg-white/96 border border-[#8EB6E8] px-2.5 sm:px-3 py-2 shadow-[var(--shadow-lg)]"
+          className="du-tools"
         >
           {/* Marker Color Tray */}
-          <div className="flex items-center gap-1.5 p-1 rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] shrink-0">
+          <div className="flex items-center gap-1.5 p-1 rounded-[2px] bg-newsprint border border-[#C5D9F2] shrink-0">
             {MARKER_COLORS.map((item) => {
               const active = whiteboardTool === 'MARKER' && whiteboardColor === item.color;
               return (
@@ -79,10 +79,10 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
                   aria-label={item.label}
                   data-testid={item.testId}
                   onClick={() => setWhiteboardColor(item.color)}
-                  className={`size-8 sm:size-6 rounded-[2px] flex items-center justify-center border transition-[transform,border-color] duration-120 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] ${
+                  className={`size-8 sm:size-6 rounded-[2px] flex items-center justify-center border transition-[transform,border-color] duration-120 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding ${
                     active
-                      ? 'border-2 border-white ring-2 ring-[#0046A8] scale-105'
-                      : 'border-[#8EB6E8] hover:border-[#0046A8]'
+                      ? 'border-2 border-white ring-2 ring-wayfinding scale-105'
+                      : 'border-rule hover:border-wayfinding'
                   }`}
                   style={{ backgroundColor: item.color }}
                 >
@@ -106,7 +106,7 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
           </Button>
 
           {/* Brush Size */}
-          <div className="flex items-center gap-1 px-2 border-l border-r border-[#D6E4F7] shrink-0">
+          <div className="flex items-center gap-1 px-2 border-l border-r border-rule shrink-0">
             {BRUSH_SIZES.map((b) => {
               const active = whiteboardBrushSize === b.size;
               return (
@@ -116,10 +116,10 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
                   aria-label={`Ukuran kuas ${b.label}`}
                   onClick={() => setWhiteboardBrushSize(b.size)}
                   data-testid={`wb-size-${b.size.toLowerCase()}`}
-                  className={`size-8 sm:w-7 sm:h-7 rounded-[2px] text-[11px] font-semibold app-mono transition-colors duration-120 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] ${
+                  className={`size-8 sm:w-7 sm:h-7 rounded-[2px] text-[11px] font-semibold app-mono transition-colors duration-120 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding ${
                     active
-                      ? 'bg-[#0046A8] text-white shadow-sm'
-                      : 'bg-[#F4F8FF] border border-[#BDD3F0] text-[#334E73] hover:text-[#0046A8] hover:bg-[#EAF2FF]'
+                      ? 'bg-wayfinding text-white shadow-sm'
+                      : 'bg-newsprint border border-rule text-copy hover:text-wayfinding hover:bg-mist'
                   }`}
                 >
                   {b.label}
@@ -147,7 +147,7 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
             data-testid="wb-reset-notes-btn"
             className="min-h-[38px] sm:min-h-0"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
             <span>Reset Catatan</span>
           </Button>
 

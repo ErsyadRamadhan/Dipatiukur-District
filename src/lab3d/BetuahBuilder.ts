@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { BetuahFanId, BetuahSeatPose, InteractablePart } from '../store/useLabStore';
 import { buildBetuahUndergroundClub } from './betuahClub';
@@ -26,7 +27,7 @@ import {
 } from './betuahProps';
 import { createBetuahWeatheringTextures } from './betuahTextures';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
-import { batchStaticMeshes, freezeStaticTransforms, type StaticBatchResult } from './scenePerfUtils';
+import { batchStaticMeshes, freezeStaticTransforms, splitMultiMaterialMeshes, type StaticBatchResult } from './scenePerfUtils';
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_DOOR_BOUNDS,
@@ -115,6 +116,7 @@ export interface BetuahUpdateState {
   audioVolume?: number;
   audioMuted?: boolean;
   inBetuah?: boolean;
+  distanceToVenue?: number;
   floor?: 1 | 2;
 }
 
@@ -329,11 +331,10 @@ export function buildBetuahVenue(
     }
   }
   const l1WhiteTileMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: 0xffffff,
       map: l1WhiteTileTex ?? undefined,
       roughness: 0.34,
-      metalness: 0.06,
     })
   );
   const formicaPaleMat = trackMat(
@@ -523,11 +524,10 @@ export function buildBetuahVenue(
     })
   );
   const wetFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: 0xf4f7f8,
       map: weatheredTex.wetTileMap ?? undefined,
-      roughness: 0.48,
-      metalness: 0.06,
+      roughness: 0.3,
     })
   );
   const creamWallMat = trackMat(
@@ -768,6 +768,7 @@ export function buildBetuahVenue(
     return stool;
   };
 
+  const diningTops = new THREE.Group();
   const addDiningTable = (
     parent: THREE.Object3D,
     spec: RectFurnitureSpec,
@@ -831,7 +832,7 @@ export function buildBetuahVenue(
         }
       }
 
-      // Laminated tabletop inside slotGroup:
+      // Keep the fixed laminate separate from replaceable GLB table bases.
       // - West L2 balcony long tables (l2-tbl-left-mid / low): pale grey-mint Formica (Photos 5 & 6)
       // - Other customer dining tables: yellow ExtraJoss vinyl; cashier counter: plain yellow
       const isWestFormicaTable =
@@ -858,14 +859,18 @@ export function buildBetuahVenue(
                 yellowTableMat,
               ]
       );
-      rectTopMesh.name =
-        seatingMode === 'NONE'
-          ? 'BetuahCashierTop'
-          : isWestFormicaTable
-            ? 'BetuahTableFormicaTop'
-            : 'BetuahTableExtraJossTop';
       rectTopMesh.position.set(0, tableHeight + 0.004, 0);
-      slotGroup.add(rectTopMesh);
+      if (seatingMode === 'NONE') {
+        rectTopMesh.name = 'BetuahCashierTop';
+        slotGroup.add(rectTopMesh);
+      } else {
+        const top = new THREE.Group();
+        top.name = isWestFormicaTable ? 'BetuahTableFormicaTop' : 'BetuahTableExtraJossTop';
+        top.position.copy(slotGroup.position);
+        top.quaternion.copy(slotGroup.quaternion);
+        top.add(rectTopMesh);
+        diningTops.add(top);
+      }
     } else {
       // Square table built unstretched (avoid stretching 1.88:1 rectangular table.glb onto 1:1)
       const squareTableGroup = new THREE.Group();
@@ -929,16 +934,9 @@ export function buildBetuahVenue(
     if (seatingMode === 'NONE') return;
 
     // Tabletop interactable hitbox so players carrying Indomie / Es Teh can place it cleanly on any dining table
-    const tableHitMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      })
-    );
     const tableHitMesh = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(spec.width + 0.04, 0.14, spec.depth + 0.04)),
-      tableHitMat
+      sharedHitboxMat
     );
     tableHitMesh.name = 'BetuahTableHitbox';
     tableHitMesh.position.set(spec.x, floorY + tableHeight + 0.04, spec.z);
@@ -1773,8 +1771,14 @@ export function buildBetuahVenue(
   // =========================================================================
   // 3. LANTAI 1 FURNITURE (IMAGE 1)
   // =========================================================================
+  // Keep the facade, balcony and staircase at street range. Batch the small
+  // indoor props separately so a distant view doesn't submit both floors.
+  const furnishings = new THREE.Group();
+  furnishings.name = 'BetuahFurnishings';
+  group.add(furnishings);
+  furnishings.add(diningTops);
   for (const spec of BETUAH_L1_SQUARE_TABLES) {
-    addDiningTable(group, spec, 0, 'PLASTIC_BAKSO_L1');
+    addDiningTable(furnishings, spec, 0, 'PLASTIC_BAKSO_L1');
   }
 
   // Potted plants tucked cleanly outside the outer storefront corners (keeps interior front-right stone corner clear)
@@ -1913,13 +1917,6 @@ export function buildBetuahVenue(
   cashierGroup.add(signCard);
 
   // Interactive cashier counter hitbox (front & top of Meja Kasir L1)
-  const cashierHitMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    })
-  );
   const cashierHitbox = new THREE.Mesh(
     trackGeo(
       new THREE.BoxGeometry(
@@ -1928,7 +1925,7 @@ export function buildBetuahVenue(
         BETUAH_L1_RIGHT_TABLE.depth + 0.2
       )
     ),
-    cashierHitMat
+    sharedHitboxMat
   );
   cashierHitbox.name = 'BetuahCashierHitbox';
   cashierHitbox.position.set(
@@ -2000,7 +1997,7 @@ export function buildBetuahVenue(
   // Clickable hitbox slightly wider/taller so players can easily grab the blank lined paper pad
   const orderPadHitbox = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.3, 0.22, 0.34)),
-    cashierHitMat
+    sharedHitboxMat
   );
   orderPadHitbox.name = 'BetuahOrderPadHitbox';
   orderPadHitbox.position.set(0, 0.09, 0);
@@ -2009,11 +2006,11 @@ export function buildBetuahVenue(
 
   cashierGroup.add(orderPadGroup);
 
-  group.add(cashierGroup);
+  furnishings.add(cashierGroup);
 
   // Single plastic bakso stool placed INSIDE behind Meja Kasir
   addPlasticBaksoStool(
-    group,
+    furnishings,
     BETUAH_L1_RIGHT_TABLE.x + BETUAH_L1_RIGHT_TABLE.width / 2 + 0.42,
     0,
     BETUAH_L1_RIGHT_TABLE.z,
@@ -2024,13 +2021,13 @@ export function buildBetuahVenue(
   );
 
   // Realistic 4-tier snack & keripik rack flush against L1 East wall beside Meja Kasir
-  group.add(buildRealisticKeripikRack(propCtx));
+  furnishings.add(buildRealisticKeripikRack(propCtx));
 
   // Wide Yellow L-shaped Etalase Makanan with open stainless steel tray rack (no glass)
-  group.add(buildRealisticEtalaseMakanan(propCtx));
+  furnishings.add(buildRealisticEtalaseMakanan(propCtx));
 
   // Overhead hanging rows of instant drink sachets (rencengan sachet minuman berjejer) above L1 Etalase
-  group.add(buildRealisticHangingSachets(propCtx));
+  furnishings.add(buildRealisticHangingSachets(propCtx));
 
   // Expanded Dapur / Kitchen area behind the widened L-shaped Etalase
   const kitchenGroup = new THREE.Group();
@@ -2100,8 +2097,8 @@ export function buildBetuahVenue(
   addBox(kitchenGroup, 3.2, 0.04, 0.34, 37.0, 1.78, -5.8, metalChromeMat);
   addBox(kitchenGroup, 0.36, 0.04, 2.6, 35.02, 1.72, -2.75, metalChromeMat);
   buildRealisticKitchenProps(propCtx, kitchenGroup);
-  group.add(kitchenGroup);
-  const kitchenCooks = buildBetuahKitchenCooks(group);
+  furnishings.add(kitchenGroup);
+  const kitchenCooks = buildBetuahKitchenCooks(furnishings);
 
   // White glass showcase beverage chiller in front of the brown wooden under-stair wall
   const fridgeGroup = new THREE.Group();
@@ -2273,7 +2270,7 @@ export function buildBetuahVenue(
   addBox(fridgeGroup, 0.022, 0.024, 0.038, handleX, 1.38, doorZ + 0.028, metalChromeMat);
   addBox(fridgeGroup, 0.022, 0.024, 0.038, handleX, 0.98, doorZ + 0.028, metalChromeMat);
 
-  group.add(fridgeGroup);
+  furnishings.add(fridgeGroup);
 
   // Interactive hitbox over L1 glass beverage fridge (kept separate from fridgeGroup to preserve fridge Box3 bounds)
   const fridgeHitbox = new THREE.Mesh(
@@ -2603,7 +2600,7 @@ export function buildBetuahVenue(
   addBox(chestFreezerGroup, 0.625, 0.012, 0.445, 0, 0.64, 0, darkMetalMat);
   addBox(chestFreezerGroup, 0.16, 0.025, 0.028, 0, 0.68, -0.23, darkMetalMat);
   addBox(chestFreezerGroup, 0.14, 0.06, 0.012, 0.18, 0.12, -0.222, darkMetalMat);
-  group.add(chestFreezerGroup);
+  furnishings.add(chestFreezerGroup);
 
   // Neatly nested stack of 4 brown rattan stools beside red-curtain room (Photos 5 & 7, 4cm clear of chest freezer)
   for (let s = 0; s < 4; s++) {
@@ -3000,12 +2997,12 @@ export function buildBetuahVenue(
     ...BETUAH_L2_RIGHT_TABLES.filter((t) => t.id !== 'l2-tbl-right-dishwash'),
   ];
   for (const [idx, spec] of l2Tables.entries()) {
-    addDiningTable(group, spec, BETUAH_L2_FLOOR_Y, 'PLASTIC_BAKSO_L2', idx);
+    addDiningTable(furnishings, spec, BETUAH_L2_FLOOR_Y, 'PLASTIC_BAKSO_L2', idx);
   }
 
   // Full-brown wooden prep table flush against divider wall & WC North wall with realistic ingredients & 1 stool
   const prepW = prepTableSpec.width;
-  group.add(buildRealisticDishwashPrepTable(propCtx, prepTableSpec));
+  furnishings.add(buildRealisticDishwashPrepTable(propCtx, prepTableSpec));
 
   // ONLY 1 stool placed on the West side of the brown Dishwash prep table
   addPlasticBaksoStool(
@@ -3228,11 +3225,11 @@ export function buildBetuahVenue(
     addBox(sinkGroup, 0.07, 0.022, 0.026, basinX + 0.05, sinkY + sinkH + 0.035, fz, kulkasBlueMat);
   }
   enhanceDishwashSinkProps(propCtx, sinkGroup, sinkCz, sinkY, sinkH);
-  group.add(sinkGroup);
+  furnishings.add(sinkGroup);
 
   // North stainless open shelf rack stocked with kitchenware + white wall box
   const { fallbackGroup: shelfFb } = registerModelSlot(
-    group,
+    furnishings,
     'shelfLarge',
     46.85,
     BETUAH_L2_FLOOR_Y,
@@ -3248,7 +3245,7 @@ export function buildBetuahVenue(
 
   // Plate drying rack sitting cleanly on East end of the South-side dishwash sink counter
   const { fallbackGroup: rackFb } = registerModelSlot(
-    group,
+    furnishings,
     'dishrackPlates',
     47.82,
     BETUAH_L2_FLOOR_Y + 0.87,
@@ -3262,7 +3259,7 @@ export function buildBetuahVenue(
   addBox(rackFb, 0.52, 0.26, 0.45, 0, 0.13, 0, ceramicWhiteMat);
 
   registerModelSlot(
-    group,
+    furnishings,
     'trashcan',
     dw.minX + 1.2,
     BETUAH_L2_FLOOR_Y,
@@ -3380,7 +3377,7 @@ export function buildBetuahVenue(
   // WC Interior rotated 90 deg clockwise onto South wall (facing North -Z):
   // Sitting toilet on South wall, sink to the right (West) of toilet, bucket + faucet on left (East) wall
   const { fallbackGroup: toiletFb } = registerModelSlot(
-    group,
+    furnishings,
     'toiletSquare',
     48.95,
     BETUAH_L2_FLOOR_Y + 0.014,
@@ -3395,7 +3392,7 @@ export function buildBetuahVenue(
   addBox(toiletFb, 0.48, 0.48, 0.24, 0, 0.62, -0.2, ceramicWhiteMat);
 
   const { fallbackGroup: bathSinkFb } = registerModelSlot(
-    group,
+    furnishings,
     'bathroomSink',
     47.85,
     BETUAH_L2_FLOOR_Y + 0.014,
@@ -3470,7 +3467,7 @@ export function buildBetuahVenue(
   addBox(bucketGroup, 0.18, 0.028, 0.028, wc.maxX - 0.1, faucetY, bucketZ, metalChromeMat);
   addBox(bucketGroup, 0.026, 0.045, 0.026, wc.maxX - 0.18, faucetY - 0.025, bucketZ, metalChromeMat);
   addBox(bucketGroup, 0.028, 0.025, 0.085, wc.maxX - 0.09, faucetY + 0.032, bucketZ, faucetHandleMat);
-  group.add(bucketGroup);
+  furnishings.add(bucketGroup);
 
   // Recessed ~1m WC entry corridor (butts cleanly between L2 East wall x = 45.36 and WC partition x = 46.14)
   const wcCorridorGroup = new THREE.Group();
@@ -3724,7 +3721,7 @@ export function buildBetuahVenue(
     { x: 37.4, y: BETUAH_L1_HEIGHT - 0.23, z: -3.4, color: 0xfff9f0, intensity: 3.8, distance: 12.0 },
   ];
   for (const b of l1LitBulbAnchors) {
-    addCeilingBulb(group, b.x, BETUAH_L1_HEIGHT, b.z, true, true);
+    addCeilingBulb(furnishings, b.x, BETUAH_L1_HEIGHT, b.z, true, true);
   }
 
   // Hanging bohlam ceiling bulbs across L2 dining hall + flush bulbs in Dishwash & WC (exact 1:1 PointLight alignment)
@@ -3736,11 +3733,11 @@ export function buildBetuahVenue(
     { x: wcInteriorCx, y: BETUAH_ROOF_Y - 0.15, z: wcCz, color: 0xf2f9ff, intensity: 3.4, distance: 9.5, hasCord: false },
   ];
   for (const b of l2LitBulbAnchors) {
-    addCeilingBulb(group, b.x, BETUAH_ROOF_Y, b.z, b.hasCord, true);
+    addCeilingBulb(furnishings, b.x, BETUAH_ROOF_Y, b.z, b.hasCord, true);
   }
   // Authentic unlit spare socket in L2 South-East & flush corridor bulb
-  addCeilingBulb(group, 41.5, BETUAH_ROOF_Y, -8.5, true, false);
-  addCeilingBulb(group, (wc.minX + wc.doorX) / 2, BETUAH_ROOF_Y, wc.doorCenterZ, false, true);
+  addCeilingBulb(furnishings, 41.5, BETUAH_ROOF_Y, -8.5, true, false);
+  addCeilingBulb(furnishings, (wc.minX + wc.doorX) / 2, BETUAH_ROOF_Y, wc.doorCenterZ, false, true);
 
   // Authentic Indonesian KDK/Panasonic 3-blade ceiling fans (Photo 3):
   // Stationary ceiling canopy + slender downrod; strictly concentric zero-wobble spinning rotor
@@ -3876,7 +3873,7 @@ export function buildBetuahVenue(
 
     fanGroup.add(rotor);
     registerFanHitbox(fanGroup, 1.15, 0.44, 1.15, 0, -0.36, 0, id, label);
-    group.add(fanGroup);
+    furnishings.add(fanGroup);
 
     const ctrl: BetuahFanController = {
       id,
@@ -3997,7 +3994,7 @@ export function buildBetuahVenue(
       currentSpeed: 9.0,
       ledMats: [ledMat],
     });
-    group.add(fg);
+    furnishings.add(fg);
   };
   // 2 West balcony steel post fans centered directly on the steel posts (pz = -11.80, -15.80)
   addWallCageFan(
@@ -4107,8 +4104,8 @@ export function buildBetuahVenue(
   const parkingHandle = buildBetuahMotorcycleParking(group, {
     embeddedInMainWorld: options.embeddedInMainWorld,
   });
-  const menuPostersHandle = buildBetuahL1MenuPosters(group);
-  const interiorPhotoDetailsHandle = buildBetuahInteriorPhotoDetails(group);
+  const menuPostersHandle = buildBetuahL1MenuPosters(furnishings);
+  const interiorPhotoDetailsHandle = buildBetuahInteriorPhotoDetails(furnishings);
   addPlasticBaksoStool(
     parkingHandle.group,
     45.95,
@@ -4218,7 +4215,7 @@ export function buildBetuahVenue(
     curl.rotation.x = tiltX;
     ceilingDamageGroup.add(curl);
   }
-  group.add(ceilingDamageGroup);
+  furnishings.add(ceilingDamageGroup);
 
   // 7B. Exposed Drooping Wiring across Ceiling, Pillars, Brown Door, Wi-Fi Box & Balcony Posts (Photos 1-4)
   const exposedWiringGroup = new THREE.Group();
@@ -4367,7 +4364,7 @@ export function buildBetuahVenue(
     bit.position.set(lx, BETUAH_L2_FLOOR_Y + 0.022, lz);
     l2WeatheringGroup.add(bit);
   }
-  group.add(l2WeatheringGroup);
+  furnishings.add(l2WeatheringGroup);
 
   // 7D. Photo-authentic non-overlapping dining table props (clean stainless ashtrays on L2, spaced warmindo set on L1)
   const tableClutterGroup = new THREE.Group();
@@ -4388,7 +4385,7 @@ export function buildBetuahVenue(
     15,
     'L1_WARMINDO'
   );
-  group.add(tableClutterGroup);
+  furnishings.add(tableClutterGroup);
 
   // 7E. Cohesive L1 Weathering: etalase/kulkas floor grime & cracked porch stains
   const l1WeatheringGroup = new THREE.Group();
@@ -4424,7 +4421,7 @@ export function buildBetuahVenue(
     l1WeatheringGroup.add(porchPatch);
   }
 
-  group.add(l1WeatheringGroup);
+  furnishings.add(l1WeatheringGroup);
 
   // Secret soundproof underground nightclub beneath Lantai 2 + stair-gated procedural/custom audio
   const clubHandle = buildBetuahUndergroundClub(group);
@@ -4735,7 +4732,7 @@ export function buildBetuahVenue(
     tape.rotation.z = rz;
     stairPosterGroup.add(tape);
   }
-  group.add(stairPosterGroup);
+  furnishings.add(stairPosterGroup);
 
   if (shouldLoadModels) {
     const posterTexLoader = new THREE.TextureLoader();
@@ -4789,9 +4786,23 @@ export function buildBetuahVenue(
   const betuahStaticBatches: StaticBatchResult[] = [];
   let betuahColorBatchAccumSec = 0.5;
   if (!isJsdomEnv) {
+    // Six draw groups per box become shared top and edge batches across both floors.
+    splitMultiMaterialMeshes(diningTops);
     betuahStaticBatches.push(
-      batchStaticMeshes(group, {
+      batchStaticMeshes(clubHandle.stairwellGroup, {
+        batchNamePrefix: 'BetuahClubStairBatch',
+        includeNamedMeshes: true,
+      }),
+      batchStaticMeshes(furnishings, {
         excludeSubtrees: dynamicBetuahSubtrees,
+        excludeObjects: interactables,
+        batchNamePrefix: 'BetuahFurnishingsBatch',
+        mergeByColor: true,
+        includeTransparent: true,
+        transparentGlassRenderOrder: 2,
+      }),
+      batchStaticMeshes(group, {
+        excludeSubtrees: [...dynamicBetuahSubtrees, furnishings],
         excludeObjects: interactables,
         batchNamePrefix: 'BetuahStaticBatch',
         mergeByColor: true,
@@ -4884,6 +4895,8 @@ export function buildBetuahVenue(
           betuahSunLight.visible = renderBetuahExterior;
         }
       }
+      furnishings.visible = geometryVisible && renderBetuahExterior &&
+        (inBetuah || (state.distanceToVenue ?? 0) < (furnishings.visible ? 52 : 44));
       if (renderClubHall !== lastRenderClubHall) {
         lastRenderClubHall = renderClubHall;
         clubHandle.hallGroup.visible = renderClubHall;
@@ -5020,7 +5033,7 @@ export function buildBetuahVenue(
       portalElapsedSec += dtSec;
       entranceShimmerUniforms.uTime.value = portalElapsedSec;
       dipatiUkurHandle.update(portalElapsedSec);
-      kitchenCooks.update(dtSec);
+      if (furnishings.visible) kitchenCooks.update(dtSec);
     },
     dispose: () => {
       disposed = true;

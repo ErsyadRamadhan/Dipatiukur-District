@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import type { CabinetItemId, GraphicsQuality, InteractablePart } from '../store/useLabStore';
 import { createAcRemoteModel } from './AcRemoteModel';
 import {
@@ -56,6 +57,7 @@ export interface LabRoomHandle {
   setProjectorPowered: (on: boolean) => void;
   setCeilingLightsOn: (on: boolean) => void;
   updateRoomState: (state: RoomAnimationState, dtSec: number, nowMs: number) => void;
+  updateEntrance: (open: boolean, locked: boolean, dtSec: number) => void;
   updateProjectorBeam: (state: ProjectorBeamState) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   setGeometryVisible: (visible: boolean) => void;
@@ -296,13 +298,12 @@ export function buildLabRoom(
 
   // Floor (anti-static satin vinyl tiles catching overhead LED & IBL sheen)
   const floorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       map: textures.floorColor,
       roughnessMap: textures.floorRoughness,
       bumpMap: textures.floorBump,
       bumpScale: 0.012,
-      roughness: 0.54,
-      metalness: 0.08,
+      roughness: 0.68,
       envMapIntensity: 0.85,
     })
   );
@@ -423,6 +424,63 @@ export function buildLabRoom(
       depthWrite: false,
     })
   );
+
+  // Lightweight room-scale kit. The detailed tools load only at the bench.
+  const bench = new THREE.Group();
+  bench.name = 'UTP-RJ45';
+  bench.position.set(-3.9, 0, -6.87);
+  group.add(bench);
+  const unit = trackGeo(new THREE.BoxGeometry());
+  const benchMat = (color: number) => trackMat(new THREE.MeshStandardMaterial({ color, roughness: .68 }));
+  const graphite = benchMat(0x212e34), alloy = benchMat(0x849194), blue = benchMat(0x2377cf);
+  const item = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
+    const mesh = new THREE.Mesh(unit, mat);
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    bench.add(mesh);
+    return mesh;
+  };
+  for (const x of [-.97, .97]) for (const z of [-.34, .34]) item(x, .36, z, .06, .72, .06, graphite);
+  item(0,.745,0,2.1,.05,.84,benchMat(0xc6915c));
+  item(0,.774,.07,1.22,.008,.64,benchMat(0x154743));
+  item(-.69,.94,-.207,.065,.34,.05,alloy);
+  item(-.69,.79,-.16,.32,.03,.22,graphite);
+  item(-.69,1.115,-.16,.52,.315,.05,graphite);
+  item(-.985,.936,-.16,.10,.33,.34,graphite);
+  item(.72,.81,-.17,.42,.08,.27,blue);
+  for (let i=0;i<8;i++) item(.58+i*.04,.81,-.03,.028,.026,.015,graphite);
+  const coil = trackGeo(new THREE.TorusGeometry(.124,.006,6,32));
+  for (let i=0;i<4;i++) {
+    const ring = new THREE.Mesh(coil,blue);
+    ring.rotation.x = -Math.PI/2;
+    ring.position.set(-.18,.788+i*.012,.08);
+    bench.add(ring);
+  }
+  const grip = benchMat(0xf2ac24);
+  for (const side of [-1,1]) item(.16+.021*side,.796,.125,.025,.03,.167,grip).rotation.y = side*.15;
+  item(.16,.796,.02,.075,.035,.085,graphite);
+  item(.32,.79,.08,.042,.024,.13,grip);
+  item(.49,.801,.1,.112,.043,.172,benchMat(0xe1e7d9));
+  item(.49,.826,.09,.09,.008,.119,graphite);
+  const cap = benchMat(0xc7dae0);
+  for (let i=0;i<4;i++) item(-.51+i*.034,.789,.20,.018,.018,.032,cap);
+  const sign = document.createElement('canvas');
+  sign.width = 512;
+  sign.height = 288;
+  const ink = sign.getContext('2d');
+  if (ink) {
+    ink.fillStyle = '#112b32'; ink.fillRect(0,0,512,288);
+    ink.fillStyle = '#f6c94d'; ink.fillRect(0,0,14,288);
+    ink.font = 'bold 32px sans-serif'; ink.fillText('LAB UNIKOM',40,60);
+    ink.fillStyle = 'white'; ink.font = 'bold 57px sans-serif'; ink.fillText('UTP / RJ45',40,151);
+    ink.font = '30px sans-serif'; ink.fillText('Praktikum Jaringan',40,219);
+  }
+  const benchLabel = new THREE.CanvasTexture(sign);
+  benchLabel.colorSpace = THREE.SRGBColorSpace;
+  item(-.69,1.115,-.132,.486,.277,.008,trackMat(new THREE.MeshBasicMaterial({map:benchLabel})));
+  registerInteractable(item(0,.825,.03,2.06,.15,.76,sharedHitboxMat), 'UTP_BENCH');
+  registerInteractable(item(-.69,1.11,-.135,.53,.33,.08,sharedHitboxMat), 'UTP_BENCH');
 
   // Front North-Wall Whiteboard + Aluminum Frame + Marker Tray
   const frameMat = trackMat(
@@ -584,6 +642,9 @@ export function buildLabRoom(
   // Rear-left glass entrance door, exterior corridor, and wall MCB panel
   const doorGroup = new THREE.Group();
   doorGroup.name = 'RearLeftGlassDoor';
+  const entranceGroup = new THREE.Group();
+  entranceGroup.name = 'LabExteriorEntrance';
+  group.add(entranceGroup);
   const doorX = GLASS_DOOR_BOUNDS.x;
   const doorZ = ROOM_DEPTH / 2;
 
@@ -635,7 +696,7 @@ export function buildLabRoom(
   );
   thresholdStrip.position.set(doorX, 0.026, doorZ + 0.01);
   corridorGroup.add(thresholdSill, thresholdStrip);
-  group.add(corridorGroup);
+  entranceGroup.add(corridorGroup);
 
   // Outer door frame (left jamb, right jamb, top header, transom header)
   const jambGeo = trackGeo(new THREE.BoxGeometry(0.07, 2.58, 0.09));
@@ -787,7 +848,7 @@ export function buildLabRoom(
     doorLockHitboxExt
   );
 
-  group.add(doorGroup);
+  entranceGroup.add(doorGroup);
 
   // Rear wall electrical MCB panel beside rear switch
   const mcbGroup = new THREE.Group();
@@ -1987,6 +2048,14 @@ export function buildLabRoom(
   setCeilingLightsOn(true);
 
   let lastAcKey = '';
+  const updateEntrance = (open: boolean, locked: boolean, dtSec: number) => {
+    const alpha = Math.min(1, Math.max(.05, dtSec * 8.5));
+    glassDoorPivot.rotation.y = THREE.MathUtils.lerp(glassDoorPivot.rotation.y, open ? -1.42 : 0, alpha);
+    const lockHex = locked ? 0xef4444 : 0x22c55e;
+    doorLockRingMat.color.setHex(lockHex);
+    doorLockRingMat.emissive.setHex(lockHex);
+  };
+
   const updateRoomState = (state: RoomAnimationState, dtSec: number, nowMs: number) => {
     const lerpAlpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
 
@@ -2054,14 +2123,7 @@ export function buildLabRoom(
     acMistMat.opacity = effectiveAcOn ? 0.1 + 0.16 * tempColdness : 0;
 
     // 3. Glass Door Leaf & Lock Animation
-    glassDoorPivot.rotation.y = THREE.MathUtils.lerp(
-      glassDoorPivot.rotation.y,
-      state.glassDoorOpen ? -1.42 : 0,
-      lerpAlpha
-    );
-    const lockHex = state.glassDoorLocked ? 0xef4444 : 0x22c55e;
-    doorLockRingMat.color.setHex(lockHex);
-    doorLockRingMat.emissive.setHex(lockHex);
+    updateEntrance(state.glassDoorOpen, state.glassDoorLocked, dtSec);
 
     // 4. Realistic 42U Server Rack (Tempered Glass Door, Patch Cables, Router & Live LEDs)
     serverRack.update(state, dtSec, nowMs);
@@ -2101,7 +2163,19 @@ export function buildLabRoom(
     ...lightSwitchRockerPivots,
     ...Array.from(itemMeshMap.values()).map((entry) => entry.group),
   ];
-  const roomStaticBatch = batchStaticMeshes(group, {
+  const interiorGroup = new THREE.Group();
+  interiorGroup.name = 'LabInterior';
+  for (const child of [...group.children]) {
+    if (child !== entranceGroup && child !== lightsGroup) interiorGroup.add(child);
+  }
+  group.add(interiorGroup);
+  const entranceBatch = batchStaticMeshes(entranceGroup, {
+    excludeSubtrees: [glassDoorPivot],
+    excludeObjects: roomInteractables,
+    batchNamePrefix: 'LabEntranceBatch',
+    mergeByColor: true,
+  });
+  const roomStaticBatch = batchStaticMeshes(interiorGroup, {
     excludeSubtrees: dynamicRoomSubtrees,
     excludeObjects: [
       wbBoard,
@@ -2143,11 +2217,7 @@ export function buildLabRoom(
   const setGeometryVisible = (visible: boolean) => {
     if (geometryVisible === visible) return;
     geometryVisible = visible;
-    for (let i = 0; i < group.children.length; i += 1) {
-      const child = group.children[i];
-      if (child === lightsGroup) continue;
-      child.visible = visible;
-    }
+    interiorGroup.visible = visible;
     if (!visible) {
       keyLight.intensity = 0;
       hemi.intensity = 0;
@@ -2174,6 +2244,7 @@ export function buildLabRoom(
     setProjectorPowered,
     setCeilingLightsOn,
     updateRoomState,
+    updateEntrance,
     updateProjectorBeam,
     applyQuality,
     setGeometryVisible,
@@ -2181,10 +2252,12 @@ export function buildLabRoom(
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);
+      entranceBatch.dispose();
       roomStaticBatch.dispose();
       whiteboard.dispose();
       wallAcRemote.dispose();
       serverRack.dispose();
+      benchLabel.dispose();
       clockDialTexture?.dispose();
       switchLabelTexture?.dispose();
       acDisplay.texture?.dispose();

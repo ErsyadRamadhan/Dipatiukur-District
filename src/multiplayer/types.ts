@@ -11,6 +11,7 @@ import type { DesktopScreenSnapshot } from '../store/desktopScreenSync';
 import type { BetuahFanId, WhiteboardTool } from '../store/useLabStore';
 import type { BetuahTvMode } from '../lab3d/betuahTvChannels';
 import type { WorkstationId } from '../store/workstationRegistry';
+import type { CableState, DeskMode } from '../lab3d/utp/desk';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard' | 'sleeping';
 
@@ -332,6 +333,13 @@ export interface SharedWhiteboardState {
 
 export interface RemoteWorkstationStatePayload {
   pcId: WorkstationId;
+  mode?: DeskMode;
+  cable?: CableState;
+  hardware?: import('../engine/types').HardwareConfig;
+  postInstallPhase?: boolean;
+  simulationSpeed?: 1 | 2;
+  bootSelection?: number;
+  setupScreen?: Omit<import('../store/screenUiSync').SetupUiSnapshot, 'rev' | 'productKey'>;
   state: SimulationState;
   monitorPoweredOn: boolean;
   bios: BiosConfig;
@@ -362,7 +370,14 @@ export interface GlobalWorldSnapshotRpcResult {
   session_token?: string;
 }
 
+export interface VehicleFuelState {
+  id: string;
+  ml: number;
+  service?: { pump: number; startMl: number; amountMl: number; elapsed: number };
+}
+
 export interface PlayerStateBroadcastPayload {
+  fuel?: VehicleFuelState;
   eventId: string;
   player_id: string;
   username: string;

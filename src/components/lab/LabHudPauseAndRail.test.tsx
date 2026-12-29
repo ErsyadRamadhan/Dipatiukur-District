@@ -17,6 +17,18 @@ describe('LabHud top-right tactical rail & dark themed Pause Menu', () => {
     });
   });
 
+  it('moves focus and shows only the selected settings pane when navigating by keyboard', () => {
+    render(<LabHud onRequestPointerLock={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('pause-lab-btn'));
+    const [camera, graphics, audio] = screen.getAllByRole('tab');
+    for (const [from, to] of [[camera, graphics], [graphics, audio], [audio, camera]]) {
+      fireEvent.keyDown(from, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(to);
+      expect(to.getAttribute('aria-selected')).toBe('true');
+      expect(screen.getByRole('tabpanel').id).toBe(to.getAttribute('aria-controls'));
+    }
+  });
+
   it('renders separated Lock Cursor prompt and compact top-right tactical rail, then opens dark Dipatiukur District Pause Menu', () => {
     const onRequestPointerLock = vi.fn();
 

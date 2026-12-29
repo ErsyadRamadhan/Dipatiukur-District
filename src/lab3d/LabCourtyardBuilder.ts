@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GraphicsQuality, InteractablePart } from '../store/useLabStore';
 import {
@@ -84,6 +85,7 @@ import {
   evaluateTrafficDensityWave,
   isTrafficAgentInactive,
   knockDownTrafficMotorcyclist,
+  resetTrafficMotorcyclistToRiding,
   resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
@@ -94,6 +96,10 @@ import {
 } from './StreetTrafficSystem';
 import { buildCityTrafficSignals } from './cityTrafficSignals';
 import { stepCityTraffic } from './cityTrafficRoutes';
+import { multiplayerService } from '../multiplayer/multiplayerService';
+import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
+import { trafficBody } from './vehicleContact';
+import { restoreFuelQueue } from './pertaminaFuelQueue';
 import type { CarObb2D } from './DrivableCarController';
 
 export interface LabCourtyardOptions {
@@ -696,8 +702,8 @@ export function buildLabCourtyard(
     new THREE.MeshStandardMaterial({
       ...(mossyConcretePadTex ? { map: mossyConcretePadTex } : { color: 0xb6b0a2 }),
       ...(mossyPadBumpTex ? { bumpMap: mossyPadBumpTex, bumpScale: 0.03 } : {}),
-      roughness: 0.9,
-      metalness: 0.02,
+      roughness: 0.97,
+      metalness: 0,
       envMapIntensity: 0.38,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -735,8 +741,8 @@ export function buildLabCourtyard(
   const concreteMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xa7a399,
-      roughness: 0.9,
-      metalness: 0.02,
+      roughness: 0.97,
+      metalness: 0,
       envMapIntensity: 0.38,
     })
   );
@@ -2471,11 +2477,10 @@ export function buildLabCourtyard(
   }
 
   const wcFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: wcTileTex ? 0xffffff : 0xdce7ee,
       map: wcTileTex ?? undefined,
       roughness: 0.42,
-      metalness: 0.06,
     })
   );
   const wcWallTileMat = trackMat(
@@ -4420,13 +4425,14 @@ export function buildLabCourtyard(
   }
   group.add(kampusInnerGroup);
 
-  // From the Juanda side the courtyard is hidden, including the ground cutout.
-  // Keep only its exterior masses and parking yard in a single instanced draw.
+  // Preserve the campus silhouette and ground whenever the detailed courtyard is culled.
   const distantCampusBlocks: [number, number, number, number, number, number, number][] = [
     // X, Y, Z, width, height, depth, colour
     [11, -.22, 29.5, 78, .4, 113, 0x868377],
     [-5.5, .53, 62, 48, 1.2, 47.9, 0x928f84],
     [-3, .24, 19, 49, .5, 36, 0xb5afa1],
+    [1.3, LAB_FLOOR_Y + 1.6, 0, 17.8, 3.2, 15.1, 0xe2ded2],
+    [1.3, LAB_FLOOR_Y + 3.35, 0, 18.2, .38, 15.45, 0x838785],
     [-1, 2.7, 75, 40, 3.4, 9, 0xe1dcd1],
     [-1, 4.68, 75, 41, .63, 10, 0x984b36],
     [29, 3.52, 59, 18, 7.1, 12, 0xc4bdb1],
@@ -4447,7 +4453,7 @@ export function buildLabCourtyard(
     distantCampus.setMatrixAt(i, new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
     distantCampus.setColorAt(i, new THREE.Color(color));
   });
-  dagoZoneGroup.add(distantCampus);
+  group.add(distantCampus);
 
   // Batch each toggleable outdoor zone separately so zone visibility culling hides 100% of its static batched meshes!
   const expansionsStaticBatch = batchStaticMeshes(expansions.staticGroup, {
@@ -4567,7 +4573,7 @@ export function buildLabCourtyard(
       fullCulledKampusInner = false;
     }
     const wantKampusInner = !fullCulledKampusInner;
-    distantCampus.visible = !wantKampusInner && pz > -160 && pz < 250 && px > -160 && px < 235;
+    distantCampus.visible = !wantKampusInner;
     if (kampusInnerGroup.visible !== wantKampusInner) {
       kampusInnerGroup.visible = wantKampusInner;
     }
@@ -4594,6 +4600,8 @@ export function buildLabCourtyard(
       } else {
         gateCulledKampusDetails = false;
         fullCulledKampusInner = false;
+        kampusInnerGroup.visible = true;
+        distantCampus.visible = false;
       }
       lowQualityOptionalGroup.visible = currentQuality !== 'LOW';
     }
@@ -4693,7 +4701,19 @@ export function buildLabCourtyard(
         courtyardStaticBatch.sealColorBatches();
       }
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
-      const densityWave = evaluateTrafficDensityWave(timeSec);
+      const mp = useMultiplayerStore.getState();
+      const online = mp.connectionState === 'connected';
+      const trafficTime = online ? multiplayerService.getSyncedNowMs() * .001 : timeSec;
+      const sync = multiplayerService.traffic;
+      const shared = online && mp.onlinePlayerIds.length > 1 && !document.hidden;
+      const following = sync.begin(allTrafficAgents, shared ? mp.playerId : '',
+        performance.now(), multiplayerService.sendTraffic);
+      if (!following) sync.resume(restoreFuelQueue, allTrafficAgents);
+      sync.drain((agent,hit)=>{
+        if (hit.fall) knockDownTrafficMotorcyclist(agent,agent.root.position.x,agent.root.position.z,hit.fall,hit.dx,hit.dz);
+        else trafficBody(agent).kick(hit.dx,hit.dz);
+      });
+      const densityWave = evaluateTrafficDensityWave(trafficTime);
       const effectiveDensity =
         currentQuality === 'LOW' ? Math.min(densityWave.level, 0.35) : densityWave.level;
       trafficResult = stepStreetTraffic(
@@ -4702,11 +4722,18 @@ export function buildLabCourtyard(
         playerTrafficInput,
         crossingPeds,
         vehicleObstacles,
-        effectiveDensity
+        effectiveDensity,
+        following
       );
-      signals.update(timeSec);
+      signals.update(trafficTime);
       stepCityTraffic(allTrafficAgents, dtSec, playerTrafficInput, densityWave.level,
-        timeSec, crossingPeds, vehicleObstacles, trafficResult.horns);
+        trafficTime, crossingPeds, vehicleObstacles, trafficResult.horns,
+        following ? () => sync.follow(dtSec,(a,down)=>{
+          if (down) {
+            a.knockdownCooldownSec=0;
+            knockDownTrafficMotorcyclist(a,a.root.position.x,a.root.position.z,4);
+          } else resetTrafficMotorcyclistToRiding(a);
+        }) : undefined);
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);
       if (blend >= 0.05 && kampusInnerGroup.visible) {
@@ -4850,6 +4877,7 @@ export function buildLabCourtyard(
       dirZ * impactSpeed
     );
     if (!ok) return null;
+    multiplayerService.traffic.report(target.id,dirX*impactSpeed,dirZ*impactSpeed,impactSpeed);
     return {
       agentId: target.id,
       x: target.root.position.x,

@@ -138,6 +138,23 @@ function curve(points: PathPoint[]) {
   return new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.z)));
 }
 
+// The rest of the driveway is identical on every client. Rebuild it once at
+// handoff from the two variable endpoints instead of transmitting a Three curve.
+export function restoreFuelQueue(agent: TrafficAgent, state: number[]) {
+  const [site,phase,waitSec,distance,x,z,endX,endZ] = state;
+  if (state.length !== 8 || !state.every(Number.isFinite) || ![0,1].includes(site) ||
+      ![0,1,2].includes(phase) || waitSec>11 || waitSec<0 || Math.abs(distance)>300) return;
+  const station = site ? 'Dago' : 'Sekeloa';
+  const {entry,exit} = routePoints(station);
+  const path = curve([{x,z}, ...entry, ...exit, {x:endX,z:endZ}]);
+  path.arcLengthDivisions = (path.points.length-1)*12;
+  const lengths=path.getLengths(), length=path.getLength(), offset=lengths[entry.length*12];
+  if (length>500 || distance < -offset-.1 || distance > length-offset+.1) return;
+  agent.fuelStop={station,phase:phase===0?'GO':phase===1?'WAIT':'LEAVE',waitSec,distance,
+    exitDistance:length-offset,yieldDistance:lengths[(entry.length+exit.length-3)*12]-offset,length,path};
+  active[station]=true;
+}
+
 export function pertaminaApproach(station: StationId, upstream: number) {
   const { road, side, gates } = stationRoad(station);
   const p = roadPoint(road, gates.MASUK - side * upstream, road.halfWidth * 0.42, side);

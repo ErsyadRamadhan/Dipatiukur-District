@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Activity,
@@ -246,7 +247,8 @@ export function ServerCiscoModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#071124]/82 flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="server-cisco-modal"
       role="dialog"
       aria-modal="true"
@@ -257,11 +259,11 @@ export function ServerCiscoModal() {
         }
       }}
     >
-      <div className="w-full max-w-4xl max-h-[92dvh] rounded-[4px] bg-[#0B1220] border-2 border-[#0284C7] text-[#E2E8F0] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
+      <div className="du-sheet du-dark max-w-4xl">
         {/* Cisco Catalyst Rack Console Header */}
-        <div className="bg-[#0F172A] px-4 py-3 border-b border-[#1E3A5F] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="du-sheet-title flex-wrap">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="size-9 rounded-[3px] bg-[#0046A8] border border-[#38BDF8]/60 flex items-center justify-center shrink-0">
+            <div className="size-9 rounded-[3px] bg-wayfinding border border-[#38BDF8]/60 flex items-center justify-center shrink-0">
               <Server className="w-5 h-5 text-[#7DD3FC]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -283,7 +285,7 @@ export function ServerCiscoModal() {
                   {wanOnline ? 'WAN Gi0/1 ONLINE' : 'WAN Gi0/1 SHUTDOWN'}
                 </span>
               </div>
-              <p className="app-mono text-[11px] text-[#94A3B8] truncate">
+              <p className="app-mono text-[12px] text-[#94A3B8] truncate">
                 Rack-01 (42U) · MGMT {config.managementIp} · {activeUpCount}/{config.ports.length} Port Aktif
               </p>
             </div>
@@ -332,7 +334,7 @@ export function ServerCiscoModal() {
                   soundEngine.playKeyPress();
                   setActiveTab(tab.id);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'border-[#38BDF8] text-[#7DD3FC] bg-[#0B1220]'
                     : 'border-transparent text-[#94A3B8] hover:text-white'
@@ -351,14 +353,14 @@ export function ServerCiscoModal() {
             <div className="flex flex-col h-full min-h-[380px] gap-2.5">
               {/* Quick Cisco IOS Command Chips */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="app-mono text-[10.5px] text-[#94A3B8] mr-1">Perintah Cepat:</span>
+                <span className="app-mono text-[12px] text-[#94A3B8] mr-1">Perintah Cepat:</span>
                 {QUICK_CLI_COMMANDS.map((q) => (
                   <button
                     key={q.label}
                     type="button"
                     data-testid={`cisco-quick-${q.label.replace(/[^a-z0-9]/gi, '_')}`}
                     onClick={() => runCliCommand(q.cmd)}
-                    className="app-mono text-[11px] px-2 py-1 rounded-[2px] bg-[#1E293B] border border-[#334155] text-[#BAE6FD] hover:bg-[#0284C7] hover:text-white hover:border-[#38BDF8] transition-colors cursor-pointer"
+                    className="app-mono text-[12px] px-2 py-1 rounded-[2px] bg-[#1E293B] border border-[#334155] text-[#BAE6FD] hover:bg-[#0284C7] hover:text-white hover:border-[#38BDF8] transition-colors cursor-pointer"
                   >
                     {q.label}
                   </button>
@@ -369,7 +371,7 @@ export function ServerCiscoModal() {
               <div
                 data-testid="cisco-cli-output"
                 onClick={() => cliInputRef.current?.focus()}
-                className="flex-1 min-h-[260px] max-h-[42dvh] overflow-y-auto app-scroll rounded-[3px] bg-[#050A14] border border-[#1E3A5F] p-3 app-mono text-[12px] leading-relaxed select-text"
+                className="flex-1 min-h-[260px] max-h-[42dvh] overflow-y-auto app-scroll rounded-[3px] bg-[#050A14] border border-[#1E3A5F] p-3 app-mono text-[13px] leading-relaxed select-text"
               >
                 {lines.map((line) => (
                   <div
@@ -380,7 +382,7 @@ export function ServerCiscoModal() {
                         : line.tone === 'ok'
                           ? 'text-[#4ADE80]'
                           : line.tone === 'warn'
-                            ? 'text-[#FBBF24]'
+                            ? 'text-traffic'
                             : 'text-[#E2E8F0]'
                     }`}
                   >
@@ -431,7 +433,7 @@ export function ServerCiscoModal() {
               {/* Realistic 19-inch Cisco Catalyst 2960-X Front Panel */}
               <div className="rounded-[4px] bg-[#1E2430] border-2 border-[#475569] p-3.5 shadow-inner overflow-x-auto">
                 <div className="min-w-[660px]">
-                  <div className="flex items-center justify-between text-[10.5px] app-mono text-[#94A3B8] mb-2.5 pb-1.5 border-b border-[#334155]">
+                  <div className="flex items-center justify-between text-[12px] app-mono text-[#94A3B8] mb-2.5 pb-1.5 border-b border-[#334155]">
                     <span className="font-bold text-[#38BDF8] tracking-wider">
                       CISCO CATALYST 2960-X · 24P + 2x10G SFP+ ({config.hostname})
                     </span>
@@ -491,7 +493,7 @@ export function ServerCiscoModal() {
                             <span className="w-5 h-3.5 rounded-[1px] bg-[#020617] border border-[#475569] flex items-center justify-center">
                               <span
                                 className={`w-2.5 h-1 rounded-xs ${
-                                  port.adminUp && port.connectedDevice ? 'bg-[#F59E0B]' : 'bg-[#1E293B]'
+                                  port.adminUp && port.connectedDevice ? 'bg-traffic' : 'bg-[#1E293B]'
                                 }`}
                               />
                             </span>
@@ -567,7 +569,7 @@ export function ServerCiscoModal() {
                           </span>
                           <span
                             data-testid="cisco-port-status-badge"
-                            className={`app-mono text-[10.5px] font-bold px-2 py-0.5 rounded-[2px] ${
+                            className={`app-mono text-[12px] font-bold px-2 py-0.5 rounded-[2px] ${
                               effectiveUp
                                 ? 'bg-[#052E16] text-[#4ADE80] border border-[#22C55E]'
                                 : 'bg-[#450A0A] text-[#FCA5A5] border border-[#EF4444]'
@@ -576,7 +578,7 @@ export function ServerCiscoModal() {
                             {effectiveUp ? 'UP / CONNECTED' : 'SHUTDOWN (ADMIN DOWN)'}
                           </span>
                         </div>
-                        <div className="text-[11.5px] text-[#94A3B8] mt-0.5">
+                        <div className="text-[13px] text-[#94A3B8] mt-0.5">
                           Perangkat Terhubung:{' '}
                           <strong className="text-white">
                             {selectedPort.connectedDevice ?? 'Belum terpasang kabel LAN'}
@@ -615,7 +617,7 @@ export function ServerCiscoModal() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        <label className="block text-[12px] font-semibold text-[#94A3B8] mb-1">
                           Switchport Mode
                         </label>
                         <select
@@ -635,7 +637,7 @@ export function ServerCiscoModal() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        <label className="block text-[12px] font-semibold text-[#94A3B8] mb-1">
                           Access VLAN
                         </label>
                         <select
@@ -657,7 +659,7 @@ export function ServerCiscoModal() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                        <label className="block text-[12px] font-semibold text-[#94A3B8] mb-1">
                           Description
                         </label>
                         <input
@@ -686,7 +688,7 @@ export function ServerCiscoModal() {
                 className="rounded-[4px] bg-[#0F172A] border border-[#1E3A5F] p-3 flex flex-wrap items-end gap-2.5"
               >
                 <div className="w-28">
-                  <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#94A3B8] mb-1">
                     VLAN ID
                   </label>
                   <input
@@ -700,7 +702,7 @@ export function ServerCiscoModal() {
                   />
                 </div>
                 <div className="flex-1 min-w-[160px]">
-                  <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#94A3B8] mb-1">
                     Nama VLAN
                   </label>
                   <input
@@ -725,7 +727,7 @@ export function ServerCiscoModal() {
 
               {/* VLAN Membership Table */}
               <div className="overflow-x-auto rounded-[4px] border border-[#1E3A5F]">
-                <table className="w-full border-collapse text-[12px] app-mono">
+                <table className="w-full border-collapse text-[13px] app-mono">
                   <thead>
                     <tr className="bg-[#0F172A] text-[#7DD3FC] border-b border-[#1E3A5F]">
                       <th className="py-2 px-3 text-left">VLAN</th>
@@ -755,7 +757,7 @@ export function ServerCiscoModal() {
 
               {/* Quick ICMP Ping Diagnostics */}
               <div className="rounded-[4px] bg-[#0F172A] border border-[#1E3A5F] p-3 space-y-2.5">
-                <div className="flex items-center gap-2 text-[12px] font-bold text-[#7DD3FC]">
+                <div className="flex items-center gap-2 text-[13px] font-bold text-[#7DD3FC]">
                   <Activity className="w-4 h-4" aria-hidden="true" />
                   <span>Uji Koneksi (ICMP Ping Diagnostics)</span>
                 </div>
@@ -780,7 +782,7 @@ export function ServerCiscoModal() {
                 {pingOutput.length > 0 && (
                   <pre
                     data-testid="cisco-ping-output"
-                    className="rounded-[3px] bg-[#050A14] border border-[#1E293B] p-2.5 app-mono text-[11.5px] text-[#BAE6FD] whitespace-pre-wrap"
+                    className="rounded-[3px] bg-[#050A14] border border-[#1E293B] p-2.5 app-mono text-[13px] text-[#BAE6FD] whitespace-pre-wrap"
                   >
                     {pingOutput.join('\n')}
                   </pre>
@@ -792,7 +794,7 @@ export function ServerCiscoModal() {
 
         {/* Footer */}
         <div className="px-4 py-2 bg-[#0F172A] border-t border-[#1E293B] flex items-center justify-between gap-2 shrink-0">
-          <span className="app-mono text-[11px] text-[#94A3B8]">
+          <span className="app-mono text-[12px] text-[#94A3B8]">
             Perubahan port langsung memengaruhi lampu LED Rack 42U &amp; koneksi jaringan lab · ESC untuk tutup
           </span>
           <Button

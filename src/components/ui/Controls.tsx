@@ -9,7 +9,7 @@ export interface KbdProps {
 export function Kbd({ children, className = '' }: KbdProps) {
   return (
     <kbd
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-1.5 h-[19px] text-[10px] leading-none font-semibold app-mono rounded-[2px] bg-white border border-[#A5C3E8] border-b-[2.5px] border-b-[#0046A8] text-[#0B1D3A] shadow-[0_1px_1px_rgba(10,29,61,0.08)] ${className}`.trim()}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-1.5 h-[19px] text-[10px] leading-none font-semibold app-mono rounded-[2px] bg-white border border-[#A5C3E8] border-b-[2.5px] border-b-wayfinding text-print shadow-[0_1px_1px_rgba(10,29,61,0.08)] ${className}`.trim()}
     >
       {children}
     </kbd>
@@ -23,8 +23,8 @@ export interface StatusBadgeProps {
 }
 
 const BADGE_TONES: Record<NonNullable<StatusBadgeProps['tone']>, string> = {
-  neutral: 'bg-[#F4F8FF] border-[#BDD3F0] text-[#334E73]',
-  info: 'bg-[#EAF2FF] border-[#8EB6E8] text-[#0046A8]',
+  neutral: 'bg-newsprint border-rule text-copy',
+  info: 'bg-mist border-rule text-wayfinding',
   success: 'bg-[#ECFDF5] border-[#6EE7B7] text-[#047857]',
   warning: 'bg-[#FFFBEB] border-[#FCD34D] text-[#B45309]',
   danger: 'bg-[#FEF2F2] border-[#FCA5A5] text-[#B91C1C]',
@@ -61,7 +61,7 @@ export function ToggleSwitch({
     tone === 'danger'
       ? 'bg-[#DC2626] border-[#991B1B]'
       : tone === 'primary'
-        ? 'bg-[#0046A8] border-[#003178]'
+        ? 'bg-wayfinding border-pressed'
         : 'bg-[#059669] border-[#047857]';
 
   const trackSize = size === 'sm' ? 'w-7 h-4' : 'w-8 h-[18px]';
@@ -83,8 +83,8 @@ export function ToggleSwitch({
       aria-label={ariaLabel}
       data-testid={dataTestId}
       onClick={onChange}
-      className={`relative inline-flex items-center shrink-0 rounded-[2px] cursor-pointer border transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] focus-visible:ring-offset-1 focus-visible:ring-offset-white ${trackSize} ${
-        checked ? activeBg : 'bg-[#D6E4F7] border-[#9BBCE8]'
+      className={`relative inline-flex items-center shrink-0 rounded-[2px] cursor-pointer border transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding focus-visible:ring-offset-1 focus-visible:ring-offset-white ${trackSize} ${
+        checked ? activeBg : 'bg-rule border-[#9BBCE8]'
       }`}
     >
       <span
@@ -114,16 +114,21 @@ export function SegmentedControl<T extends string | number>({
   ariaLabel,
   tone = 'light',
 }: SegmentedControlProps<T>) {
-  const isDark = tone === 'dark';
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex items-center p-0.5 rounded-[2px] border gap-0.5 ${
-        isDark
-          ? 'bg-[#05070b] border-white/12'
-          : 'bg-[#EAF2FF] border-[#BDD3F0]'
-      }`}
+      className="du-segment"
+      data-tone={tone}
+      onKeyDown={event => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const current = options.findIndex(option => option.value === value);
+        const next = (current + step + options.length) % options.length;
+        event.currentTarget.querySelectorAll('button')[next].focus();
+        onChange(options[next].value);
+      }}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -134,15 +139,7 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`px-2.5 h-6.5 text-[11px] rounded-[2px] cursor-pointer transition-[background-color,color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 ${
-              isDark
-                ? active
-                  ? 'bg-[#f59e0b] text-[#090c11] font-bold focus-visible:ring-[#fbbf24]'
-                  : 'text-[#94a3b8] font-medium hover:text-white hover:bg-white/[0.06] focus-visible:ring-[#fbbf24]'
-                : active
-                  ? 'bg-[#0046A8] text-white font-medium shadow-[0_1px_2px_rgba(0,43,107,0.25)] focus-visible:ring-[#0B66E4]'
-                  : 'text-[#334E73] font-medium hover:text-[#0046A8] hover:bg-white/80 focus-visible:ring-[#0B66E4]'
-            }`}
+            tabIndex={active ? 0 : -1}
           >
             {opt.label}
           </button>
@@ -162,13 +159,13 @@ export function SelectField({ size = 'md', className = '', children, ...props }:
   return (
     <div className="relative w-full">
       <select
-        className={`app-select w-full appearance-none rounded-[2px] bg-white hover:bg-[#F4F8FF] border border-[#B8D0EE] hover:border-[#0B66E4] text-[#0B1D3A] cursor-pointer transition-[background-color,border-color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] focus-visible:border-[#0046A8] disabled:opacity-45 disabled:cursor-not-allowed ${heightCls} ${className}`.trim()}
+        className={`app-select w-full appearance-none rounded-[2px] bg-white hover:bg-newsprint border border-rule hover:border-wayfinding text-print cursor-pointer transition-[background-color,border-color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wayfinding focus-visible:border-wayfinding disabled:opacity-45 disabled:cursor-not-allowed ${heightCls} ${className}`.trim()}
         {...props}
       >
         {children}
       </select>
       <ChevronDown
-        className="w-3.5 h-3.5 text-[#334E73] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+        className="w-3.5 h-3.5 text-copy pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
         aria-hidden="true"
       />
     </div>
@@ -202,16 +199,16 @@ export function SliderField({
 }: SliderFieldProps) {
   const isDark = tone === 'dark';
   return (
-    <label className="block space-y-1.5">
+    <div className="du-slider block space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className={`text-[12px] font-medium ${isDark ? 'text-[#e2e8f0]' : 'text-[#0B1D3A]'}`}>
+        <span className={`text-[12px] font-medium ${isDark ? 'text-[#e2e8f0]' : 'text-print'}`}>
           {label}
         </span>
         <div className="flex items-center gap-2">
           {rightSlot}
           <span
             className={`text-[11px] app-mono font-bold tabular-nums ${
-              isDark ? 'text-[#fbbf24]' : 'text-[#0046A8]'
+              isDark ? 'text-traffic' : 'text-wayfinding'
             }`}
           >
             {valueLabel}
@@ -220,6 +217,8 @@ export function SliderField({
       </div>
       <input
         type="range"
+        aria-label={label}
+        aria-valuetext={valueLabel}
         min={min}
         max={max}
         step={step}
@@ -228,10 +227,10 @@ export function SliderField({
         onChange={(e) => onChange(Number(e.target.value))}
         className={
           isDark
-            ? 'w-full h-1.5 rounded-[1px] bg-white/12 accent-[#f59e0b] cursor-pointer'
+            ? 'w-full h-1.5 rounded-[1px] bg-white/12 accent-traffic cursor-pointer'
             : 'app-slider'
         }
       />
-    </label>
+    </div>
   );
 }

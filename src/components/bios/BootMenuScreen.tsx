@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { buildBootMenuEntries } from '../../engine/hardware';
-import { useSimulationStore, useWorkstationId } from '../../store';
-import { getBootMenuUiSnapshot, setBootMenuUiSnapshot } from '../../store/screenUiSync';
+import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
+import { getBootMenuUiSnapshot, setBootMenuUiSnapshot, subscribeScreenUi } from '../../store/screenUiSync';
 
 export function BootMenuScreen() {
   const pcId = useWorkstationId();
@@ -18,15 +18,19 @@ export function BootMenuScreen() {
   );
 
   const totalItems = entries.length + 1;
-  const [selectedIndex, setSelectedIndex] = useState(() =>
+  const spectator = useLabStore(s => s.isSpectating);
+  const mirror = useSyncExternalStore(subscribeScreenUi, () => getBootMenuUiSnapshot(pcId));
+  const [localIndex, setSelectedIndex] = useState(() =>
     Math.min(Math.max(0, getBootMenuUiSnapshot(pcId)?.selectedIndex ?? 0), totalItems - 1)
   );
 
+  const selectedIndex = spectator ? mirror?.selectedIndex ?? 0 : localIndex;
   useEffect(() => {
-    setBootMenuUiSnapshot(pcId, selectedIndex);
-  }, [pcId, selectedIndex]);
+    if (!spectator) setBootMenuUiSnapshot(pcId, selectedIndex);
+  }, [pcId, selectedIndex, spectator]);
 
   const activateIndex = (idx: number) => {
+    if (spectator) return;
     if (idx === entries.length) {
       transitionTo('BIOS_SETUP');
       return;
@@ -37,6 +41,7 @@ export function BootMenuScreen() {
   };
 
   useEffect(() => {
+    if (spectator) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!hardware.connections.keyboardConnected) return;
       if (e.key === 'ArrowDown') {

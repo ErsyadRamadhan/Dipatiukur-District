@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Monitor, Power, Projector, Sun, Tv, Volume2, VolumeX, X } from 'lucide-react';
 import {
@@ -119,7 +120,8 @@ export function ProjectorControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="projector-control-modal"
       role="dialog"
       aria-modal="true"
@@ -128,10 +130,10 @@ export function ProjectorControlModal() {
         if (e.target === e.currentTarget) setProjectorModalOpen(false);
       }}
     >
-      <div className="w-full max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+      <div className="du-sheet max-w-[460px]">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Projector className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <Projector className="w-4 h-4 text-mist shrink-0" aria-hidden="true" />
             <h2 id="projector-modal-title" className="app-display text-[15px] font-bold text-white truncate">
               Kontrol Proyektor Kelas (HDMI 1)
             </h2>
@@ -156,7 +158,7 @@ export function ProjectorControlModal() {
           {!mainPowerOn && (
             <div
               data-testid="projector-blackout-warning"
-              className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]"
+              className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[13px] font-medium text-[#B91C1C]"
             >
               Listrik lab mati (MCB mati). Naikkan saklar Panel MCB di dinding belakang untuk menyalakan proyektor.
             </div>
@@ -164,15 +166,15 @@ export function ProjectorControlModal() {
           {mainPowerOn && !labNetworkOnline && (
             <div
               data-testid="projector-offline-warning"
-              className="rounded-[2px] border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[11.5px] font-medium text-[#B45309]"
+              className="rounded-[2px] border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[13px] font-medium text-[#B45309]"
             >
               Router pada Rack Server 42U sedang mati. Nyalakan router di pojok belakang kanan agar YouTube dapat terhubung.
             </div>
           )}
-          <div className="flex items-center justify-between rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] px-3.5 py-2.5">
+          <div className="flex items-center justify-between rounded-[2px] bg-newsprint border border-[#C5D9F2] px-3.5 py-2.5">
             <div className="space-y-0.5">
-              <div className="text-[12.5px] font-semibold text-[#0B1D3A]">Daya Proyektor</div>
-              <div className="text-[11px] text-[#526C91]">
+              <div className="text-[12.5px] font-semibold text-print">Daya Proyektor</div>
+              <div className="text-[12px] text-note">
                 {projectorPoweredOn
                   ? 'Lampu proyektor aktif menyorot papan tulis'
                   : 'Proyektor dalam mode siaga'}
@@ -196,9 +198,9 @@ export function ProjectorControlModal() {
           <form onSubmit={handleSubmit} className="space-y-2.5">
             <label
               htmlFor="projector-yt-input"
-              className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0B1D3A]"
+              className="flex items-center gap-1.5 text-[12.5px] font-semibold text-print"
             >
-              <Tv className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
+              <Tv className="w-4 h-4 text-wayfinding" aria-hidden="true" />
               <span>Link YouTube atau Kick.com untuk Diproyeksikan</span>
             </label>
             <input
@@ -212,16 +214,16 @@ export function ProjectorControlModal() {
               }}
               placeholder="youtube.com/watch?v=... atau kick.com/nama_channel"
               data-testid="projector-youtube-input"
-              className="w-full rounded-[2px] bg-[#F4F8FF] border border-[#9BBCE8] px-3 py-2 text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:outline-none focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30"
+              className="w-full rounded-[2px] bg-newsprint border border-[#9BBCE8] px-3 py-2 text-[16px] sm:text-[12.5px] text-print placeholder:text-note focus:outline-none focus:bg-white focus:border-wayfinding focus:ring-2 focus:ring-wayfinding/30"
             />
-            <p className="text-[11px] text-[#526C91]">
+            <p className="text-[12px] text-note">
               Mendukung video YouTube, Kick Live Channel (<span className="app-mono">kick.com/channel</span>), dan Kick Clip.
             </p>
             {errorMsg && (
               <div
                 role="alert"
                 data-testid="projector-url-error"
-                className="text-[11.5px] font-medium text-[#B91C1C]"
+                className="text-[13px] font-medium text-[#B91C1C]"
               >
                 {errorMsg}
               </div>
@@ -260,9 +262,9 @@ export function ProjectorControlModal() {
           </form>
 
           {/* HDMI 2: Live Screen Mirror from any student workstation PC-01..PC-16 */}
-          <div className="rounded-[3px] border border-[#BDD3F0] bg-[#F4F8FF] p-3 space-y-2">
+          <div className="rounded-[3px] border border-rule bg-newsprint p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0046A8]">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-wayfinding">
                 <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Mirror Layar PC Mahasiswa (HDMI 2)</span>
               </div>
@@ -270,7 +272,7 @@ export function ProjectorControlModal() {
                 <StatusBadge tone="info">Aktif: {activeMedia.id}</StatusBadge>
               )}
             </div>
-            <p className="text-[11px] text-[#334E73] leading-snug">
+            <p className="text-[12px] text-copy leading-snug">
               Tayangkan langsung layar BIOS, partisi, atau Windows dari PC mana pun ke papan tulis
               untuk demo kelas bersama.
             </p>
@@ -300,7 +302,7 @@ export function ProjectorControlModal() {
                 size="sm"
                 onClick={handleMirrorPc}
                 data-testid="projector-mirror-pc-btn"
-                className="border-[#0B66E4] text-[#0046A8]"
+                className="border-wayfinding text-wayfinding"
               >
                 <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Mirror {selectedMirrorPc}</span>
@@ -308,7 +310,7 @@ export function ProjectorControlModal() {
             </div>
           </div>
 
-          <div className="border-t border-[#D6E4F7] pt-3.5 space-y-3">
+          <div className="border-t border-rule pt-3.5 space-y-3">
             <SliderField
               label="Kecerahan Lensa"
               valueLabel={`${Math.round(projectorBrightness * 100)}%`}
@@ -320,7 +322,7 @@ export function ProjectorControlModal() {
                 setProjectorBrightness(val);
                 syncProjectorToWorld({ brightness: val }, 250);
               }}
-              rightSlot={<Sun className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />}
+              rightSlot={<Sun className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />}
             />
 
             <div className="space-y-1">
@@ -354,13 +356,13 @@ export function ProjectorControlModal() {
                   </Button>
                 }
               />
-              <div className="flex justify-between app-mono text-[9.5px] text-[#526C91]">
+              <div className="flex justify-between app-mono text-[9.5px] text-note">
                 <span>0%</span>
                 <span>50%</span>
                 <span>100%</span>
               </div>
               {isKickMediaKey(projectorVideoId) && (
-                <p className="text-[10.5px] text-[#526C91]">
+                <p className="text-[12px] text-note">
                   Pada Kick.com, 0% mematikan suara dan &gt;0% menyalakan suara; slider volume bertahap aktif untuk YouTube.
                 </p>
               )}
@@ -368,7 +370,7 @@ export function ProjectorControlModal() {
           </div>
         </div>
 
-        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between gap-2 text-[11px] text-[#526C91] shrink-0">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-newsprint border-t border-rule flex items-center justify-between gap-2 text-[12px] text-note shrink-0">
           <span>Arahkan ke proyektor atau saklar dinding kiri untuk membuka kontrol</span>
           <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
             <Kbd>ESC</Kbd> Tutup

@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.2.5",
+    "@fontsource-variable/figtree": "^5.2.5",
     "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

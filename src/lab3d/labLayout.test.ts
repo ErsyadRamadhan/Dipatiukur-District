@@ -26,6 +26,7 @@ import {
 } from './youtubeUtils';
 import {
   AISLE_X,
+  shouldShowLabInterior,
   CEILING_LAMP_POSITIONS,
   COURTYARD_EAST_BUILDING_OFFSET,
   COURTYARD_EAST_WING_Z_OFFSET,
@@ -1451,6 +1452,10 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     room.setGeometryVisible(false);
     expect(room.group.visible).toBe(true);
+    expect(room.group.getObjectByName('LabInterior')?.visible).toBe(false);
+    expect(room.group.getObjectByName('LabExteriorEntrance')?.visible).toBe(true);
+    room.updateEntrance(true, false, .05);
+    expect(room.group.getObjectByName('GlassDoorLeafPivot')?.rotation.y).toBeLessThan(0);
     for (const light of lights) {
       expect(light.visible).toBe(true);
       expect(light.intensity).toBe(0);
@@ -1458,6 +1463,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     room.setGeometryVisible(true);
     expect(room.group.visible).toBe(true);
+    expect(room.group.getObjectByName('LabInterior')?.visible).toBe(true);
     room.dispose();
     textures.dispose();
 
@@ -1469,6 +1475,16 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     useLabStore.getState().updateSettings({ renderDistance: 130 });
     expect(useLabStore.getState().renderDistance).toBe(130);
     useLabStore.getState().updateSettings({ renderDistance: prevDist ?? RENDER_DISTANCE_DEFAULT });
+  });
+
+  it('shows the lab interior inside the room or near its entrance', () => {
+    const doorX = -3.75, doorZ = 7.4;
+    expect(shouldShowLabInterior(0, 0, false)).toBe(true);
+    expect(shouldShowLabInterior(7, 0, true)).toBe(false);
+    expect(shouldShowLabInterior(doorX, doorZ + 4.9, false)).toBe(true);
+    expect(shouldShowLabInterior(doorX, doorZ + 6, false)).toBe(false);
+    expect(shouldShowLabInterior(doorX, doorZ + 6, true)).toBe(true);
+    expect(shouldShowLabInterior(doorX, doorZ + 7.1, true)).toBe(false);
   });
 
   it('keeps all Lab interior walls, desks, furniture, and veranda pillars solid at sunken LAB_FLOOR_Y (-0.50m)', () => {

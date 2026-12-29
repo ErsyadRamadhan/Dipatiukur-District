@@ -6,6 +6,7 @@ import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 import { createOpenSourceCarManager } from './OpenSourceCarLoader';
 import { loadIndomaretSign } from './IndomaretSign';
+import { fitFrontage, frontageJoints } from './frontageJoints';
 
 export function buildDagoFrontages(sidewalkY: number, west = false, detail?: ReturnType<typeof createDagoSurfaceDetail>) {
   const lots = west ? DAGO_WEST_LOTS : DAGO_LOTS;
@@ -86,6 +87,19 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
         root.add(mesh);
       }
       if (disposed) { dispose(); return; }
+      const fronts = lots.map(lot => ({
+        x: lot.center.x + 2 * Math.sin(lot.rotY), z: lot.center.z + 2 * Math.cos(lot.rotY),
+        width: lot.parcel.width, yaw: lot.rotY,
+      }));
+      const joints = frontageJoints(fronts.filter((_, i) =>
+        !west || !DAGO_SIDE_STREETS.some(lane => lane.id === lots[i].id)), 2);
+      lots.forEach((lot, i) => {
+        const front = fronts[i];
+        const dx = front.x - lot.origin.x, dz = front.z - lot.origin.z;
+        fitFrontage(targets.get(lot.id)!, front, joints,
+          dx * Math.cos(lot.rotY) - dz * Math.sin(lot.rotY),
+          dx * Math.sin(lot.rotY) + dz * Math.cos(lot.rotY));
+      });
       const material = createTreeMaterial();
       const geo = createTreeCrown();
       geometries.add(geo);

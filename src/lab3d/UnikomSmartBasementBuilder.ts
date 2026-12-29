@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { polishedFloor } from './floorMaterial';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import {
   UNIKOM_BASEMENT_CEIL_OFFSET,
@@ -727,11 +728,10 @@ export function buildUnikomSmartBasement(
   const canteenMenuTex = trackTex(createCanteenMenuBannerTexture());
 
   const floorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: 0xffffff,
       map: floorTex ?? undefined,
-      roughness: 0.32,
-      metalness: 0.08,
+      roughness: 0.46,
     })
   );
   const groovedRampMat = trackMat(
@@ -852,7 +852,7 @@ export function buildUnikomSmartBasement(
     })
   );
   const canteenInteriorFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.36, metalness: 0.04 })
+    polishedFloor({ color: 0xf1e8d8, roughness: 0.39 })
   );
   const canteenBackGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -920,15 +920,14 @@ export function buildUnikomSmartBasement(
     })
   );
   const creamMarbleMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    polishedFloor({
       color: 0xffffff,
       map: creamMarbleTex ?? undefined,
       roughness: 0.22,
-      metalness: 0.06,
     })
   );
   const darkMarbleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.2, metalness: 0.1 })
+    polishedFloor({ color: 0x3b2a1e, roughness: 0.24 })
   );
   const liftDoorSteelMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.24, metalness: 0.84 })

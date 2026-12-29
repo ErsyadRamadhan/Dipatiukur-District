@@ -42,7 +42,7 @@ export function fitSimpangDagoFrontage(
   const inverseZone = zone.matrixWorld.clone().invert();
   const vertex = new THREE.Vector3();
   buildings.traverse(obj => {
-    if (!(obj instanceof THREE.Mesh) || obj.isInstancedMesh) return;
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh) return;
     const local = new THREE.Matrix4().multiplyMatrices(inverseZone, obj.matrixWorld);
     const inverse = local.clone().invert();
     // Meshes may share a box or cylinder. Deform each instance only once at load time.

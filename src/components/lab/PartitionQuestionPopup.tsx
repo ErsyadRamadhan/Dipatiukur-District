@@ -19,7 +19,7 @@ import {
 import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
 import { Button, StatusBadge } from '../ui';
 
-export function PartitionQuestionPopup() {
+export function PartitionQuestionPopup({ bottomReserve = 36 }: { bottomReserve?: number }) {
   const pcId = useWorkstationId();
   const simState = useSimulationStore((s) => s.state);
   const disks = useSimulationStore((s) => s.disks);
@@ -110,7 +110,7 @@ export function PartitionQuestionPopup() {
           className={`inline-flex items-center gap-2 min-h-[36px] rounded-[3px] border px-3 py-1.5 text-[11.5px] font-semibold shadow-[var(--shadow-md)] transition-colors ${
             isCompleted
               ? 'bg-[#047857] border-[#059669] text-white'
-              : 'bg-[#0046A8] border-[#0B66E4] text-white hover:bg-[#00388A]'
+              : 'bg-wayfinding border-wayfinding text-white hover:bg-pressed'
           }`}
         >
           {isCompleted ? (
@@ -135,24 +135,25 @@ export function PartitionQuestionPopup() {
     <div
       onMouseDown={(e) => e.preventDefault()}
       data-testid="partition-question-popup"
-      className={`fixed right-2 ${topOffsetClass} z-30 w-[min(264px,calc(100vw-1rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[4px] bg-white/96 border text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden app-ui ${
-        isCompleted ? 'border-[#059669]' : 'border-[#8EB6E8]'
+      style={{ maxHeight: `calc(100dvh - ${bottomReserve + (isFocusMode ? 20 : 62)}px)` }}
+      className={`du-objective fixed right-2 ${topOffsetClass} z-30 w-[min(294px,calc(100vw-1rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[4px] bg-white/96 border text-print shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden app-ui ${
+        isCompleted ? 'border-[#059669]' : 'border-rule'
       }`}
     >
       {/* Header */}
       <div
         className={`flex items-center justify-between gap-1.5 px-2.5 py-2 text-white shrink-0 border-b ${
-          isCompleted ? 'bg-[#047857] border-[#059669]' : 'bg-[#0046A8] border-[#0B66E4]'
+          isCompleted ? 'bg-[#047857] border-[#059669]' : 'bg-wayfinding border-wayfinding'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {isCompleted ? (
             <CheckCircle2 className="w-3.5 h-3.5 text-[#A7F3D0] shrink-0" aria-hidden="true" />
           ) : (
-            <ClipboardCheck className="w-3.5 h-3.5 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <ClipboardCheck className="w-3.5 h-3.5 text-mist shrink-0" aria-hidden="true" />
           )}
           <div className="min-w-0">
-            <div className="app-display text-[12px] font-bold leading-tight truncate">
+            <div className="du-mission-title">
               Soal Partisi Disk
             </div>
             <div className="app-mono text-[9.5px] text-white/90 truncate">
@@ -165,10 +166,10 @@ export function PartitionQuestionPopup() {
           {activeQuestion && (
             <span
               data-testid="partition-question-status"
-              className={`inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 app-mono text-[10px] font-bold uppercase ${
+              className={`inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 app-mono text-[11.5px] font-bold uppercase ${
                 isCompleted
                   ? 'bg-white text-[#047857]'
-                  : 'bg-[#0A1D3D] text-[#DBEAFE] border border-white/25'
+                  : 'bg-district text-mist border border-white/25'
               }`}
             >
               {isCompleted ? (
@@ -194,17 +195,17 @@ export function PartitionQuestionPopup() {
       </div>
 
       {!activeQuestion ? (
-        <div className="p-3.5 space-y-3">
-          <div className="rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] p-2.5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0046A8]">
+        <div className="p-3.5 space-y-3 overflow-y-auto app-scroll">
+          <div className="rounded-[2px] bg-newsprint border border-[#C5D9F2] p-2.5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-wayfinding">
               <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Latihan 3 Partisi Primary (Advanced)</span>
             </div>
-            <p className="text-[11.5px] text-[#334E73] leading-relaxed">
+            <p className="text-[11.5px] text-copy leading-relaxed">
               Acak soal 3 partisi Primary dengan posisi{' '}
-              <span className="font-semibold text-[#0046A8]">Sisa</span> acak di{' '}
-              <span className="font-semibold text-[#0046A8]">Awal / Tengah / Akhir</span>. Toleransi:{' '}
-              <span className="font-semibold text-[#0046A8]">+/-5 GB</span>.
+              <span className="font-semibold text-wayfinding">Sisa</span> acak di{' '}
+              <span className="font-semibold text-wayfinding">Awal / Tengah / Akhir</span>. Toleransi:{' '}
+              <span className="font-semibold text-wayfinding">+/-5 GB</span>.
             </p>
           </div>
 
@@ -221,11 +222,11 @@ export function PartitionQuestionPopup() {
         </div>
       ) : (
         <div className="p-2.5 space-y-2 overflow-y-auto app-scroll">
-          <div className="flex items-center justify-between gap-2 text-[10px] app-mono text-[#526C91] px-0.5">
+          <div className="flex items-center justify-between gap-2 text-[11.5px] app-mono text-note px-0.5">
             <span className="whitespace-nowrap">Disk: {activeQuestion.totalDiskGB} GB (3 Primary)</span>
             <span
               data-testid="partition-remainder-position"
-              className="whitespace-nowrap shrink-0 font-semibold text-[#0046A8]"
+              className="whitespace-nowrap shrink-0 font-semibold text-wayfinding"
             >
               Sisa: {activeQuestion.remainderPosition ?? 'AKHIR'}
             </span>
@@ -241,7 +242,7 @@ export function PartitionQuestionPopup() {
               const approxMB = target.targetGB * 1024;
 
               let statusText = isRem ? 'Belum dibuat (hitung sisa disk)' : 'Belum dibuat';
-              let statusToneClass = 'text-[#526C91]';
+              let statusToneClass = 'text-note';
               if (actualGB !== null && diffGB !== null) {
                 if (passed) {
                   statusText = `Sesuai: ${actualGB.toFixed(1)} GB`;
@@ -271,25 +272,25 @@ export function PartitionQuestionPopup() {
                       ? 'bg-[#ECFDF5] border-[#6EE7B7]'
                       : isRem
                         ? 'bg-[#FFFBEB] border-[#FCD34D]'
-                        : 'bg-[#F4F8FF] border-[#C5D9F2]'
+                        : 'bg-newsprint border-[#C5D9F2]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
                     <div className="flex items-start gap-2 min-w-0">
                       <span
-                        className={`mt-0.5 size-4.5 rounded-[2px] inline-flex items-center justify-center shrink-0 app-mono text-[10px] font-bold ${
+                        className={`mt-0.5 size-4.5 rounded-[2px] inline-flex items-center justify-center shrink-0 app-mono text-[11.5px] font-bold ${
                           passed
                             ? 'bg-[#059669] text-white'
                             : isRem
                               ? 'bg-[#D97706] text-white'
-                              : 'bg-[#0046A8] text-white'
+                              : 'bg-wayfinding text-white'
                         }`}
                         aria-hidden="true"
                       >
                         {passed ? <Check className="w-3 h-3" /> : target.index}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-[11px] font-semibold text-[#0B1D3A] leading-tight">
+                        <div className="text-[12.5px] font-semibold text-print leading-tight">
                           {target.label}
                         </div>
                         {isRem ? (
@@ -299,7 +300,7 @@ export function PartitionQuestionPopup() {
                               : `Hitung: ~${activeQuestion.totalDiskGB} GB - 2 partisi lain`}
                           </div>
                         ) : (
-                          <div className="app-mono text-[9.5px] text-[#526C91] mt-0.5 whitespace-nowrap">
+                          <div className="app-mono text-[9.5px] text-note mt-0.5 whitespace-nowrap">
                             {minRange}-{maxRange} GB (~{approxMB.toLocaleString('en-US')} MB)
                           </div>
                         )}
@@ -314,7 +315,7 @@ export function PartitionQuestionPopup() {
                     </StatusBadge>
                   </div>
 
-                  <div className={`mt-1 pl-6.5 app-mono text-[10px] ${statusToneClass}`}>
+                  <div className={`mt-1 pl-6.5 app-mono text-[11.5px] ${statusToneClass}`}>
                     {statusText}
                   </div>
                 </div>
@@ -325,12 +326,12 @@ export function PartitionQuestionPopup() {
           {/* Primary Partition Count Check */}
           <div
             data-testid="partition-count-check"
-            className={`rounded-[2px] border px-2.5 py-1.5 flex items-center justify-between text-[11px] app-mono ${
+            className={`rounded-[2px] border px-2.5 py-1.5 flex items-center justify-between text-[12.5px] app-mono ${
               evaluation?.countMatches
                 ? 'bg-[#ECFDF5] border-[#6EE7B7] text-[#047857] font-semibold'
                 : evaluation && evaluation.primaryCount > evaluation.expectedCount
                   ? 'bg-[#FEF2F2] border-[#FCA5A5] text-[#B91C1C] font-semibold'
-                  : 'bg-white border-[#D6E4F7] text-[#334E73]'
+                  : 'bg-white border-rule text-copy'
             }`}
           >
             <span>Total Partisi Primary</span>
@@ -348,7 +349,7 @@ export function PartitionQuestionPopup() {
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-0.5">
                 <div className="app-display text-[12px] font-bold tracking-wide">COMPLETED</div>
-                <div className="text-[11px] leading-snug">
+                <div className="text-[12.5px] leading-snug">
                   Semua 3 partisi sesuai instruksi (toleransi +/-5 GB). Pilih partisi OS dan klik Next.
                 </div>
               </div>
@@ -364,7 +365,7 @@ export function PartitionQuestionPopup() {
               data-testid="reroll-partition-question-btn"
               className="flex-1"
             >
-              <Dices className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+              <Dices className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
               <span>Acak Soal</span>
             </Button>
             <Button

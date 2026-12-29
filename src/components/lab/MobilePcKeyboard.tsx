@@ -316,10 +316,10 @@ export function MobilePcKeyboard({
   };
 
   const keyBtnBase =
-    'inline-flex items-center justify-center rounded-[2px] border border-[#2D5597] bg-[#132E5B] active:bg-[#0046A8] text-[#F4F8FF] app-mono font-semibold select-none touch-none transition-colors';
+    'inline-flex items-center justify-center rounded-[2px] border border-[#2D5597] bg-tarmac active:bg-wayfinding text-newsprint app-mono font-semibold select-none touch-none transition-colors';
 
   const altQuickBtnBase =
-    'inline-flex items-center gap-1 rounded-[2px] border border-[#F59E0B]/60 bg-[#3B2A0C] active:bg-[#B45309] text-[#FEF3C7] app-mono font-semibold min-h-[34px] px-2 text-[10.5px] shrink-0 touch-none transition-colors';
+    'inline-flex items-center gap-1 rounded-[2px] border border-traffic/60 bg-[#3B2A0C] active:bg-[#B45309] text-[#FEF3C7] app-mono font-semibold min-h-[34px] px-2 text-[10.5px] shrink-0 touch-none transition-colors';
 
   const padBtnH = isLandscapePhone ? 'min-h-[36px]' : 'min-h-[42px]';
 
@@ -337,7 +337,7 @@ export function MobilePcKeyboard({
       data-testid="mobile-pc-keyboard"
       onMouseDown={preventFocusLoss}
       onPointerDown={preventFocusLoss}
-      className="fixed left-0 right-0 z-30 bg-[#0A1D3D]/96 border-t border-[#1E3A6E] px-2 py-1.5 text-[#F4F8FF] app-ui shadow-[0_-6px_20px_rgba(6,20,44,0.45)]"
+      className="du-keyboard fixed left-0 right-0 z-30 bg-district/96 border-t border-white/20 px-2 py-1.5 text-newsprint app-ui shadow-[0_-6px_20px_rgba(6,20,44,0.45)]"
       style={{ bottom: `${bottomOffsetPx}px` }}
     >
       <div className="max-w-xl mx-auto space-y-1.5">
@@ -471,8 +471,8 @@ export function MobilePcKeyboard({
                   onClick={() => toggleDrawer('ALPHA')}
                   className={`inline-flex items-center gap-1 rounded-[2px] border min-h-[34px] px-2 text-[11px] app-mono font-semibold shrink-0 touch-none ${
                     drawerMode === 'ALPHA'
-                      ? 'bg-[#0046A8] border-[#93C5FD] text-white'
-                      : 'bg-[#132E5B] border-[#2D5597] text-[#DBEAFE]'
+                      ? 'bg-wayfinding border-[#93C5FD] text-white'
+                      : 'bg-tarmac border-[#2D5597] text-mist'
                   }`}
                 >
                   <Type className="w-3 h-3" aria-hidden="true" />
@@ -487,8 +487,8 @@ export function MobilePcKeyboard({
                   onClick={() => toggleDrawer('NUM')}
                   className={`inline-flex items-center gap-1 rounded-[2px] border min-h-[34px] px-2 text-[11px] app-mono font-semibold shrink-0 touch-none ${
                     drawerMode === 'NUM'
-                      ? 'bg-[#0046A8] border-[#93C5FD] text-white'
-                      : 'bg-[#132E5B] border-[#2D5597] text-[#DBEAFE]'
+                      ? 'bg-wayfinding border-[#93C5FD] text-white'
+                      : 'bg-tarmac border-[#2D5597] text-mist'
                   }`}
                 >
                   <Hash className="w-3 h-3" aria-hidden="true" />
@@ -627,8 +627,8 @@ export function MobilePcKeyboard({
                       onClick={() => fire(lower)}
                       className={`flex-1 max-w-[44px] min-h-[34px] rounded-[2px] border app-mono font-semibold text-[12px] select-none touch-none transition-colors ${
                         altArmed
-                          ? 'bg-[#3B2A0C] active:bg-[#D97706] border-[#F59E0B] text-[#FEF3C7]'
-                          : 'bg-[#132E5B] active:bg-[#0046A8] border-[#2D5597] text-[#F4F8FF]'
+                          ? 'bg-[#3B2A0C] active:bg-[#D97706] border-traffic text-[#FEF3C7]'
+                          : 'bg-tarmac active:bg-wayfinding border-[#2D5597] text-newsprint'
                       }`}
                     >
                       {letter}
@@ -663,7 +663,7 @@ export function MobilePcKeyboard({
               onPointerDown={preventFocusLoss}
               onClick={() => fire('ArrowLeft')}
               className={`${keyBtnBase} ${padBtnH} ${
-                altArmed ? 'border-[#F59E0B] text-[#FEF3C7]' : ''
+                altArmed ? 'border-traffic text-[#FEF3C7]' : ''
               }`}
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -709,7 +709,7 @@ export function MobilePcKeyboard({
             onMouseDown={preventFocusLoss}
             onPointerDown={preventFocusLoss}
             onClick={() => fire('Enter')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[2px] border border-[#60A5FA] bg-[#0046A8] active:bg-[#0B66E4] text-white app-mono font-bold text-[12px] px-5 min-w-[104px] ${padBtnH} shadow-sm touch-none`}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[2px] border border-[#60A5FA] bg-wayfinding active:bg-wayfinding text-white app-mono font-bold text-[12px] px-5 min-w-[104px] ${padBtnH} shadow-sm touch-none`}
           >
             <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
             <span>ENTER</span>

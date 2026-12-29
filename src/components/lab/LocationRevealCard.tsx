@@ -65,19 +65,17 @@ export function LocationRevealCard({
       data-testid="location-reveal"
       role="status"
       aria-live="polite"
-      className={`location-reveal pointer-events-none fixed right-6 z-15 max-w-[min(440px,calc(100vw-320px))] app-ui select-none text-right [text-shadow:0_1px_2px_rgba(0,0,0,0.9),0_0_14px_rgba(0,0,0,0.55)] transition-[bottom] duration-150 ${
-        elevatedForVehicle ? 'bottom-[264px]' : 'bottom-6'
-      }`}
+      className={`du-location location-reveal app-ui ${elevatedForVehicle ? 'du-driving' : ''}`}
     >
       <div
         data-testid="location-reveal-title"
-        className="app-display text-[clamp(18px,1.6vw,26px)] font-semibold leading-[1.1] tracking-[0.06em] uppercase text-[#f1f3f5] break-words"
+        className="du-location-title"
       >
         {reveal.title}
       </div>
       <div className="mt-1.5 flex items-center justify-end gap-2">
-        <span aria-hidden="true" className="location-reveal-rule block h-[2px] w-7 bg-[#3fd0e6]" />
-        <span className="app-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[#c3cad3]">
+        <span aria-hidden="true" className="location-reveal-rule block h-[2px] w-7 bg-traffic" />
+        <span className="du-area">
           {reveal.detail ? `${reveal.detail} · Bandung` : 'Bandung'}
         </span>
       </div>

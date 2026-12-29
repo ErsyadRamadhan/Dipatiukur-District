@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { simplifyCar } from './distantCar';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -900,6 +901,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     return clean;
   };
 
+  const vanNormals = new WeakMap<THREE.Group, THREE.BufferAttribute>();
   const distantShapes = new Map<string, ReturnType<typeof simplifyCar>>();
   const distantPaints = new Map<string, THREE.BufferGeometry>();
   let distantMaterial: THREE.MeshLambertMaterial | undefined;
@@ -1201,6 +1203,18 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     }
     for (const bm of bodyBatch.mergedMeshes) {
       const m = bm.material as THREE.Material;
+      // Batching expands indexed panels to triangle soup. Smooth only the
+      // painted shell, preserving sharp folds and independent damage buffers.
+      if (profile.key === 'van' && m === paintMat) {
+        const g = bm.geometry;
+        let normals = vanNormals.get(template);
+        if (!normals || normals.count !== g.attributes.position.count) {
+          normals = toCreasedNormals(g, Math.PI / 4).attributes.normal as THREE.BufferAttribute;
+          vanNormals.set(template, normals.clone());
+        } else {
+          g.setAttribute('normal', normals.clone());
+        }
+      }
       if (m.name?.endsWith('#vc')) disposableMaterials.add(m);
     }
     if (wheelSpinPivots.length > 0) {
@@ -1536,6 +1550,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
 
 export interface DrivableCarVisualHandle {
   root: THREE.Group;
+  setCabinView: (eyeHeight?: number) => void;
   setActiveState: (active: boolean) => void;
   setBraking: (braking: boolean) => void;
   setSuspension: (pitchX: number, rollZ: number) => void;
@@ -1654,6 +1669,40 @@ export function createDrivableCarVisual(
   carRoot.add(fallbackGroup);
 
   const crashFx = createCarCrashEffects(suspensionGroup, halfLen);
+  // Draw only the nose of the actual vehicle inside the cabin. Share the
+  // live position buffer so dents, hood motion and repairs match third person.
+  const nose = new THREE.Group();
+  nose.rotation.y = Math.PI;
+  nose.visible = false;
+  suspensionGroup.add(nose);
+  let noseSource: THREE.BufferGeometry | undefined;
+  function syncNose() {
+    const source = glbBodyGeos.length ? glbBodyGeos.find(g => g.userData.carHoodEligible) : chassisGeo;
+    if (!source || source === noseSource) return;
+    noseSource = source;
+    nose.clear();
+    const pos = source.attributes.position;
+    const original = source.userData.carOrigPositions as Float32Array | undefined;
+    const indices: number[] = [];
+    const index = source.index;
+    for (let i=0; i<(index?.count ?? pos.count); i+=3) {
+      const a = index ? index.getX(i) : i;
+      const b = index ? index.getX(i+1) : i+1;
+      const c = index ? index.getX(i+2) : i+2;
+      const z = original ? original[a*3+2]+original[b*3+2]+original[c*3+2]
+        : pos.getZ(a)+pos.getZ(b)+pos.getZ(c);
+      if (z > 3*halfLen*.34 && Math.max(pos.getY(a),pos.getY(b),pos.getY(c)) < 1.28) {
+        indices.push(a,b,c);
+      }
+    }
+    const geo = trackGeo(new THREE.BufferGeometry());
+    geo.setAttribute('position',pos);
+    geo.setAttribute('normal',source.attributes.normal);
+    geo.setIndex(indices);
+    const panel = new THREE.Mesh(geo,bodyMat);
+    panel.frustumCulled = false;
+    nose.add(panel);
+  }
 
   let glbWheels: THREE.Object3D[] = [];
   let glbFrontSteerPivots: THREE.Object3D[] = [];
@@ -1722,6 +1771,7 @@ export function createDrivableCarVisual(
     },
     onBodyGeometriesReady: (geos) => {
       glbBodyGeos = geos;
+      if (nose.visible) syncNose();
       // Replay any crash dents, broken lamp detachments & popped hood that occurred before the GLB finished streaming in
       for (const imp of recordedImpacts) {
         deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, halfWidth);
@@ -1789,6 +1839,14 @@ export function createDrivableCarVisual(
 
   return {
     root,
+    setCabinView: (eyeHeight) => {
+      const inside = eyeHeight !== undefined;
+      if (inside === nose.visible) return;
+      carRoot.visible = !inside;
+      nose.visible = inside;
+      if (inside) syncNose();
+      crashFx.setCabinView(eyeHeight);
+    },
     setActiveState: (active: boolean) => {
       isActive = active;
       updateLampVisuals();

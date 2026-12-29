@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Minus, PenLine, Plus, Send, Trash2, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
@@ -101,7 +102,8 @@ export function BetuahOrderSlipModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
+      ref={focusDialog}
+      className="du-overlay app-ui"
       data-testid="betuah-order-slip-modal"
       role="dialog"
       aria-modal="true"
@@ -112,9 +114,9 @@ export function BetuahOrderSlipModal() {
         }
       }}
     >
-      <div className="w-full max-w-2xl max-h-[92dvh] rounded-[4px] bg-[#FFFDF5] border-2 border-[#7F1D1D] text-[#0F172A] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
+      <div className="du-sheet max-w-2xl">
         {/* Warmindo Paper Header */}
-        <div className="bg-[#991B1B] px-4 py-3 text-white border-b-2 border-[#F59E0B] flex items-center justify-between gap-3 shrink-0">
+        <div className="du-sheet-title">
           <div className="flex items-center gap-2.5 min-w-0">
             <ClipboardList className="w-5 h-5 text-[#FDE68A] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
@@ -124,7 +126,7 @@ export function BetuahOrderSlipModal() {
               >
                 Kertas Nota Pesanan · Warmindo Betuah
               </h2>
-              <p className="text-[11px] text-[#FEE2E2] truncate">
+              <p className="text-[12px] text-[#FEE2E2] truncate">
                 Isi nama, no. meja & menu lalu serahkan ke Kasir (diantar ke meja &lt; 30 detik)
               </p>
             </div>
@@ -147,7 +149,7 @@ export function BetuahOrderSlipModal() {
             <div>
               <label
                 htmlFor="order-slip-name"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7F1D1D] mb-1"
+                className="block text-[12px] font-bold uppercase tracking-wider text-[#7F1D1D] mb-1"
               >
                 Nama Pemesan
               </label>
@@ -166,7 +168,7 @@ export function BetuahOrderSlipModal() {
             <div>
               <label
                 htmlFor="order-slip-table"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7F1D1D] mb-1"
+                className="block text-[12px] font-bold uppercase tracking-wider text-[#7F1D1D] mb-1"
               >
                 No. Meja Tujuan
               </label>
@@ -229,7 +231,7 @@ export function BetuahOrderSlipModal() {
                         qty > 0 ? 'bg-[#EFF6FF]/85' : 'bg-[#FFFDF5]'
                       }`}
                     >
-                      <td className="py-2 px-2 border-r border-[#CBD5E1] text-center app-mono text-[11px] text-[#64748B]">
+                      <td className="py-2 px-2 border-r border-[#CBD5E1] text-center app-mono text-[12px] text-[#64748B]">
                         {index + 1}
                       </td>
                       <td className="py-2 px-2.5 border-r border-[#CBD5E1]">
@@ -240,11 +242,11 @@ export function BetuahOrderSlipModal() {
                         >
                           {menu.name}
                         </div>
-                        <div className="text-[10.5px] text-[#64748B] leading-tight mt-0.5">
+                        <div className="text-[12px] text-[#64748B] leading-tight mt-0.5">
                           {menu.source === 'FRIDGE' ? 'Kulkas Dingin' : 'Dapur Hangat'}
                         </div>
                       </td>
-                      <td className="py-2 px-2 border-r border-[#CBD5E1] text-right app-mono text-[11.5px] text-[#334155] whitespace-nowrap">
+                      <td className="py-2 px-2 border-r border-[#CBD5E1] text-right app-mono text-[13px] text-[#334155] whitespace-nowrap">
                         {formatRupiah(menu.priceRp)}
                       </td>
                       <td className="py-1.5 px-2 border-r border-[#CBD5E1]">
@@ -273,13 +275,13 @@ export function BetuahOrderSlipModal() {
                             disabled={qty >= 6}
                             data-testid={`order-slip-inc-${menu.id}`}
                             aria-label={`Tambah ${menu.name}`}
-                            className="size-7 rounded-[2px] border border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                            className="size-7 rounded-[2px] border border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-mist disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
-                      <td className="py-2 px-2.5 text-right app-mono text-[12px] font-bold whitespace-nowrap">
+                      <td className="py-2 px-2.5 text-right app-mono text-[13px] font-bold whitespace-nowrap">
                         <span className={qty > 0 ? 'text-[#1D4ED8]' : 'text-[#CBD5E1]'}>
                           {qty > 0 ? formatRupiah(subtotal) : '-'}
                         </span>
@@ -309,7 +311,7 @@ export function BetuahOrderSlipModal() {
           <div>
             <label
               htmlFor="order-slip-note"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1"
+              className="block text-[12px] font-bold uppercase tracking-wider text-[#475569] mb-1"
             >
               Catatan Tambahan (Opsional)
             </label>
@@ -326,7 +328,7 @@ export function BetuahOrderSlipModal() {
           </div>
 
           {/* Delivery Info Callout */}
-          <div className="rounded-[3px] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-2 text-[11.5px] text-[#1E3A8A] flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-[3px] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-2 text-[13px] text-[#1E3A8A] flex flex-wrap items-center justify-between gap-2">
             <span>
               {totalQty > 0 ? (
                 <>

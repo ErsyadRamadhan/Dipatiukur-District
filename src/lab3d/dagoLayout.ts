@@ -1,5 +1,6 @@
 import westPlan from './dagoWestLots.json';
 import eastPlan from './dagoLots.json';
+import shoeShop from './dagoShoeShop.json';
 import type { BandungRoadSegment } from './BandungRoadNetwork';
 
 // Match the Blender strip to the road in metres. A single rigid transform per
@@ -10,7 +11,8 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], west = fals
   const road = segments.filter(s => s.roadId === 'ir-h-juanda');
   let index = 0;
   let start = 0;
-  return plan.lots.map(lot => {
+  const lots = west ? westPlan.lots : [...eastPlan.lots, shoeShop];
+  return lots.map(lot => {
     const station = (lot.start + lot.end) / 2;
     while (station > start + road[index].length) start += road[index++].length;
     const { ax, az, dirX, dirZ } = road[index];
@@ -27,7 +29,8 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], west = fals
       id: lot.id, title: lot.title, station, rotY,
       segment: road[index], along: station - start,
       origin: point(-sign * station, -plan.front),
-      center: point(0, 2), entrance: point(lot.entry, -1.75),
+      front: point(0, 0), center: point(0, 2),
+      entrance: point(lot.entry, lot.id === shoeShop.id ? shoeShop.entryBack : -1.75),
       parcel: rect(0, lot.depth / 2, lot.end - lot.start, lot.depth),
       cars: (lot.cars ?? []).map(car => ({
         ...point(car.x, car.back), length: car.length, color: parseInt(car.color, 16),

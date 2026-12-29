@@ -1909,6 +1909,13 @@ const TILE_COLORS = [0x914b35, 0x754638, 0x865237, 0x995940, 0x655851, 0x665348]
 const districtDriveways: BorromeusCompoundZone[] = [];
 
 export const DAGO_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS);
+export const DAGO_SHOE_SHOP = DAGO_LOTS.find(lot => lot.id === 'toko-sepatu')!;
+const shopCos = Math.cos(DAGO_SHOE_SHOP.rotY), shopSin = Math.sin(DAGO_SHOE_SHOP.rotY);
+export function insideDagoShoeShop(x: number, z: number): boolean {
+  const dx = x - DAGO_SHOE_SHOP.front.x, dz = z - DAGO_SHOE_SHOP.front.z;
+  const back = -dx * shopSin - dz * shopCos;
+  return back >= 6.6 && back <= DAGO_SHOE_SHOP.parcel.depth && Math.abs(dx * shopCos - dz * shopSin) <= 7;
+}
 export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, true);
 // Short westbound streets in the Blender strip end at the edge of the model.
 export const DAGO_SIDE_STREETS = DAGO_WEST_LOTS.flatMap(lot => {
@@ -2453,6 +2460,61 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
 
 export const DISTRICT_DRIVEWAYS: readonly BorromeusCompoundZone[] = districtDriveways;
 
+// Recessed infill between separate rectangular footprints around a bend.
+export const BANDUNG_FRONTAGE_LINKS = (() => {
+  const clear = createDistrictLots(BANDUNG_ROAD_SEGMENTS, [
+    ...DISTRICT_GARDENS, ...DISTRICT_DRIVEWAYS, ...dagoParcels, ...detailedBlocks,
+  ]);
+  const links = [];
+  const seen = new Set<string>();
+  for (const a of BANDUNG_ROAD_SEGMENTS) for (const b of BANDUNG_ROAD_SEGMENTS) {
+    if (a.toNodeId !== b.fromNodeId) continue;
+    const dot = a.dirX*b.dirX + a.dirZ*b.dirZ;
+    if (dot < .55 || dot > .99999) continue;
+    const length = Math.sqrt(2 + 2*dot);
+    const tx = (a.dirX+b.dirX)/length, tz = (a.dirZ+b.dirZ)/length;
+    for (const side of [-1, 1]) {
+      const row = [];
+      for (const house of BANDUNG_DUMMY_BUILDINGS) {
+        const dx = house.cx-a.bx, dz = house.cz-a.bz;
+        const along = dx*tx + dz*tz, out = side*(dz*tx-dx*tz);
+        if (Math.abs(along) > 40 || out < 2 || out > 38) continue;
+        // OSM can use either local axis as its street-facing edge.
+        let ux = Math.cos(house.rotY), uz = -Math.sin(house.rotY);
+        let w = house.width, d = house.depth;
+        if (Math.abs(ux*tx+uz*tz) < Math.SQRT1_2) {
+          [ux,uz] = [-uz,ux];
+          [w,d] = [d,w];
+        }
+        if (ux*tx+uz*tz < 0) { ux = -ux; uz = -uz; }
+        if (ux*tx+uz*tz < .85) continue;
+        const edge = (end: number) => ({
+          x: house.cx + end*ux*w/2 + side*uz*(d/2-.5),
+          z: house.cz + end*uz*w/2 - side*ux*(d/2-.5),
+        });
+        row.push({house, along, start: edge(-1), end: edge(1)});
+      }
+      row.sort((l,r) => l.along-r.along);
+      for (let i=1; i<row.length; i++) {
+        const left = row[i-1], right = row[i];
+        const p = left.end, q = right.start;
+        const dx = q.x-p.x, dz = q.z-p.z, gap = Math.hypot(dx,dz);
+        if (gap < .03 || gap > 7 || dx*tx+dz*tz < gap*.65) continue;
+        const id = 'infill-' + [left.house.id,right.house.id].sort().join('/');
+        const link = {id, cx:(p.x+q.x)/2, cz:(p.z+q.z)/2, rotY:Math.atan2(-dz,dx),
+          width:gap+.4, depth:.55, height:Math.min(left.house.height,right.house.height,6),
+          colorHex:left.house.colorHex};
+        if (seen.has(id) || !clear.fits(link) ||
+          storefrontLots.some(lot => overlapsDipatiUkurStorefront(link,lot))) continue;
+        seen.add(id);
+        links.push(link);
+        clear.reserve(link);
+      }
+    }
+  }
+  return links;
+})();
+
 const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
   (building): BandungLandmarkSpec[] => {
     if (!building.frontage) return [];
@@ -2745,6 +2807,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
   // previous grid of inset squares left walkable gaps in long, narrow houses.
   const solids = BANDUNG_DUMMY_BUILDINGS.map(({id, cx, cz, width, depth, rotY}) =>
     ({id, cx, cz, width, depth, rotY}));
+  solids.push(...BANDUNG_FRONTAGE_LINKS);
   for (const lot of dagoSites) solids.push(...lot.solids);
   for (const lot of storefrontLots) {
     const addSolid = (id: string, across: number, back: number, width: number, depth: number) => {
@@ -3776,6 +3839,10 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';
     if (lm.id === 'rs-borromeus' && dist <= 52) return 'RS SANTO BORROMEUS · DAGO';
     if (lm.id === 'bebek-ali-borme' && dist <= 36) return 'BEBEK ALI BORME · TEUKU UMAR';
+  }
+  if (insideDagoShoeShop(x, z) ||
+      (x - DAGO_SHOE_SHOP.entrance.x) ** 2 + (z - DAGO_SHOE_SHOP.entrance.z) ** 2 <= 7 ** 2) {
+    return 'TOKO SEPATU · DAGO';
   }
   for (const lm of districtLandmarks) {
     if (Math.abs(lm.x - x) <= 10 && Math.abs(lm.z - z) <= 10) return lm.title.toUpperCase();

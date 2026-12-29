@@ -755,8 +755,8 @@ export function buildDagoToUnikomStreetCorridor(
       map: pavingSidewalk?.map ?? undefined,
       bumpMap: pavingSidewalk?.bumpMap ?? undefined,
       bumpScale: 0.026,
-      roughness: 0.85,
-      metalness: 0.03,
+      roughness: 0.94,
+      metalness: 0,
     })
   );
   const plazaTileMat = trackMat(
@@ -773,12 +773,12 @@ export function buildDagoToUnikomStreetCorridor(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: curbTex ?? undefined,
-      roughness: 0.86,
-      metalness: 0.03,
+      roughness: 0.96,
+      metalness: 0,
     })
   );
   const plainConcreteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb6bec8, roughness: 0.9, metalness: 0.03 })
+    new THREE.MeshStandardMaterial({ color: 0xb6bec8, roughness: 0.97, metalness: 0 })
   );
   const redZoneMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x9f2929, roughness: 0.84, metalness: 0.04 })
@@ -802,32 +802,32 @@ export function buildDagoToUnikomStreetCorridor(
     new THREE.MeshStandardMaterial({
       color: 0xf8fafc,
       map: plasterWhiteTex ?? undefined,
-      roughness: 0.64,
-      metalness: 0.05,
+      roughness: 0.86,
+      metalness: 0,
     })
   );
   const creamFacadeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: plasterCreamTex ?? undefined,
-      roughness: 0.78,
-      metalness: 0.03,
+      roughness: 0.86,
+      metalness: 0,
     })
   );
   const warmFacadeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: plasterWarmTex ?? undefined,
-      roughness: 0.8,
-      metalness: 0.03,
+      roughness: 0.86,
+      metalness: 0,
     })
   );
   const sageFacadeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: plasterSageTex ?? undefined,
-      roughness: 0.8,
-      metalness: 0.03,
+      roughness: 0.86,
+      metalness: 0,
     })
   );
   const darkSlateMat = trackMat(
@@ -1176,7 +1176,7 @@ export function buildDagoToUnikomStreetCorridor(
     new THREE.MeshStandardMaterial({ color: 0x5c5042, roughness: 0.96, metalness: 0.0 })
   );
   const miracleRepairCementMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xa6a39a, roughness: 0.94, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ color: 0xa6a39a, roughness: 0.97, metalness: 0 })
   );
   const miracleSpallSpecs: Array<[number, number, number, number, number, boolean]> = [
     [-45.28, -26.8, 0.62, 1.35, 0.18, true],
@@ -1792,8 +1792,8 @@ export function buildDagoToUnikomStreetCorridor(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: dirtyLotTex ?? undefined,
-      roughness: 0.94,
-      metalness: 0.02,
+      roughness: 0.97,
+      metalness: 0,
     })
   );
   const weatheredCurbMat = trackMat(
@@ -1801,7 +1801,7 @@ export function buildDagoToUnikomStreetCorridor(
       color: 0xffffff,
       map: weatheredCurbTex ?? undefined,
       roughness: 0.92,
-      metalness: 0.02,
+      metalness: 0,
     })
   );
   const dirtyWhiteBoothMat = trackMat(
@@ -5203,7 +5203,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Leave the first stretch of the north frontage to Richeese and its
   // tile-roofed neighbour. The following shops still end at x = 18.5.
   const rpConcreteNorthMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c636b, roughness: 0.82, metalness: 0.06 })
+    new THREE.MeshStandardMaterial({ color: 0x5c636b, roughness: 0.97, metalness: 0 })
   );
   addBox(radenPatahGroup, 18.5, 11.4, 12, 9.25, SW_Y + 5.7, -132.4, rpConcreteNorthMat, undefined, true);
   addBox(radenPatahGroup, 18.8, 0.55, 12.3, 9.25, SW_Y + 11.65, -132.4, roofDarkMat);
@@ -5623,6 +5623,7 @@ export function buildDagoToUnikomStreetCorridor(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.19,
+      carModel: variant,
       roamCity: true,
     };
 
@@ -5719,10 +5720,15 @@ export function buildDagoToUnikomStreetCorridor(
   // Extruded 3D channel letters carry [face, side] material arrays, which the batcher skips: split them first
   splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
   splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
-  const pendingStorefronts = loadExternalModels
-    ? [...dynamicSubtrees, ...brotherChangRow.storefronts, neoToSekeloaRow.steak,
-      ithbToMakaroniRow.ndower, sekeloaToRizkiEyeRow.shops]
-    : dynamicSubtrees;
+  const pendingStorefronts = [...dynamicSubtrees, unikommart.interiorGroup, warungSpg.interiorGroup];
+  if (loadExternalModels) pendingStorefronts.push(...brotherChangRow.storefronts, neoToSekeloaRow.steak,
+    ithbToMakaroniRow.ndower, sekeloaToRizkiEyeRow.shops);
+  for (const room of [unikommart.interiorGroup, warungSpg.interiorGroup]) {
+    perBuildingBatches.push(batchStaticMeshes(room, {
+      excludeSubtrees: dynamicSubtrees, excludeObjects: interactables, batchNamePrefix: room.name,
+      mergeByColor: true, includeTransparent: true, transparentGlassRenderOrder: 2,
+    }));
+  }
   for (const zone of culledBuildingZones) {
     const excludeList =
       zone.group === unikomBuildings.group
@@ -5753,6 +5759,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Group multi-material parked GLB motorcycles per building reversibly so taking any bike removes it cleanly
   const bikeLotBatches: ReversibleParkedBikeBatch[] = [];
+  const bikeLots: { group: THREE.Group; bounds: THREE.Sphere }[] = [];
   const batchBikeSlotsUnder = (
     parentGroup: THREE.Object3D,
     bikeRoots: THREE.Object3D[],
@@ -5769,6 +5776,8 @@ export function buildDagoToUnikomStreetCorridor(
       }
     }
     bikeLotBatches.push(createReversibleParkedBikeBatch(container, prefix));
+    const bounds = new THREE.Box3().setFromObject(container).getBoundingSphere(new THREE.Sphere());
+    if (bounds.radius > 0) bikeLots.push({ group: container, bounds });
   };
 
   const bikesReadyPromise = curbsideBikeManager.startLoading().then(() => {
@@ -5943,7 +5952,6 @@ export function buildDagoToUnikomStreetCorridor(
     ? Promise.all([
         curbsideCarManager.startLoading(),
         bikesReadyPromise,
-        unikommart.startLoadingInteriorAssets(),
         richeeseFactory.assetsReady,
         brotherChangRow.assetsReady,
         ithbToMakaroniRow.assetsReady,
@@ -5959,19 +5967,81 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
+  // One baked plane behind the original glazing. Keep the room if the image fails to load.
+  function shopWindow(parent: THREE.Group, name: string, x: number, y: number, z: number,
+    width: number, height: number, facing: number) {
+    if (!loadExternalModels) return;
+    const map = trackTex(new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'models/street/du/' + name + '-Window.webp'));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const pane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, height)),
+      trackMat(new THREE.MeshBasicMaterial({ map, toneMapped: false })));
+    pane.name = name + 'Window';
+    pane.position.set(x, y, z);
+    pane.rotation.y = facing * Math.PI / 2;
+    pane.visible = false;
+    parent.add(pane);
+    return pane;
+  }
+  const martWindow = shopWindow(unikommart.group, 'Unikommart', 0.012, 2.07, -0.2, 16.2, 2.7, -1);
+  const spgWindow = shopWindow(warungSpg.group, 'Warung-SPG', -51.64, SW_Y + 1.12, -22.12, 2.92, 2.24, 1);
+
   // Seat each vehicle at the slot's elevation. Its fallback mesh and any GLB
   // loaded later share the same rigid transform.
   const parkedVehicles = new Set(dynamicSubtrees.filter((object) => object !== unikommart.interiorAssetsGroup));
   for (const geometry of applyBandungElevationToObject(staticGroup, parkedVehicles)) trackGeo(geometry);
   const tmpCarWorldPos = new THREE.Vector3();
-  const zoneParkedCarRefs: Array<{ root: THREE.Object3D; worldZ: number }> = zoneParkedCarRoots.map(
+  const zoneParkedCarRefs = zoneParkedCarRoots.map(
     (root) => {
       root.getWorldPosition(tmpCarWorldPos);
-      return { root, worldZ: tmpCarWorldPos.z };
+      return { root, worldX: tmpCarWorldPos.x, worldZ: tmpCarWorldPos.z };
     }
   );
-  const UNIKOMMART_CENTER_X = -33.5 + DIPATI_UKUR_SHIFT_X;
-  const UNIKOMMART_CENTER_Z = -4.5;
+  let martRequested = false;
+  function updateShopWindows(px: number, pz: number, warmup = false) {
+    const mx = px - unikommart.group.position.x, mz = pz - unikommart.group.position.z + 0.15;
+    const martDist = mx * mx + mz * mz;
+    unikommart.interiorAssetsGroup.visible = warmup || martDist <= 14 ** 2;
+    if (!martWindow || !spgWindow) return;
+    const sx = px - (DIPATI_UKUR_SHIFT_X - 51.6), sz = pz - warungSpg.group.position.z + 22.12;
+    if (!martRequested && martDist <= 14 ** 2) {
+      martRequested = true;
+      void unikommart.startLoadingInteriorAssets();
+    }
+    const inMart = mx >= 0 && mx <= 7.5 && Math.abs(mz) <= 8.5;
+    const inSpg = sx <= 0 && sx >= -12.4 && Math.abs(sz) <= 3.5;
+    martWindow.visible = !warmup && !inMart && !!martWindow.material.map?.image &&
+      martDist > (martWindow.visible ? 8 : 11) ** 2;
+    spgWindow.visible = !warmup && !inSpg && !!spgWindow.material.map?.image &&
+      sx * sx + sz * sz > (spgWindow.visible ? 8 : 11) ** 2;
+    unikommart.interiorGroup.visible = !martWindow.visible;
+    warungSpg.interiorGroup.visible = !spgWindow.visible;
+  }
+
+  // Only small, static details. Never override interactions, dynamic lights,
+  // parked vehicle visibility, or any mesh hidden by the building author.
+  const excludedDetails = new Set<THREE.Object3D>([...pendingStorefronts, ...interactables,
+    unikomBuildings.basementGroup, unikommart.interiorAssetsGroup]);
+  const details = [] as { mesh: THREE.Mesh; x: number; z: number; distance: number }[];
+  const sphere = new THREE.Sphere();
+  function collectDetails(node: THREE.Object3D) {
+    if (!node.visible || excludedDetails.has(node)) return;
+    if (node instanceof THREE.Mesh && !node.children.length && !node.userData.noBatch &&
+        !(node instanceof THREE.InstancedMesh) && !(node instanceof THREE.SkinnedMesh) && !node.userData.part) {
+      const geo = node.geometry;
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      sphere.copy(geo.boundingSphere!).applyMatrix4(node.matrixWorld);
+      if (sphere.radius > 0 && sphere.radius < 1.25) {
+        details.push({mesh:node, x:sphere.center.x, z:sphere.center.z,
+          distance:Math.max(24, sphere.radius*66)});
+      }
+    }
+    for (const child of node.children) collectDetails(child);
+  }
+  for (const zone of culledBuildingZones) {
+    zone.group.updateWorldMatrix(true,true);
+    for (const child of zone.group.children) collectDetails(child);
+  }
+  let detailX = Infinity, detailZ = Infinity;
 
   let currentQuality: GraphicsQuality = 'HIGH';
   const applyQuality = (quality: GraphicsQuality) => {
@@ -5982,12 +6052,15 @@ export function buildDagoToUnikomStreetCorridor(
   let forceAllVisibleForWarmup = false;
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
+    detailX = Infinity;
     if (forceAll) {
+      for (const detail of details) detail.mesh.visible = true;
+      for (const lot of bikeLots) lot.group.visible = true;
       for (const zone of culledBuildingZones) {
         zone.group.visible = true;
         zone.distanceVisible = true;
       }
-      unikommart.interiorAssetsGroup.visible = true;
+      updateShopWindows(Infinity, Infinity, true);
       for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
         const ref = zoneParkedCarRefs[i];
         if (!ref.root.userData.isParkedCarTaken) ref.root.visible = true;
@@ -6010,11 +6083,7 @@ export function buildDagoToUnikomStreetCorridor(
         zone.group.visible = zone.maxZ >= focusZ - 40 && zone.minZ <= focusZ + 40;
         zone.distanceVisible = zone.group.visible;
       }
-      unikommart.interiorAssetsGroup.visible = Boolean(
-        focus &&
-          Math.abs(focus.z - UNIKOMMART_CENTER_Z) <= 30 &&
-          Math.abs(focus.x - UNIKOMMART_CENTER_X) <= 26
-      );
+      updateShopWindows(focus?.x ?? Infinity, focusZ);
       const carInitLimit = currentQuality === 'LOW' ? 44 : currentQuality === 'MEDIUM' ? 68 : 75;
       for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
         const ref = zoneParkedCarRefs[i];
@@ -6090,6 +6159,18 @@ export function buildDagoToUnikomStreetCorridor(
             ? Math.min(rawBldgRadiusZ, 76)
             : rawBldgRadiusZ;
       const farEastWestFromDu = Math.abs(px - -41.5) > bldgRadiusZ + 48;
+      if (Math.abs(px-detailX) + Math.abs(pz-detailZ) >= 1) {
+        detailX = px;
+        detailZ = pz;
+        for (const d of details) {
+          const range = d.distance + (d.mesh.visible ? 4 : 0);
+          d.mesh.visible = (px-d.x)**2 + (pz-d.z)**2 <= range*range;
+        }
+      }
+      for (const {group,bounds} of bikeLots) {
+        const range = bounds.radius + (group.visible ? 61 : 55);
+        group.visible = (px-bounds.center.x)**2 + (pz-bounds.center.z)**2 <= range*range;
+      }
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
         const zone = culledBuildingZones[i];
         let near: boolean;
@@ -6102,16 +6183,7 @@ export function buildDagoToUnikomStreetCorridor(
         zone.distanceVisible = near;
         zone.group.visible = near;
       }
-      // Interior Unikommart GLB shelf props only render when player is near Unikommart
-      const martHyst = unikommart.interiorAssetsGroup.visible ? 3 : 0;
-      const martRadZ = currentQuality === 'LOW' ? 20 : 28;
-      const martRadX = currentQuality === 'LOW' ? 18 : 24;
-      const nearUnikommartInterior =
-        Math.abs(pz - UNIKOMMART_CENTER_Z) <= martRadZ + martHyst &&
-        Math.abs(px - UNIKOMMART_CENTER_X) <= martRadX + martHyst;
-      if (unikommart.interiorAssetsGroup.visible !== nearUnikommartInterior) {
-        unikommart.interiorAssetsGroup.visible = nearUnikommartInterior;
-      }
+      updateShopWindows(px, pz);
 
       const maxDistZ =
         currentQuality === 'LOW'
@@ -6123,7 +6195,7 @@ export function buildDagoToUnikomStreetCorridor(
         const ref = zoneParkedCarRefs[i];
         if (ref.root.userData.isParkedCarTaken) continue;
         const limit = ref.root.visible ? maxDistZ + 5 : maxDistZ;
-        const near = !farEastWestFromDu && Math.abs(ref.worldZ - pz) <= limit;
+        const near = !farEastWestFromDu && (ref.worldX-px)**2 + (ref.worldZ-pz)**2 <= limit*limit;
         if (ref.root.visible !== near) ref.root.visible = near;
       }
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {

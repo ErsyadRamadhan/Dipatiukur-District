@@ -1,3 +1,4 @@
+import { focusDialog } from '../ui/District';
 import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useLabStore, WASTED_RESPAWN_DELAY_MS } from '../../store';
@@ -162,6 +163,7 @@ export function PlayerHealthOverlay() {
       {playerWasted && (
         <div
           data-testid="wasted-overlay"
+          ref={focusDialog}
           role="alertdialog"
           aria-modal="true"
           aria-label="WASTED"
@@ -180,11 +182,10 @@ export function PlayerHealthOverlay() {
           {/* Brief monochrome impact shock flash on lethal hit */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-white/70 wasted-shock-flash"
+            className="pointer-events-none absolute inset-0 bg-white/20 wasted-shock-flash"
           />
 
-          {/* Center horizontal translucent GTA V letterbox banner with crisp transparent PNG */}
-          <div className="relative z-10 w-full bg-black/72 border-y border-white/10 py-6 sm:py-8 px-4 flex flex-col items-center text-center shadow-[0_24px_64px_rgba(0,0,0,0.84)] wasted-backdrop-enter">
+          <div className="du-respawn app-ui">
             <img
               src="/images/wasted-banner.png"
               alt="WASTED"
@@ -192,7 +193,7 @@ export function PlayerHealthOverlay() {
               height={260}
               data-testid="wasted-banner-img"
               draggable={false}
-              className="wasted-png-enter w-[250px] sm:w-[390px] md:w-[450px] max-w-[82vw] h-auto select-none pointer-events-none"
+              className="du-out"
             />
             <span className="sr-only">WASTED</span>
 
@@ -202,8 +203,8 @@ export function PlayerHealthOverlay() {
               </p>
             )}
 
-            <p className="mt-2 app-mono text-[11px] sm:text-xs font-semibold text-[#94a3b8] tracking-wide">
-              Respawn di Dipatiukur District dalam {wastedCountdownSec} detik...
+            <p className="du-countdown">
+              Kembali ke distrik dalam {wastedCountdownSec} detik
             </p>
 
             {canEarlyRespawn && (
@@ -211,7 +212,7 @@ export function PlayerHealthOverlay() {
                 type="button"
                 data-testid="wasted-respawn-btn"
                 onClick={() => respawnPlayerAtInitialSpawn()}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-[3px] bg-[#1e293b]/90 hover:bg-[#334155] border border-white/20 px-3.5 py-1.5 app-mono text-[11px] font-bold text-[#f8fafc] transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="du-alt"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#f87171]" aria-hidden="true" />
                 <span>Respawn Sekarang (Spasi)</span>

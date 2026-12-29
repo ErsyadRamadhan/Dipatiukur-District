@@ -510,6 +510,18 @@ class SoundEngine {
     src.stop(startTime + duration + 0.015);
   }
 
+  playCableTool(action: 'strip' | 'cut' | 'crimp' | 'snap'): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+    const t = ctx.currentTime;
+    const [length, hz] = { strip: [0.14, 3500], cut: [0.046, 5250], crimp: [0.075, 1150], snap: [0.023, 2350] }[action];
+    this.playFilteredNoiseBurst(ctx, t, length, 'bandpass', hz, hz * .56, 1.8, .19 * vol);
+    if (action === 'crimp' || action === 'cut') {
+      this.playFilteredNoiseBurst(ctx, t + length * .68, .04, 'bandpass', 3900, 900, 2, .24 * vol);
+    }
+  }
+
   playDoorAction(opening: boolean): void {
     const ctx = this.ensureContext();
     const vol = this.getVolume();

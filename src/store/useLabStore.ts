@@ -291,6 +291,7 @@ export type InteractablePart =
   | 'SERVER_RACK_DOOR'
   | 'SERVER_ROUTER_SWITCH'
   | 'SERVER_CISCO_CONSOLE'
+  | 'UTP_BENCH'
   | 'MCB_MAIN_BREAKER'
   | 'LECTURER_CHAIR'
   | 'LECTURER_LAPTOP'
@@ -426,6 +427,9 @@ export interface LabStoreState extends LabSettings {
   serverRackDoorOpen: boolean;
   labNetworkOnline: boolean;
   serverCiscoModalOpen: boolean;
+  utpOpen: boolean;
+  requestCableMode: boolean;
+  setUtpOpen: (open: boolean) => void;
   ciscoSwitchConfig: CiscoSwitchConfig;
   cabinetDoorOpen: boolean;
   cabinetItemsTaken: Record<CabinetItemId, boolean>;
@@ -498,7 +502,7 @@ export interface LabStoreState extends LabSettings {
 export interface LabStoreActions {
   startRoaming: () => void;
   pauseLab: () => void;
-  focusWorkstation: (pcId: WorkstationId) => void;
+  focusWorkstation: (pcId: WorkstationId, requestCableMode?: boolean) => void;
   spectateWorkstation: (pcId: WorkstationId) => void;
   finishTransitionToWorkstation: () => void;
   enterFocusMode: () => void;
@@ -730,6 +734,9 @@ export const useLabStore = create<LabStore>()(
       serverRackDoorOpen: false,
       labNetworkOnline: true,
       serverCiscoModalOpen: false,
+      utpOpen: false,
+      requestCableMode: false,
+      setUtpOpen: (utpOpen) => set({ utpOpen, hoveredTarget: null }),
       ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
       cabinetDoorOpen: false,
       cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },
@@ -829,6 +836,7 @@ export const useLabStore = create<LabStore>()(
           hardwareModalOpen: false,
           acModalOpen: false,
           serverCiscoModalOpen: false,
+          utpOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
@@ -846,6 +854,7 @@ export const useLabStore = create<LabStore>()(
           projectorModalOpen: false,
           acModalOpen: false,
           serverCiscoModalOpen: false,
+          utpOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
@@ -856,7 +865,7 @@ export const useLabStore = create<LabStore>()(
           activeEmote: null,
         }),
 
-      focusWorkstation: (pcId) =>
+      focusWorkstation: (pcId, requestCableMode = false) =>
         set((s) => {
           const occupant = getRemoteWorkstationSeatOccupant(pcId);
           if (occupant) {
@@ -872,6 +881,7 @@ export const useLabStore = create<LabStore>()(
             // Operating a desk puts the player in the Lab (the engine moves them there when they were outside)
             playerInLabRoom: true,
             focusedWorkstationId: pcId,
+            requestCableMode,
             isSpectating: false,
             whiteboardFocused: false,
             lecturerSeated: false,
@@ -919,6 +929,8 @@ export const useLabStore = create<LabStore>()(
 
       leaveWorkstation: () =>
         set({
+          utpOpen: false,
+          requestCableMode: false,
           interactionMode: 'TRANSITIONING',
           isFocusMode: false,
           hardwareModalOpen: false,
@@ -1363,10 +1375,7 @@ export const useLabStore = create<LabStore>()(
 
       setLocatorOpen: (open) =>
         set((s) => {
-          // The main menu's "Pilih Meja PC" picks a desk before entering the world, wherever the spawn is;
-          // while roaming the desk map still only opens inside the Lab classroom.
-          const fromMainMenu = s.interactionMode === 'START' && s.activeLocation === 'LAB';
-          if (open && !fromMainMenu && (s.activeLocation !== 'LAB' || !s.playerInLabRoom)) {
+          if (open && (s.interactionMode === 'START' || s.activeLocation !== 'LAB' || !s.playerInLabRoom)) {
             return s.locatorOpen ? { locatorOpen: false } : s;
           }
           return { locatorOpen: open };
@@ -1617,6 +1626,7 @@ export const useLabStore = create<LabStore>()(
           projectorModalOpen: false,
           acModalOpen: false,
           serverCiscoModalOpen: false,
+          utpOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
@@ -2077,6 +2087,7 @@ export const useLabStore = create<LabStore>()(
               chatOpen: false,
               acModalOpen: false,
               serverCiscoModalOpen: false,
+              utpOpen: false,
               projectorModalOpen: false,
               betuahCashierModalOpen: false,
               betuahFridgeModalOpen: false,
@@ -2235,6 +2246,7 @@ export const useLabStore = create<LabStore>()(
           playerInLabRoom: WORLD_SPAWN_IN_LAB_ROOM,
           labNetworkOnline: true,
           serverCiscoModalOpen: false,
+          utpOpen: false,
           ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
           cabinetDoorOpen: false,
           cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },

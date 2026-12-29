@@ -19,6 +19,7 @@ export interface WarungSpgBikeSlot {
 
 export interface WarungSpgHandle {
   group: THREE.Group;
+  interiorGroup: THREE.Group;
   bikeSlots: WarungSpgBikeSlot[];
   dispose: () => void;
 }
@@ -1634,9 +1635,9 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   }
 
   // Hollow L1 exterior/interior side walls (South/LEFT z = -20.30, North/RIGHT z = -25.50) + rear closing wall (x = -63.7)
-  addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -20.3, interiorGreenWallMat, undefined, true);
-  addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -25.5, interiorGreenWallMat, undefined, true);
-  addBox(interiorGroup, 0.28, 4.32, WIDTH_Z, -63.68, SW_Y + 2.16, CENTER_Z, interiorCreamWallMat, undefined, true);
+  addBox(root, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -20.3, interiorGreenWallMat, undefined, true);
+  addBox(root, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -25.5, interiorGreenWallMat, undefined, true);
+  addBox(root, 0.28, 4.32, WIDTH_Z, -63.68, SW_Y + 2.16, CENTER_Z, interiorCreamWallMat, undefined, true);
   // Interior pale cream upper wall bands along LEFT & RIGHT walls
   addBox(interiorGroup, 11.8, 1.5, 0.04, -57.55, SW_Y + 2.35, -20.42, interiorCreamWallMat);
   addBox(interiorGroup, 11.8, 1.5, 0.04, -57.55, SW_Y + 2.35, -25.38, interiorCreamWallMat);
@@ -2255,6 +2256,7 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
 
   return {
     group: root,
+    interiorGroup,
     bikeSlots,
     dispose,
   };

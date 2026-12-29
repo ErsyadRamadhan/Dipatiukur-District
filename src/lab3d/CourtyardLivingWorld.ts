@@ -181,6 +181,7 @@ interface CampusCatAnim {
 type NpcBehavior = 'STANDING_IDLE' | 'SEATED_BENCH' | 'PATROL_WALK' | 'CROSSWALK_CROSS';
 
 interface NpcPatrolSpec {
+  destinationZ?: number;
   axis: 'x' | 'z';
   min: number;
   max: number;
@@ -188,7 +189,15 @@ interface NpcPatrolSpec {
   dir: 1 | -1;
 }
 
+function lerpAngle(current: number, target: number, alpha: number) {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
 interface NpcCrossingSpec {
+  sidewalkZ?: number;
+  returningToCrossing?: boolean;
   minX: number;
   maxX: number;
   z: number;
@@ -199,6 +208,48 @@ interface NpcCrossingSpec {
   roadMaxX: number;
   curbY: number;
   roadY: number;
+}
+
+// Stay on one continuous sidewalk. The RP junction splits the two walks.
+const campusCrossings = [-65.4, -63.4, -61.8, -13.2];
+const shopCrossings = [-175.5, -196.5, -233.5];
+
+function planSidewalkTrip(c: NpcCrossingSpec, z: number) {
+  const campus = z > -119.2;
+  const min = campus ? -108 : -236;
+  const max = campus ? -6 : -131;
+  const direction = z < min + 10 ? 1 : z > max - 10 ? -1 : Math.random() < .5 ? -1 : 1;
+  c.sidewalkZ = THREE.MathUtils.clamp(z + direction * (8 + Math.random() * 25), min, max);
+  c.returningToCrossing = false;
+}
+
+function walkSidewalk(slot: RealisticNpcSlot, c: NpcCrossingSpec, dt: number) {
+  const p = slot.root.position;
+  const dz = c.sidewalkZ! - p.z;
+  const step = c.speed * dt;
+  p.z += THREE.MathUtils.clamp(dz, -step, step);
+  const curb = c.dir === 1 ? c.minX : c.maxX;
+  p.x += THREE.MathUtils.clamp(curb - p.x, -step, step);
+  slot.homeX = curb;
+  slot.homeZ = p.z;
+  slot.homeY = p.y = c.curbY;
+  slot.root.rotation.y = lerpAngle(slot.root.rotation.y, dz > 0 ? 0 : Math.PI, Math.min(1, dt * 6));
+  if (Math.abs(dz) > step || Math.abs(curb - p.x) > .1) return;
+  if (c.returningToCrossing) {
+    c.sidewalkZ = undefined;
+    slot.pauseTimerSec = .4 + Math.random() * c.waitSec;
+  } else if (Math.random() < .34) {
+    planSidewalkTrip(c, p.z);
+    slot.pauseTimerSec = Math.random() * 3;
+  } else {
+    const stops = p.z > -119.2 ? campusCrossings : shopCrossings;
+    const nearby = stops.filter(z => z !== c.z && Math.abs(z - p.z) < 42);
+    const choices = nearby.length ? nearby : stops;
+    c.z = choices[Math.floor(Math.random() * choices.length)];
+    c.sidewalkZ = c.z;
+    c.returningToCrossing = true;
+    slot.pauseTimerSec = Math.random() * 2;
+  }
 }
 
 interface RealisticNpcSlot {
@@ -865,6 +916,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.17,
+      carModel: variant,
       roamCity: true,
       ...(isPool
         ? {
@@ -1402,6 +1454,7 @@ export function buildCourtyardLivingWorld(
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: isAmbulance ? 1.3 : 4.7,
+      carModel: isAmbulance ? 'VAN' : 'SEDAN',
       roamCity: true,
       emergencyRole: role,
       emergencyActive: false,
@@ -2192,6 +2245,25 @@ export function buildCourtyardLivingWorld(
   const roadMaxWorldX = DEFAULT_ROAD_MAX_X + DIPATI_UKUR_SHIFT_X;
   const crossMinX = -45.55 + DIPATI_UKUR_SHIFT_X;
   const crossMaxX = -31.65 + DIPATI_UKUR_SHIFT_X;
+
+  // Stagger arrivals on both approaches instead of spawning a crowd on the stripes.
+  for (const [i, z] of [-81, -53, -43, -89].entries()) {
+    const west = i % 2 === 0;
+    const target = campusCrossings[i % 3];
+    registerNpc({
+      name: 'NpcCampusWalker' + i, x: west ? crossMinX : crossMaxX, z,
+      y: COURTYARD_UPPER_Y + .08, rotY: z < target ? 0 : Math.PI,
+      variant: i < 2 ? 'female' : 'male', behavior: 'CROSSWALK_CROSS',
+      outfitTopHex: [0x364865, 0xc6a67e, 0x727952, 0x892e3b][i],
+      outfitBottomHex: 0x242735, timeOffset: i * .73,
+      crossing: {
+        minX: crossMinX, maxX: crossMaxX, z: target, sidewalkZ: target, returningToCrossing: true,
+        speed: 1.15 + Math.random() * .46, dir: west ? 1 : -1, waitSec: 2,
+        roadMinX: roadMinWorldX, roadMaxX: roadMaxWorldX,
+        curbY: COURTYARD_UPPER_Y + .08, roadY: COURTYARD_UPPER_Y + .01,
+      },
+    });
+  }
 
   registerNpc({
     name: 'NpcZebraCrossStudent',
@@ -3362,12 +3434,6 @@ export function buildCourtyardLivingWorld(
     }
   };
 
-  const lerpAngle = (current: number, target: number, alpha: number): number => {
-    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
-    if (diff < -Math.PI) diff += Math.PI * 2;
-    return current + diff * alpha;
-  };
-
   let lastAmbientGreetGlobalMs = 0;
 
   const getInteractiveNpcs = (): InteractiveNpcSnapshot[] => {
@@ -4181,7 +4247,14 @@ export function buildCourtyardLivingWorld(
         if (slot.root.visible !== near) {
           slot.root.visible = near;
         }
-        if (!near) continue;
+        if (!near) {
+          // Keep approaching students moving without animating offscreen rigs.
+          if (slot.crossing?.sidewalkZ !== undefined && slot.mood === 'CALM') {
+            if (slot.pauseTimerSec > 0) slot.pauseTimerSec -= clampedDt;
+            else walkSidewalk(slot, slot.crossing, clampedDt);
+          }
+          continue;
+        }
         // Eyeballs / teeth are sub-pixel at range: skip their draw calls until the player is close enough to see them
         if (slot.detailLod) updateCharacterDetailLod(slot.detailLod, Math.sqrt(playerDistSq));
       }
@@ -4503,7 +4576,15 @@ export function buildCourtyardLivingWorld(
       }
 
       // Active traffic-aware zebra / street crossing AI
-      if (slot.crossing && slot.mood === 'CALM') {
+      if (slot.crossing?.sidewalkZ !== undefined && slot.mood === 'CALM') {
+        if (slot.pauseTimerSec > 0 || playerDistSq < 1.2) {
+          slot.pauseTimerSec = Math.max(0, slot.pauseTimerSec - clampedDt);
+          switchNpcClip(slot, 'idle', .9);
+        } else {
+          walkSidewalk(slot, slot.crossing, clampedDt);
+          switchNpcClip(slot, 'walk', slot.crossing.speed / 1.32);
+        }
+      } else if (slot.crossing && slot.mood === 'CALM') {
         const c = slot.crossing;
         const curX = slot.root.position.x;
         const onAsphalt = curX > c.roadMinX + 0.15 && curX < c.roadMaxX - 0.15;
@@ -4652,16 +4733,12 @@ export function buildCourtyardLivingWorld(
               if (Math.abs(curZ - c.z) > 0.04) {
                 slot.root.position.z = THREE.MathUtils.lerp(curZ, c.z, Math.min(1, clampedDt * 2.4));
               }
-              if (c.dir === 1 && nx >= c.maxX) {
-                nx = c.maxX;
-                c.dir = -1;
+              if (c.dir === 1 ? nx >= c.maxX : nx <= c.minX) {
+                nx = c.dir === 1 ? c.maxX : c.minX;
+                c.dir = c.dir === 1 ? -1 : 1;
                 slot.crossingCommitted = false;
-                slot.pauseTimerSec = c.waitSec;
-              } else if (c.dir === -1 && nx <= c.minX) {
-                nx = c.minX;
-                c.dir = 1;
-                slot.crossingCommitted = false;
-                slot.pauseTimerSec = c.waitSec;
+                planSidewalkTrip(c, slot.root.position.z);
+                slot.pauseTimerSec = Math.random() * .6;
               }
               slot.root.position.x = nx;
               slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 9));
@@ -4685,14 +4762,14 @@ export function buildCourtyardLivingWorld(
           const p = slot.patrol;
           if (p.axis === 'z') {
             let nz = slot.root.position.z + p.dir * p.speed * clampedDt;
-            if (nz >= p.max) {
-              nz = p.max;
-              p.dir = -1;
-              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
-            } else if (nz <= p.min) {
-              nz = p.min;
-              p.dir = 1;
-              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
+            const target = p.destinationZ ?? (p.dir > 0 ? p.max : p.min);
+            if ((nz - target) * p.dir >= 0) {
+              nz = target;
+              const margin = (p.max - p.min) * .2;
+              p.dir = nz <= p.min + margin ? 1 : nz >= p.max - margin ? -1 : Math.random() < .5 ? 1 : -1;
+              const end = p.dir > 0 ? p.max : p.min;
+              p.destinationZ = THREE.MathUtils.lerp(nz, end, .4 + .6 * Math.random());
+              slot.pauseTimerSec = .45 + Math.random() * 3;
             }
             slot.root.position.z = nz;
             // Subtle polite pedestrian sidestep when player stands right in their sidewalk path

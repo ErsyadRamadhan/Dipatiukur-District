@@ -922,6 +922,14 @@ export const GLASS_DOOR_BOUNDS = {
   z: ROOM_DEPTH / 2,
 } as const;
 
+export function shouldShowLabInterior(x: number, z: number, wasVisible: boolean): boolean {
+  if (isInsideLabRoom(x, z)) return true;
+  const approach = wasVisible ? 7 : 5;
+  const lateral = Math.max(0, Math.abs(x - GLASS_DOOR_BOUNDS.x) - GLASS_DOOR_BOUNDS.halfWidth);
+  const depth = z - GLASS_DOOR_BOUNDS.z;
+  return depth >= -.1 && lateral * lateral + depth * depth <= approach * approach;
+}
+
 export const LAB_COURTYARD_BOUNDS = {
   minX: -24.5,
   maxX: 15.2,
@@ -1656,6 +1664,7 @@ export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'wooden-cabinet', minX: 2.7, maxX: 4.14, minZ: 6.68, maxZ: 7.36 },
   // Front-right lecturer desk & chair (meja dosen)
   { id: 'lecturer-desk', minX: 2.75, maxX: 4.55, minZ: -7.2, maxZ: -5.75 },
+  { id: 'utp-bench', minX: -4.95, maxX: -2.85, minZ: -7.29, maxZ: -6.45 },
   // 16 desks + 16 chairs
   ...WORKSTATION_SLOTS.flatMap<AabbCollider2D>((slot) => [
     {

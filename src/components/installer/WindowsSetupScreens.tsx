@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Wrench } from 'lucide-react';
 import { WINDOWS_EDITIONS } from '../../engine/hardware';
 import type { WindowsEdition } from '../../engine/types';
-import { useSimulationStore, useWorkstationId } from '../../store';
-import { getSetupUiSnapshot, setSetupUiSnapshot } from '../../store/screenUiSync';
+import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
+import { getSetupUiSnapshot, setSetupUiSnapshot, subscribeScreenUi } from '../../store/screenUiSync';
 import { WindowsLogo } from '../common/WindowsLogo';
 import { SetupWindowFrame } from './SetupWindowFrame';
 
@@ -37,6 +37,8 @@ function formatProductKey(raw: string): string {
 export function WindowsSetupScreens() {
   const pcId = useWorkstationId();
   const initialUi = useMemo(() => getSetupUiSnapshot(pcId), [pcId]);
+  const spectator = useLabStore(s => s.isSpectating);
+  const mirror = useSyncExternalStore(subscribeScreenUi, () => getSetupUiSnapshot(pcId));
 
   const simState = useSimulationStore((s) => s.state);
   const installer = useSimulationStore((s) => s.installer);
@@ -53,28 +55,32 @@ export function WindowsSetupScreens() {
 
   const [keyInput, setKeyInput] = useState(() => initialUi?.productKey ?? installer.productKey);
   const [keyError, setKeyError] = useState('');
-  const [selectedEdition, setSelectedEdition] = useState<WindowsEdition>(
+  const [edition, setSelectedEdition] = useState<WindowsEdition>(
     () => initialUi?.edition ?? installer.edition
   );
-  const [licenseChecked, setLicenseChecked] = useState(
+  const [accepted, setLicenseChecked] = useState(
     () => initialUi?.licenseAccepted ?? installer.licenseAccepted
   );
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(
+  const [upgradeOpen, setUpgradeDialogOpen] = useState(
     () => initialUi?.upgradeDialogOpen ?? false
   );
+  const selectedEdition = spectator ? mirror?.edition ?? installer.edition : edition;
+  const licenseChecked = spectator ? mirror?.licenseAccepted ?? installer.licenseAccepted : accepted;
+  const upgradeDialogOpen = spectator ? mirror?.upgradeDialogOpen ?? false : upgradeOpen;
 
   useEffect(() => {
+    if (spectator) return;
     setSetupUiSnapshot(pcId, {
       edition: selectedEdition,
       licenseAccepted: licenseChecked,
       productKey: keyInput,
       upgradeDialogOpen,
     });
-  }, [keyInput, licenseChecked, pcId, selectedEdition, upgradeDialogOpen]);
+  }, [keyInput, licenseChecked, pcId, selectedEdition, upgradeDialogOpen, spectator]);
 
   // Handle "Setup is starting..." automatic transition into ACTIVATION
   useEffect(() => {
-    if (simState !== 'WINDOWS_SETUP' || installer.setupSubStep !== 'STARTING') return;
+    if (spectator || simState !== 'WINDOWS_SETUP' || installer.setupSubStep !== 'STARTING') return;
     const t = window.setTimeout(
       () => {
         transitionTo('ACTIVATION');
@@ -82,10 +88,11 @@ export function WindowsSetupScreens() {
       simulationSpeed === 2 ? 600 : 1300
     );
     return () => window.clearTimeout(t);
-  }, [installer.setupSubStep, simState, simulationSpeed, transitionTo]);
+  }, [installer.setupSubStep, simState, simulationSpeed, transitionTo, spectator]);
 
   // Keyboard shortcuts for Windows Setup (edition ArrowUp/Down, Alt+<key> mnemonics, Escape dialog close)
   useEffect(() => {
+    if (spectator) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (simState === 'EDITION_SELECTION' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
@@ -157,6 +164,7 @@ export function WindowsSetupScreens() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    spectator,
     acceptLicenseAndContinue,
     installer.setupSubStep,
     keyInput,

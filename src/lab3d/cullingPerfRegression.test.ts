@@ -27,11 +27,19 @@ describe('culling and batching performance regressions', () => {
       // Simulate preloadAllAssets Step 3 shader warmup toggling all zones visible then restoring
       courtyard.setForceAllVisibleForWarmup(true);
       const kampusInner = courtyard.group.getObjectByName('KampusDagoInnerCullZone');
+      const kampusExterior = courtyard.group.getObjectByName('KampusDagoExterior')!;
       expect(kampusInner).toBeTruthy();
       expect(kampusInner!.visible).toBe(true);
+      expect(kampusExterior.visible).toBe(false);
 
       courtyard.setForceAllVisibleForWarmup(false, { x: -40.9, z: -101.3 });
       expect(kampusInner!.visible).toBe(false);
+      expect(kampusExterior.visible).toBe(true);
+
+      courtyard.setForceAllVisibleForWarmup(false, { x: -73.3, z: -533.3 });
+      expect(kampusInner!.visible).toBe(false);
+      expect(kampusExterior.visible).toBe(true);
+      expect(kampusExterior.parent).toBe(courtyard.group);
 
       // Subsequent normal frame at (-40.9, -101.3) must keep KampusDagoInnerCullZone & Unikommart interior culled
       courtyard.update(
@@ -49,6 +57,10 @@ describe('culling and batching performance regressions', () => {
       const unikommartInterior = courtyard.group.getObjectByName('UnikommartInteriorGlbAssets');
       expect(unikommartInterior).toBeTruthy();
       expect(unikommartInterior!.visible).toBe(false);
+
+      courtyard.setForceAllVisibleForWarmup(false, { x: -3.75, z: 10 });
+      expect(kampusInner!.visible).toBe(true);
+      expect(kampusExterior.visible).toBe(false);
     } finally {
       courtyard.dispose();
     }

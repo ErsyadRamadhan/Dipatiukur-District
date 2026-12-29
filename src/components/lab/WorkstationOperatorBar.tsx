@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Cable,
   Eye,
   HardDrive,
   Keyboard,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
+import { getDesk } from '../../lab3d/utp/desk';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
@@ -159,6 +161,9 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
       {
         pcId,
         state: fresh.state,
+        hardware: fresh.hardware,
+        postInstallPhase: fresh.postInstallPhase,
+        simulationSpeed: fresh.simulationSpeed,
         monitorPoweredOn: fresh.monitorPoweredOn,
         bios: fresh.bios,
         disks: fresh.disks,
@@ -176,21 +181,21 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
 
   const renderSpectateControls = (btnSize: ButtonSize, darkShell: boolean) => (
     <div
-      className={`flex items-center gap-2 ${darkShell ? 'text-[#F4F8FF]' : 'text-[#0B1D3A]'}`}
+      className={`flex items-center gap-2 ${darkShell ? 'text-newsprint' : 'text-print'}`}
       data-testid="spectate-readonly-bar"
     >
       <span
         data-testid="spectate-mode-badge"
         className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 app-mono text-[10.5px] font-semibold uppercase ${
           darkShell
-            ? 'border-[#60A5FA] bg-[#0046A8] text-white'
-            : 'border-[#0B66E4] bg-[#EAF2FF] text-[#0046A8]'
+            ? 'border-[#60A5FA] bg-wayfinding text-white'
+            : 'border-wayfinding bg-mist text-wayfinding'
         }`}
       >
         <Eye className="w-3 h-3" aria-hidden="true" />
         <span>WATCHING {occupant ? occupant.username : 'READ-ONLY'}</span>
       </span>
-      <span className={`app-mono text-[11px] ${darkShell ? 'text-[#DBEAFE]' : 'text-[#334E73]'}`}>
+      <span className={`app-mono text-[11px] ${darkShell ? 'text-mist' : 'text-copy'}`}>
         {occupant
           ? `Read-Only Spectate · Watching ${occupant.username} on ${pcId}`
           : `Read-Only Spectate · ${pcId} is currently available`}
@@ -212,7 +217,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
     <>
       <div
         className={`hidden sm:flex items-center gap-2 pr-2 border-r ${
-          darkShell ? 'border-[#1E3A6E]' : 'border-[#D6E4F7]'
+          darkShell ? 'border-[#1E3A6E]' : 'border-rule'
         }`}
       >
         <div
@@ -230,7 +235,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
           />
           <span
             className={`text-[11px] font-semibold app-mono ${
-              darkShell ? 'text-[#DBEAFE]' : 'text-[#334E73]'
+              darkShell ? 'text-mist' : 'text-copy'
             }`}
           >
             CPU
@@ -242,10 +247,10 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
               hddLedOn
                 ? darkShell
                   ? 'text-[#38BDF8]'
-                  : 'text-[#0B66E4]'
+                  : 'text-wayfinding'
                 : darkShell
                   ? 'text-[#BFDBFE]'
-                  : 'text-[#526C91]'
+                  : 'text-note'
             }`}
             aria-hidden="true"
           />
@@ -295,10 +300,10 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             : 'Turn On Monitor Screen'
         }
         data-testid="bezel-monitor-power-btn"
-        className={!monitorPoweredOn ? 'text-[#526C91]' : ''}
+        className={!monitorPoweredOn ? 'text-note' : ''}
       >
         <Monitor
-          className={`w-3.5 h-3.5 ${monitorPoweredOn ? 'text-[#0E9F6E]' : 'text-[#526C91]'}`}
+          className={`w-3.5 h-3.5 ${monitorPoweredOn ? 'text-[#0E9F6E]' : 'text-note'}`}
           aria-hidden="true"
         />
         <span>{monitorPoweredOn ? 'Monitor On' : 'Monitor Off'}</span>
@@ -314,7 +319,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
           }}
           title="Restart CPU"
         >
-          <RotateCw className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+          <RotateCw className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
           <span className="hidden sm:inline">Reset</span>
         </Button>
       )}
@@ -360,7 +365,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
       {showBiosShortcuts && (
         <div
           className={`flex items-center gap-1.5 pl-2 border-l ${
-            darkShell ? 'border-[#1E3A6E]' : 'border-[#D6E4F7]'
+            darkShell ? 'border-[#1E3A6E]' : 'border-rule'
           }`}
         >
           {simState !== 'BIOS_SETUP' ? (
@@ -413,7 +418,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
         onClick={() => setHardwareModalOpen(true)}
         data-testid="open-hardware-bench-btn"
       >
-        <Settings2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+        <Settings2 className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
         <span>
           Hardware<span className={darkShell ? 'hidden xl:inline' : ''}> &amp; Kabel</span>
         </span>
@@ -432,26 +437,29 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
         </Button>
       ) : (
         <div
-          className="inline-flex items-center gap-1 rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-1.5 py-0.5"
+            role="group"
+            aria-label={`Reset pabrik ${pcId}`}
+            className="du-confirm"
           data-testid="confirm-reset-pc-panel"
         >
-          <Button
-            variant="destructiveSolid"
-            size="xs"
-            onClick={handleConfirmResetPc}
-            data-testid="confirm-reset-pc-btn"
-          >
-            Konfirmasi Reset {pcId}
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => setConfirmResetPc(false)}
-            data-testid="cancel-reset-pc-btn"
-          >
-            Batal
-          </Button>
-        </div>
+            <strong>Reset {pcId}?</strong>
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() => setConfirmResetPc(false)}
+              data-testid="cancel-reset-pc-btn"
+            >
+              Batal
+            </Button>
+            <Button
+              variant="destructiveSolid"
+              size="xs"
+              onClick={handleConfirmResetPc}
+              data-testid="confirm-reset-pc-btn"
+            >
+              Konfirmasi Reset {pcId}
+            </Button>
+          </div>
       )}
     </>
   );
@@ -462,7 +470,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
       <div
         ref={bottomBarRef}
         onMouseDown={(e) => e.preventDefault()}
-        className="fixed bottom-0 left-0 right-0 min-h-[44px] sm:min-h-0 sm:h-9 z-30 bg-[#0A1D3D] border-t-2 border-t-[#0B66E4] px-2 sm:px-2.5 py-1 sm:py-0 flex items-center justify-between gap-2 text-[11px] text-[#F4F8FF] app-ui focus-bar-enter"
+        className="du-focus-strip app-ui focus-bar-enter"
         style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
         data-testid="focus-mode-bar"
       >
@@ -485,7 +493,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             data-testid="leave-workstation-btn"
             className="min-h-[34px] sm:min-h-0"
           >
-            <ArrowLeft className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
+            <ArrowLeft className="w-3 h-3 text-wayfinding" aria-hidden="true" />
             <span className="hidden min-[420px]:inline">Kembali ke Lab</span>
             <span className="min-[420px]:hidden">Lab</span>
           </Button>
@@ -504,7 +512,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             className="min-h-[34px] sm:min-h-0"
           >
             <MessageSquare
-              className={`w-3 h-3 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+              className={`w-3 h-3 ${chatOpen ? 'text-white' : 'text-wayfinding'}`}
               aria-hidden="true"
             />
             <span className="hidden sm:inline">Chat</span>
@@ -536,7 +544,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
           )}
 
           <div className="hidden md:flex items-center gap-1.5 pl-1.5 border-l border-[#1E3A6E] shrink-0">
-            <span className="app-display text-[11.5px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
+            <span className="app-display text-[11.5px] font-bold px-1.5 py-0.5 rounded-[2px] bg-wayfinding text-white shrink-0">
               {pcId}
             </span>
             <span
@@ -550,7 +558,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
                 <span className="px-1.5 py-0.5 rounded-[2px] bg-[#132E5B] border border-[#2D5597] text-[#93C5FD] font-semibold">
                   {inputModeLabel}
                 </span>
-                <span className="app-mono text-[#BDD3F0]">{inputShortcutHint}</span>
+                <span className="app-mono text-rule">{inputShortcutHint}</span>
               </span>
             )}
           </div>
@@ -568,7 +576,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
   // NORMAL MONITOR VIEW: Crisp UNIKOM Blue & White corner bar & bottom deck
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-2.5 sm:px-3.5 py-2 sm:py-2.5 app-ui normal-hud-enter"
+      className="du-station pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-2.5 sm:px-3.5 py-2 sm:py-2.5 app-ui normal-hud-enter"
       style={{
         paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
         paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
@@ -579,7 +587,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
       <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-1.5 sm:px-2 py-1 sm:py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)] min-w-0"
+          className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 rounded-[3px] bg-white/95 border border-rule px-1.5 sm:px-2 py-1 sm:py-1.5 text-[12px] text-print shadow-[var(--shadow-md)] min-w-0"
         >
           <Button
             variant="secondary"
@@ -588,7 +596,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             data-testid="leave-workstation-btn"
             className="min-h-[36px] sm:min-h-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+            <ArrowLeft className="w-3.5 h-3.5 text-wayfinding" aria-hidden="true" />
             <span className="hidden min-[440px]:inline">Kembali ke Lab</span>
             <span className="min-[440px]:hidden">Lab</span>
             <Kbd className="hidden sm:inline-flex">
@@ -596,27 +604,33 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             </Kbd>
           </Button>
 
+          {!isSpectating && (
+            <Button variant="secondary" size="sm" onClick={() => getDesk(pcId).setMode('rj45')}
+              data-testid="desk-rj45" title="Beralih ke praktikum jaringan">
+              <Cable className="w-4 h-4" /> RJ45
+            </Button>
+          )}
           <div className="flex items-center gap-1.5 sm:gap-2 pr-1 min-w-0">
-            <span className="app-display text-[11.5px] sm:text-[12px] font-bold px-1.5 sm:px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
+            <span className="app-display text-[11.5px] sm:text-[12px] font-bold px-1.5 sm:px-2 py-0.5 rounded-[2px] bg-wayfinding text-white shrink-0">
               {pcId}
             </span>
             <span
-              className="app-mono text-[10.5px] sm:text-[11px] font-medium text-[#334E73] truncate"
+              className="app-mono text-[10.5px] sm:text-[11px] font-medium text-copy truncate"
               data-testid="sim-state-badge"
             >
               {stateLabel} · {bios.bootMode}
             </span>
             {isSpectating ? (
-              <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#0B66E4] bg-[#EAF2FF] px-2 py-0.5 app-mono text-[10.5px] font-semibold uppercase text-[#0046A8] shrink-0">
+              <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-wayfinding bg-mist px-2 py-0.5 app-mono text-[10.5px] font-semibold uppercase text-wayfinding shrink-0">
                 <Eye className="w-3 h-3" aria-hidden="true" />
                 <span>READ-ONLY</span>
               </span>
             ) : (
-              <span className="hidden lg:inline-flex items-center gap-1.5 pl-2 border-l border-[#D6E4F7] text-[10.5px] shrink-0">
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#EAF2FF] border border-[#BDD3F0] text-[#0046A8] font-semibold">
+              <span className="hidden lg:inline-flex items-center gap-1.5 pl-2 border-l border-rule text-[10.5px] shrink-0">
+                <span className="px-1.5 py-0.5 rounded-[2px] bg-mist border border-rule text-wayfinding font-semibold">
                   Mode Input: {inputModeLabel}
                 </span>
-                <span className="app-mono text-[#526C91]">({inputShortcutHint})</span>
+                <span className="app-mono text-note">({inputShortcutHint})</span>
               </span>
             )}
           </div>
@@ -639,7 +653,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             className="shadow-[var(--shadow-md)] min-h-[38px] sm:min-h-0"
           >
             <MessageSquare
-              className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+              className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-wayfinding'}`}
               aria-hidden="true"
             />
             <span className="hidden min-[440px]:inline">Chat</span>
@@ -684,14 +698,14 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
 
       <div className="flex flex-col items-center gap-1.5 max-w-full">
         {!isSpectating && hoveredTarget && (
-          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)] max-w-full truncate">
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-wayfinding text-[11px] font-semibold text-print app-mono shadow-[var(--shadow-sm)] max-w-full truncate">
             {hoveredTarget.actionHint}
           </div>
         )}
         <div
           ref={bottomBarRef}
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] px-2 sm:px-2.5 py-1.5 flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible items-center justify-start sm:justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
+          className="du-operate pointer-events-auto rounded-[3px] bg-white/96 border border-rule px-2 sm:px-2.5 py-1.5 flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible items-center justify-start sm:justify-center gap-1.5 text-[11.5px] text-copy shadow-[var(--shadow-md)] max-w-full"
         >
           {isSpectating
             ? renderSpectateControls('sm', false)
