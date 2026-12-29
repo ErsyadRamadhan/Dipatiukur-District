@@ -987,9 +987,16 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     // Disable expensive per-triangle shadow-map rasterization on detailed GLB cars (use 2-tri ground contact shadow instead!)
     // Also hide unseen interior/engine submeshes behind opaque tinted glass (~500K+ tris saved across courtyard & street!)
     const hiddenInteriorPattern = /(InteriorA_Material1|EngineA_Material1|^Q7interior$|^xl6_int_)/i;
+    // The XL6 export puts dashboard meshes under door nodes, and the Audi
+    // gives them generic mesh names. Match their original material as well.
+    const trafficInteriorPattern = /(?:dashboard|steering[_ .-]?wheel|interiortilling|windowinside|xl6_int_|Q7interior)/i;
+    const hideTrafficInterior = slot.isTraffic && !slot.skipWorldCrashRegistry;
     instance.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
-      if (hiddenInteriorPattern.test(obj.name || '')) {
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const trafficInterior = hideTrafficInterior && (trafficInteriorPattern.test(obj.name) ||
+        (materials.length > 0 && materials.every(mat => trafficInteriorPattern.test(mat.name))));
+      if (hiddenInteriorPattern.test(obj.name) || trafficInterior) {
         obj.visible = false;
         return;
       }
