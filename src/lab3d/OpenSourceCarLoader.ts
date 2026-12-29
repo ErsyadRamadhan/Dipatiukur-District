@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { simplifyCar } from './distantCar';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
@@ -899,6 +900,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     return clean;
   };
 
+  const distantShapes = new Map<string, ReturnType<typeof simplifyCar>>();
+  const distantPaints = new Map<string, THREE.BufferGeometry>();
+  let distantMaterial: THREE.MeshLambertMaterial | undefined;
   const mountCarInstance = (template: THREE.Group, slot: CarGlbSlot): void => {
     const profile = CAR_VARIANT_PROFILES[slot.variant];
     const instance = template.clone(true);
@@ -1297,6 +1301,38 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         doorOuterX: resolvedDoorX,
       });
     }
+    // Keep the actual driver and all nearby cars at full detail. Distant
+    // instances share one simplified shell per model and paint colour.
+    if (!slot.skipWorldCrashRegistry && scaledSize.x > 0 && scaledSize.y > 0 && scaledSize.z > 0) {
+      // A parked car may load first. Don't reuse its untextured proxy for moving traffic.
+      const model = slot.isTraffic ? 'traffic:' + slot.variant : slot.variant;
+      let shape = distantShapes.get(model);
+      if (!shape) {
+        shape = simplifyCar(holder, scaledSize, paintMat, slot.isTraffic);
+        distantShapes.set(model, shape);
+        if (shape.surface) {
+          trackMat(shape.surface.mat);
+          if (shape.surface.layers) disposableTextures.add(shape.surface.layers);
+        }
+      }
+      const key = model + ':' + paintMat.color.getHexString();
+      let geometry = distantPaints.get(key);
+      if (!geometry) {
+        geometry = trackGeo(shape.geometryFor(paintMat.color));
+        distantPaints.set(key, geometry);
+      }
+      if (geometry.attributes.position.count) {
+        const material = shape.surface?.mat ??
+          (distantMaterial ??= trackMat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        const far = new THREE.Mesh(geometry, material);
+        far.scale.copy(scaledSize);
+        far.visible = false;
+        const lod = new THREE.LOD();
+        lod.addLevel(holder,0);
+        lod.addLevel(far,slot.isTraffic ? 43 : 34,.14);
+        slot.carRoot.add(lod);
+      }
+    }
     const crashId = slotToCrashId.get(slot);
     const rawCrashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
     const crashEntry =
@@ -1488,6 +1524,8 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       for (const t of disposableTextures) t.dispose();
       for (const m of disposableMaterials) m.dispose();
       disposableGeometries.clear();
+      distantShapes.clear();
+      distantPaints.clear();
       disposableTextures.clear();
       disposableMaterials.clear();
       paintMatCache.clear();

@@ -33,7 +33,6 @@ const FRUSTUM_PAD = 8;
 const MAX_OCCLUDE_SPAN_M = 36;
 
 const _projScreen = new THREE.Matrix4();
-const _frustum = new THREE.Frustum();
 const _box = new THREE.Box3();
 const _camPos = new THREE.Vector3();
 
@@ -297,6 +296,16 @@ export function isAabbOccluded(
 }
 
 export class ViewCuller {
+  private readonly frustum = new THREE.Frustum();
+  private readonly bounds = new THREE.Sphere();
+  private readonly viewDepth = new THREE.Plane();
+
+  /** Use camera-space depth like Three's fog, including the edges of a wide view. */
+  sphereInView(center: THREE.Vector3, radius: number, fogFar: number): boolean {
+    return this.viewDepth.distanceToPoint(center) <= fogFar + radius &&
+      this.frustum.intersectsSphere(this.bounds.set(center, radius));
+  }
+
   private readonly grid = new OccluderGrid();
   private readonly scratch: number[] = [];
   public readonly stats: ViewCullStats = {
@@ -330,7 +339,9 @@ export class ViewCuller {
 
     camera.updateMatrixWorld(true);
     _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    _frustum.setFromProjectionMatrix(_projScreen);
+    this.frustum.setFromProjectionMatrix(_projScreen);
+    const view = camera.matrixWorldInverse.elements;
+    this.viewDepth.setComponents(-view[2], -view[6], -view[10], -view[14]);
     camera.getWorldPosition(_camPos);
 
     for (let i = 0; i < targets.length; i += 1) {
@@ -341,7 +352,7 @@ export class ViewCuller {
         this.stats.visible += 1;
         continue;
       }
-      if (!aabbIntersectsFrustum(target.aabb, _frustum)) {
+      if (!aabbIntersectsFrustum(target.aabb, this.frustum)) {
         target.object.visible = false;
         this.stats.frustumCulled += 1;
         continue;

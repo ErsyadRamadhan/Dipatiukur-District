@@ -16,6 +16,18 @@ function box(minX: number, minZ: number, maxX: number, maxZ: number, height = 10
 }
 
 describe('viewCulling', () => {
+  it('keeps distant cars in the camera view until the entire car fades into fog', () => {
+    const culler = new ViewCuller();
+    const camera = new THREE.PerspectiveCamera(70, 2, .1, 300);
+    camera.position.set(10, 0, 0);
+    camera.lookAt(20, 0, 0);
+    culler.update(camera, []);
+    expect(culler.sphereInView(new THREE.Vector3(150, 0, 90), 3, 148)).toBe(true);
+    expect(culler.sphereInView(new THREE.Vector3(160, 0, 0), 3, 148)).toBe(true);
+    expect(culler.sphereInView(new THREE.Vector3(162, 0, 0), 3, 148)).toBe(false);
+    expect(culler.sphereInView(new THREE.Vector3(-100, 0, 0), 3, 148)).toBe(false);
+  });
+
   it('hits a building AABB with a camera ray and misses a ray beside it', () => {
     const wall = box(-4, 8, 4, 12, 9);
     expect(rayAabbDistance(0, 1.6, 0, 0, 0, 10, wall)).toBeGreaterThan(0.7);

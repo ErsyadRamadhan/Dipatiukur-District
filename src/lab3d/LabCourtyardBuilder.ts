@@ -82,6 +82,7 @@ import { BANDUNG_DUMMY_BUILDINGS } from './BandungRoadNetwork';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import {
   evaluateTrafficDensityWave,
+  isTrafficAgentInactive,
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
@@ -4669,7 +4670,14 @@ export function buildLabCourtyard(
       if (!forceAllVisibleForWarmup && camera) {
         ensureViewCullTargets();
         viewCuller.update(camera, viewCullTargets);
-        bandungCity.updateViewCulling(camera);
+        const fogFar = scene.fog instanceof THREE.Fog ? scene.fog.far : undefined;
+        // Both street builders cull by player radius. Keep a visible car's textured
+        // LOD until its rear clears the fog, without waking traffic behind the camera.
+        if (fogFar !== undefined) for (const agent of allTrafficAgents) {
+          if (agent.kind === 'MOTOR' || agent.root.visible || isTrafficAgentInactive(agent)) continue;
+          agent.root.visible = viewCuller.sphereInView(agent.root.position, agent.halfLength + 1, fogFar);
+        }
+        bandungCity.updateViewCulling(camera, fogFar);
       }
       if (timeSec <= 25) {
         if (lastDagoColorBatchCheckSec < 0 || Math.abs(timeSec - lastDagoColorBatchCheckSec) >= 0.5) {

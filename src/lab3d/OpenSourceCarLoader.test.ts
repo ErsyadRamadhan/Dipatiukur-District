@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   CAR_VARIANT_PROFILES,
   createOpenSourceCarManager,
@@ -41,6 +42,51 @@ describe('OpenSourceCarLoader', () => {
     expect(() => manager.dispose()).not.toThrow();
     // In jsdom, procedural fallback remains intact for structural layout tests
     expect(fallbackGroup.visible).toBe(true);
+  });
+
+  it('keeps traffic maps past 43m even when a parked car of the same model loaded first', async () => {
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const manager = createOpenSourceCarManager();
+    try {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('test');
+      const image = document.createElement('canvas');
+      const drawImage = vi.fn();
+      canvas.mockReturnValue({
+        drawImage, clearRect: vi.fn(), getImageData: () => ({ data: new Uint8Array([80, 110, 135, 255]) }),
+      } as unknown as CanvasRenderingContext2D);
+      const scene = new THREE.Group();
+      scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4),
+        new THREE.MeshStandardMaterial({ map: new THREE.Texture(image), roughness: .35 })));
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((_url, loaded) => loaded({ scene } as GLTF));
+      const roots = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+      roots.forEach((carRoot, i) => manager.registerSlot({
+        carRoot, fallbackGroup: new THREE.Group(), variant: 'SUV', isTraffic: i > 0,
+        bodyHex: i === 2 ? 0xff0000 : 0x888888,
+      }));
+      await manager.startLoading();
+      const camera = new THREE.PerspectiveCamera();
+      const lod = roots[1].children.find(o => o instanceof THREE.LOD) as THREE.LOD;
+      camera.position.z = 90;
+      camera.updateMatrixWorld();
+      lod.update(camera);
+      const far = lod.levels[1].object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      expect(far.visible).toBe(true);
+      expect(far.geometry.getAttribute('uv').count).toBe(far.geometry.getAttribute('position').count);
+      expect(far.geometry.getAttribute('carFinish').getX(0)).toBeCloseTo(.35, 2);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof far.material.onBeforeCompile>[0];
+      far.material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      expect(shader.fragmentShader).toContain('texture(carMaps, vCarUv)');
+      expect(shader.uniforms.carMaps.value.image.depth).toBe(2);
+      camera.position.z = 25;
+      camera.updateMatrixWorld();
+      lod.update(camera);
+      expect(far.visible).toBe(false);
+      expect(lod.levels[0].object.visible).toBe(true);
+    } finally {
+      manager.dispose();
+      vi.restoreAllMocks();
+    }
   });
 
   it('batches KHR_mesh_quantization Int16 normalized & mirrored meshes without coordinate overflow or inverted winding', () => {
