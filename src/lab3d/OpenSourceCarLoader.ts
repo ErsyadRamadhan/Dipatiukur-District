@@ -1692,6 +1692,10 @@ export function createDrivableCarVisual(
       const c = index ? index.getX(i+2) : i+2;
       const z = original ? original[a*3+2]+original[b*3+2]+original[c*3+2]
         : pos.getZ(a)+pos.getZ(b)+pos.getZ(c);
+      // The driver's cabin supplies its own side mirrors. Exclude the painted
+      // backs of the GLB mirrors and door frames from this hood-only pass.
+      const edge = Math.max(Math.abs(pos.getX(a)),Math.abs(pos.getX(b)),Math.abs(pos.getX(c)));
+      if (edge > halfWidth * .83 && z < 3*halfLen*.61) continue;
       if (z > 3*halfLen*.34 && Math.max(pos.getY(a),pos.getY(b),pos.getY(c)) < 1.28) {
         indices.push(a,b,c);
       }

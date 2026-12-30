@@ -8105,16 +8105,14 @@ export class LabSceneEngine {
     }
 
     car.visual.setCabinView(inCabin ? metrics.hoodEyeHeight : undefined);
-    if (this.carCabin) this.carCabin.root.visible = inCabin;
+    if (this.carCabin && !inCabin) this.carCabin.root.visible = false;
     if (inCabin) {
       if (!this.carCabin) {
         this.carCabin = createCarCabin();
         this.drivableCarsGroup.add(this.carCabin.root);
       }
-      this.carCabin.update(this.camera, car.visual.root, metrics,
-        car.slopePitchX + car.physics.accelPitchX, car.physics.bodyRollZ,
-        step.visualSteerAngle, car.physics.speed, car.visual.getDamageState(), car.targetLength,
-        car.visual.getRecordedImpacts);
+      this.carCabin.update(this.camera, car, car.slopePitchX + car.physics.accelPitchX,
+        car.physics.bodyRollZ, step.visualSteerAngle, dtSec);
       this.camera.rotation.set(this.pitch + car.slopePitchX, this.yaw, car.physics.bodyRollZ * 0.3, 'YXZ');
       this.lastTppShowLocalAvatar = false;
       this.lastTppHideFpViewmodel = true;
