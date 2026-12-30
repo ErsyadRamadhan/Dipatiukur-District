@@ -4133,6 +4133,7 @@ export class LabSceneEngine {
           this.pitch=Math.atan2(1.32-PLAYER_EYE_HEIGHT,Math.hypot(dx,dz));
         }
       } else if (action.table) {
+        if (multiplayerService.poolMatch(action.table).full) return;
         this.clearMovementKeys();
         lab.setHoveredTarget(null);
         lab.setActiveEmote(null);
@@ -6311,7 +6312,8 @@ export class LabSceneEngine {
       }
       const action = forklikAction(this.playerPos);
       if (action || upstairs(this.playerPos)) {
-        let label=action?.label;
+        const match = action?.table ? multiplayerService.poolMatch(action.table) : undefined;
+        let label = match?.label ?? action?.label;
         const lift=multiplayerService.lift;
         if (action?.call && action.call===lift.floor && lift.open) label='Tahan pintu · Masuk lift';
         if (action?.panel) {
@@ -6322,7 +6324,8 @@ export class LabSceneEngine {
         }
         const threshold = lift.open && atDoor(this.playerPos,lift.floor);
         const hint = threshold ? (action?.panel ? 'Masuk lebih dalam agar pintu bisa menutup' : 'Masuk atau jauhi pintu lift') :
-          action?.panel && lift.travelling ? 'Menuju L'+lift.state.destination : label && '[Klik / E] '+label;
+          action?.panel && lift.travelling ? 'Menuju L'+lift.state.destination :
+          match?.full ? match.label : label && '[Klik / E] '+label;
         storeNow.setHoveredTarget(hint ? {pcId:null,part:'FORKLIK',actionHint:hint} : null);
         return;
       }

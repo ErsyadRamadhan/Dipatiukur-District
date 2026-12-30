@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
-import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { soundEngine } from '../../audio/soundEngine';
 import { usePool } from '../../lab3d/ForklikRoom';
 import { colors, poolTables, type PoolMode, type TableId } from '../../lab3d/forklikPool';
@@ -27,6 +26,8 @@ export default function ForklikPool({id}: {id: TableId}) {
     const status = ui.querySelector('output')!;
     const hint = ui.querySelector('footer')!;
     const count = ui.querySelector('small')!;
+    const duel = ui.querySelector<HTMLElement>('.fk-duel')!;
+    const names = duel.querySelectorAll<HTMLElement>('bdi');
     const badges = ui.querySelectorAll<HTMLElement>('.fk-balls span');
     const modes = ui.querySelectorAll<HTMLButtonElement>('.fk-modes button');
     const table = poolTables[id - 1];
@@ -42,41 +43,26 @@ export default function ForklikPool({id}: {id: TableId}) {
       moved: boolean; place: boolean} | undefined;
     const abort = new AbortController();
     const events = {signal: abort.signal};
+    if (!multiplayerService.setPoolSeat(id)) {
+      view.dispose();
+      close();
+      return;
+    }
     ui.showModal();
     surface.focus();
-    multiplayerService.setPoolSeat(id);
     table.sound = (speed, pocket) => soundEngine.playPoolHit(speed, pocket);
 
-    function players() {
-      const mp = useMultiplayerStore.getState();
-      const me = mp.playerId || 'local';
-      const seats = [me];
-      if (mp.connectionState === 'connected') {
-        const now = Date.now();
-        for (const key in mp.remoteStates) {
-          const player = mp.remoteStates[key];
-          if (key !== me && player.poolSeat === id &&
-              (mp.onlinePlayerIds.includes(key) || now - player.sent_at < 6500)) seats.push(key);
-        }
-      }
-      seats.sort();
-      const turn = seats.includes(table.turn) ? table.turn : seats[0];
-      return {me, turn, seats, mp};
-    }
-
     function play(speed: number) {
-      const {me, turn, seats, mp} = players();
-      if (table.moving || table.over || turn !== me) return;
-      const next = seats[(seats.indexOf(me) + 1) % seats.length];
-      const shot = table.makeShot(me, next, mp.username || 'Pemain', view.angle, speed, view.side, view.top);
-      if (table.apply(shot)) {
-        if (mp.connectionState === 'connected') multiplayerService.sendPoolShot(shot);
-      }
+      const {me, turn, next, seats, online} = multiplayerService.poolMatch(id);
+      const player = seats.find(p => p.id === me);
+      if (!player || table.moving || table.over || turn !== me) return;
+      const shot = table.makeShot(me, next, player.name, view.angle, speed, view.side, view.top);
+      if (table.apply(shot) && online) multiplayerService.sendPoolShot(shot);
     }
 
     function rack(mode: PoolMode) {
-      const {me, seats, mp} = players();
-      if (table.moving || stroke || pull) return;
+      const {me, host, seats, online} = multiplayerService.poolMatch(id);
+      if (host !== me || table.moving || stroke || pull) return;
       if (table.last?.count && !table.over) {
         if (seats.length > 1 || mode === table.mode) return;
         if (confirmMode !== mode) {
@@ -85,8 +71,8 @@ export default function ForklikPool({id}: {id: TableId}) {
           return;
         }
       }
-      const shot = table.newRack(mode, me, mp.username || 'Pemain');
-      if (table.apply(shot) && mp.connectionState === 'connected') multiplayerService.sendPoolShot(shot);
+      const shot = table.newRack(mode, me, seats[0].name);
+      if (table.apply(shot) && online) multiplayerService.sendPoolShot(shot);
       updateUI();
       surface.focus();
     }
@@ -286,8 +272,10 @@ export default function ForklikPool({id}: {id: TableId}) {
     }, {...events, capture: true});
 
     function updateUI() {
-      const {me, turn, seats, mp} = players();
-      const key = turn + '|' + seats.length + '|' + me;
+      const {me, host, turn, next, seats, seated, online} = multiplayerService.poolMatch(id);
+      // Two guests may press E in the same network tick. Only the first stays.
+      if (!seated) { allowed = false; close(); return; }
+      const key = JSON.stringify([turn, me, online, seats]);
       if (!refresh && key === seat && moving === table.moving && previous === table.last) return;
       if (previous !== table.last || table.moving || me !== turn) release();
       if (previous !== table.last || seats.length > 1 || pull) confirmMode = undefined;
@@ -299,16 +287,23 @@ export default function ForklikPool({id}: {id: TableId}) {
       if (previous !== table.last) setTip(0,0);
       seat = key;
       view.player = me;
+      view.opponent = next;
       previous = table.last;
       moving = table.moving;
       allowed = !moving && !table.over && me === turn && !stroke;
       if (!allowed || !table.foul) placing = false;
       if (!allowed) pointer = undefined;
-      const who = turn === me ? (seats.length > 1 ? 'Giliranmu  ·  ' : '') :
-        'Giliran ' + (mp.remoteStates[turn]?.username || 'pemain lain') + '  ·  ';
-      const group = table.groupFor(turn);
+      duel.hidden = !online;
+      names.forEach((el, i) => {
+        const player = seats[i];
+        el.textContent = player?.name ?? 'Kursi kosong';
+        el.classList.toggle('active', !table.over && player?.id === turn);
+        el.classList.toggle('empty', !player);
+      });
+      const who = seats.length < 2 ? '' : turn === me ? 'Giliranmu  ·  ' : 'Giliran lawan  ·  ';
+      const group = table.groupFor(turn, next);
       const instruction = table.mode === 9 ? 'Bidik bola ' + table.target + ' dulu' :
-        table.canHit(8, turn) ? 'Masukkan bola 8' :
+        table.canHit(8, turn, next) ? 'Masukkan bola 8' :
         group === 'solid' ? 'Bola polos 1–7' : group === 'stripe' ? 'Bola garis 9–15' :
         table.last?.count ? 'Meja terbuka' : 'Pukulan pembuka';
       status.textContent = confirmMode ? 'Tekan lagi untuk memulai ulang' :
@@ -318,11 +313,11 @@ export default function ForklikPool({id}: {id: TableId}) {
         placing ? 'Pilih posisi bola putih' :
         who + (table.foul || instruction);
       count.textContent = (table.last?.count ?? 0) + ' pukulan';
-      shoot.hidden = !table.over;
+      shoot.hidden = !table.over || host !== me;
       modes.forEach((el, i) => {
         const mode = i ? 9 : 8;
         el.setAttribute('aria-pressed', String(table.mode === mode));
-        el.disabled = moving || !!stroke || !!pull || (!!table.last?.count && seats.length > 1 && !table.over);
+        el.disabled = host !== me || moving || !!stroke || !!pull || (!!table.last?.count && seats.length > 1 && !table.over);
         el.textContent = confirmMode === mode ? 'Ulang?' : mode + '-Ball';
       });
       power.disabled = !allowed || placing;
@@ -341,7 +336,7 @@ export default function ForklikPool({id}: {id: TableId}) {
       badges.forEach((el, i) => {
         el.hidden = !table.balls[i + 1];
         el.classList.toggle('sunk', !!table.balls[i + 1]?.out);
-        el.classList.toggle('target', !moving && !table.over && table.canHit(i + 1, turn) &&
+        el.classList.toggle('target', !moving && !table.over && table.canHit(i + 1, turn, next) &&
           (table.mode === 9 || !!group || i === 7));
       });
       refresh = false;
@@ -401,6 +396,9 @@ export default function ForklikPool({id}: {id: TableId}) {
         </div>
       </div>
       <section>
+        <div className="fk-duel" hidden aria-live="polite" aria-atomic="true">
+          <bdi/><span>VS</span><bdi/>
+        </div>
         <div className="fk-balls">{colors.slice(1).map((color, i) =>
           <span key={i} style={{backgroundColor: color}}>{i + 1}</span>)}</div>
         <div className="fk-state"><output aria-live="polite"/><small/></div>

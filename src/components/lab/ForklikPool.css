@@ -87,6 +87,26 @@ dialog.fk-pool {
 .fk-modes button[aria-pressed="true"] { background: var(--gold); color: #111914; opacity: 1; }
 .fk-modes button[aria-pressed="true"]:hover:enabled { background: #ffdb6a; }
 .fk-pool section { display: grid; justify-items: center; }
+.fk-duel:not([hidden]) {
+  width: 100%;
+  max-width: 27em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  background: var(--ink);
+  border-radius: 4px 4px 0 0;
+}
+.fk-duel bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: .42em .7em;
+  text-align: center;
+}
+.fk-duel .active { color: var(--gold); box-shadow: inset 0 -2px var(--gold); }
+.fk-duel .empty, .fk-duel span { color: #c2c9c6; font-size: .84em; }
+.fk-duel span { font-weight: 900; }
+.fk-duel:not([hidden]) + .fk-balls { border-top-left-radius: 0; border-top-right-radius: 0; }
 .fk-balls { display: flex; align-items: center; gap: .54em; padding: .66em .88em; }
 .fk-balls span {
   display: grid;
@@ -261,6 +281,7 @@ dialog.fk-pool {
   .fk-pool .fk-modes { margin: 0; }
   .fk-pool .fk-modes button { padding: .5em .6em; }
   .fk-pool section { grid-column: 2; }
+  .fk-duel, .fk-state { max-width: min(47vw, 23em); }
   .fk-balls { font-size: 11px; gap: .48em; padding: .6em .7em; }
   .fk-pool .fk-pull { bottom: 17vh; height: min(47vh,340px); }
   .fk-pool button { padding: .6em .8em; }
@@ -272,7 +293,7 @@ dialog.fk-pool {
   .fk-pool .fk-exit { grid-area: 1 / 2; }
   .fk-pool .fk-pull { right: 0; bottom: 23vh; height: 30vh; }
   .fk-balls, .fk-eight .fk-balls { font-size: min(2.9vw, 11px); }
-  .fk-state { max-width: 63vw; }
+  .fk-duel, .fk-state { max-width: 63vw; }
   .fk-pool .fk-exit { flex-direction: column; gap: .15em; padding: .4em .7em; }
 }
 @media (prefers-reduced-motion: reduce) {

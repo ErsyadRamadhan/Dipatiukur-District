@@ -1387,6 +1387,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   }
   for (const lx of [-21.4, -17.6, -13.8]) {
     for (const lz of [-81.6, -77.6, -74.0]) {
+      if (lx + .925 >= x0 && lx - .925 <= x1 && lz + .08 >= z0 && lz - .08 <= z1) continue;
       addBox(forklikGroup, 1.85, 0.05, 0.16, lx, 3.9, lz, forklikCeilingLightMat);
     }
   }
@@ -1583,19 +1584,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   if (fkPlantInst.instanceColor) fkPlantInst.instanceColor.needsUpdate = true;
   forklikGroup.add(fkPlantInst);
 
-  // Bright linear fluorescent ceiling tubes shining through glass L2, L3 & L4
-  for (const ly of [13.08, 17.65]) {
-    for (const [lx, lz, rotY] of [
-      [-21.0, -81.8, 0.18],
-      [-21.0, -78.2, 0.0],
-      [-21.0, -74.6, -0.18],
-      [-17.4, -81.2, 0.0],
-      [-17.4, -75.4, 0.0],
-    ] as const) {
-      const tube = addBox(forklikGroup, 2.3, 0.1, 0.26, lx, ly, lz, forklikCeilingLightMat);
-      tube.rotation.y = rotY;
-    }
-  }
+  // The occupied floors already include their own suspended fixtures.
 
   const poolGlass = trackMat(new THREE.MeshBasicMaterial({
     color: 0x60787a, transparent: true, opacity: .13, depthWrite: false,

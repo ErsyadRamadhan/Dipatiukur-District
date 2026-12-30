@@ -63,6 +63,7 @@ import type { WorkstationId } from '../store/workstationRegistry';
 import type { VehicleFuelState } from './types';
 import { TrafficSync, type TrafficPacket } from './trafficSync';
 import { poolTables, type Shot, type TableId } from '../lab3d/forklikPool';
+import { acceptsPoolInput, poolMatch } from './poolMatch';
 import { atDoor, ForklikLift, type LiftCommand } from '../lab3d/ForklikLift';
 import { validFuelMl } from '../lab3d/vehicleFuel';
 import { getDesk, type CableState } from '../lab3d/utp/desk';
@@ -109,6 +110,7 @@ function makeEventId(prefix: string): string {
 class MultiplayerService {
   private channel: RealtimeChannel | null = null;
   private poolSeat?: TableId;
+  private poolJoinedAt?: number;
   readonly lift = new ForklikLift();
   private lastLiftPacket = 0;
   private lastLiftSent = 0;
@@ -174,11 +176,20 @@ class MultiplayerService {
     this.lastBroadcastKey = '';
   }
 
+  poolMatch(id: TableId) {
+    return poolMatch(poolTables[id - 1], useMultiplayerStore.getState(), this.poolSeat, this.poolJoinedAt);
+  }
+
   setPoolSeat(table?: TableId) {
+    if (table === this.poolSeat) return true;
+    const match = table && this.poolMatch(table);
+    if (match?.full) return false;
+    this.poolJoinedAt = match ? Math.max(this.getSyncedNowMs(), (match.seats[0]?.joined ?? 0) + 1) : undefined;
     this.poolSeat = table;
     this.poolCue = undefined;
     this.lastBroadcastKey = '';
     this.sendCurrentPlayerStateImmediate();
+    return true;
   }
 
   // Piggyback the stance on ordinary throttled position packets (no extra channel).
@@ -203,11 +214,11 @@ class MultiplayerService {
     }
   };
 
-  sendPoolShot(shot: Shot, elapsed = 0) {
+  sendPoolShot(shot: Shot, elapsed = 0, to?: string) {
     const store = useMultiplayerStore.getState();
     if (this.channel && store.connectionState === 'connected') {
       void this.channel.send({ type:'broadcast', event:'forklik_pool',
-        payload:{from:store.playerId, shot, elapsed, sentAt:this.getSyncedNowMs()} });
+        payload:{from:store.playerId, to, shot, elapsed, sentAt:this.getSyncedNowMs()} });
     }
   }
   readonly traffic = new TrafficSync();
@@ -447,6 +458,7 @@ class MultiplayerService {
     this.latestCar = null;
     this.latestFuel = undefined;
     this.poolSeat = undefined;
+    this.poolJoinedAt = undefined;
     this.poolCue = undefined;
     this.lastLiftPacket=this.lastLiftSent=0;
     this.setRideSeats(undefined, undefined, []);
@@ -775,6 +787,7 @@ class MultiplayerService {
       bike: this.latestBike,
       car: this.latestCar,
       poolSeat: this.poolSeat,
+      poolJoinedAt: this.poolJoinedAt,
       poolCue: this.poolCue,
       passenger: !this.latestCar && !this.latestBike ? this.passenger : undefined,
       passengers: this.seatVehicle && this.seatVehicle ===
@@ -830,7 +843,7 @@ class MultiplayerService {
             payload:{from:store.playerId, time:this.getSyncedNowMs(), to:key, state:this.lift.state}});
         }
         for (const table of poolTables) {
-          if (table.last) this.sendPoolShot(table.last, table.elapsed);
+          if (table.last) this.sendPoolShot(table.last, table.elapsed, key);
         }
         const mpNow = useMultiplayerStore.getState();
         if (this.latestRoomEnvironmentState !== null && mpNow.connectionState === 'connected') {
@@ -1068,9 +1081,12 @@ class MultiplayerService {
           (!store.onlinePlayerIds.includes(payload.from) && !store.remoteStates[payload.from]) ||
           !Number.isFinite(payload.elapsed) || payload.elapsed < 0 || payload.elapsed > 16) return;
       const table = poolTables.find(t => t.id === payload.shot.table);
+      if (!table || (payload.to && payload.to !== store.playerId)) return;
+      // Only the snapshot sent to a new arrival may relay someone else's shot.
+      if (!payload.to && !acceptsPoolInput(table, this.poolMatch(table.id), payload.from, payload.shot)) return;
       const lag = Number.isFinite(payload.sentAt)
         ? Math.max(0, Math.min(.5, (this.getSyncedNowMs() - payload.sentAt) / 1000)) : 0;
-      table?.apply(payload.shot, payload.elapsed + lag);
+      table.apply(payload.shot, payload.elapsed + lag);
     });
 
     channel.on('broadcast', { event: 'city_traffic' }, ({payload}) => {

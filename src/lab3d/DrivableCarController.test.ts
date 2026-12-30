@@ -269,6 +269,23 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(3.4 + headOn.pushZ).toBeGreaterThanOrEqual(bmw.halfLength + xl6.halfLength - 0.01);
   });
 
+  it('responds to city-speed turn-in within 200 ms, consistently across frame rates', () => {
+    const turn = (speed: number, fps: number) => {
+      const state = createInitialCarPhysics(0);
+      state.speed = speed;
+      for (let i = 0; i < fps / 5; i++) {
+        stepCarPhysics(state, {steer: 1, throttle: 0, boost: false, handbrake: false}, 'SEDAN', 1 / fps);
+      }
+      return state;
+    };
+    const slow = turn(7, 30);
+    expect(slow.steerSmoothed).toBeGreaterThan(.88);
+    expect(slow.yaw).toBeGreaterThan(.045);
+    expect(slow.yaw).toBeCloseTo(turn(7, 120).yaw, 6);
+    expect(turn(24, 60).yaw).toBeLessThan(.015);
+    expect(turn(-3, 60).yaw).toBeLessThan(-.035);
+  });
+
   it('delivers fluid progressive steering, yaw inertia, lateral tire slip drift, and speed-tapered visible front wheel lock', () => {
     // 1. At standstill: front wheels turn visibly while yaw remains strictly 0 (zero spin-in-place)
     const parked = createInitialCarPhysics(0);

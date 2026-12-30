@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pockets, poolTables, radius as R, width, type PoolTable } from '../../../lab3d/forklikPool';
-import { usePool, type tableFrames } from '../../../lab3d/ForklikRoom';
+import type { tableFrames } from '../../../lab3d/ForklikRoom';
+import { multiplayerService } from '../../../multiplayer/multiplayerService';
 import { floorY, poolBase, type ForklikFloor } from '../../../lab3d/forklikFloors';
 import { inCab, type ForklikLift } from '../../../lab3d/ForklikLift';
 import { loadDuBuilding } from '../../../lab3d/loadDuBuilding';
@@ -14,12 +15,11 @@ import { makeBalls, makeCue, poseCue } from './equipment';
 // move a ball or revive the previous player's cue after contact.
 function spectatorPose(t: PoolTable, now: number) {
   if (t.moving || t.over) return;
-  const {remoteStates, playerId, onlinePlayerIds} = useMultiplayerStore.getState();
+  const {remoteStates} = useMultiplayerStore.getState();
   for (const id in remoteStates) {
     const peer = remoteStates[id], q = peer.poolCue;
     if (!q || peer.poolSeat !== t.id || now - peer.sent_at > 6500 || q.revision !== (t.last?.revision ?? 0)) continue;
-    if (t.turn !== id && ((t.turn === playerId && usePool.getState().table === t.id) ||
-        (remoteStates[t.turn]?.poolSeat === t.id && onlinePlayerIds.includes(t.turn)))) continue;
+    if (multiplayerService.poolMatch(t.id).turn !== id) continue;
     if (![q.angle,q.pull,q.side,q.top,q.x,q.y].every(Number.isFinite) || q.pull < 0 || q.pull > .27 ||
         Math.hypot(q.side,q.top) > tipLimit + .000001) continue;
     if (t.foul && !t.canPlace(q.x,q.y)) continue;

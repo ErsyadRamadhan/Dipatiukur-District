@@ -399,6 +399,7 @@ export interface PlayerStateBroadcastPayload {
   passenger?: PassengerRequest;
   passengers?: string[];
   poolSeat?: import('../lab3d/forklikPool').TableId;
+  poolJoinedAt?: number;
   poolCue?: { revision: number; angle: number; pull: number; side: number; top: number; x: number; y: number };
   fuel?: VehicleFuelState;
   eventId: string;

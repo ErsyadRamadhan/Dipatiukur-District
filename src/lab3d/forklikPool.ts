@@ -53,6 +53,7 @@ export class PoolTable implements MotionEvents {
   loser = '';
   assignment?: Assignment;
   turn = '';
+  passed = false;
   foul = '';
   moving = false;
   private first = 0;
@@ -76,8 +77,17 @@ export class PoolTable implements MotionEvents {
     return this.balls.findIndex((b,i) => !b.out && i > 0 && !!(mask & (1 << i)));
   }
 
-  groupFor(player: string) {
+  // Rebind the departed player's group on the next shot. The survivor keeps
+  // their original balls, even if the missing player made the first pot.
+  private assignmentFor(player: string, opponent?: string): Assignment | undefined {
     const a = this.assignment;
+    if (!a || !opponent || a.player === player || a.player === opponent) return a;
+    const survivor = [this.last?.shooter, this.last?.next].find(id => id === player || id === opponent);
+    return {player: survivor ?? player, group: a.group === 'solid' ? 'stripe' : 'solid'};
+  }
+
+  groupFor(player: string, opponent?: string) {
+    const a = this.assignmentFor(player, opponent);
     if (!a) return;
     if (a.player === player) return a.group;
     return a.group === 'solid' ? 'stripe' : 'solid';
@@ -85,9 +95,9 @@ export class PoolTable implements MotionEvents {
 
   // A mask of the legal first contacts, captured BEFORE the balls move.
   // Potting the last coloured ball and the eight together is not a legal win.
-  private contacts(player: string) {
+  private contacts(player: string, opponent?: string) {
     if (this.mode === 9) return 1 << this.balls.findIndex((b,i) => i > 0 && !b.out);
-    const group = this.groupFor(player);
+    const group = this.groupFor(player, opponent);
     let mask = 0;
     for (let i = 1; i < 16; i++) {
       if (i !== 8 && !this.balls[i].out && (!group || groupOf(i) === group)) mask |= 1 << i;
@@ -95,8 +105,8 @@ export class PoolTable implements MotionEvents {
     return mask || 1 << 8;
   }
 
-  canHit(id: number, player = this.turn) {
-    return !!(this.contacts(player) & (1 << id));
+  canHit(id: number, player = this.turn, opponent?: string) {
+    return !!(this.contacts(player, opponent) & (1 << id));
   }
 
   canPlace(x:number,y:number) {
@@ -107,7 +117,7 @@ export class PoolTable implements MotionEvents {
   makeShot(shooter:string, next:string, name:string, angle:number, speed:number, side=0, top=0):Shot {
     return {
       table:this.id, revision:(this.last?.revision ?? 0)+1, shooter, next, name,
-      mode:this.mode, assignment:this.assignment,
+      mode:this.mode, assignment:this.assignmentFor(shooter, next),
       count:this.over ? 0 : (this.last?.count ?? 0)+1,
       layout:this.balls.map(b => b.out ? null : [b.x,b.y]), angle, speed, side, top,
       orientations: this.balls.flatMap(b => b.orientation.toArray()),
@@ -156,6 +166,7 @@ export class PoolTable implements MotionEvents {
     this.last = s;
     this.winner = this.loser = this.foul = '';
     this.turn = s.shooter;
+    this.passed = false;
     this.required = this.contacts(s.shooter);
     this.first = this.firstPot = this.sunk = this.steps = this.remainder = 0;
     this.ownPot = false;
@@ -241,7 +252,8 @@ export class PoolTable implements MotionEvents {
       if (this.foul) this.respot(9);
       else this.winner = name;
     }
-    this.turn = retain && !this.foul ? shot.shooter : shot.next;
+    this.passed = !retain || !!this.foul;
+    this.turn = this.passed ? shot.next : shot.shooter;
     if (this.foul && !this.over) this.respot(0);
   }
 

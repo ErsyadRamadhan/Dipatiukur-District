@@ -40,6 +40,7 @@ export class PoolView {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   angle = 0;
   player = '';
+  opponent?: string;
   elevation = .23;
   overview = false;
   side = 0;
@@ -158,7 +159,7 @@ export class PoolView {
     this.positionCamera(dt, watch);
     this.cue.pivot.visible = canAim || striking || this.follow > 0;
     this.sight.group.visible = canAim;
-    if (canAim) this.sight.update(this.table, this.angle, this.camera, this.player, this.side);
+    if (canAim) this.sight.update(this.table, this.angle, this.camera, this.player, this.side, this.opponent);
     this.moving = this.table.moving;
     this.lastFrame = now;
 

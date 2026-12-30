@@ -134,12 +134,12 @@ export class Sight {
     this.group.add(this.line, this.normal, this.tangent, this.ghost, this.ring);
   }
 
-  update(table: PoolTable, angle: number, camera: THREE.Camera, player: string, side: number) {
+  update(table: PoolTable, angle: number, camera: THREE.Camera, player: string, side: number, opponent?: string) {
     const cue = table.balls[0];
     const {cx, cy, ball, pocket, nx, ny, impulse, vx, vy} = predictContact(table.balls, angle, side);
     const d = Math.hypot(cx - cue.x, cy - cue.y);
     segment(this.line, cue.x, cue.y, Math.cos(angle), Math.sin(angle), d - R);
-    const wrong = pocket || (ball && !table.canHit(ball, player));
+    const wrong = pocket || (ball && !table.canHit(ball, player, opponent));
     this.ghost.material.color.setHex(wrong ? 0xff592b : 0xe7fff5);
     this.ring.material.color.setHex(wrong ? 0xff9266 : 0xc2fff1);
     this.ghost.visible = this.ring.visible = d > R;

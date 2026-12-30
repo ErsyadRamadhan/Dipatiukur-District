@@ -345,21 +345,20 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
   let isBraking = false;
   let targetAccelPitch = 0;
 
-  // Asymmetric progressive steering wheel response:
-  // - Smooth non-twitchy turn-in on A/D press
-  // - Crisp counter-steer when reversing direction
-  // - Natural speed-assisted caster self-centering when released
+  // More steering assist for parking and city corners. Fade it out at speed
+  // so a quick lane correction still uses the original high-speed response.
+  const assist = 1 - THREE.MathUtils.smoothstep(Math.abs(speed), 6, 22);
   const prevSteer = state.steerSmoothed;
   const steerRate =
     Math.abs(steer) <= 0.05
-      ? 6.8 + Math.min(Math.abs(state.speed), 15) * 0.28
+      ? 6.8 + Math.min(Math.abs(speed), 15) * .28 + 2.7 * assist
       : steer * prevSteer < -0.05
-        ? 11.5
-        : THREE.MathUtils.lerp(8.2, 5.8, THREE.MathUtils.clamp(Math.abs(state.speed) / 22, 0, 1));
+        ? 11.5 + 4 * assist
+        : THREE.MathUtils.lerp(8.2, 5.8, Math.min(Math.abs(speed) / 22, 1)) + 4.6 * assist;
   const steerAlpha = 1 - Math.exp(-steerRate * dt);
   const steerSmoothed = prevSteer + (steer - prevSteer) * steerAlpha;
   const steerMag = Math.abs(steerSmoothed);
-  const progressiveSteer = Math.sign(steerSmoothed) * (steerMag * 0.52 + steerMag * steerMag * 0.48);
+  const progressiveSteer = steerSmoothed * (1 - (.48 - .24 * assist) * (1 - steerMag));
 
   const braked = brakeStep(state, speed, throttle, input.handbrake, dt,
     metrics.brakeRate, metrics.handbrakeRate * (1 - .32 * Math.abs(steerSmoothed)));
@@ -415,7 +414,7 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
   state.rearLock = lock + (lockDemand - lock) * (1 - Math.exp(-dt * (input.handbrake ? 15 : 6)));
   const muF = grip * 1.04 * (1 - .18 * brake * (1 - state.rearLock));
   const muR = grip * 1.12 * (1 - .9 * state.rearLock);
-  const lockAngle = .52 / (1 + absSpeed * absSpeed * (.006 - .003 * state.rearLock));
+  const lockAngle = (.52 + .064 * assist) / (1 + absSpeed * absSpeed * (.006 - .003 * state.rearLock));
   const steering = lockAngle * effectiveSteer * metrics.maxSteerRate / 2.05;
   const prevYawVel = state.yawVel ?? 0, prevLat = state.lateralVel ?? 0;
   const longitudinal = Math.max(2.4, absSpeed);
