@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import layout from './forklikLayout.json';
+import type { PoolStance } from '../components/lab/pool/playerStance';
 import { create } from 'zustand';
 import { PLAYER_EYE_HEIGHT, PLAYER_RADIUS } from './labLayout';
 import { closestFloor, floorY, inForklik, landingAt, north, poolBase, shaft, west, type ForklikFloor } from './forklikFloors';
@@ -8,7 +9,8 @@ import { length, poolTables, width, type TableId, type Shot } from './forklikPoo
 
 export const usePool = create<{
   table?: TableId;
-  updateView?: (scene: THREE.Scene, camera: THREE.PerspectiveCamera, now: number) => void;
+  updateView?: (scene: THREE.Scene, camera: THREE.PerspectiveCamera, now: number,
+    players?: ReadonlyMap<string, PoolStance>) => PoolStance | undefined;
 }>(() => ({}));
 const beds = layout.tables;
 export const tableFrames = poolTables.map(({id}) => {
@@ -110,6 +112,10 @@ export class ForklikBalls {
     // playing surfaces. The simulation above keeps ticking on every client.
     const level = closestFloor(p.y);
     this.tables?.update(distance < 48, dt, level, lift, p);
+  }
+
+  get playerPoses() {
+    return this.tables?.playerPoses;
   }
 
   get panel() {

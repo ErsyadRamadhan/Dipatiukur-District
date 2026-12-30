@@ -1,4 +1,6 @@
 import { fitFuelUniform } from './FuelAttendantUniform';
+import { PoolPlayerRig } from './PoolPlayerRig';
+import type { PoolStance } from '../components/lab/pool/playerStance';
 import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
 import { liveDriver, pillion, vehicleId } from './peerRides';
 import type { RemoteBikeRideState } from '../multiplayer/types';
@@ -174,7 +176,7 @@ export interface AvatarBikeRideParams {
   riderLiftY?: number;
 }
 
-export type LocalAvatarArmMask = 'full' | 'noRight' | 'noBoth';
+export type LocalAvatarArmMask = 'full' | 'noRight' | 'noBoth' | 'bridgeOnly';
 
 const LOCAL_FPP_HEAD_MESH_PATTERN =
   /^(EyeLeft|EyeRight|Wolf3D_Head|Wolf3D_Teeth|Wolf3D_Beard|Wolf3D_Hair|Wolf3D_Glasses|Wolf3D_Headwear|Mesh)$/i;
@@ -191,6 +193,7 @@ export function buildAvatarArmMaskIndices(
   fullIndex: THREE.BufferAttribute;
   noRightIndex: THREE.BufferAttribute;
   noBothIndex: THREE.BufferAttribute;
+  bridgeOnlyIndex: THREE.BufferAttribute;
 } | null {
   const skeleton = mesh.skeleton;
   const geo = mesh.geometry;
@@ -226,6 +229,7 @@ export function buildAvatarArmMaskIndices(
 
   const noRightArr: number[] = [];
   const noBothArr: number[] = [];
+  const bridgeOnlyArr: number[] = [];
   for (let i = 0; i < fullIndex.count; i += 3) {
     const a = fullIndex.getX(i);
     const b = fullIndex.getX(i + 1);
@@ -240,9 +244,8 @@ export function buildAvatarArmMaskIndices(
         hasJointWeight(a, leftJoints) ||
         hasJointWeight(b, leftJoints) ||
         hasJointWeight(c, leftJoints);
-      if (!isLeft) {
-        noBothArr.push(a, b, c);
-      }
+      if (isLeft) bridgeOnlyArr.push(a, b, c);
+      else noBothArr.push(a, b, c);
     }
   }
 
@@ -256,17 +259,20 @@ export function buildAvatarArmMaskIndices(
     fullIndex,
     noRightIndex: makeIdx(noRightArr),
     noBothIndex: makeIdx(noBothArr),
+    bridgeOnlyIndex: makeIdx(bridgeOnlyArr),
   };
 }
 
 interface LocalFppMaskState {
   headMeshes: THREE.Object3D[];
+  lowerMeshes: THREE.Object3D[];
   armMeshes: Array<{
     mesh: THREE.SkinnedMesh;
     clonedGeo: THREE.BufferGeometry;
     fullIndex: THREE.BufferAttribute;
     noRightIndex: THREE.BufferAttribute;
     noBothIndex: THREE.BufferAttribute;
+    bridgeOnlyIndex: THREE.BufferAttribute;
   }>;
   appliedHideHead: boolean;
   appliedArmMask: LocalAvatarArmMask;
@@ -280,6 +286,7 @@ export interface LocalAvatarUpdateParams {
   hideHead?: boolean;
   /** Masks right or both arms on the local headless FPP body when camera-space FPP hands are active */
   armMask?: LocalAvatarArmMask;
+  poolPose?: PoolStance;
   position: { x: number; y: number; z: number };
   yaw: number;
   animationState: AnimationState;
@@ -367,6 +374,9 @@ interface AvatarEntry {
   fallback: FallbackRig | null;
   rigged: RiggedAvatarInstance | null;
   localFppMask?: LocalFppMaskState | null;
+  poolPose?: PoolStance;
+  stanceTable?: number;
+  poolRig?: PoolPlayerRig;
   bikeRide: AvatarBikeRideParams | null;
   bikeVisual: DrivableMotorcycleVisualHandle | null;
   bikeVisualSig: string;
@@ -1864,22 +1874,45 @@ export class RemoteAvatarManager {
     dtSec: number,
     cameraPos?: THREE.Vector3,
     hiddenSeatedPcId: WorkstationId | null = null,
-    localRide?: {seats:string[]; position:THREE.Vector3; yaw:number; bike:RemoteBikeRideState | null}
+    localRide?: {seats:string[]; position:THREE.Vector3; yaw:number; bike:RemoteBikeRideState | null},
+    poolPoses?: ReadonlyMap<string, PoolStance>,
+    localTable?: number
   ): void {
     this.lastHiddenSeatedPcId = hiddenSeatedPcId;
     const clampedDt = Math.min(dtSec, 0.1);
     const alpha = 1 - Math.exp(-14 * clampedDt);
 
     for (const entry of this.avatars.values()) {
-      entry.root.position.lerp(entry.targetPos, alpha);
-      const yawDelta = normalizeAngleDelta(entry.currentYaw, entry.targetYaw);
-      entry.currentYaw += yawDelta * alpha;
+      const peer = this.peers[entry.playerId];
+      const atPool = peer?.poolSeat && !entry.wasted && !entry.ragdoll && !entry.carRide &&
+        !entry.bikeRide && !entry.seatedPcId && !peer.passenger && Date.now() - peer.sent_at < 6500;
+      const pose = atPool ? poolPoses?.get(entry.playerId) : undefined;
+      entry.poolPose = pose;
+      if (pose) {
+        entry.stanceTable = peer.poolSeat;
+        entry.root.position.copy(pose.feet);
+        entry.currentYaw = pose.yaw;
+      } else {
+        entry.poolRig?.restore();
+        // The roaming position remains at the join point. Stand up at the
+        // current cushion instead of walking through the table after a shot.
+        if (entry.stanceTable && atPool && entry.stanceTable === peer.poolSeat) continue;
+        const blend = entry.stanceTable ? 1 : alpha;
+        entry.stanceTable = undefined;
+        entry.root.position.lerp(entry.targetPos, blend);
+        entry.currentYaw += normalizeAngleDelta(entry.currentYaw, entry.targetYaw) * blend;
+      }
       entry.root.rotation.y = entry.currentYaw;
     }
 
     // Resolve occupants after all driver transforms, regardless of join order.
     for (const entry of this.avatars.values()) {
       const id = entry.playerId, peer = this.peers[id];
+      // During a duel the names already appear in the score strip. World labels
+      // and floor rings would cover the player's line of sight at cue height.
+      const atTable = !!localTable && localTable === peer?.poolSeat;
+      entry.labelSprite.visible = !atTable;
+      entry.floorRingMat.visible = !atTable;
       const request = peer?.passenger;
       if (request?.seatedCar && !peer.car && !peer.bike && !peer.wasted) {
         entry.root.visible = false;
@@ -2032,6 +2065,7 @@ export class RemoteAvatarManager {
     if (entry.localFppMask) return entry.localFppMask;
 
     const headMeshes: THREE.Object3D[] = [];
+    const lowerMeshes: THREE.Object3D[] = [];
     const armMeshes: LocalFppMaskState['armMeshes'] = [];
     entry.rigged.model.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
@@ -2040,6 +2074,7 @@ export class RemoteAvatarManager {
         headMeshes.push(mesh);
         return;
       }
+      if (/^Wolf3D_Outfit_(Bottom|Footwear)$/i.test(mesh.name)) lowerMeshes.push(mesh);
       const skinned = obj as THREE.SkinnedMesh;
       if (skinned.isSkinnedMesh && /^Wolf3D_(Body|Outfit_Top)$/i.test(skinned.name || '')) {
         const clonedGeo = skinned.geometry.clone();
@@ -2052,6 +2087,7 @@ export class RemoteAvatarManager {
             fullIndex: indices.fullIndex,
             noRightIndex: indices.noRightIndex,
             noBothIndex: indices.noBothIndex,
+            bridgeOnlyIndex: indices.bridgeOnlyIndex,
           });
         } else {
           armMeshes.push({
@@ -2060,6 +2096,7 @@ export class RemoteAvatarManager {
             fullIndex: clonedGeo.getIndex()!,
             noRightIndex: clonedGeo.getIndex()!,
             noBothIndex: clonedGeo.getIndex()!,
+            bridgeOnlyIndex: new THREE.Uint16BufferAttribute([], 1),
           });
         }
       }
@@ -2067,6 +2104,7 @@ export class RemoteAvatarManager {
 
     const maskState: LocalFppMaskState = {
       headMeshes,
+      lowerMeshes,
       armMeshes,
       appliedHideHead: false,
       appliedArmMask: 'full',
@@ -2102,6 +2140,8 @@ export class RemoteAvatarManager {
     }
 
     const entry = this.localAvatar;
+    entry.poolPose = params.poolPose;
+    if (!entry.poolPose) entry.poolRig?.restore();
     const hideHead = Boolean(params.hideHead);
     const armMask: LocalAvatarArmMask = params.armMask ?? 'full';
     // Never show boxy fallback rig in True-FPP headless mode; wait until realistic GLB avatar is attached
@@ -2118,16 +2158,11 @@ export class RemoteAvatarManager {
           fppMask.appliedHideHead = hideHead;
         }
         if (fppMask.appliedArmMask !== armMask) {
+          for (const mesh of fppMask.lowerMeshes) mesh.visible = armMask !== 'bridgeOnly';
           for (let i = 0; i < fppMask.armMeshes.length; i += 1) {
             const am = fppMask.armMeshes[i];
             if (!am.fullIndex) continue;
-            am.mesh.geometry.setIndex(
-              armMask === 'noBoth'
-                ? am.noBothIndex
-                : armMask === 'noRight'
-                  ? am.noRightIndex
-                  : am.fullIndex
-            );
+            am.mesh.geometry.setIndex(am[`${armMask}Index`]);
           }
           fppMask.appliedArmMask = armMask;
         }
@@ -2322,6 +2357,24 @@ export class RemoteAvatarManager {
         const mat = entry.chatSprite.material as THREE.SpriteMaterial;
         mat.opacity = remaining < 700 ? Math.max(0, remaining / 700) : 1;
       };
+
+      if (entry.poolPose) {
+        const pose = entry.poolPose;
+        entry.bodyGroup.position.set(0, 0, 0);
+        entry.bodyGroup.rotation.set(0, 0, 0);
+        entry.labelSprite.position.y = 1.95 - .42 * pose.weight;
+        syncChatBubble();
+        if (entry.rigged) {
+          const {bones, model, restHipsY} = entry.rigged;
+          entry.poolRig ??= new PoolPlayerRig(bones, model, restHipsY);
+          entry.poolRig.apply(pose, entry.root);
+        } else if (entry.fallback) {
+          entry.bodyGroup.rotation.x = -.26 * pose.weight;
+          entry.fallback.leftArm.rotation.x = 1.08;
+          entry.fallback.rightArm.rotation.x = .7 - .4 * pose.effort;
+        }
+        return;
+      }
 
       if (bikeRide) {
         const seatOffsets = getRiderSeatOffsets(bikeRide.variant);
@@ -3085,7 +3138,7 @@ export class RemoteAvatarManager {
               : 1.98 + (activeEmote === 'DANCE' ? danceBounce * 0.04 * w : 0);
         syncChatBubble();
 
-        const horizDist = Math.hypot(
+        const horizDist = entry.stanceTable ? 0 : Math.hypot(
           entry.targetPos.x - entry.root.position.x,
           entry.targetPos.z - entry.root.position.z
         );

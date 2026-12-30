@@ -10177,8 +10177,9 @@ export class LabSceneEngine {
           this.fuelScene.stayNear(position.x, position.z, dtSec);
         }
       }
+      const pool = usePool.getState();
       const hasUiModalOpen =
-        !!fuelView.service ||
+        !!pool.table || !!fuelView.service ||
         lab.locatorOpen ||
         lab.hardwareModalOpen ||
         lab.projectorModalOpen ||
@@ -10620,10 +10621,10 @@ export class LabSceneEngine {
         if (this.fuelScene && fuelOrder && fuelPump && fuelVehicle) {
           this.fuelScene.update(fuelVehicle, fuelPump, fuelOrder, this.camera,
             mpLocal.playerId || 'local-player', mpLocal.avatarColor || '#0B66E4', dtSec);
-        } else this.remoteAvatars?.updateLocalAvatar({
+        } else if (!pool.table) this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
-            visible: showLocalChar && !this.rideDriver?.car && !usePool.getState().table,
+          visible: showLocalChar && !this.rideDriver?.car,
           hideHead: showLocalFppHeadless,
           armMask: localFppArmMask,
           position: {
@@ -10684,7 +10685,7 @@ export class LabSceneEngine {
           hitRecoil: this.localHitRecoilSec > 0 ? Math.min(1, this.localHitRecoilSec / 0.36) : 0,
           dtSec,
         });
-      } else {
+      } else if (!pool.table) {
         this.remoteAvatars?.updateLocalAvatar({
           playerId: useMultiplayerStore.getState().playerId || 'local-player',
           avatarColor: useMultiplayerStore.getState().avatarColor || '#0B66E4',
@@ -10698,14 +10699,22 @@ export class LabSceneEngine {
           dtSec,
         });
       }
-      const pool = usePool.getState();
-      if (pool.table) pool.updateView?.(this.scene, this.camera, nowMs);
+      if (pool.table) {
+        const pose = pool.updateView?.(this.scene, this.camera, nowMs, this.poolBalls.playerPoses);
+        const mp = useMultiplayerStore.getState();
+        this.remoteAvatars?.updateLocalAvatar({
+          playerId: mp.playerId || 'local-player', avatarColor: mp.avatarColor || '#0B66E4',
+          visible: !!pose, hideHead: pose?.firstPerson, armMask: pose?.firstPerson ? 'bridgeOnly' : 'full',
+          position: pose?.feet ?? this.playerPos, yaw: pose?.yaw ?? this.localAvatarYaw,
+          animationState: 'idle', isAirborne: false, verticalVelocity: 0, emote: null, dtSec, poolPose: pose,
+        });
+      }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId(), this.passengers.length ? {
         seats:this.passengers, position:this.playerPos, yaw:this.localAvatarYaw, bike:this.activeBike && {
           variant:this.activeBike.variant, bodyHex:this.activeBike.bodyHex, speed:this.activeBike.physics.speed,
           leanZ:this.activeBike.physics.leanZ, pitchX:this.activeBike.slopePitchX,
         },
-      } : undefined);
+      } : undefined, this.poolBalls.playerPoses, pool.table);
       this.fuelScene?.updatePeers(useMultiplayerStore.getState().remoteStates, this.camera, dtSec);
       this.fuelScene?.updateTraffic(this.courtyardHandle?.fuelCustomer, dtSec);
       this.updateVoiceSpatial(nowMs);

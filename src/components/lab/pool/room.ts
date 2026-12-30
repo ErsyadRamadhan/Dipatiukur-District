@@ -9,7 +9,8 @@ import { LiftView } from './LiftView';
 import { tipLimit } from '../../../lab3d/forklikMotion';
 import { useMultiplayerStore } from '../../../multiplayer/useMultiplayerStore';
 import { disposeEquipment, makeRoomFinishes, makeTables } from './club';
-import { makeBalls, makeCue, poseCue } from './equipment';
+import { followShot, makeBalls, makeCue, poseCue } from './equipment';
+import { PoolStance } from './playerStance';
 
 // Only the player taking the shot sends a cue pose. A late packet must never
 // move a ball or revive the previous player's cue after contact.
@@ -23,7 +24,7 @@ function spectatorPose(t: PoolTable, now: number) {
     if (![q.angle,q.pull,q.side,q.top,q.x,q.y].every(Number.isFinite) || q.pull < 0 || q.pull > .27 ||
         Math.hypot(q.side,q.top) > tipLimit + .000001) continue;
     if (t.foul && !t.canPlace(q.x,q.y)) continue;
-    return q;
+    return peer;
   }
 }
 
@@ -48,6 +49,8 @@ export function liveTables(scene: THREE.Scene, frames: typeof tableFrames, floor
     group.add(local);
     return cue;
   });
+  const stances = frames.map(() => new PoolStance());
+  const playerPoses = new Map<string, PoolStance>();
   const finishes = makeRoomFinishes();
   finishes.position.copy(floor);
   group.add(balls, shadows, finishes);
@@ -84,8 +87,9 @@ export function liveTables(scene: THREE.Scene, frames: typeof tableFrames, floor
   const last = poolTables.map(t => t.last);
   let dirty = true;
   return {
-    panel,
+    panel, playerPoses,
     update(visible:boolean, dt:number, level:ForklikFloor, lift:ForklikLift, player:THREE.Vector3) {
+      playerPoses.clear();
       const next = level===1 ? 2 : level;
       if (active!==next) {
         active=next;
@@ -112,7 +116,8 @@ export function liveTables(scene: THREE.Scene, frames: typeof tableFrames, floor
         const table=poolTables[first+i];
         moving ||= table.moving;
         const cue = cues[i], pos = poses[i], frame = frames[i];
-        const pose = spectatorPose(table, now);
+        const peer = spectatorPose(table, now);
+        const pose = peer?.poolCue;
         const cueBall = table.balls[0];
         const x = table.foul && pose ? pose.x : cueBall.x;
         const y = table.foul && pose ? pose.y : cueBall.y;
@@ -127,7 +132,11 @@ export function liveTables(scene: THREE.Scene, frames: typeof tableFrames, floor
           pos.side = pose.side;
           poseCue(cue, table, pos);
         }
-        cue.pivot.visible = !!pose;
+        const shooter = table.moving && table.last ? useMultiplayerStore.getState().remoteStates[table.last.shooter] : undefined;
+        const follow = shooter?.poolSeat === table.id && now - shooter.sent_at < 6500 ? followShot(cue, table) : 0;
+        cue.pivot.visible = !!pose || follow > 0;
+        const player = peer?.player_id ?? (follow ? shooter?.player_id : undefined);
+        if (player) playerPoses.set(player, stances[i].sample(cue.pivot, cue.shaft, follow || 1, false));
         if (!refresh) continue;
         changed = true;
         for (let j = 0; j < 16; j++) {

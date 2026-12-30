@@ -38,7 +38,7 @@ export default function ForklikPool({id}: {id: TableId}) {
     let previous = table.last, moving = table.moving, seat = '', checkSeatsAt = 0;
     let stroke: {start: number; previous: typeof table.last; speed: number; reach: number; duration: number} | undefined;
     let pull: Pull | undefined;
-    let axis: {id: number; x: number; y: number; dx: number; dy: number; range: number} | undefined;
+    let axis: {id: number; x: number; y: number; dx: number; dy: number; range: number; onRail: boolean} | undefined;
     let pointer: {id: number; x: number; y: number; angle: number; elevation: number;
       moved: boolean; place: boolean} | undefined;
     const abort = new AbortController();
@@ -139,8 +139,8 @@ export default function ForklikPool({id}: {id: TableId}) {
       const freeY = dy > 0 ? bounds.bottom - e.clientY : e.clientY - bounds.top;
       const available = Math.min(freeX / Math.abs(dx || .0001), freeY / Math.abs(dy || .0001));
       const range = onRail ? track.clientHeight : Math.max(40, Math.min(bounds.height * .26, available - 10));
-      axis = {id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy, range};
-      pull = new Pull(e.timeStamp);
+      axis = {id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy, range, onRail};
+      pull = new Pull(e.timeStamp, onRail ? 'rail' : 'cue');
       ui.classList.add('fk-pulling');
       refresh = true;
       surface.focus();
@@ -149,11 +149,18 @@ export default function ForklikPool({id}: {id: TableId}) {
     ui.addEventListener('pointermove', e => {
       if (!pull || !axis || e.pointerId !== axis.id) return;
       const along = (e.clientX - axis.x) * axis.dx + (e.clientY - axis.y) * axis.dy;
+      if (pull.cancelled) return;
       const hit = pull.move(along / axis.range, e.timeStamp);
       if (hit) release(hit);
+      else if (pull.cancelled) refresh = true;
     }, events);
     ui.addEventListener('pointerup', e => {
-      if (axis?.id === e.pointerId) release(pull?.release());
+      if (!axis || axis.id !== e.pointerId || !pull) return;
+      if (axis.onRail) pull.move((e.clientY - axis.y) / axis.range, e.timeStamp);
+      release(pull.release());
+    }, events);
+    ui.addEventListener('pointercancel', e => {
+      if (axis?.id === e.pointerId) release();
     }, events);
     ui.addEventListener('lostpointercapture', e => {
       if (axis?.id === e.pointerId) release();
@@ -287,7 +294,7 @@ export default function ForklikPool({id}: {id: TableId}) {
       if (previous !== table.last) setTip(0,0);
       seat = key;
       view.player = me;
-      view.opponent = next;
+      view.opponent = seats.find(p => p.id !== me)?.id;
       previous = table.last;
       moving = table.moving;
       allowed = !moving && !table.over && me === turn && !stroke;
@@ -328,6 +335,8 @@ export default function ForklikPool({id}: {id: TableId}) {
       place.hidden = !(allowed && table.foul);
       place.textContent = placing ? 'Selesai' : 'Geser putih';
       hint.textContent = placing ? 'Pilih area kosong' : !allowed ? '' :
+        pull?.cancelled ? 'Pukulan dibatalkan' :
+        axis?.onRail ? 'Lepas untuk memukul  ·  Geser ke atas untuk batal' :
         pull ? 'Lepas untuk memukul' :
         view.overview ? 'Ketuk untuk membidik' : 'Geser untuk bidik  ·  Tarik stik atau tahan Spasi';
       ui.classList.toggle('fk-busy', moving || table.over || (me !== turn && !stroke));
@@ -342,7 +351,7 @@ export default function ForklikPool({id}: {id: TableId}) {
       refresh = false;
     }
 
-    const updateView: NonNullable<ReturnType<typeof usePool.getState>['updateView']> = (scene, camera3D, now) => {
+    const updateView: NonNullable<ReturnType<typeof usePool.getState>['updateView']> = (scene, camera3D, now, players) => {
       let offset = .012;
       if (stroke) {
         const t = Math.max(0, (now - stroke.start) / stroke.duration);
@@ -362,17 +371,19 @@ export default function ForklikPool({id}: {id: TableId}) {
       if (pull && !axis) pull.hold(now);
       if (pull) offset += .245 * pull.amount;
       const value = Math.round((pull?.amount ?? 0) * 100);
-      const caption = value ? value + '%' : 'Tarik';
+      const caption = pull?.cancelled ? 'Batal' : value ? value + '%' : 'Tarik';
       if (amount.textContent !== caption) {
         amount.textContent = caption;
         ui.style.setProperty('--pull', value + '%');
       }
-      view.update(scene, camera3D, now, allowed && !placing, offset, !!stroke);
+      const opponent = view.opponent ? players?.get(view.opponent) : undefined;
+      const stance = view.update(scene, camera3D, now, allowed && !placing, offset, !!stroke, opponent);
       const {x,y} = table.balls[0];
       multiplayerService.setPoolCue(allowed || stroke ? {
         revision: table.last?.revision ?? 0, angle: view.angle, pull: offset,
         side: view.side, top: view.top, x, y,
       } : undefined);
+      return stance;
     };
     usePool.setState({updateView});
     return () => {
@@ -418,8 +429,8 @@ export default function ForklikPool({id}: {id: TableId}) {
     <button type="button" className="fk-tip" aria-label="Titik pukul tengah. WASD untuk geser, X untuk reset."
       title="Geser titik pukul · WASD untuk efek · X untuk tengah"><i/></button>
     <div className="fk-strike">
-      <button className="fk-pull" title="Tarik ke bawah lalu lepaskan, atau tahan Spasi"
-        aria-label="Tarik ke bawah lalu lepas untuk memukul. Atau tahan dan lepas Spasi.">
+      <button className="fk-pull" title="Tarik ke bawah lalu lepas untuk memukul · Geser ke atas untuk batal"
+        aria-label="Tarik ke bawah lalu lepas untuk memukul. Kembalikan ke atas untuk batal. Atau tahan dan lepas Spasi.">
         <b>Tarik</b>
         <span className="fk-track"><i/><span className="fk-grip"/></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6 6-6M6 12l6 6 6-6"/></svg>

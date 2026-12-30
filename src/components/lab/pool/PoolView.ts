@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { length as L, width as W, radius as R, type PoolTable } from '../../../lab3d/forklikPool';
 import { tableFrames } from '../../../lab3d/ForklikRoom';
 import { disposeEquipment } from './club';
-import { makeCue, poseCue, Sight } from './equipment';
+import { followShot, makeCue, poseCue, Sight } from './equipment';
+import { PoolStance } from './playerStance';
 
 const { clamp, lerp } = THREE.MathUtils;
 const tau = 2 * Math.PI;
@@ -36,7 +37,8 @@ export class PoolView {
   private distance = 0;
   private lastFrame = 0;
   private moving = false;
-  private follow = 0;
+  private watchAngle?: number;
+  private readonly stance = new PoolStance();
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   angle = 0;
   player = '';
@@ -46,8 +48,6 @@ export class PoolView {
   side = 0;
   top = 0;
   tilt = 0;
-  private rest = R;
-  private followDistance = .04;
   private fov = 0;
 
   constructor(private table: PoolTable) {
@@ -87,27 +87,32 @@ export class PoolView {
     return {x: dx / size, y: dy / size};
   }
 
-  private positionCamera(dt: number, watch: boolean) {
+  private positionCamera(dt: number, watch: boolean, opponent?: PoolStance) {
     const cam = this.camera, cue = this.table.balls[0];
     const wide = cam.aspect > 1.13;
-    // Face the open aisle on each side of the room, away from the entrance glazing.
-    const azimuth = !watch ? this.angle : !wide ? 0 : this.table.id === 1 ? 1.34 : -1.34;
-    const pitch = watch ? (wide ? .69 : .68) : Math.max(this.elevation, -this.cue.pivot.rotation.x + .045);
+    // Watch the other player's cue arm from across the table. Keep the same
+    // angle while balls roll and a fixed overhead view for pointer aiming.
+    if (opponent && !this.overview) this.watchAngle = opponent.bearing + (wide ? 1.36 : .38);
+    else if (!this.table.moving) this.watchAngle = undefined;
+    const overview = !wide ? 0 : (this.table.id - 1) % 4 === 0 ? 1.55 : -1.55;
+    const azimuth = watch ? this.watchAngle ?? overview : this.angle;
+    const pitch = watch ? .74 : Math.max(this.elevation, -this.cue.pivot.rotation.x + .045);
     // Fit the rails without orbiting through Forklik's ceiling or pendant lamps.
     // In portrait widen the lens instead of backing through the walls.
     let fov = clamp(58 - 4.5 * cam.aspect, 48, 59);
     const maxDistance = Math.min(1.9 / Math.sin(pitch), 2.78 / Math.cos(pitch));
-    if (watch && overviewDistance(cam.aspect, azimuth, pitch, fov) > maxDistance) {
+    const framing = this.watchAngle === undefined ? 1.06 : .98;
+    if (watch && overviewDistance(cam.aspect, azimuth, pitch, fov) * framing > maxDistance) {
       let lo = fov, hi = 104;
       for (let i = 0; i < 9; i++) {
         const mid = (lo + hi) * .5;
-        if (overviewDistance(cam.aspect, azimuth, pitch, mid) > maxDistance) lo = mid;
+        if (overviewDistance(cam.aspect, azimuth, pitch, mid) * framing > maxDistance) lo = mid;
         else hi = mid;
       }
       fov = hi;
     }
-    const distance = watch ? Math.min(maxDistance, overviewDistance(cam.aspect, azimuth, pitch, fov))
-      : .84 + .15 / Math.tan(pitch);
+    const distance = watch ? Math.min(maxDistance, overviewDistance(cam.aspect, azimuth, pitch, fov) * framing)
+      : .96 + Math.max(0, this.stance.bridgeDistance - .32) + .15 / Math.tan(pitch);
     const step = this.reduced || !this.distance ? 1 : 1 - Math.exp(-dt * (watch ? 6.8 : 10));
     this.fov = this.fov ? lerp(this.fov, fov, step) : fov;
     cam.fov = this.fov;
@@ -129,7 +134,8 @@ export class PoolView {
     cam.updateMatrixWorld();
   }
 
-  update(scene: THREE.Scene, world: THREE.PerspectiveCamera, now: number, canAim: boolean, pull: number, striking: boolean) {
+  update(scene: THREE.Scene, world: THREE.PerspectiveCamera, now: number, canAim: boolean, pull: number,
+         striking: boolean, opponent?: PoolStance) {
     if (!this.world) {
       this.world = world;
       this.before = new THREE.PerspectiveCamera().copy(world, false);
@@ -140,24 +146,17 @@ export class PoolView {
     const watch = this.overview || this.table.moving || this.table.over || (!canAim && !striking);
     if (this.table.moving && !this.moving && this.table.last) {
       this.angle = this.table.last.angle % tau;
-      if (this.table.last.shooter === this.player && !this.reduced) {
-        this.follow = 1;
-        this.followDistance = Math.min(.09, this.table.last.speed * .021);
-      }
     }
     if (canAim || striking) {
       const {x,y} = this.table.balls[0];
       this.tilt = poseCue(this.cue, this.table, {x, y, angle:this.angle, pull, top:this.top, side:this.side});
-      this.rest = this.cue.shaft.position.z - pull;
-      this.follow = 0;
-    } else if (this.follow) {
-      // Continue along the striking axis instead of snapping to the moving ball.
-      this.follow = Math.max(0, this.follow - dt * 5);
-      this.cue.shaft.position.z = this.rest - this.followDistance * Math.sin((1 - this.follow) * Math.PI)
-        + .17 * (1 - this.follow) ** 3;
     }
-    this.positionCamera(dt, watch);
-    this.cue.pivot.visible = canAim || striking || this.follow > 0;
+    const follow = !canAim && !striking && this.table.last?.shooter === this.player ? followShot(this.cue, this.table) : 0;
+    this.cue.pivot.visible = canAim || striking || follow > 0;
+    if (this.cue.pivot.visible) {
+      this.stance.sample(this.cue.pivot, this.cue.shaft, follow || 1, !watch || this.pitch < .48);
+    }
+    this.positionCamera(dt, watch, opponent);
     this.sight.group.visible = canAim;
     if (canAim) this.sight.update(this.table, this.angle, this.camera, this.player, this.side, this.opponent);
     this.moving = this.table.moving;
@@ -172,6 +171,7 @@ export class PoolView {
       world.updateProjectionMatrix();
     }
     world.updateMatrixWorld();
+    return this.cue.pivot.visible ? this.stance : undefined;
   }
 
   dispose() {

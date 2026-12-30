@@ -8,14 +8,23 @@ export class Pull {
   amount = 0;
   private peak = 0;
   private peakTime = 0;
-  private started = 0;
+  cancelled = false;
 
-  constructor(now: number) {
-    this.started = now;
-  }
+  constructor(private readonly started: number, private readonly control: 'cue' | 'rail' = 'cue') {}
 
   move(distance: number, now: number) {
+    if (this.cancelled) return 0;
     this.amount = clamp(distance);
+    // The power rail is a release-to-shoot control. Returning to its stop
+    // cancels even a fast drag, including any bounce before pointer-up.
+    if (this.control === 'rail') {
+      if (distance < -.045 || (this.peak >= .045 && distance <= .012)) {
+        this.amount = 0;
+        this.cancelled = true;
+      }
+      this.peak = Math.max(this.peak, this.amount);
+      return 0;
+    }
     if (this.amount >= this.peak) {
       this.peak = this.amount;
       this.peakTime = now;

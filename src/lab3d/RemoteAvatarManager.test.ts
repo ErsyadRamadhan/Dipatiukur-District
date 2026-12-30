@@ -15,7 +15,8 @@ import {
   pickAvatarVariant,
   sanitizeRpmClip,
 } from './RemoteAvatarManager';
-import type { GlobalPlayerRecord } from '../multiplayer/types';
+import type { GlobalPlayerRecord, PlayerStateBroadcastPayload } from '../multiplayer/types';
+import { PoolStance } from '../components/lab/pool/playerStance';
 
 function makePlayer(
   playerId: string,
@@ -258,6 +259,33 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(liveObj).toBeDefined();
     expect(liveObj.position.y).toBeCloseTo(3.34, 2);
 
+    manager.dispose();
+  });
+
+  it('keeps the shooter at the cushion after a shot and releases the pose on leaving the table', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const peer: PlayerStateBroadcastPayload = {
+      eventId: 'pool', player_id: 'opponent', username: 'Raka', avatar_color: '#38bdf8',
+      position: {x: 0, y: PLAYER_EYE_HEIGHT, z: 3}, rotation: {yaw: 0, pitch: 0},
+      animation_state: 'idle', seated_pc_id: null, poolSeat: 10, sent_at: Date.now(),
+    };
+    manager.syncState('self', [], {opponent: peer});
+    const root = scene.getObjectByName('remote-avatar-opponent')!;
+    const stance = new PoolStance();
+    stance.feet.set(1.2, 0, -1);
+    stance.yaw = 1.2;
+    const poses = new Map([['opponent', stance]]);
+    manager.update(.05, undefined, null, undefined, poses, 10);
+    expect(root.position.equals(stance.feet)).toBe(true);
+    poses.clear();
+    manager.update(.05, undefined, null, undefined, poses, 10);
+    expect(root.position.equals(stance.feet)).toBe(true);
+    expect(root.rotation.y).toBeCloseTo(stance.yaw);
+    manager.syncState('self', [], {opponent: {...peer, poolSeat: undefined}});
+    manager.update(.05);
+    expect(root.position.z).toBeCloseTo(3);
+    expect(root.rotation.y).toBeCloseTo(0);
     manager.dispose();
   });
 
@@ -557,6 +585,7 @@ describe('RemoteAvatarManager realistic human avatars', () => {
         expect(masks).not.toBeNull();
         expect(masks!.noRightIndex.count).toBeLessThan(masks!.fullIndex.count);
         expect(masks!.noBothIndex.count).toBeLessThan(masks!.noRightIndex.count);
+        expect(masks!.bridgeOnlyIndex.count + masks!.noBothIndex.count).toBe(masks!.noRightIndex.count);
         if (/Outfit_Top/i.test(sk.name)) {
           checkedTop = true;
           expect(masks!.noBothIndex.count / 3).toBeGreaterThan(900);

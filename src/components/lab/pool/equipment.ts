@@ -89,10 +89,13 @@ export function poseCue(cue: ReturnType<typeof makeCue>, table: PoolTable, pose:
   const dx = -Math.cos(angle), dy = -Math.sin(angle);
   const clearance = Math.max(R, railDistance(x, y, dx, dy) + R);
   let slope = Math.max(.055, (.026 - top * R) / clearance);
+  const layout = table.moving ? table.last?.layout : undefined;
   for (let i = 1; i < table.balls.length; i++) {
-    const b = table.balls[i];
-    const along = (b.x - x) * dx + (b.y - y) * dy;
-    if (!b.out && along > 0 && along < 1.5 && Math.abs((b.x - x) * dy - (b.y - y) * dx) < .043) {
+    const b = table.balls[i], start = layout?.[i];
+    if (layout ? !start : b.out) continue;
+    const bx = (start?.[0] ?? b.x) - x, by = (start?.[1] ?? b.y) - y;
+    const along = bx * dx + by * dy;
+    if (along > 0 && along < 1.5 && Math.abs(bx * dy - by * dx) < .043) {
       slope = Math.max(slope, (.045 - top * R) / along);
     }
   }
@@ -102,6 +105,19 @@ export function poseCue(cue: ReturnType<typeof makeCue>, table: PoolTable, pose:
   const height = top * Math.sin(tilt);
   shaft.position.z = R * (Math.sqrt(1 - side * side - top * top + height * height) - height) + pull;
   return tilt;
+}
+
+// Reconstruct the end of the stroke from the shared shot clock and its original
+// contact point. The cue must not chase the white ball once it has left the tip.
+export function followShot(cue: ReturnType<typeof makeCue>, table: PoolTable) {
+  const shot = table.last, start = shot?.layout[0], t = table.elapsed;
+  if (!table.moving || !shot || !start || t >= .46) return 0;
+  const extension = Math.min(.095, .022 * shot.speed);
+  const reach = THREE.MathUtils.smoothstep(t, 0, .105);
+  const recover = THREE.MathUtils.smoothstep(t, .16, .46);
+  poseCue(cue, table, {x:start[0], y:start[1], angle:shot.angle, side:shot.side ?? 0,
+    top:shot.top ?? 0, pull:THREE.MathUtils.lerp(-extension * reach, .075, recover)});
+  return 1 - .43 * recover;
 }
 
 function guide(color: number, thickness: number) {

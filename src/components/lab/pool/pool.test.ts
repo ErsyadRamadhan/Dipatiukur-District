@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { Group } from 'three';
 import { PoolTable, length, radius, width } from '../../../lab3d/forklikPool';
 import { predictContact } from './aim';
 import { delivery, Pull } from './stroke';
+import { followShot, poseCue } from './equipment';
+import { PoolStance } from './playerStance';
 
 describe('Forklik 3D', () => {
   it('predicts first contact, rail reflection and scratches from the actual layout', () => {
@@ -12,6 +15,56 @@ describe('Forklik 3D', () => {
     expect(hit.vx).toBeCloseTo(0);
     expect(predictContact(t.balls, Math.PI/2).vy).toBeLessThan(0);
     expect(predictContact(t.balls, Math.atan2(-width/2, -length/4)).pocket).toBe(true);
+  });
+
+  it('cancels a fast return to the top on the power rail and only shoots on a downward release', () => {
+    const pull = new Pull(0, 'rail');
+    expect(pull.move(.93, 150)).toBe(0);
+    expect(pull.move(.08, 184)).toBe(0);
+    expect(pull.move(0, 202)).toBe(0);
+    expect(pull.cancelled).toBe(true);
+    pull.move(.06, 219);
+    expect(pull.release()).toBe(0);
+    const next = new Pull(250, 'rail');
+    expect(next.release()).toBe(0);
+    expect(next.move(.025, 300)).toBe(0);
+    expect(next.release()).toBe(0);
+    next.move(.85, 400);
+    expect(next.move(.38, 440)).toBe(0);
+    expect(next.release()).toBeCloseTo(.38);
+  });
+
+  it.each([8, 9] as const)('keeps the bridge planted through draw and contact in %i-ball', mode => {
+    const table = new PoolTable(1, mode);
+    const cue = {pivot: new Group(), shaft: new Group()};
+    cue.pivot.rotation.order = 'YXZ';
+    cue.pivot.add(cue.shaft);
+    const floor = new Group();
+    floor.position.set(-12, 14.67 + .847, -75);
+    floor.rotation.y = Math.PI / 2;
+    floor.add(cue.pivot);
+    const stance = new PoolStance();
+    const {x, y} = table.balls[0];
+    const pose = {x, y, angle: 0, pull: .012, side: 0, top: 0};
+    poseCue(cue, table, pose);
+    stance.sample(cue.pivot, cue.shaft, 1, true);
+    const anchor = stance.bridge.clone(), initial = stance.grip.clone();
+    expect(stance.feet.y).toBeCloseTo(14.67);
+    expect(floor.worldToLocal(stance.feet.clone()).x).toBeLessThan(-.2);
+    poseCue(cue, table, {...pose, pull: .252});
+    stance.sample(cue.pivot, cue.shaft, 1, false);
+    expect(stance.bridge.distanceTo(anchor)).toBeLessThan(.00001);
+    expect(stance.grip.distanceTo(initial)).toBeCloseTo(.24);
+    table.apply(table.makeShot('a', 'b', 'Azka', 0, 3));
+    table.advance(.12);
+    const weight = followShot(cue, table);
+    expect(weight).toBeGreaterThan(0);
+    stance.sample(cue.pivot, cue.shaft, weight, false);
+    expect(table.balls[0].x).toBeGreaterThan(x + .1);
+    expect(stance.bridge.distanceTo(anchor)).toBeLessThan(.00001);
+    expect(stance.grip.clone().sub(initial).dot(stance.forward)).toBeGreaterThan(.04);
+    table.advance(.55, true);
+    expect(followShot(cue, table)).toBe(0);
   });
 
   it('taps do not shoot, full pulls hit harder, slow returns cancel, and forward strokes can hit', () => {
