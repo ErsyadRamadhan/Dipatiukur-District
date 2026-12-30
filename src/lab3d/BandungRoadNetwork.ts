@@ -743,7 +743,7 @@ export interface BandungLandmarkSpec {
   category: 'KAMPUS' | 'KULINER' | 'LAYANAN';
 }
 
-const MAJOR_LANDMARKS: readonly BandungLandmarkSpec[] = [
+const buildMajorLandmarks = (hospitalEntrance: { x: number; z: number }): readonly BandungLandmarkSpec[] => [
   {
     id: 'simpang-dago',
     x: BANDUNG_NODES.SIMPANG_DAGO.x,
@@ -839,7 +839,7 @@ const MAJOR_LANDMARKS: readonly BandungLandmarkSpec[] = [
   },
   {
     id: 'rs-borromeus',
-    ...pxToGame(74, 602),
+    ...hospitalEntrance,
     label: 'RS',
     title: 'RS Santo Borromeus',
     subtitle: 'Rumah Sakit Jl. Ir. H. Juanda No. 100',
@@ -1069,6 +1069,23 @@ export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfac
     }
   }
 
+  if (onSidewalk && !onRoad) {
+    for (const kerb of DAGO_INSET_KERBS) {
+      const { segment: s, profile, start, end } = kerb;
+      const dx = x - s.ax, dz = z - s.az;
+      const along = dx * s.dirX + dz * s.dirZ;
+      if (along < start || along > end) continue;
+      const across = dx * s.dirZ - dz * s.dirX;
+      if (across < s.halfWidth) continue;
+      for (let i = 1; i < profile.length; i++) {
+        const a = profile[i - 1], b = profile[i];
+        if (along > b.along) continue;
+        const t = (along - a.along) / (b.along - a.along);
+        onRoad = across <= a.edge + t * (b.edge - a.edge);
+        break;
+      }
+    }
+  }
   return {
     onRoad,
     onSidewalk: !onRoad && onSidewalk,
@@ -1169,8 +1186,8 @@ export interface BandungDummyBuilding {
   /** Optional explicit roof archetype override (e.g. heritage maroon hipped roofs on RS Santo Borromeus) */
   roofStyle?: 'HIPPED' | 'FLAT';
   label?: string;
-  /** 'OSM' = real footprint (position, size, orientation) from OpenStreetMap; undefined = procedural filler */
-  source?: 'OSM';
+  /** Blender footprints provide collision and map data. Their meshes come from the street GLB. */
+  source?: 'OSM' | 'BLENDER';
   frontage?: { title: string; street: string };
 }
 
@@ -1857,7 +1874,6 @@ const DISTRICT_SITES: DistrictSite[] = [
   ['rsgm-unpad', 'RSGM Unpad', 'Jl. Sekeloa Selatan', 'HOSPITAL', 424, 372, 48, 34, 14, 80],
 
   ['one-eighty', 'One Eighty Coffee and Music', 'Jl. Ir. H. Juanda', 'RUKO', 10, 587, 29, 24, 7, -90],
-  ['blossom', 'Blossom', 'Jl. Ir. H. Juanda', 'RUKO', 65, 471, 25, 32, 6, 90],
   ['pondok-indah', 'Pondok Indah Kost', 'Tubagus Ismail Dalam', 'HOUSE', 223, 114, 14, 20, 10, -70],
   ['mas-boy', 'Waroeng Mas Boy', 'Tubagus Ismail Dalam', 'RUKO', 237, 166, 10, 12, 5, -80],
   ['maju-jaya', 'Warteg Maju Jaya 2', 'Tubagus Ismail Dalam', 'RUKO', 240, 179, 10, 10, 5, -80],
@@ -1918,13 +1934,20 @@ export function insideDagoShoeShop(x: number, z: number): boolean {
   const back = -dx * shopSin - dz * shopCos;
   return back >= 6.6 && back <= DAGO_SHOE_SHOP.parcel.depth && Math.abs(dx * shopCos - dz * shopSin) <= 7;
 }
-export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, true);
+export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
+export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
+const borromeusGate = DAGO_BORROMEUS_LOTS.find(lot => lot.id === 'borromeus-masuk')!;
+const MAJOR_LANDMARKS = buildMajorLandmarks(borromeusGate.entrance);
+export const DAGO_SCHOOL_CROSSING = borromeusGate.along - 4.92;
+// World and vehicle surfaces share the two Blender kerb profiles.
+export const DAGO_INSET_KERBS = DAGO_BORROMEUS_LOTS.flatMap(({ segment, kerb }) =>
+  kerb ? [{ segment, profile: kerb, start: kerb[0].along, end: kerb[kerb.length - 1].along }] : []);
 // Short westbound streets in the Blender strip end at the edge of the model.
 export const DAGO_SIDE_STREETS = DAGO_WEST_LOTS.flatMap(lot => {
   const width = lot.id === 'dayang-sumbi' ? 8.4 : lot.id === 'jl-ix' ? 6 : 0;
   return width ? [{ ...lot, width, cos: Math.cos(lot.rotY), sin: Math.sin(lot.rotY) }] : [];
 });
-const dagoSites = [...DAGO_LOTS, ...DAGO_WEST_LOTS];
+const dagoSites = [...DAGO_LOTS, ...DAGO_WEST_LOTS, ...DAGO_BORROMEUS_LOTS];
 const dagoParcels = dagoSites.map(lot => lot.parcel);
 const storefrontLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
 
@@ -2015,94 +2038,13 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
     }
   }
 
-  // RS Santo Borromeus — 1:1 Google Maps Satellite Floorplan Blockout (10 wings/pavilions)
-  const bormeRotY = -BANDUNG_DIPATI_ANGLE_RAD;
-  const mkBorme = (
-    id: string,
-    px: number,
-    py: number,
-    width: number,
-    depth: number,
-    height: number,
-    roofStyle: 'HIPPED' | 'FLAT',
-    colorHex: number,
-    roofHex: number,
-    label?: string
-  ): BandungDummyBuilding => {
-    const pt = pxToGame(px, py);
-    return {
-      id,
-      cx: pt.x,
-      cz: pt.z,
-      width,
-      depth,
-      height,
-      rotY: bormeRotY,
-      colorHex,
-      roofHex,
-      kind: 'HOSPITAL',
-      roofStyle,
-      ...(label ? { label } : {}),
-    };
-  };
-  const bormeBuildings: readonly BandungDummyBuilding[] = [
-    // 1. NE Glazed Skylight Atrium & North Entry Pavilion
-    mkBorme('borromeus-north-atrium', 78, 555, 24, 10, 9.5, 'FLAT', 0xeef2f6, 0x94a3b8),
-    // 2. Gedung Yosef / Maria Modern North Tower (flat concrete deck + twin recessed terracotta roofs)
-    mkBorme('borromeus-yosef-tower', 74, 569, 72, 22, 22.0, 'FLAT', 0xf1f5f9, 0x64748b),
-    // 3. SW Terracotta Annex Pavilion tucked under North Tower
-    mkBorme('borromeus-nw-pavilion', 56, 581, 14, 11, 8.5, 'HIPPED', 0xebe6dc, 0x7c3a2d),
-    // 4. Borromeus Children Medical Center (wide mid-west maroon-brown hipped wing)
-    mkBorme(
-      'borromeus-children-center',
-      59,
-      593,
-      48,
-      19,
-      14.5,
-      'HIPPED',
-      0xf1f5f9,
-      0x5c342e,
-      'BORROMEUS CHILDREN MEDICAL CENTER'
-    ),
-    // 5. Central Elevator / Skybridge Connector Core
-    mkBorme('borromeus-central-connector', 77, 592, 8, 15, 16.0, 'FLAT', 0xe2e8f0, 0x64748b),
-    // 6. Mid-East Heritage Wing (Gedung Carolus)
-    mkBorme('borromeus-mid-east-wing', 89, 594, 24, 18, 12.5, 'HIPPED', 0xece8e0, 0x5c342e),
-    // 7. Saint Borromeus Hospital Central Core (Gedung Lukas)
-    mkBorme('borromeus-central-hospital', 67, 609, 38, 18, 16.5, 'HIPPED', 0xf1f5f9, 0x5c342e),
-    // 8. East Chapel & Nursing Wing
-    mkBorme('borromeus-chapel-east', 91, 609, 21, 13, 10.5, 'HIPPED', 0xeee9df, 0x6b3a30),
-    // 9. Iconic Heritage Main South Building facing Jl. Hasanudin (maroon hipped roof + 3 rooftop lightwells)
-    mkBorme(
-      'borromeus-main-heritage-south',
-      71,
-      628,
-      76,
-      23,
-      14.0,
-      'HIPPED',
-      0xf4f1ea,
-      0x5c342e,
-      'RS SANTO BORROMEUS'
-    ),
-    // 10. SW Corner Pos Satpam / Gatehouse near Jl. Juanda x Jl. Hasanudin
-    mkBorme('borromeus-sw-gatehouse', 39, 640, 11, 7, 4.6, 'FLAT', 0xe5e7eb, 0x64748b),
-  ];
-  for (const b of bormeBuildings) {
-    const pts = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY);
-    let clear = true;
-    for (let p = 0; p < pts.length; p += 1) {
-      if (
-        isPointInsideExistingDetailedZone(pts[p][0], pts[p][1]) ||
-        !isPointClearOfAllRoads(pts[p][0], pts[p][1], 1.4)
-      ) {
-        clear = false;
-        break;
-      }
-    }
-    if (clear) {
-      out.push(b);
+  // Reserve the exact metric Blender footprints before fitting procedural lots.
+  for (const lot of DAGO_BORROMEUS_LOTS) {
+    for (const building of lot.buildings) {
+      out.push({
+        ...building, source: 'BLENDER',
+        kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' : 'RUKO',
+      });
     }
   }
 
@@ -2524,7 +2466,7 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
     const entrance = building.depth / 2 + 1.5;
     const x = building.cx + Math.sin(building.rotY) * entrance;
     const z = building.cz + Math.cos(building.rotY) * entrance;
-    const category = building.kind === 'RUKO' && !['blossom', 'lavie', 'surapati'].includes(building.id)
+    const category = building.kind === 'RUKO' && !['lavie', 'surapati'].includes(building.id)
       ? 'KULINER' : building.id === 'likmi' ? 'KAMPUS' : 'LAYANAN';
     return [{
       id: building.id, x, z, title, subtitle: street, category,
@@ -2535,7 +2477,7 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
 
 const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance }): BandungLandmarkSpec => ({
   id, title, ...entrance, label: title.slice(0, 2).toUpperCase(), subtitle: 'Jl. Ir. H. Juanda',
-  category: id === 'pascasarjana' ? 'KAMPUS' : ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan'].includes(id) ? 'KULINER' : 'LAYANAN',
+  category: id === 'pascasarjana' ? 'KAMPUS' : ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan', 'riels-coffee', 'richeese-pizza'].includes(id) ? 'KULINER' : 'LAYANAN',
 }));
 
 export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [...MAJOR_LANDMARKS, ...districtLandmarks, ...dagoLandmarks];
@@ -3638,24 +3580,16 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushJuandaLocal(seg0, `col-juanda-sw-angkot-${idx}`, sPos, 11.4, 1.35);
       }
 
-      // SPBU and Toyota now use the west lot geometry.
-      // 14D. Seg 4 (`JUANDA_TU -> JUANDA_BORROMEUS`): RS Santo Borromeus Front Granite Monument Wall
-      const seg4 = makeJuandaBasis('JUANDA_TU', 'JUANDA_BORROMEUS');
-      const bormeS = seg4.len - 26.0;
-      for (const [idx, ds] of [-3.8, 0.0, 3.8].entries()) {
-        pushJuandaLocal(seg4, `col-juanda-borromeus-wall-${idx}`, bormeS + ds, -11.0, 0.55);
-      }
-      pushJuandaLocal(seg4, 'col-juanda-borromeus-gantry-pole', bormeS + 6.2, -12.2, 0.35);
-
       // 14E. Seg 5 (`JUANDA_BORROMEUS -> JUANDA_HASANUDIN`): SMA Negeri 1 Bandung fence & zinc fence
       const seg5 = makeJuandaBasis('JUANDA_BORROMEUS', 'JUANDA_HASANUDIN');
-      const smanS = seg5.len * 0.55;
-      pushJuandaLocal(seg5, 'col-juanda-sman1-sign', smanS - 2.5, 8.8, 0.32);
+      pushJuandaLocal(seg5, 'col-juanda-borromeus-gantry-pole', 92, 10.16, .15);
+      const smanS = DAGO_SCHOOL_CROSSING;
+      pushJuandaLocal(seg5, 'col-juanda-sman1-sign', smanS - 2.5, -11.3, 0.32);
       for (let idx = 0; idx < 6; idx += 1) {
-        pushJuandaLocal(seg5, `col-juanda-sman1-fence-${idx}`, smanS - 17.5 + idx * 3.8, 10.8, 0.65);
+        pushJuandaLocal(seg5, `col-juanda-sman1-fence-${idx}`, smanS - 18.5 + idx * 3.5, -13.3, 0.65);
       }
       for (let idx = 0; idx < 9; idx += 1) {
-        pushJuandaLocal(seg5, `col-juanda-sman1-zinc-${idx}`, smanS + 6.0 + idx * 4.0, 10.8, 0.65);
+        pushJuandaLocal(seg5, `col-juanda-sman1-zinc-${idx}`, smanS + 9.0 + idx * 4.0, -13.3, 0.65);
       }
 
       // 14F. Flyover Pasupati Viaduct (`SIMPANG_DU_SEL`): 12 massive concrete bridge piers outside road lanes
@@ -3693,11 +3627,11 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
           const ms = startS + (mi / mCount) * (endS - startS);
           pushJuandaLocal(b, `col-juanda-median-${segIdx}-${mi}`, ms, 0, 0.42, true);
         }
-        // Dago frontages supply their own trees up to Teuku Umar.
+        // The detailed east frontage runs all the way to Hasanudin.
         if (segIdx < 4) continue;
         for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
           pushJuandaLocal(b, `col-juanda-cemara-w-${segIdx}-${Math.round(s)}`, s, -10.6, 0.28);
-          pushJuandaLocal(b, `col-juanda-cemara-e-${segIdx}-${Math.round(s)}`, s, 10.6, 0.28);
+          if (segIdx > 5) pushJuandaLocal(b, `col-juanda-cemara-e-${segIdx}-${Math.round(s)}`, s, 10.6, 0.28);
         }
       }
     }

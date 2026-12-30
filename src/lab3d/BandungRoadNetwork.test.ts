@@ -13,6 +13,7 @@ import {
   BANDUNG_ROAD_SEGMENTS,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DAGO_BORROMEUS_LOTS,
   DAGO_LOTS,
   DAGO_SHOE_SHOP,
   DAGO_SIDE_STREETS,
@@ -1938,7 +1939,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(gacoan.station).toBe(villa.station);
     expect(gacoan.segment).toBe(villa.segment);
     expect(Math.cos(gacoan.rotY - villa.rotY)).toBeCloseTo(-1);
-    for (const lot of [...DAGO_LOTS, ...DAGO_WEST_LOTS]) {
+    for (const lot of [...DAGO_LOTS, ...DAGO_WEST_LOTS, ...DAGO_BORROMEUS_LOTS]) {
       const { width, rotY } = lot.parcel;
       if (lot.id === 'pascasarjana') expect(Math.abs(lot.station - JUANDA_GAPURA_LAYOUT.station)).toBeLessThan(width / 2);
       if (lot.title) {
@@ -1948,7 +1949,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
           x >= c.minX - .35 && x <= c.maxX + .35 && z >= c.minZ - .35 && z <= c.maxZ + .35);
         expect(blocked, lot.id).toBe(false);
       }
-      for (const b of lot.solids) {
+      for (const b of [...lot.solids, ...lot.buildings]) {
         const hit = queryBandungCollidersNear(b.cx, b.cz, 1).some(c => c.id.startsWith('col-' + b.id + '-'));
         expect(hit, b.id).toBe(true);
         for (const dx of [-b.width / 2, b.width / 2]) {

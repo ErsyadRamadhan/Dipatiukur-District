@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS } from './BandungRoadNetwork';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { DAGO_BORROMEUS_LOTS, DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import type { DagoStrip } from './dagoLayout';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
@@ -8,11 +10,12 @@ import { createOpenSourceCarManager } from './OpenSourceCarLoader';
 import { loadIndomaretSign } from './IndomaretSign';
 import { fitFrontage, frontageJoints } from './frontageJoints';
 
-export function buildDagoFrontages(sidewalkY: number, west = false, detail?: ReturnType<typeof createDagoSurfaceDetail>) {
-  const lots = west ? DAGO_WEST_LOTS : DAGO_LOTS;
-  const model = west ? 'Dago-Barat' : 'Dago-Juanda';
+export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-Juanda', detail?: ReturnType<typeof createDagoSurfaceDetail>) {
+  const west = model === 'Dago-Barat';
+  const hospital = model === 'Dago-Borromeus';
+  const lots = west ? DAGO_WEST_LOTS : hospital ? DAGO_BORROMEUS_LOTS : DAGO_LOTS;
   const group = new THREE.Group();
-  group.name = west ? 'Juanda Barat' : 'Juanda • Simpang Dago – Teuku Umar';
+  group.name = west ? 'Juanda Barat' : hospital ? 'Juanda • Borromeus – Hasanudin' : 'Juanda • Simpang Dago – Teuku Umar';
   const targets = new Map(lots.map(lot => {
     const root = new THREE.Group();
     root.name = lot.id === 'pascasarjana' ? 'UnikomPascasarjanaJuandaFrontage' : lot.id;
@@ -59,91 +62,108 @@ export function buildDagoFrontages(sidewalkY: number, west = false, detail?: Ret
     geometries.clear();
     materials.clear();
   }
-  if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
-    new GLTFLoader().load(import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', async ({ scene }) => {
-      if (!west && !disposed) {
-        const sign = await loadIndomaretSign(58.2, 0, -14.4, 0);
-        if (sign) for (const mesh of [...sign.children]) {
-          mesh.name = 'indomaret-fresh-' + mesh.name;
-          scene.add(mesh);
+  let retryAfter = 0;
+  function loadStrip() {
+    if (disposed || typeof window === 'undefined' || import.meta.env.MODE === 'test' ||
+        performance.now() < retryAfter) return;
+    retryAfter = Infinity;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
+      import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', async ({ scene }) => {
+        if (model === 'Dago-Juanda' && !disposed) {
+          const sign = await loadIndomaretSign(58.2, 0, -14.4, 0);
+          if (sign) for (const mesh of [...sign.children]) {
+            mesh.name = 'indomaret-fresh-' + mesh.name;
+            scene.add(mesh);
+          }
         }
-      }
-      // Batch names end with the surface finish. The packed clinic sign
-      // retains its local transform while the vertex-colour batches are at zero.
-      for (const mesh of [...scene.children]) {
-        if (!(mesh instanceof THREE.Mesh)) continue;
-        geometries.add(mesh.geometry);
-        materials.add(mesh.material);
-        if (disposed) continue;
-        const root = targets.get(mesh.name.slice(0, mesh.name.lastIndexOf('-')));
-        if (!root) throw new Error('Unmapped Dago mesh ' + mesh.name);
-        mesh.receiveShadow = true;
-        mesh.castShadow = mesh.name.endsWith('-Matte');
-        // Window glazing and polished trim share the Satin batch in both exports.
-        const satin = mesh.name.endsWith('-Satin');
-        if (mesh.castShadow || satin) {
-          detail?.apply(mesh.material, satin);
+        // Batch names end with the surface finish. The packed clinic sign
+        // retains its local transform while the vertex-colour batches are at zero.
+        for (const mesh of [...scene.children]) {
+          if (!(mesh instanceof THREE.Mesh)) continue;
+          geometries.add(mesh.geometry);
+          materials.add(mesh.material);
+          if (disposed) continue;
+          const root = targets.get(mesh.name.slice(0, mesh.name.lastIndexOf('-')));
+          if (!root) throw new Error('Unmapped Dago mesh ' + mesh.name);
+          mesh.receiveShadow = true;
+          mesh.castShadow = mesh.name.endsWith('-Matte');
+          // Window glazing and polished trim share the Satin batch.
+          const satin = mesh.name.endsWith('-Satin');
+          if (mesh.castShadow || satin) {
+            // Keep the baked shop signs and tinted glass readable under the
+            // trees. Materials are shared across all batches of a given finish.
+            if (hospital) mesh.material.color.setScalar(satin ? 1.78 : 1.28);
+            detail?.apply(mesh.material, satin);
+          }
+          root.add(mesh);
         }
-        root.add(mesh);
-      }
-      if (disposed) { dispose(); return; }
-      const fronts = lots.map(lot => ({
-        x: lot.center.x + 2 * Math.sin(lot.rotY), z: lot.center.z + 2 * Math.cos(lot.rotY),
-        width: lot.parcel.width, yaw: lot.rotY,
-      }));
-      const joints = frontageJoints(fronts.filter((_, i) =>
-        !west || !DAGO_SIDE_STREETS.some(lane => lane.id === lots[i].id)), 2);
-      lots.forEach((lot, i) => {
-        const front = fronts[i];
-        const dx = front.x - lot.origin.x, dz = front.z - lot.origin.z;
-        fitFrontage(targets.get(lot.id)!, front, joints,
-          dx * Math.cos(lot.rotY) - dz * Math.sin(lot.rotY),
-          dx * Math.sin(lot.rotY) + dz * Math.cos(lot.rotY));
-      });
-      const material = createTreeMaterial();
-      const geo = createTreeCrown();
-      geometries.add(geo);
-      canopy = new THREE.InstancedMesh(geo, material, crowns.length);
-      canopy.name = model + '-Angsana';
-      canopy.castShadow = canopy.receiveShadow = true;
-      const dummy = new THREE.Object3D();
-      crowns.forEach(({ x, z, root, height, yaw, radius, vertical }, i) => {
-        dummy.position.set(x, root.position.y + height, z);
-        dummy.rotation.y = yaw;
-        dummy.scale.set(radius, vertical, radius);
-        dummy.updateMatrix();
-        canopy!.setMatrixAt(i, dummy.matrix);
-      });
-      group.add(canopy);
-      applyBandungElevationToObject(group);
-      // Mount after the terrain pass so the shared car meshes stay rigid.
-      for (const lot of lots) for (const [i, car] of lot.cars.entries()) {
-        const carRoot = new THREE.Group();
-        const parcel = targets.get(lot.id)!;
-        carRoot.position.set(car.x, sidewalkY + getBandungElevationDeltaY(car.x, car.z), car.z)
-          .sub(parcel.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -lot.rotY);
-        carRoot.rotation.y = car.yaw;
-        parcel.add(carRoot);
-        const fallbackGroup = new THREE.Group();
-        carRoot.add(fallbackGroup);
-        cars.registerSlot({
-          carRoot, fallbackGroup, bodyHex: car.color, targetLength: car.length,
-          variant: car.length > 5 ? 'VAN' : i % 2 ? 'SUV' : 'SEDAN',
-          drivable: true, drivableId: model + '-' + lot.id + '-' + i, castShadow: false,
+        if (disposed) { dispose(); return; }
+        const fronts = lots.map(lot => ({
+          x: lot.center.x + 2 * Math.sin(lot.rotY), z: lot.center.z + 2 * Math.cos(lot.rotY),
+          width: lot.parcel.width, yaw: lot.rotY,
+        }));
+        const joints = frontageJoints(fronts.filter((_, i) =>
+          !west || !DAGO_SIDE_STREETS.some(lane => lane.id === lots[i].id)), 2);
+        lots.forEach((lot, i) => {
+          const front = fronts[i];
+          const dx = front.x - lot.origin.x, dz = front.z - lot.origin.z;
+          fitFrontage(targets.get(lot.id)!, front, joints,
+            dx * Math.cos(lot.rotY) - dz * Math.sin(lot.rotY),
+            dx * Math.sin(lot.rotY) + dz * Math.cos(lot.rotY));
         });
-      }
-      void cars.startLoading();
-      transforms = new Float32Array(canopy.instanceMatrix.array);
-      syncCrowns();
-    }, undefined, e => console.warn(model, e));
+        const material = createTreeMaterial();
+        const geo = createTreeCrown();
+        geometries.add(geo);
+        canopy = new THREE.InstancedMesh(geo, material, crowns.length);
+        canopy.name = model + '-Angsana';
+        canopy.castShadow = canopy.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        crowns.forEach(({ x, z, root, height, yaw, radius, vertical }, i) => {
+          dummy.position.set(x, root.position.y + height, z);
+          dummy.rotation.y = yaw;
+          dummy.scale.set(radius, vertical, radius);
+          dummy.updateMatrix();
+          canopy!.setMatrixAt(i, dummy.matrix);
+        });
+        group.add(canopy);
+        applyBandungElevationToObject(group);
+        // Mount after the terrain pass so the shared car meshes stay rigid.
+        for (const lot of lots) for (const [i, car] of lot.cars.entries()) {
+          const carRoot = new THREE.Group();
+          const parcel = targets.get(lot.id)!;
+          const curbDrop = hospital && queryBandungRoadSurface(car.x, car.z).onRoad ? .08 : 0;
+          carRoot.position.set(car.x, sidewalkY - curbDrop + getBandungElevationDeltaY(car.x, car.z), car.z)
+            .sub(parcel.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -lot.rotY);
+          carRoot.rotation.y = car.yaw;
+          parcel.add(carRoot);
+          const fallbackGroup = new THREE.Group();
+          carRoot.add(fallbackGroup);
+          cars.registerSlot({
+            carRoot, fallbackGroup, bodyHex: car.color, targetLength: car.length,
+            variant: lot.id === 'borromeus-taxi' && curbDrop ? 'MPV' : car.length > 5 ? 'VAN' : i % 2 ? 'SUV' : 'SEDAN',
+            drivable: true, drivableId: model + '-' + lot.id + '-' + i, castShadow: false,
+          });
+        }
+        void cars.startLoading();
+        transforms = new Float32Array(canopy.instanceMatrix.array);
+        syncCrowns();
+      }, undefined, error => {
+        retryAfter = performance.now() + 15000;
+        console.warn(model, error);
+      });
   }
+  // The hospital is a kilometre from spawn. Start fetching before it comes
+  // into view, including approaches from Surya Kencana behind the campus.
+  if (!hospital) loadStrip();
   function updateVisibility(player: { x: number; z: number }, distance: number) {
     let changed = false;
-    for (const { id, center } of lots) {
-      const extra = id === 'bca' || id === 'patra' ? 80 : 20;
+    for (const { id, center, parcel } of lots) {
+      const extra = hospital ? Math.max(25, parcel.depth) : id === 'bca' || id === 'patra' ? 80 : 20;
       const x = player.x - center.x, z = player.z - center.z;
       const root = targets.get(id)!;
-      const visible = x * x + z * z <= (distance + extra) ** 2;
+      const rangeSq = x * x + z * z;
+      if (retryAfter !== Infinity && Number.isFinite(distance) && rangeSq <= (distance + extra + 160) ** 2) loadStrip();
+      const visible = rangeSq <= (distance + extra) ** 2;
       if (visible !== root.visible) changed = true;
       root.visible = visible;
     }

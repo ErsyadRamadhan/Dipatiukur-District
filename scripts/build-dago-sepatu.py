@@ -3,11 +3,12 @@ import json
 import sys
 from math import cos, sin, pi
 from mathutils import Vector
+from mathutils.geometry import interpolate_bezier
 from mathutils.bvhtree import BVHTree
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from dago_kit import (ROOT, box, panel, section, export, tube, pos, part, letters, graphic,
+from dago_kit import (ROOT, box, panel, section, export, tube, pos, part, letters, graphic, disc,
                       row, lots, solid, shade, lantern, car, plant)
 
 # Metres, origin on the property line. Positive Y goes into the shop.
@@ -57,10 +58,18 @@ box('Kanopi', 0, 6.13, 3.61, 14.32, 2.42, .23, 'cbc9be')
 box('Bibir kanopi', 0, 4.91, 3.59, 14.43, .11, .26, ink)
 box('Papan', 0, 6.87, 3.15, 13.7, .28, .78, ink)
 letters('TOKO SEPATU', 1.17, 6.71, 3.16, 4.72, .41, ivory, depth=.045, shear=.12, finish='Lights')
-# Folded upper and the separate outsole of the shop's shoe symbol.
-graphic('Sepatu', 6.69, [(-2.48,3.05),(-2.42,3.3),(-2.24,3.24),(-2.14,3.39),
-                       (-1.87,3.19),(-1.59,3.14),(-1.54,3.05)], orange)
-box('Sol', -2.01, 6.68, 2.99, .94, .04, .054, ivory)
+# Trace the same cubic outline as the map icon into the fascia and till sign.
+def heel(x, y, z, size):
+    path = (ROOT/'public/images/map-icons/high-heel.svg').read_text().split('d="M ')[1].split(' Z')[0]
+    segments = [[float(n) for n in c.split()] for c in path.split(' C ')]
+    curve = [Vector(segments[0])]
+    for c in segments[1:]:
+        curve.extend(interpolate_bezier(curve[-1], Vector(c[:2]), Vector(c[2:4]), Vector(c[4:]), 8)[1:])
+    disc('Enamel', x, y, z, size*.57, size*.57, ivory, 36)
+    graphic('Hak tinggi', y-.015, [(x+(a-16)*size/32,z+(16-b)*size/32) for a,b in curve[:-1]], '080809')
+
+
+heel(-1.86, 6.685, 3.15, .625)
 for x in [-5.7, -3.1, -.5, 2.6, 5.6]:
     box('Lampu kanopi', x, 5.56, 3.477, .39, .14, .04, cream, 'Lights')
 
@@ -214,6 +223,7 @@ plant(-1.86,18.61,.61,1.17)
 panel('Aksen',0,20.64,1.81,5.96,3.56,green)
 letters('TOKO SEPATU',0,20.6,2.38,4.66,.46,ivory,shear=.12)
 letters('D  A  G  O',0,20.6,1.82,1.32,.21,orange)
+heel(0, 20.6, 3.06, .59)
 for x in [-4.74,4.74]:
     fixture('Stok',x,20.35,1.42,3.22,.43,2.8,ink)
     for i,u in enumerate(row(x,3.07,7)):

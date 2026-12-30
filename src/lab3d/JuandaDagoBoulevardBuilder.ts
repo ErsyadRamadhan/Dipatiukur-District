@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
-import { BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
+import { BANDUNG_NODES, DAGO_SCHOOL_CROSSING, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface JuandaDagoBoulevardOptions {
@@ -56,8 +56,7 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegBasis 
  *    double-scroll heritage lamps (w/ red flower baskets) & concrete median shrub planters
  *  - Green painted bicycle lanes (`jalur sepeda`) on both outer lanes
  *  - Tall columnar Cemara / Bandung cypress trees lining both sidewalks
- *  - RS Santo Borromeus granite monument
- *    wall & overhead green directional gantry, SMA Negeri 1 Bandung + red ZoSS school zone
+ *  - Direction sign by RS Santo Borromeus, SMA Negeri 1 Bandung + red ZoSS school zone
  *    & corrugated construction fence, and Flyover Pasupati viaduct over Simpang DU Selatan!
  */
 export function buildJuandaDagoBoulevard(
@@ -157,21 +156,6 @@ export function buildJuandaDagoBoulevard(
   // SINGLE SHARED SIGN ATLAS (2048x2048, auto-trimmed on finalize)
   // =========================================================================
   const signAtlas = createSignAtlas(2048, 2048, 6);
-
-  const borromeusWallTile = signAtlas.addTile(512, 112, (ctx, w, h) => {
-    ctx.fillStyle = '#25292d';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#6b7280';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(4, 4, w - 8, h - 8);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#e5e7eb';
-    ctx.font = '900 36px Arial Black, Arial, sans-serif';
-    ctx.fillText('RS SANTO BORROMEUS', w * 0.5, 64);
-    ctx.fillStyle = '#9ca3af';
-    ctx.font = '700 16px Arial, sans-serif';
-    ctx.fillText('JL. IR. H. JUANDA NO. 100 BANDUNG', w * 0.5, 94);
-  });
 
   const greenDirectionSignTile = signAtlas.addTile(384, 160, (ctx, w, h) => {
     ctx.fillStyle = '#15803d';
@@ -398,7 +382,7 @@ export function buildJuandaDagoBoulevard(
     }
 
     for (const side of [-1, 1]) {
-      if (segIdx >= 4) {
+      if (segIdx > 5 || (segIdx >= 4 && side < 0)) {
         addBox(segGroup, 1.15, .012, spanLen, side * (DU_BOULEVARD.half - .85), .012, 0, bikeLaneGreenMat);
         continue;
       }
@@ -435,22 +419,21 @@ export function buildJuandaDagoBoulevard(
       }
     }
 
-    // Both Dago strips include their own sidewalk trees.
+    // The Borromeus model continues the east sidewalk planting to Hasanudin.
     if (segIdx < 4) continue;
     for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
       const hW = 13.5 + ((segIdx * 7 + Math.floor(s)) % 4) * 1.1;
-      const hE = 14.0 + ((segIdx * 5 + Math.floor(s)) % 4) * 1.0;
       addCemaraTree(
         targetZone,
         basis.ax + basis.tx * s - basis.rx * 10.6,
         basis.az + basis.tz * s - basis.rz * 10.6,
         hW
       );
-      addCemaraTree(
+      if (segIdx > 5) addCemaraTree(
         targetZone,
         basis.ax + basis.tx * s + basis.rx * 10.6,
         basis.az + basis.tz * s + basis.rz * 10.6,
-        hE
+        14.0 + ((segIdx * 5 + Math.floor(s)) % 4)
       );
     }
   }
@@ -459,71 +442,58 @@ export function buildJuandaDagoBoulevard(
   // 2. ICONIC VIDEO LANDMARKS ALONG JL. IR. H. JUANDA
   // =========================================================================
 
-  // --- 2C. RS Santo Borromeus Granite Monument Wall & Overhead Green Sign (Video 01:58 / frame_118, East side at JUANDA_BORROMEUS) ---
+  // The silver hospital letters are modelled on the hedge. Keep the green
+  // overhead sign just north of them, facing approaching traffic.
   {
-    const b = bases[4]; // JUANDA_TU -> JUANDA_BORROMEUS
-    const s = b.length - 26.0;
+    const b = bases[5];
+    const s = 92;
     const g = new THREE.Group();
-    g.name = 'BorromeusJuandaFrontMonument';
-    g.position.set(b.ax + b.tx * s - b.rx * 10.4, sidewalkY, b.az + b.tz * s - b.rz * 10.4);
+    g.name = 'BorromeusJuandaGantry';
+    g.position.set(b.ax + b.tx * s, sidewalkY, b.az + b.tz * s);
     g.rotation.y = b.rotY;
-    zoneMid.add(g);
-
-    // Dark granite monument wall with crisp `RS SANTO BORROMEUS` lettering (frame_118!)
-    addBox(g, 0.65, 2.35, 11.2, 0.4, 1.175, 0, concreteDarkMat, true);
-    addSignPlane(g, 10.6, 2.1, 0.75, 1.22, 0, borromeusWallTile, Math.PI / 2);
-    // Low manicured green shrub hedge & cubic dark-stone sidewalk bollards (frame_118!)
-    for (let hz = -6.0; hz <= 6.0; hz += 1.5) {
-      const bush = new THREE.Mesh(shrubGeo, foliageLightMat);
-      bush.position.set(1.45, 0.36, hz);
-      bush.scale.set(1.0, 0.75, 1.4);
-      g.add(bush);
-    }
-    for (const bz of [-4.2, -1.4, 1.4, 4.2]) {
-      addBox(g, 0.56, 0.56, 0.56, 1.15, 0.28, bz, concreteDarkMat);
-    }
-    // Overhead green directional gantry sign reaching over East lane (frame_118!)
-    addCyl(g, 0.11, 0.14, 6.2, 8, 1.85, 3.1, 6.2, darkCharcoalMat, true);
-    const arm = addCyl(g, 0.08, 0.09, 5.2, 8, 4.2, 5.45, 6.2, darkCharcoalMat);
+    zoneSouth.add(g);
+    addCyl(g, .11, .14, 6.2, 8, 10.16, 3.1, 0, darkCharcoalMat, true);
+    const arm = addCyl(g, .08, .09, 5.2, 8, 7.62, 5.45, 0, darkCharcoalMat);
     arm.rotation.z = Math.PI / 2;
-    addBox(g, 4.2, 1.75, 0.14, 4.4, 5.45, 6.2, concreteDarkMat, true);
-    addSignPlane(g, 4.05, 1.62, 4.4, 5.45, 6.11, greenDirectionSignTile, Math.PI);
+    addBox(g, 4.2, 1.75, .14, 7.62, 5.45, 0, concreteDarkMat, true);
+    addSignPlane(g, 4.05, 1.62, 7.62, 5.45, -.09, greenDirectionSignTile, Math.PI);
   }
 
   // --- 2D. SMA Negeri 1 Bandung (`SMAN 1`), Red ZoSS School Crossing & Corrugated Fence (Video 02:26-02:42 / frame_140) ---
   {
     const b = bases[5]; // JUANDA_BORROMEUS -> JUANDA_HASANUDIN
-    const s = b.length * 0.55;
+    const s = DAGO_SCHOOL_CROSSING;
     const g = new THREE.Group();
     g.name = 'Sman1BandungAndZossCrossing';
     g.position.set(b.ax + b.tx * s, roadY, b.az + b.tz * s);
     g.rotation.y = b.rotY;
     zoneSouth.add(g);
 
-    // Red painted `ZONA SELAMAT SEKOLAH (ZoSS)` asphalt carpet + white zebra stripes across both lanes (frame_140!)
-    addBox(g, DU_BOULEVARD.half * 2 - .4, 0.012, 9.5, 0, 0.015, 0, zossRedPaintMat);
+    // ZoSS paint on the school carriageway. The crossing continues to the
+    // signal beside the hospital access without covering its cycle lane.
+    addBox(g, DU_BOULEVARD.half - 1, 0.012, 9.5, -DU_BOULEVARD.half / 2 - .3, 0.015, 0, zossRedPaintMat);
     for (let sx = -8.05; sx <= 8.06; sx += 1.15) {
       if (Math.abs(sx) < 0.75) continue;
       addBox(g, 0.52, 0.014, 3.0, sx, 0.02, 0, crispWhiteMat);
     }
 
     // West sidewalk: Iconic blue `SMA NEGERI 1 BANDUNG` sign on pole (frame_140!)
-    addCyl(g, 0.07, 0.09, 4.8, 8, 11.30, 2.4, -2.5, darkCharcoalMat, true);
-    addBox(g, 0.18, 1.48, 3.2, 11.30, 4.15, -2.5, darkCharcoalMat, true);
-    addSignPlane(g, 3.08, 1.38, 11.19, 4.15, -2.5, sman1SignTile, -Math.PI / 2);
-    addSignPlane(g, 3.08, 1.38, 11.41, 4.15, -2.5, sman1SignTile, Math.PI / 2);
+    addCyl(g, 0.07, 0.09, 4.8, 8, -11.30, 2.4, -2.5, darkCharcoalMat, true);
+    addBox(g, 0.18, 1.48, 3.2, -11.30, 4.15, -2.5, darkCharcoalMat, true);
+    addSignPlane(g, 3.08, 1.38, -11.19, 4.15, -2.5, sman1SignTile, -Math.PI / 2);
+    addSignPlane(g, 3.08, 1.38, -11.41, 4.15, -2.5, sman1SignTile, Math.PI / 2);
 
-    // Colonial white masonry piers + black wrought-iron fence along SMAN 1 frontage (x = +10.8m)
-    addBox(g, 0.35, 0.95, 22.0, 13.30, 0.55, -8.0, crispWhiteMat, true);
-    for (let pz = -18.5; pz <= 2.5; pz += 3.5) {
-      addBox(g, 0.52, 2.35, 0.52, 13.30, 1.25, pz, crispWhiteMat, true);
+    // Leave the One Eighty driveway open between the school and the zinc fence.
+    addBox(g, 0.35, 0.95, 18.5, -13.30, 0.55, -9.75, crispWhiteMat, true);
+    for (let pz = -18.5; pz <= -1; pz += 3.5) {
+      addBox(g, 0.52, 2.35, 0.52, -13.30, 1.25, pz, crispWhiteMat, true);
     }
-    addBox(g, 0.1, 1.15, 21.5, 13.30, 1.62, -8.0, darkCharcoalMat);
+    addBox(g, 0.1, 1.15, 18, -13.30, 1.62, -9.75, darkCharcoalMat);
 
     // Adjacent weathered rust-orange corrugated zinc construction fence South of SMAN 1 (Video 02:30-02:42!)
-    addBox(g, 0.14, 2.6, 36.0, 13.30, 1.38, 22.0, rustZincMat, true);
-    for (let fz = 6.0; fz <= 38.0; fz += 4.0) {
-      addBox(g, 0.22, 2.68, 0.14, 13.22, 1.4, fz, concreteDarkMat);
+    addBox(g, 0.14, 2.6, 36.0, -13.30, 1.38, 25.0, rustZincMat, true);
+    for (let fz = 9.0; fz <= 41.0; fz += 4.0) {
+      addBox(g, 0.22, 2.68, 0.14, -13.22, 1.4, fz, concreteDarkMat);
     }
   }
 

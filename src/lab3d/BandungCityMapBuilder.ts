@@ -20,6 +20,7 @@ import {
   snapPointToRoadSegment,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DAGO_INSET_KERBS,
   DAGO_SIDE_STREETS,
   DAGO_WEST_LOTS,
   DISTRICT_DRIVEWAYS,
@@ -1078,6 +1079,20 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           }) : path;
           const { record } = result;
           let { spans } = result;
+          if (side === -1 && road.id === 'ir-h-juanda') {
+            for (const { segment, start, end } of DAGO_INSET_KERBS) {
+              if (segment !== seg) continue;
+              spans = spans.flatMap(span => [
+                { ...span, endM: Math.min(span.endM, start) },
+                { ...span, startM: Math.max(span.startM, end) },
+              ].filter(piece => piece.endM > piece.startM));
+            }
+          }
+          if (side === -1 && road.id === 'hasanudin' && nA.id === 'JUANDA_HASANUDIN') {
+            // The swept pavement continues up the north side beside the motorcycle row.
+            spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, 14.4) }))
+              .filter(span => span.endM > span.startM);
+          }
           if (side === 1 && road.id === 'ir-h-juanda') {
             const cuts = DAGO_SIDE_STREETS.filter(lane => lane.segment === seg)
               .map(lane => ({ at: lane.along, width: lane.width, ramp: false }));
@@ -1210,7 +1225,6 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const zebraNodes: readonly BandungNodeId[] = [
     'DU_HASANUDIN',
     'JUANDA_TU',
-    'JUANDA_HASANUDIN',
     'SIMPANG_DU_SEL',
   ];
   for (const nid of zebraNodes) {
@@ -1236,6 +1250,14 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
         )
       );
     }
+  }
+
+  // The crossing in front of the corner court spans Hasanudin, not the Dago median.
+  const hasanudin = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'JUANDA_HASANUDIN' && s.roadId === 'hasanudin')!;
+  const crossing = pathSlice(BANDUNG_ROAD_PATHS.paths.get(hasanudin)!, 10.95, 14.05);
+  for (let i = 0; i < 11; ++i) {
+    const start = -.2 + (i - 5) * .84;
+    whiteLineParts.push(buildSegmentRibbonGeo(crossing, start, start + .4, ROAD_Y + .016, 4));
   }
 
   const extraDisposers: Array<() => void> = [];
@@ -1271,6 +1293,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   // Keep overlapping filler edges below both the sidewalk tiles and shop floors.
   const frontageY = SIDEWALK_Y - 0.015;
   for (const building of BANDUNG_DUMMY_BUILDINGS) {
+    if (building.source === 'BLENDER') continue;
     const pad = buildBuildingFrontagePad(building, frontageY, BASE_GROUND_Y - 0.02);
     if (pad) frontageParts.push(pad);
   }
@@ -1332,7 +1355,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       for (let i = 0; i < zones.length; i += 1) {
         const zone = zones[i];
         // Long gardens and driveways need intermediate elevation samples.
-        if (zones === DISTRICT_GARDENS || zones === DISTRICT_DRIVEWAYS) {
+        if (zones === DISTRICT_GARDENS || zones === DISTRICT_DRIVEWAYS || zones === BORROMEUS_COMPOUND_ZONES) {
           const garden = zone.kind === 'GARDEN';
           const plane = new THREE.PlaneGeometry(zone.width, zone.depth,
             Math.ceil(zone.width / 6), Math.ceil(zone.depth / 6));
@@ -1374,20 +1397,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       }
     }
 
-    // Crisp painted white parking bay lines for Borromeus (West/South) & UNPAD (North/South plazas)
+    // The Borromeus parking markings are in the Blender model.
     const bormeRot = -BANDUNG_DIPATI_ANGLE_RAD;
-    for (let py = 556; py <= 634; py += 2.6) {
-      const bay = pxToGame(40.2, py);
-      whiteLineParts.push(
-        buildOrientedGroundSlab(bay.x, bay.z, 4.6, 0.14, bormeRot, SIDEWALK_Y - 0.004, 2)
-      );
-    }
-    for (let px = 48; px <= 94; px += 2.6) {
-      const bay = pxToGame(px, 641.2);
-      whiteLineParts.push(
-        buildOrientedGroundSlab(bay.x, bay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
-      );
-    }
     for (let px = 290; px <= 316; px += 3.2) {
       const nBay = pxToGame(px - 7, 502);
       whiteLineParts.push(
@@ -1644,16 +1655,6 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
 
     for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
       const b = BANDUNG_DUMMY_BUILDINGS[i];
-      const chunk = getBuildingChunk(b.cx, b.cz);
-      wallBuffers = chunk.walls;
-      hippedRoofBuf = chunk.hipped;
-      flatRoofBuf = chunk.flat;
-      trimBuf = chunk.trim;
-      chunk.minX = Math.min(chunk.minX, b.cx - b.width);
-      chunk.maxX = Math.max(chunk.maxX, b.cx + b.width);
-      chunk.minZ = Math.min(chunk.minZ, b.cz - b.depth);
-      chunk.maxZ = Math.max(chunk.maxZ, b.cz + b.depth);
-      chunk.maxH = Math.max(chunk.maxH, b.height + 4);
       buildingOccluders.push(
         makeBuildingOccluder(
           b.cx,
@@ -1665,6 +1666,18 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           BASE_GROUND_Y + getBandungElevationDeltaY(b.cx, b.cz)
         )
       );
+
+      if (b.source === 'BLENDER') continue;
+      const chunk = getBuildingChunk(b.cx, b.cz);
+      wallBuffers = chunk.walls;
+      hippedRoofBuf = chunk.hipped;
+      flatRoofBuf = chunk.flat;
+      trimBuf = chunk.trim;
+      chunk.minX = Math.min(chunk.minX, b.cx - b.width);
+      chunk.maxX = Math.max(chunk.maxX, b.cx + b.width);
+      chunk.minZ = Math.min(chunk.minZ, b.cz - b.depth);
+      chunk.maxZ = Math.max(chunk.maxZ, b.cz + b.depth);
+      chunk.maxH = Math.max(chunk.maxH, b.height + 4);
 
       // Gentle per-building tint preserves architectural color harmony without muddying windows
       tmpColor.setHex(b.colorHex).lerp(white, 0.28);
@@ -1680,58 +1693,6 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       const roofPeakY = useHipped
         ? appendHippedTerracottaRoof(hippedRoofBuf, b, BASE_GROUND_Y, roofRgb)
         : appendFlatParapetRoof(flatRoofBuf, b, BASE_GROUND_Y, roofRgb);
-
-      // Signature RS Santo Borromeus satellite rooftop accents (merged into existing buffers = 0 extra draw calls!)
-      if (b.id === 'borromeus-yosef-tower') {
-        const cos = Math.cos(b.rotY);
-        const sin = Math.sin(b.rotY);
-        const insetRgb: [number, number, number] = [0.76, 0.39, 0.27];
-        for (const lx of [-18.5, 18.5]) {
-          appendHippedTerracottaRoof(
-            hippedRoofBuf,
-            {
-              ...b,
-              cx: b.cx + lx * cos,
-              cz: b.cz - lx * sin,
-              width: 24,
-              depth: 11,
-              height: b.height + 0.15,
-            },
-            BASE_GROUND_Y,
-            insetRgb
-          );
-        }
-      } else if (b.id === 'borromeus-main-heritage-south') {
-        const cos = Math.cos(b.rotY);
-        const sin = Math.sin(b.rotY);
-        const lightwellRgb: [number, number, number] = [0.92, 0.93, 0.94];
-        pushMetricBox(
-          trimBuf,
-          b.cx,
-          BASE_GROUND_Y + b.height + 0.4,
-          b.cz,
-          12,
-          2.6,
-          10,
-          b.rotY,
-          4.0,
-          lightwellRgb
-        );
-        for (const lx of [-24.5, 24.5]) {
-          pushMetricBox(
-            trimBuf,
-            b.cx + lx * cos,
-            BASE_GROUND_Y + b.height + 0.3,
-            b.cz - lx * sin,
-            7,
-            2.1,
-            6,
-            b.rotY,
-            4.0,
-            lightwellRgb
-          );
-        }
-      }
 
       // Ground stone plinth collar anchoring every building firmly to the parcel
       pushMetricBox(
@@ -2233,8 +2194,9 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   // seamlessly to the real-world Dipatiukur–Simpang Dago–Juanda elevation profile!
   for (const geometry of applyBandungElevationToObject(group)) trackGeo(geometry);
   const dagoFrontages = [
-    buildDagoFrontages(SIDEWALK_Y, false, dagoDetail),
-    buildDagoFrontages(SIDEWALK_Y, true, dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Juanda', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Barat', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Borromeus', dagoDetail),
     buildDagoShoeShop(SIDEWALK_Y, dagoDetail),
   ];
   const particleAnchors = DAGO_WEST_LOTS.filter((_, index) => index % 2 === 0).map(({ entrance }) =>

@@ -469,8 +469,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   },
   ...FUEL_STOPS,
   ...BANDUNG_LANDMARKS.map((lm) => {
-    const hospital = ['rs-borromeus', 'rs-pasundan', 'rsgm-unpad'].includes(lm.id);
-    const sprite: GtaBlipSpriteId = lm.id === DAGO_SHOE_SHOP.id ? 'radar_sneaker' : hospital
+    const hospital = ['rs-borromeus', 'borromeus-igd', 'rs-pasundan', 'rsgm-unpad'].includes(lm.id);
+    const sprite: GtaBlipSpriteId = lm.id === DAGO_SHOE_SHOP.id ? 'radar_high_heel' : hospital
       ? 'radar_hospital'
       : lm.category === 'KULINER'
         ? 'radar_pizza_this'
@@ -2338,7 +2338,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             );
             const pos = clampScreenPointToBox(cx, cy, proj.x, proj.y, 10, 10, mapWidth, mapHeight);
             const isShoeShop = waypoint.x === DAGO_SHOE_SHOP.entrance.x && waypoint.z === DAGO_SHOE_SHOP.entrance.z;
-            drawGtaBlipSprite(spriteCtx, isShoeShop ? 'radar_sneaker' : 'radar_waypoint', pos.x, pos.y, 17, {
+            drawGtaBlipSprite(spriteCtx, isShoeShop ? 'radar_high_heel' : 'radar_waypoint', pos.x, pos.y, 17, {
               tintColor: '#ffcd40',
               fallback: { label: 'G', color: '#ffcd40', shape: 'diamond' },
             });
