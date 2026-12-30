@@ -33,12 +33,12 @@
   box-shadow: 0 0 0 4px var(--du-ink);
   z-index: 2;
 }
-:where(.du-entry, .du-pause, .du-load, .du-controls, .du-sheet) button {
+:where(.du-entry, .du-pause, .du-controls, .du-sheet) button {
   transition: color var(--du-ease), background-color var(--du-ease), border-color var(--du-ease);
 }
-:where(.du-entry, .du-pause, .du-load, .du-controls, .du-sheet) button:disabled { opacity:.48; cursor:not-allowed }
-:where(.du-entry, .du-pause, .du-load, .du-controls, .du-sheet) button:active:enabled { translate:0 1px }
-:where(.du-entry, .du-pause, .du-load, .du-controls, .du-map) kbd {
+:where(.du-entry, .du-pause, .du-controls, .du-sheet) button:disabled { opacity:.48; cursor:not-allowed }
+:where(.du-entry, .du-pause, .du-controls, .du-sheet) button:active:enabled { translate:0 1px }
+:where(.du-entry, .du-pause, .du-controls, .du-map) kbd {
   font: 800 .86em/1 var(--font-app);
   border: 1px solid #ffffff60;
   padding: .25em .38em;
@@ -49,8 +49,7 @@
 }
 @keyframes du-in { from { opacity: 0; transform: translateY(5px) } }
 @keyframes du-fade { from { opacity: 0 } }
-@keyframes du-spin { to { transform: rotate(360deg) } }
-.du-start, .du-load {
+.du-start {
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -61,7 +60,7 @@
   z-index: 30;
   font-size:clamp(15px,1.65vmin,36px);
 }
-.du-scene, .du-art { position:absolute; inset:0; overflow:hidden; background: #334b49 }
+.du-scene { position:absolute; inset:0; overflow:hidden; background: #334b49 }
 .du-street { position:absolute; width:100%; height:100%; object-fit:cover; object-position:60% 52% }
 .du-scene { left:34%; z-index:-1 }
 .du-scene::before {
@@ -151,7 +150,7 @@
 .du-entry input:focus { border-color:var(--du-yellow); background:#1a3233 }
 .du-entry input[aria-invalid=true] { border-color:var(--du-alert) }
 .du-entry [role=alert] { font-size:.94em; color:var(--du-alert); font-weight:600 }
-.du-go, .du-alt, .du-close, .du-load button {
+.du-go, .du-alt, .du-close {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -176,58 +175,9 @@
 .du-go:hover svg { transform:translateX(.18em) }
 .du-alt { padding:0 .9em; color:var(--du-dim); font-size:.99em }
 .du-alt svg, .du-close svg { width:1.25em; height:1.25em }
-.du-alt:hover,.du-close:hover,.du-load button:enabled:hover { color:var(--du-yellow); background:var(--du-lift) }
+.du-alt:hover,.du-close:hover { color:var(--du-yellow); background:var(--du-lift) }
 .du-hints,.du-hints span { display:flex; align-items:center; flex-wrap:wrap; gap:.55em }
 .du-hints { gap:1.15em; color:var(--du-dim); font-size:.82em; font-weight:600; max-width:88% }
-.du-load { z-index:50; display:flex; flex-direction:column; transition:opacity 250ms ease-out }
-.du-load[inert] { opacity:0; pointer-events:none }
-.du-art { position:relative; flex:1; animation:du-fade .2s ease-out }
-.du-art::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(90deg,#071718f7, #071718bf 30%, transparent 71%);
-}
-.du-character {
-  position:absolute;
-  height:90%;
-  width:48%;
-  right:4%;
-  bottom:0;
-  object-fit:contain;
-  object-position:bottom;
-  z-index:1;
-}
-.du-tip {
-  position:absolute;
-  z-index:2;
-  left:6vw;
-  top:10%;
-  bottom:10%;
-  width:38%;
-  display:flex;
-  flex-direction:column;
-  justify-content:flex-end;
-  align-items:flex-start;
-}
-.du-tip img { width:10em; margin-bottom:auto }
-.du-tip .du-kicker { color:var(--du-yellow) }
-.du-tip h2 { font:400 clamp(32px,5.7vmin,120px)/1.14 var(--du-title); text-transform:uppercase; margin:.32em 0 }
-.du-tip p { font-size:1.04em; line-height:1.48; max-width:32em; font-weight:550; text-wrap:pretty }
-.du-load footer {
-  position:relative;
-  display:flex;
-  align-items:center;
-  gap:.35em;
-  padding:.62em var(--du-x) max(.62em,env(safe-area-inset-bottom));
-  font-size:.94em;
-}
-.du-load-track { position:absolute; inset:0 0 auto; height:.26em; background:var(--du-line) }
-.du-load-track div { height:100%; background:var(--du-yellow); transform-origin:left; transition:transform 140ms linear }
-.du-load button { padding:0 .85em; color:var(--du-dim) }
-.du-stage { margin-left:auto; display:flex; gap:.7em; align-items:center; font-weight:650 }
-.du-stage strong { color:var(--du-yellow); font-variant-numeric:tabular-nums }
-.du-loader { width:1.25em; height:1.25em; border:2px solid var(--du-line); border-top-color:var(--du-yellow); border-radius:50%; animation:du-spin 1s linear infinite }
 @media(max-aspect-ratio: 4/3) {
   .du-entry { padding-left:var(--du-x); width:51% }
   .du-entry-content { width:34vw }
@@ -247,24 +197,15 @@
   .du-wordmark { font-size:min(12.8vw,8vh); margin-bottom:3vh; text-shadow:0 3px 0 var(--du-ink),0 0 16px #071718cc }
   .du-entry form { gap:.5em; padding:.75em; background:var(--du-ink) }
   .du-hints { justify-content:center; max-width:100%; width:100% }
-  .du-tip { inset:auto var(--du-x) 6%; width:auto }
-  .du-tip img { display:none }
-  .du-character { height:68%; width:82%; bottom:23%; z-index:0 }
-  .du-art::after { background:linear-gradient(0deg,#071718 0%, #071718ee 20%,transparent 64%); z-index:1 }
-  .du-load footer { flex-wrap:wrap; justify-content:center }
-  .du-stage { order:-1; width:100%; justify-content:center; font-size:.9em }
 }
 @media(max-height:560px) and (orientation:landscape) {
   .du-entry { padding:var(--du-top) 0 var(--du-bottom) 4vw; width:45%; gap:0; justify-content:safe center }
   .du-entry-content { width:32vw }
   .du-entry form { gap:4px }
   .du-entry input { padding:.45em .75em }
-  .du-entry label,.du-hints,.du-city,.du-tip img,.du-load kbd { display:none }
+  .du-entry label,.du-hints,.du-city { display:none }
   .du-wordmark { font-size:min(7vw,12vh); margin-bottom:.24em }
   .du-go { min-height:44px; padding:.4em .8em; margin-top:.2em }
-  .du-tip { width:47%; bottom:5%; top:auto }
-  .du-tip h2 { font-size:6vh }
-  .du-load footer,.du-tip p { font-size:.84em }
 }
 
 /* Pause, settings, workstation plan and contextual panels */

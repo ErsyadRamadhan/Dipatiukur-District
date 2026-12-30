@@ -4,10 +4,10 @@ import {
   createBotanicalLeafClusterTexture,
   createCrossedBotanicalCardGeometry,
 } from './CourtyardVisualAssets';
-import { DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
+import { DIPATI_UKUR_SHIFT_X, KAMDAG, KAMDAG_PLANTER_Z, KAMPUS_DAGO_FRONT_SHIFT_Z, kamdagDrivewayY } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { createSignAtlas } from './signAtlas';
-import { HITS, hitsPassageY } from './hitsRadioLayout';
+import { GRADE_STEPS, HITS, hitsPassageY } from './hitsRadioLayout';
 
 export interface KampusDagoFrontOptions {
   y: number;
@@ -161,15 +161,46 @@ export function buildKampusDagoFrontParking(
     new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.75 })
   );
 
-  // 1. Open weathered paving-block driveway apron bridging Jl. Dipati Ukur (-32.80) into Kampus Dago lot (-25.10)
-  const apronWestX = -29.8 + DIPATI_UKUR_SHIFT_X;
-  const apronEastX = HITS.apron;
-  const apronW = apronEastX - apronWestX;
-  const apronCenterX = (apronWestX + apronEastX) * 0.5;
-  addBox(group, apronW, 0.14, 20.5 + kz, apronCenterX, SW_Y - 0.07, 47.25 + kz * 0.5, pavingMat);
-  // Subtle faded double parking bay lines extending East across the open apron
-  for (const lz of [43.5 + kz, 46.8 + kz, 50.1 + kz]) {
-    addBox(group, 6.2, 0.008, 0.12, -28.9, SW_Y + 0.005, lz, fadedLineMat);
+  // The curb cut, entrance and painted lines follow the same profile as foot
+  // and vehicle movement. Each strip is one mesh, not a staircase of boxes.
+  const k = KAMDAG;
+  const stations = [k.sidewalk, ...Array.from({ length: GRADE_STEPS + 1 },
+    (_, i) => THREE.MathUtils.lerp(k.foot, k.crest, i / GRADE_STEPS))];
+  const surface = (x: number) => kamdagDrivewayY(x, SW_Y) + .015;
+  function strip(name: string, xs: number[], material: THREE.Material,
+    edges: (x: number) => [number, number, number, number]) {
+    const pos: number[] = [], uv: number[] = [], indices: number[] = [];
+    for (const x of xs) {
+      const [y0, z0, y1, z1] = edges(x);
+      const i = pos.length / 3, u = (x - k.sidewalk) / (k.crest - k.sidewalk);
+      pos.push(x, y0, z0, x, y1, z1);
+      uv.push(u, (k.end - z0) / 22.5, u, (k.end - z1) / 22.5);
+      if (i) indices.push(i - 2, i - 1, i, i - 1, i + 1, i);
+    }
+    const geo = trackGeo(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = name;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  strip('KamdagCurbCut', [k.road, k.sidewalk], pavingMat, x => {
+    const y = x === k.road ? Y + .003 : surface(x);
+    return [y, k.gateNorth, y, k.gateSouth];
+  });
+  strip('KamdagDriveway', stations, pavingMat, x => [surface(x), HITS.end, surface(x), k.shelter]);
+  const concrete = trackMat(new THREE.MeshStandardMaterial({ color: 0x868379, roughness: .96 }));
+  strip('KamdagHitsEdge', stations, concrete, x => [SW_Y - .05, HITS.end, surface(x), HITS.end]);
+  strip('KamdagShelterEdge', stations, concrete, x => [surface(x), k.shelter, SW_Y - .05, k.shelter]);
+  addBox(group, k.crest - k.sidewalk, .14, k.end - k.shelter, (k.sidewalk + k.crest) / 2,
+    surface(k.sidewalk) - .07, (k.end + k.shelter) / 2, pavingMat, 'KamdagShelterPad');
+
+  const painted = [-32, ...stations.filter(x => x > -32 && x < -25.8), -25.8];
+  for (const z of [43.5 + kz, 46.8 + kz, 50.1 + kz]) {
+    strip('KamdagLaneLine', painted, fadedLineMat, x => [surface(x) + .005, z - .06, surface(x) + .005, z + .06]);
   }
 
   // 2. Two towering hero mossy Bandung street trees with hanging 3D staghorn ferns (tanduk rusa)
@@ -282,7 +313,7 @@ export function buildKampusDagoFrontParking(
       tree.scale.set(yardScale, yardScale, yardScale);
       tree.rotation.y = seed * 1.37;
       if (seed===4 || seed===6) addStaghornFern(tree, -.39, 3.4, .04, -.12, .82);
-      group.add(tree);
+      hitsShade.add(tree);
       return;
     }
     // Sidewalk concrete tree planter curb bed + lush botanical groundcover (Image 1 — zero low-poly tufts!)
@@ -309,13 +340,14 @@ export function buildKampusDagoFrontParking(
     group.add(tree);
   };
 
+  const hitsShade = new THREE.Group();
+  hitsShade.name = 'HitsShadeTrees';
+  group.add(hitsShade);
   HITS.trees.forEach(([x,z,s], i)=>addHeroMossyStreetTree(x,z,4+i,s));
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 37.8 + kz, 1);
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 47.6 + kz, 2);
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 56.8 + kz, 3);
+  KAMDAG_PLANTER_Z.forEach((z, i) => addHeroMossyStreetTree(k.sidewalk - .65, z, i + 1));
 
   // Two pairs of square grey concrete sidewalk cube bollards (0.48m cubes matching Image 1 foreground)
-  for (const cz of [34.3, 35.1, 42.5 + kz, 43.4 + kz]) {
+  for (const cz of [34.3, 35.1, k.gateNorth - 1.07, k.gateNorth - .38]) {
     addBox(
       group,
       0.48,
@@ -338,15 +370,18 @@ export function buildKampusDagoFrontParking(
     trackGeo(new THREE.ConeGeometry(0.13, 0.58, 12)),
     signConeMat
   );
-  signCone.position.set(-27.2, SW_Y + 0.366, 39.0 + kz);
-  addBox(group,.40,.052,.40,-27.2,SW_Y+.05,39+kz,rustPostMat);
+  const cone = new THREE.Group();
+  cone.position.set(-27.2, surface(-27.2), 39 + kz);
+  cone.rotation.z = Math.atan2(surface(-27) - surface(-27.4), .4);
+  signCone.position.y = .342;
+  addBox(cone, .40, .052, .40, 0, .026, 0, rustPostMat);
   const coneStripe = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(.048,.069,.086,12)), fadedLineMat
   );
-  coneStripe.position.set(-27.2, SW_Y+.405,39+kz);
-  group.add(coneStripe);
+  coneStripe.position.y = .382;
   signCone.castShadow = true;
-  group.add(signCone);
+  cone.add(signCone, coneStripe);
+  group.add(cone);
 
   // 3. Utility poles & heavy bundled black overhead utility cables (z = 19.5 .. 58.0)
   const galvPole = new THREE.Mesh(
@@ -373,15 +408,15 @@ export function buildKampusDagoFrontParking(
         trackGeo(new THREE.CylinderGeometry(0.035, 0.042, 0.82, 8)),
         rustPostMat
       );
-      post.position.set(barrierX, Y + 0.41, pz);
+      post.position.set(barrierX, SW_Y + 0.41, pz);
       group.add(post);
 
       if (i < zs.length - 1) {
         const nextZ = zs[i + 1];
         const ropeCurve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(barrierX, Y + 0.68, pz),
-          new THREE.Vector3(barrierX, Y + 0.56, (pz + nextZ) * 0.5),
-          new THREE.Vector3(barrierX, Y + 0.68, nextZ)
+          new THREE.Vector3(barrierX, SW_Y + 0.68, pz),
+          new THREE.Vector3(barrierX, SW_Y + 0.56, (pz + nextZ) * 0.5),
+          new THREE.Vector3(barrierX, SW_Y + 0.68, nextZ)
         );
         group.add(
           new THREE.Mesh(

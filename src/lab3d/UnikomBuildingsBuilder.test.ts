@@ -6,6 +6,7 @@ import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
 import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
+import { HITS } from './hitsRadioLayout';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
@@ -579,7 +580,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
   });
 
   it('builds 1:1 colonial HITS UNIKOM RADIO 103.9 FM main station connecting South into Kampus Dago', () => {
-    const swY = COURTYARD_UPPER_Y + 0.12;
+    const swY = COURTYARD_UPPER_Y + 0.08;
     const station = buildHitsUnikomRadioMainStation({ groundY: swY });
     station.group.updateMatrixWorld(true);
 
@@ -599,11 +600,17 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(totalHeight).toBeGreaterThanOrEqual(4.8);
     expect(totalHeight).toBeLessThanOrEqual(6.2);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9 + DIPATI_UKUR_SHIFT_X);
-    expect(bounds.max.x).toBeGreaterThanOrEqual(-13.25);
-    expect(bounds.max.x).toBeLessThanOrEqual(-12.95);
+    expect(bounds.max.x).toBeCloseTo(HITS.guardCorner, 4);
     expect(bounds.min.z).toBeGreaterThanOrEqual(19.0);
-    expect(bounds.max.z).toBeLessThanOrEqual(37.2);
-    expect(bounds.max.z - bounds.min.z).toBeGreaterThanOrEqual(17.2);
+    expect(bounds.max.z).toBeCloseTo(HITS.end, 4);
+
+    // Both banks stand flush on the tiles and pavers with the same sight line.
+    const benchBox = (name: string) => new THREE.Box3().setFromObject(station.group.getObjectByName(name)!);
+    const arcade = benchBox('HitsArcadeBench'), parking = benchBox('HitsParkingBench');
+    expect(arcade.min.y).toBeCloseTo(swY + .032, 2);
+    expect(parking.min.y).toBeCloseTo(swY + .024, 2);
+    expect(Math.abs(arcade.max.y - parking.max.y)).toBeLessThan(.01);
+    expect(parking.min.z - arcade.max.z).toBeGreaterThan(1.5);
 
     // Stage 3 human-scale validation against 1.70m porch reference model
     const humanRef = station.group.getObjectByName('HitsRadioHumanScaleRef');

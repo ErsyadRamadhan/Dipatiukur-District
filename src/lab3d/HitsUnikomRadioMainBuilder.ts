@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
-import { HITS, hitsPassageY } from './hitsRadioLayout';
+import { HITS } from './hitsRadioLayout';
 import { radioGraphics, radioPaving, radioPavingTexture } from './hitsRadioDetails';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 
@@ -1358,24 +1358,18 @@ export function buildHitsUnikomRadioMainStation(
     propsGroup.add(sc);
   }
 
-  // Parking-side arcade. The front wall turns the corner at the veranda,
-  // then steps down to the guard-post approach. All heights are local.
+  // The tiles meet the level paving between the seats without a step.
   const across = new THREE.Group();
   across.name = 'HitsKamdagArcade';
   propsGroup.add(across);
-  const base = (x:number) => (hitsPassageY(x,HITS.side,groundY) ?? 0)-groundY;
-  const strip = (x0:number,x1:number,y:number,h:number,z:number,d:number,mat:THREE.Material)=>{
-    const rise=base(x1)-base(x0);
-    const tread=addBox(across,Math.hypot(x1-x0,rise),h,d,(x0+x1)*.5,
-      (base(x1)+base(x0))*.5+y,z,mat);
-    tread.rotation.z=Math.atan2(rise,x1-x0);
-  };
-  for(const [a,b] of [[HITS.corner,HITS.landing],[HITS.landing,HITS.east]]) {
-    strip(a,b,.055,.104,37.352,.994,foundationSkirtMat);
-    for(let i=0;i<2;i++){
-      const n=i?6:7, step=(b-a)/n;
-      for(let j=0;j<n;j++)
-        strip(a+step*j+.012,a+step*(j+1)-.012,.117,.022,37.113+i*.48,.45,plinthDadoMat);
+  const span = HITS.east - HITS.corner, depth = HITS.tileEdge - HITS.side;
+  addBox(across, span, .045, depth, (HITS.east + HITS.corner) / 2,
+    .003, HITS.side + depth / 2, foundationSkirtMat);
+  const tileWidth = span / 13;
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 13; i++) {
+      addBox(across, tileWidth - .012, .008, depth / 2 - .012,
+        HITS.corner + tileWidth * (i + .5), .028, HITS.side + depth * (row + .5) / 2, plinthDadoMat);
     }
   }
   addBox(across,5.97,1.11,.05,-19.802,-.141,36.89,plinthDadoMat);
@@ -1397,14 +1391,12 @@ export function buildHitsUnikomRadioMainStation(
   addBox(across,.623,.364,.062,-18.708,1.703,36.92,studioGlassMat);
   for (const x of [-19,-18.82,-18.6,-18.4])
     addBox(across,.026,.366,.041,x,1.703,36.957,galvanizedSteelMat);
-  addBox(across,1.226,2.733,.102,-17.641,.621,36.961,darkMetalMat);
-  addBox(across,1.112,1.882,.054,-17.641,.968,37.031,studioGlassMat);
-  // Extend the kick plate down to the tile at the low end of the sloping path.
-  const kickBottom = base(-17.082)+.05;
-  addBox(across,1.118,.03-kickBottom,.052,-17.641,(.03+kickBottom)/2,37.029,galvanizedSteelMat);
+  addBox(across,1.226,2.00,.102,-17.641,1.02,36.961,darkMetalMat);
+  addBox(across,1.112,1.66,.054,-17.641,1.08,37.031,studioGlassMat);
+  addBox(across,1.118,.20,.052,-17.641,.135,37.029,galvanizedSteelMat);
   for(const x of [-17.914,-17.37])
-    addBox(across,.036,1.899,.05,x,.962,37.067,galvanizedSteelMat);
-  addBox(across,.035,.42,.072,-18.112,.291,37.098,chromeMat);
+    addBox(across,.036,1.68,.05,x,1.08,37.067,galvanizedSteelMat);
+  addBox(across,.035,.42,.072,-18.112,.94,37.098,chromeMat);
 
   // Facing banks of moulded, curved polypropylene shells on steel rails.
   const shell = new THREE.BufferGeometry();
@@ -1426,7 +1418,8 @@ export function buildHitsUnikomRadioMainStation(
   chairGreenMat.side=THREE.DoubleSide;
   for(const facing of [1,-1]){
     const bank = new THREE.Group();
-    bank.position.set(-21.86,base(-21.86)+(facing>0?.128:.024),facing>0?37.204:39.777);
+    bank.name = facing > 0 ? 'HitsArcadeBench' : 'HitsParkingBench';
+    bank.position.set(-21.86, facing > 0 ? .032 : .024, facing > 0 ? 37.204 : 39.777);
     bank.rotation.y=facing>0?0:Math.PI;
     addBox(bank,1.55,.069,.081,0,.372,0,darkMetalMat);
     for(const dx of [-.53,.53]){
@@ -1447,16 +1440,14 @@ export function buildHitsUnikomRadioMainStation(
   addBox(across,.085,1.396,2.267,HITS.noticeX,HITS.noticeY,HITS.noticeZ,galvanizedSteelMat);
   addBox(across,.075,.651,1.726,-23.19,1.626,35.955,darkMetalMat);
   for (const z of [35.17,36.73]) {
-    const bottom = hitsPassageY(-23.19,z,groundY)!-groundY;
-    addBox(across,.043,1.33-bottom,.049,-23.19,(1.33+bottom)*.5,z,darkMetalMat);
+    addBox(across,.043,1.33,.049,-23.19,.665,z,darkMetalMat);
   }
   // Keep the middle of the path clear. Short sagging chains protect the
   // trees on either side of the crossing, leaving room to enter from DU.
   for(const [x0,z0,x1,z1] of [[-25.28,35.32,-23.19,36.73],[-25.83,39.97,-23.24,39.67]]) {
     const tip=(x:number,z:number)=>{
-      const y=(hitsPassageY(x,z,groundY)??groundY)-groundY;
-      addBox(across,.047,.65,.047,x,y+.325,z,galvanizedSteelMat);
-      return new THREE.Vector3(x,y+.56,z);
+      addBox(across,.047,.65,.047,x,.325,z,galvanizedSteelMat);
+      return new THREE.Vector3(x,.56,z);
     };
     const a=tip(x0,z0), b=tip(x1,z1), middle=a.clone().lerp(b,.5);
     middle.y-=.39;

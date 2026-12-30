@@ -34,6 +34,10 @@ import {
   COURTYARD_EAST_WING_Z_OFFSET,
   COURTYARD_L2_FLOOR_Y,
   COURTYARD_BLUE_STAIR_BOUNDS,
+  COURTYARD_EAST_RAMP_MIN_Z,
+  COURTYARD_SOUTH_RAMP_MAX_Z,
+  COURTYARD_PARKING_Y,
+  KAMDAG,
   COURTYARD_PARKING_EXTRA_DEPTH,
   COURTYARD_PARKING_LEDGE_SHIFT_Z,
   COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
@@ -524,30 +528,50 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     textures.dispose();
   });
 
-  it('connects the HITS UNIKOM parking walkway to DU around the station and benches', () => {
-    // The parking-side entrance slopes continuously around the return bay,
-    // past both benches, and into the original ground-level guard lane.
-    // Cross between the two posts, clear of the tree trunks and seats.
-    for (const z of [38.16,38.55,39.06]) {
-      let x=-26.4, feet=getCourtyardGroundY(x,z);
-      for(let i=1;i<=105;i++){
-        const next=-26.4+i*.1;
-        const step=resolvePlayerMovement(x,z,next,z,PLAYER_RADIUS,LAB_COLLIDERS,true,undefined,feet);
-        expect(step.x).toBeCloseTo(next);
-        const ground=getCourtyardGroundY(step.x,z);
-        expect(Math.abs(ground-feet)).toBeLessThan(.125);
-        x=step.x;feet=ground;
+  it('keeps the DU approach and the full HITS bench passage level up to the last door', () => {
+    const sidewalk = COURTYARD_UPPER_Y + .08;
+    for (const z of [38.16, 38.55, 38.90]) {
+      let x = -34.8, feet = getCourtyardGroundY(x, z);
+      for (let i = 1; i <= 252; i++) {
+        const next = -34.8 + i * .1;
+        const step = resolvePlayerMovement(x, z, next, z, PLAYER_RADIUS, LAB_COLLIDERS, true, undefined, feet);
+        expect(step.x, `x=${next}, z=${z}`).toBeCloseTo(next);
+        const ground = getCourtyardGroundY(step.x, z);
+        if (next <= HITS.east + 1e-6) expect(ground).toBeCloseTo(sidewalk, 5);
+        // Only the rear connection to the security yard descends.
+        expect(ground).toBeLessThanOrEqual(feet + 1e-6);
+        expect(feet - ground).toBeLessThan(.023);
+        x = step.x;
+        feet = ground;
       }
-      expect(feet).toBe(0);
+      expect(feet).toBeCloseTo(0, 5);
     }
     const atPost = resolvePlayerMovement(-26.5,37.81,-25.1,37.81,PLAYER_RADIUS,LAB_COLLIDERS,true);
     expect(atPost.x).toBeLessThanOrEqual(-25.87-PLAYER_RADIUS);
-    expect(getCourtyardGroundY(-21,37.75)).toBeCloseTo(.73);
-    expect(getCourtyardGroundY(-21,38.55)).toBeCloseTo(.64);
-    expect(getCourtyardGroundY(-25.1,38.55)).toBeCloseTo(1.26);
+    expect(getCourtyardGroundY(-21, 37.75)).toBeCloseTo(sidewalk);
+    expect(getCourtyardGroundY(-21, 38.55)).toBeCloseTo(sidewalk);
   });
 
-  it('matches the HITS UNIKOM paving triangles to both ramps and the car park', () => {
+  it('climbs once from the DU road through the curb cut and levels out before the parked cars', () => {
+    const z = (KAMDAG.gateNorth + KAMDAG.gateSouth) / 2;
+    let x = -36, feet = getCourtyardGroundY(x, z);
+    expect(feet).toBeCloseTo(COURTYARD_UPPER_Y);
+    for (let i = 1; i <= 150; ++i) {
+      const next = -36 + i * .1;
+      const step = resolvePlayerMovement(x, z, next, z, PLAYER_RADIUS, LAB_COLLIDERS, true, undefined, feet);
+      expect(step.x).toBeCloseTo(next);
+      const ground = getCourtyardGroundY(step.x, z);
+      expect(ground).toBeGreaterThanOrEqual(feet - 1e-6);
+      expect(ground - feet).toBeLessThan(.012);
+      if (next >= KAMDAG.crest) expect(ground).toBeCloseTo(COURTYARD_PARKING_Y, 5);
+      x = step.x;
+      feet = ground;
+    }
+    expect(feet - getCourtyardGroundY(KAMDAG.foot, z)).toBeCloseTo(.64, 5);
+    expect(getCourtyardGroundY(-27, KAMDAG.shelter + 1)).toBeCloseTo(COURTYARD_UPPER_Y + .08);
+  });
+
+  it('matches HITS paving triangles to the level path and the descent behind the station', () => {
     const streetY = COURTYARD_UPPER_Y + .08;
     const surf = new THREE.Mesh(
       radioPaving(-29.8 + DIPATI_UKUR_SHIFT_X, streetY), new THREE.MeshBasicMaterial()
@@ -557,7 +581,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const ray = new THREE.Raycaster();
     ray.ray.direction.set(0, -1, 0);
     for (const [x,z] of [
-      [-27, 41.5], [-26.3, 38.4], [-24.8, 35.9], [-23.6, 35.3], [-23.31, 36.39],
+      [-27, 39.5], [-26.3, 38.4], [-24.8, 35.9], [-23.6, 35.3], [-23.31, 36.39],
+      [-15, 34.9], [-12, 34.6], [-10, 38.2],
       [HITS.corner, 38.5], [-20.35, 39.1], [-18.75, 38.55], [-16.84, 38.22], [-14, 38.22],
     ]) {
       ray.ray.origin.set(x, 3, z);
@@ -738,7 +763,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       3
     );
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')!.position.y).toBeCloseTo(
-      COURTYARD_UPPER_Y,
+      COURTYARD_PARKING_Y,
       3
     );
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')!.position.z).toBeCloseTo(
@@ -751,7 +776,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('SouthNeighborTerracottaRoofs')).toBeDefined();
     expect(courtyard.group.getObjectByName('WestStreetBackdrop')).toBeDefined();
 
-    // Verify continuous elevation: sunken Lab & veranda (-0.50m) -> West-left corner stairs -> Lower LUAR LAB (0m) -> East Tanjakan -> Upper LAPANG PARKIR (1.18m)
+    // Lab veranda, lower yard, east ramp, then the raised parking deck.
     expect(getCourtyardGroundY(0, 0)).toBe(LAB_FLOOR_Y);
     expect(getCourtyardGroundY(-3.75, 8.6)).toBe(LAB_FLOOR_Y);
     const verandaStairMidX = (LAB_VERANDA_STAIR_BOUNDS.minX + LAB_VERANDA_STAIR_BOUNDS.maxX) * 0.5;
@@ -768,15 +793,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(getCourtyardGroundY(0, 18.0)).toBe(0); // Spacious flat setback in front of Lab
     expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
     expect(getCourtyardGroundY(0, 29.0 + S + R)).toBe(0); // Widened lower corridor in front of shifted South wall
-    expect(getCourtyardGroundY(-16.0, 27.6 + S)).toBe(0); // Widened Pos Satpam / Image 3 walkway corridor
-    expect(getCourtyardGroundY(0, 26.8 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
+    expect(getCourtyardGroundY(-16.0, HITS.guardStart)).toBe(0); // Level path behind the security post
+    expect(getCourtyardGroundY(0, 26.8 + S + L + R)).toBeCloseTo(COURTYARD_PARKING_Y, 3); // Immediate 90-degree step up to Upper Plaza
     expect(getCourtyardGroundY(12.5, 29.0 + S + R)).toBe(0); // Flat lower yard in front of shifted retaining wall
-    expect(getCourtyardGroundY(18.0, 20.0 + S + R)).toBe(0); // Base of relocated East Tanjakan
-    expect(getCourtyardGroundY(18.0, 23.6 + S + R)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2); // Midpoint of relocated East Tanjakan ramp
-    expect(getCourtyardGroundY(18.0, 27.5 + S + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Flat landing at top of Tanjakan
+    expect(getCourtyardGroundY(18.0, COURTYARD_EAST_RAMP_MIN_Z)).toBe(0); // Base of relocated East Tanjakan
+    expect(getCourtyardGroundY(18.0, (COURTYARD_EAST_RAMP_MIN_Z + COURTYARD_SOUTH_RAMP_MAX_Z) / 2)).toBeCloseTo(COURTYARD_PARKING_Y * 0.5, 2); // Midpoint of relocated East Tanjakan ramp
+    expect(getCourtyardGroundY(18.0, 27.5 + S + R)).toBeCloseTo(COURTYARD_PARKING_Y, 3); // Flat landing at top of Tanjakan
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3); // Raised terrace inside KELAS aisle
-    expect(getCourtyardGroundY(-14.0, 32.0 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(4.0, 31.0 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-14.0, 32.0 + S + L + R)).toBeCloseTo(COURTYARD_PARKING_Y, 3);
+    expect(getCourtyardGroundY(4.0, 31.0 + S + L + R)).toBeCloseTo(COURTYARD_PARKING_Y, 3);
     expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
     expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
     expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();

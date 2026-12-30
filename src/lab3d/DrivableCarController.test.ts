@@ -26,7 +26,9 @@ import {
 } from './OpenSourceCarLoader';
 import {
   COURTYARD_PARKING_LEDGE_Z,
-  COURTYARD_UPPER_Y,
+  COURTYARD_PARKING_Y,
+  KAMDAG,
+  getCourtyardGroundY,
   PARKED_BIKE_COLLIDER_IDS,
   findOverlappingParkedCarColliderIds,
   getActiveLabColliders,
@@ -418,24 +420,50 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(wreckedCar.speed).toBeLessThan(cleanCar.speed - 0.5);
   });
 
+  it('keeps wheels on both Kamdag lanes when entering and leaving DU at parking speed', () => {
+    const doors = [false, false, false, false];
+    for (const direction of [1, -1]) {
+      // Two SUVs can cross the gate in opposite directions without hitting a planter.
+      // Keep left and clear the first parked SUV's bumper on the north edge.
+      const z = KAMDAG.gateSouth - 2.7 - direction * 1.35;
+      const yaw = -direction * Math.PI / 2;
+      for (const hz of [30, 60, 120]) {
+        let x = direction > 0 ? -37 : -22;
+        let y = getCourtyardGroundY(x, z);
+        for (let i = 0; i < 3 * hz; i++) {
+          const next = x + direction * 5 / hz;
+          const move = resolveCarMovement3Circle(x, z, next, z, yaw, 'SUV', y, false, doors);
+          expect(move.blocked, `x=${x}, z=${z}`).toBe(false);
+          const ground = getCourtyardGroundY(move.x, move.z, y);
+          const step = stepVehicleVerticalPhysics(y, ground, 0, 1 / hz, 14);
+          expect(step.isAirborne || step.landed).toBe(false);
+          expect(Math.abs(step.groundY - ground)).toBeLessThan(.045);
+          x = move.x;
+          y = step.groundY;
+        }
+        expect(x).toBeCloseTo(direction > 0 ? -22 : -37, 4);
+      }
+    }
+  });
+
   it('allows players & vehicles on higher retaining ledges to drop down cleanly with real gravity while keeping walls solid from below', () => {
     // From lower courtyard (y = 0), retaining drop wall MUST be solid
     const lowColliders = getActiveLabColliders(false, [false, false, false, false], 0, undefined, 0, COURTYARD_PARKING_LEDGE_Z);
     expect(lowColliders.some((c) => c.id === 'courtyard-retaining-south-drop')).toBe(true);
 
-    // From upper parking lot (y = COURTYARD_UPPER_Y = 1.18m), retaining wall MUST NOT act as an invisible fence
+    // From upper parking lot (y = COURTYARD_PARKING_Y), retaining wall MUST NOT act as an invisible fence
     const highColliders = getActiveLabColliders(
       false,
       [false, false, false, false],
-      COURTYARD_UPPER_Y,
+      COURTYARD_PARKING_Y,
       undefined,
       0,
       COURTYARD_PARKING_LEDGE_Z
     );
     expect(highColliders.some((c) => c.id === 'courtyard-retaining-south-drop')).toBe(false);
 
-    // Real gravity fall physics when a car/bike drives off a 1.18m ledge onto 0.0m lower ground
-    let y = COURTYARD_UPPER_Y;
+    // Real gravity fall physics when a car/bike drives off the parking ledge onto 0.0m lower ground
+    let y = COURTYARD_PARKING_Y;
     let vy = 0;
     let wentAirborne = false;
     let landed = false;

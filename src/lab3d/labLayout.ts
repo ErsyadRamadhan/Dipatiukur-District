@@ -1,6 +1,6 @@
 import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './tomoroFrontage';
 import { JACKAL, jackalSurface } from './jackalLayout';
-import { HITS, hitsPassageY } from './hitsRadioLayout';
+import { HITS, grade, hitsPassageY } from './hitsRadioLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
@@ -37,7 +37,7 @@ export const PLAYER_RADIUS = 0.24;
 
 // Two-level UNIKOM campus outdoor elevation matching the top-down courtyard floor plan:
 // Lower LUAR LAB (Lab, Lorong, Old Kelas, Gedung Hits Radio, Pos Satpam, 3 triangle trees, Tembok East bike row, lower bike strip) at y = 0,
-// connected by the East Tanjakan ramp climbing South (+Z) along Tembok up to the Upper Lapang Parkir + Kelas + WC at y = 1.18m.
+// connected by the East Tanjakan ramp along Tembok to the upper parking lot and classrooms.
 export const COURTYARD_SOUTH_OFFSET = 7.0;
 export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 3.2;
 export const KAMPUS_DAGO_FRONT_SHIFT_Z = 2.0;
@@ -164,7 +164,22 @@ export const MIRACLE_MOSSY_RAMP_BOUNDS = {
 export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
 export const COURTYARD_EAST_WING_Z_OFFSET = 15.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
+// Historic road datum shared by DU and the rest of the city. Only Kamdag rises above it.
 export const COURTYARD_UPPER_Y = 1.18;
+export const KAMDAG = {
+  road: -32.1 + DIPATI_UKUR_SHIFT_X, sidewalk: -29.8 + DIPATI_UKUR_SHIFT_X,
+  foot: -29.05 + DIPATI_UKUR_SHIFT_X, crest: HITS.apron, rise: .64,
+  gateNorth: 42 + KAMPUS_DAGO_FRONT_SHIFT_Z, gateSouth: 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+  shelter: 52.8 + KAMPUS_DAGO_FRONT_SHIFT_Z, end: 57.5 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+  deckEnd: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH,
+} as const;
+// Leave the HITS walkway and the entire curb cut clear of tree beds.
+export const KAMDAG_PLANTER_Z = [KAMDAG.gateNorth - 3.1, KAMDAG.gateSouth + 1.75, KAMDAG.end - .7];
+export const COURTYARD_PARKING_Y = COURTYARD_UPPER_Y + .08 + KAMDAG.rise;
+
+export function kamdagDrivewayY(x: number, sidewalkY = COURTYARD_UPPER_Y + .08) {
+  return sidewalkY + KAMDAG.rise * grade((x - KAMDAG.foot) / (KAMDAG.crest - KAMDAG.foot));
+}
 /** Lab room & front veranda floor sits 500mm (0.50m) lower than the outer lower courtyard (y = 0). */
 export const LAB_FLOOR_Y = -0.5;
 export const LAB_VERANDA_BOUNDS = {
@@ -180,8 +195,8 @@ export const LAB_VERANDA_STAIR_BOUNDS = {
   minZ: 9.64,
   maxZ: 10.6,
 } as const;
-export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_UPPER_Y + 0.16;
-export const COURTYARD_L2_FLOOR_Y = COURTYARD_UPPER_Y + 3.79; // 4.97m (matches L2 skybridge & classroom floor top)
+export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_PARKING_Y + 0.16;
+export const COURTYARD_L2_FLOOR_Y = COURTYARD_PARKING_Y + 3.79;
 export const COURTYARD_BLUE_STAIR_BOUNDS = {
   minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, // 21.40 (bottom stair mouth on terrace)
   maxX: 21.55 + COURTYARD_EAST_BUILDING_OFFSET, // 24.15 (top step onto L2 skybridge)
@@ -204,16 +219,15 @@ export const COURTYARD_L2_WALK_BOUNDS = {
 } as const;
 export const COURTYARD_EAST_RAMP_MIN_X = 15.8;
 export const COURTYARD_EAST_RAMP_MAX_X = 20.4;
-export const COURTYARD_EAST_RAMP_MIN_Z =
-  20.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_SOUTH_RAMP_MIN_Z =
   23.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_SOUTH_RAMP_MAX_Z =
   26.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
-export const COURTYARD_PARKING_LEDGE_SHIFT_Z = 3.6;
-export const COURTYARD_PARKING_LEDGE_Z =
-  COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_SHIFT_Z; // 40.4m (leaves ~3.1m clear walkway gap after HITS UNIKOM)
-export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
+// Extend the east ramp into the empty aisle to preserve the original 1:5 grade.
+export const COURTYARD_EAST_RAMP_MIN_Z = COURTYARD_SOUTH_RAMP_MAX_Z - 5 * COURTYARD_PARKING_Y;
+export const COURTYARD_PARKING_LEDGE_Z = HITS.end;
+export const COURTYARD_PARKING_LEDGE_SHIFT_Z = COURTYARD_PARKING_LEDGE_Z - COURTYARD_SOUTH_RAMP_MAX_Z;
+export const COURTYARD_SATPAM_LANE_MAX_X = HITS.guardCorner;
 
 export interface CourtyardWcStallSpec {
   index: 0 | 1 | 2 | 3;
@@ -364,6 +378,18 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     if (roadSurf.onRoad) return COURTYARD_UPPER_Y + elevDelta;
     // Monumen Perjuangan: stepped mound with two stair flights up to the 6m plaza
     return COURTYARD_UPPER_Y + 0.08 + elevDelta + ithbStepHeight(x, z) + getMonjuGroundOffset(x, z);
+  }
+
+  // The driveway crosses the gap in the DU curb, levels out on the sidewalk,
+  // then rises to the parking deck. The HITS walk and ticket booth stay level.
+  if (z >= HITS.start && z <= KAMDAG.end && x >= KAMDAG.road && x <= KAMDAG.crest) {
+    if (x < KAMDAG.sidewalk) {
+      if (z >= KAMDAG.gateNorth && z <= KAMDAG.gateSouth)
+        return COURTYARD_UPPER_Y + .08 * (x - KAMDAG.road) / (KAMDAG.sidewalk - KAMDAG.road);
+      return COURTYARD_UPPER_Y + .08;
+    }
+    return z >= COURTYARD_PARKING_LEDGE_Z && z < KAMDAG.shelter
+      ? kamdagDrivewayY(x) : COURTYARD_UPPER_Y + .08;
   }
 
   // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
@@ -554,7 +580,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
         z >= -282.0 &&
         z <= 86.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
         (z < -123.7 || z > -114.7) &&
-        (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
+        (z < KAMDAG.gateNorth || z > KAMDAG.gateSouth));
     const onUnikomPlaza =
       x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -142.0 && z <= -23.2;
     const onBetuahApron =
@@ -644,10 +670,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   if (x >= -23.11 && x <= -21.15 && z >= 25.15 && z <= 35.15) {
     return COURTYARD_UPPER_Y + .08 + (x < -22.82 ? .09 : .18);
   }
-  const radioY = hitsPassageY(x,z,COURTYARD_UPPER_Y+.08);
-  if (radioY !== undefined) {
-    return radioY + (x>=HITS.corner && z>=HITS.side && z<=HITS.tileEdge ? .09 : 0);
-  }
+  const radioY = hitsPassageY(x, z, COURTYARD_UPPER_Y + .08);
+  if (radioY !== undefined && z < COURTYARD_PARKING_LEDGE_Z) return radioY;
   // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + Inkubator + HITS UNIKOM + Kampus Dago apron + open parking lot South of Warung Nasi SPG
   if (
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -19.8 && z >= -14.2 && z <= 3.8) ||
@@ -655,10 +679,6 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -23.2 && z >= 10.3 && z <= 19.2) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -16.8 && z >= 19.1 && z <= 25.2) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -22.8 && z >= 25.1 && z <= 37.0) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X &&
-      x <= -25.0 &&
-      z >= 37.0 &&
-      z <= 57.5 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
     (x >= -67.0 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -18.0 && z <= 2.0)
   ) {
     return COURTYARD_UPPER_Y + 0.08;
@@ -689,7 +709,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return LAB_FLOOR_Y;
   }
 
-  // Climbable blue staircase (East KELAS wing): rises smoothly from terrace (1.34m) to L2 deck (4.97m)
+  // Climbable blue staircase from the East KELAS terrace to the L2 deck.
   if (isOnCourtyardBlueStairs(x, z)) {
     const span = COURTYARD_BLUE_STAIR_BOUNDS.maxX - COURTYARD_BLUE_STAIR_BOUNDS.minX;
     const t = Math.max(0, Math.min(1, (x - COURTYARD_BLUE_STAIR_BOUNDS.minX) / span));
@@ -708,14 +728,14 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   ) {
     return COURTYARD_RESTROOM_TERRACE_Y;
   }
-  // Upper Lapang Parkir (z >= 37.2) + flat East Tanjakan top landing (x >= 15.8, z >= 33.6)
+  // Upper Lapang Parkir and flat east ramp landing.
   if (
     z >= COURTYARD_PARKING_LEDGE_Z ||
     (x >= COURTYARD_EAST_RAMP_MIN_X && z >= COURTYARD_SOUTH_RAMP_MAX_Z)
   ) {
-    return COURTYARD_UPPER_Y;
+    return x >= KAMDAG.crest && z <= KAMDAG.deckEnd ? COURTYARD_PARKING_Y : COURTYARD_UPPER_Y;
   }
-  // East Tanjakan sloped ramp along Tembok (X: 15.8..20.4 climbs smoothly South +Z from y=0 up to Upper Plaza y=1.18m)
+  // East Tanjakan along Tembok, rising south from the lower yard.
   if (
     x >= COURTYARD_EAST_RAMP_MIN_X &&
     x <= COURTYARD_EAST_RAMP_MAX_X + 0.15 &&
@@ -729,7 +749,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
           (COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_EAST_RAMP_MIN_Z)
       )
     );
-    return COURTYARD_UPPER_Y * tz;
+    return COURTYARD_PARKING_Y * tz;
   }
   return 0;
 }
@@ -1074,13 +1094,17 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'satpam-portal-post-w', minX: -12.65, maxX: -12.22, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05 + COURTYARD_SOUTH_OFFSET, maxZ: 26.45 + COURTYARD_SOUTH_OFFSET },
-  // Tanjakan West retaining curb & vertical 1.18m South retaining wall separating LUAR LAB from LAPANG PARKIR
-  // Tagged with maxY so solid when down in lower courtyard (y=0), but passable from above (y=1.18) so players & vehicles can drop down cleanly!
-  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_UPPER_Y - 0.14 },
-  // The west end now has a walkable ramp. Only the parking ledge is solid.
-  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
-  // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -12.6..15.82 right to Tanjakan West curb!)
-  { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
+  // Keep the retaining wall solid from below and allow drops from the parking deck.
+  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_PARKING_Y - 0.14 },
+  // The driveway's exposed sides taper down to sidewalk height. Keep the
+  // first, nearly flat section open for pedestrians crossing from HITS.
+  ...[COURTYARD_PARKING_LEDGE_Z, KAMDAG.shelter].map((z, i) => ({
+    id: 'kamdag-drive-edge-' + i, minX: -30.3, maxX: KAMDAG.crest,
+    minZ: z - .08, maxZ: z + .08, maxY: COURTYARD_UPPER_Y + .13,
+  })),
+  { id: 'courtyard-retaining-satpam', minX: KAMDAG.crest, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_PARKING_Y - 0.14 },
+  // South retaining wall behind the lower motorcycle row.
+  { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_PARKING_Y - 0.14 },
   // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
   { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
   { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
@@ -1116,13 +1140,14 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'car-teal-atoz', minX: 0.55, maxX: 2.35, minZ: 28.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 15.45, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // Outer expanded perimeter walls — Kampus Dago car lot opens seamlessly onto paved front apron (z = 40.4..59.5);
-  // keep West edge bound strictly South of apron & gate shelter (z = 59.5..67.4) so zero invisible wall cuts across the open entrance!
-  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 57.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // West return of the deck behind the low motorcycle shelter.
+  { id: 'kamdag-shelter-return', minX: KAMDAG.crest, maxX: KAMDAG.crest + .14, minZ: KAMDAG.shelter, maxZ: KAMDAG.end, maxY: COURTYARD_PARKING_Y - .14 },
+  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: KAMDAG.end, maxZ: KAMDAG.deckEnd },
   // Kampus Dago UNIKOM Main Gate sidewalk planters, rope-and-post barriers & South corner shelter/scooters (open driveway at z = 41.5..49.4 + kz)
-  { id: 'kampus-dago-hero-planter-1', minX: -34.1, maxX: -32.8, minZ: 36.25 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 39.35 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'kampus-dago-hero-planter-2', minX: -34.1, maxX: -32.8, minZ: 46.05 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 49.15 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'kampus-dago-hero-planter-3', minX: -34.1, maxX: -32.8, minZ: 55.25 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 58.35 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  ...KAMDAG_PLANTER_Z.map((z, i) => ({
+    id: 'kampus-dago-hero-planter-' + (i + 1), minX: -34.1, maxX: KAMDAG.sidewalk,
+    minZ: z - 1.55, maxZ: z + 1.55,
+  })),
   { id: 'kampus-dago-barrier-north', minX: -32.58, maxX: -32.32, minZ: 37.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 41.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'kampus-dago-barrier-south', minX: -32.58, maxX: -32.32, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 57.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'kampus-dago-gate-shelter-and-scooters', minX: -28.45, maxX: -25.2, minZ: 53.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 57.55 + KAMPUS_DAGO_FRONT_SHIFT_Z },

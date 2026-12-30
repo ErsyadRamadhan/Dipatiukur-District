@@ -89,7 +89,7 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     stopTimer();
   });
 
-  it('renders authentic GTA V dual-layer parallax (background + transparent character), infobox, white spinner, and music toggle', () => {
+  it('shows only the illustration and fixed district logo, with progress available to assistive tech', () => {
     render(
       <GtaLoadingScreen
         progress={{
@@ -111,24 +111,43 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
       expect(slide.charImage).toMatch(/^\/images\/loading\/char-.*\.png$/);
     }
 
-    const firstBgSrc = screen.getByTestId('gta-loading-bg-active').getAttribute('src');
-    expect(screen.getByTestId('gta-loading-char-active')).toBeInTheDocument();
-    const brandLogo = screen.getByTestId('gta-loading-brand-logo');
-    expect(brandLogo).toHaveAttribute('src', '/images/brand/dipatiukur-district-logo.png');
-    expect(brandLogo).toHaveAttribute('width', '436');
-    expect(brandLogo).toHaveAttribute('height', '218');
-    expect(screen.getByTestId('gta-loading-infobox')).toBeInTheDocument();
-    expect(screen.getByTestId('gta-v-spinner')).toBeInTheDocument();
-    expect(screen.getByText(/Loading Menyiapkan Aset 3D & Lalu Lintas/i)).toBeInTheDocument();
-    expect(screen.getByText('(42%)')).toBeInTheDocument();
+    const overlay = screen.getByTestId('scene-loading-overlay');
+    const logo = screen.getByTestId('gta-loading-brand-logo');
+    expect(logo).toHaveAttribute('src', '/images/brand/dipatiukur-district-logo.png');
+    expect(logo).toHaveAttribute('alt', 'Dipatiukur District');
+    expect(overlay.textContent).toBe('');
+    expect(overlay.querySelector('footer, button, kbd')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Memuat Dipatiukur District' }))
+      .toHaveAttribute('aria-valuenow', '42');
+    expect(screen.queryByTestId('gta-v-spinner')).toBeNull();
 
-    const nextBtn = screen.getByTestId('gta-loading-next-btn');
-    fireEvent.click(nextBtn);
-    expect(screen.getByTestId('gta-loading-bg-active').getAttribute('src')).not.toBe(firstBgSrc);
+    // The initial illustration matches the HTML splash. The logo never changes with it.
+    for (const slide of GTA_LOADING_SLIDES) {
+      expect(screen.getByTestId('gta-loading-bg-active')).toHaveAttribute('src', slide.bgImage);
+      expect(screen.getByTestId('gta-loading-char-active')).toHaveAttribute('src', slide.charImage);
+      expect(screen.getByTestId('gta-loading-brand-logo')).toBe(logo);
+      fireEvent.keyDown(window, { code: 'Space' });
+    }
+  });
 
-    const muteBtn = screen.getByTestId('gta-loading-mute-btn');
-    expect(muteBtn.textContent).toContain('Music On');
-    fireEvent.click(muteBtn);
-    expect(muteBtn.textContent).toContain('Music Off');
+  it('leaves the last pair visible until both images decode and ignores late image loads', async () => {
+    const previous = Image.prototype.decode;
+    const done: Array<() => void> = [];
+    Image.prototype.decode = () => new Promise<void>(resolve => { done.push(resolve); });
+    try {
+      render(<GtaLoadingScreen progress={getFixedLoadingStage(0)} />);
+      const bg = () => screen.getByTestId('gta-loading-bg-active').getAttribute('src');
+      fireEvent.keyDown(window, { code: 'Space' });
+      await act(async () => { done[0](); });
+      expect(bg()).toBe(GTA_LOADING_SLIDES[0].bgImage);
+      fireEvent.keyDown(window, { code: 'Space' });
+      await act(async () => { done[2](); done[3](); });
+      expect(bg()).toBe(GTA_LOADING_SLIDES[2].bgImage);
+      await act(async () => { done[1](); });
+      expect(bg()).toBe(GTA_LOADING_SLIDES[2].bgImage);
+    } finally {
+      if (previous) Image.prototype.decode = previous;
+      else Reflect.deleteProperty(Image.prototype, 'decode');
+    }
   });
 });

@@ -7,10 +7,11 @@ import { Button } from '../ui';
 
 export function MobilePcRecommendationModal() {
   const interactionMode = useLabStore((s) => s.interactionMode);
+  const ready = useLabStore((s) => s.sceneLoadProgress.ready);
   const { isMobilePhone } = useMobileLayout();
   const [dismissed, setDismissed] = useState(false);
 
-  const visible = interactionMode === 'START' && isMobilePhone && !dismissed;
+  const visible = ready && interactionMode === 'START' && isMobilePhone && !dismissed;
 
   useEffect(() => {
     if (!visible) return;

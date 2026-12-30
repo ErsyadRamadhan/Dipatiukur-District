@@ -300,6 +300,22 @@ describe('Mobile adaptation & touch controls', () => {
     ).toBe(true);
   });
 
+  it('keeps the phone notice off the loading artwork until the menu is ready', () => {
+    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('innerHeight', 844);
+    try {
+      const { sceneLoadProgress, setSceneLoadProgress } = useLabStore.getState();
+      setSceneLoadProgress({ ...sceneLoadProgress, ready: false, percent: 97 });
+      render(<App />);
+      expect(screen.getByTestId('scene-loading-overlay')).toBeInTheDocument();
+      expect(screen.queryByTestId('mobile-pc-recommendation-modal')).not.toBeInTheDocument();
+      act(() => setSceneLoadProgress({ ...sceneLoadProgress, ready: true, percent: 100 }));
+      expect(screen.getByTestId('mobile-pc-recommendation-modal')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows the PC recommendation popup on initial mobile web load and hides it after closing', async () => {
     const user = userEvent.setup();
     const origWidth = window.innerWidth;

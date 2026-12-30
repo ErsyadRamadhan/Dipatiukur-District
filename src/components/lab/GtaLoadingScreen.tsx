@@ -7,11 +7,7 @@ interface GtaLoadingSlide {
   readonly id: string;
   readonly bgImage: string;
   readonly charImage: string;
-  readonly charAlt: string;
-  readonly charSide: 'left' | 'right';
-  readonly locationTag: string;
-  readonly headline: string;
-  readonly tip: string;
+  readonly charSize: readonly [width: number, height: number];
 }
 
 export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
@@ -19,51 +15,31 @@ export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
     id: 'unikom-dipatiukur',
     bgImage: '/images/loading/bg-unikom-dipatiukur.jpg',
     charImage: '/images/loading/char-unikom-student.png',
-    charAlt: 'Mahasiswa UNIKOM di Jl. Dipati Ukur',
-    charSide: 'right',
-    locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM',
-    headline: 'Dari kampus ke kota',
-    tip: 'Jelajahi kawasan asli Jl. Dipati Ukur dari Gedung Miracle, Smart Building, Kampus Dago, hingga jaringan jalan Bandung 1:1.',
+    charSize: [336, 896],
   },
   {
     id: 'warmindo-betuah-scoopy',
     bgImage: '/images/loading/bg-warmindo-betuah.jpg',
     charImage: '/images/loading/char-scoopy-duo.png',
-    charAlt: 'Mahasiswa UNIKOM boncengan Scoopy depan Warmindo Betuah',
-    charSide: 'left',
-    locationTag: 'WARMINDO BETUAH · AKHBAR PRINT',
-    headline: 'Mampir ke Betuah',
-    tip: 'Kendarai motor atau mobil keliling Bandung, mampir makan Indomie dan Es Teh di Warmindo Betuah, lalu buka peta penuh dengan tombol M.',
+    charSize: [563, 738],
   },
   {
     id: 'kelas-sore-kuliah',
     bgImage: '/images/loading/bg-kelas-sore.jpg',
     charImage: '/images/loading/char-kelas-nulis.png',
-    charAlt: 'Mahasiswa mencatat materi di ruang kelas UNIKOM',
-    charSide: 'left',
-    locationTag: 'LAB HARDWARE KOMPUTER · PC-01 s/d PC-16',
-    headline: 'Praktikum komputer',
-    tip: 'Colokkan USB SanDisk, atur Boot Priority di AMI BIOS Setup Utility, lalu bagi partisi SSD 256 GB sepenuhnya lewat keyboard.',
+    charSize: [521, 906],
   },
   {
     id: 'parkiran-dago-duo',
     bgImage: '/images/loading/bg-parkiran-dago.jpg',
     charImage: '/images/loading/char-duo-cosplay.png',
-    charAlt: 'Duo mahasiswa di parkiran Kampus Dago UNIKOM',
-    charSide: 'right',
-    locationTag: 'PARKIRAN KAMPUS DAGO · HITS RADIO 103.9 FM',
-    headline: 'Teman satu kampus',
-    tip: 'Berinteraksi dengan teman satu lab secara real-time, pakai emote 1-4, atau dengarkan siaran langsung Studio Hits Radio 103.9 FM.',
+    charSize: [493, 822],
   },
   {
     id: 'kelas-ngantuk',
     bgImage: '/images/loading/bg-kelas-ngantuk.jpg',
     charImage: '/images/loading/char-kelas-tidur.png',
-    charAlt: 'Mahasiswa tertidur di kursi ruang kelas UNIKOM',
-    charSide: 'left',
-    locationTag: 'RUANG KELAS · KAMPUS DAGO UNIKOM',
-    headline: 'Di balik layar kelas',
-    tip: 'Coba papan tulis interaktif, proyektor InFocus yang memantulkan layar PC, hingga konfigurasi VLAN di 42U Server Rack.',
+    charSize: [510, 708],
   },
 ] as const;
 
@@ -141,11 +117,10 @@ export interface GtaLoadingScreenProps {
   progress: SceneLoadProgress;
 }
 
-
 export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
-  const [slideIndex, setSlideIndex] = useState(() =>
-    Math.floor(Math.random() * GTA_LOADING_SLIDES.length)
-  );
+  // The initial slide matches the static splash already painted by index.html.
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [visibleIndex, setVisibleIndex] = useState(0);
   const [fadingOut, setFadingOut] = useState(false);
   const [mounted, setMounted] = useState(!progress.ready);
   const globalMuted = useLabStore((s) => s.audioMuted);
@@ -173,15 +148,37 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
   }, [progress.ready, mounted]);
 
   useEffect(() => {
-    if (!mounted) return;
-    const id = window.setInterval(cycleNextSlide, 4200);
-    return () => window.clearInterval(id);
-  }, [mounted, cycleNextSlide]);
+    if (!mounted || progress.ready) return;
+    const id = window.setTimeout(cycleNextSlide, 4200);
+    return () => window.clearTimeout(id);
+  }, [mounted, progress.ready, slideIndex, cycleNextSlide]);
+
+  // Keep the current artwork intact until both layers of the next one are ready.
+  // A late image must never block entry or replace a newer selection.
+  useEffect(() => {
+    if (!mounted || progress.ready || slideIndex === visibleIndex) return;
+    if (typeof Image.prototype.decode !== 'function') {
+      setVisibleIndex(slideIndex);
+      return;
+    }
+    let current = true;
+    const slide = GTA_LOADING_SLIDES[slideIndex];
+    const layers = [slide.bgImage, slide.charImage].map(src => {
+      const image = new Image();
+      image.src = src;
+      return image.decode();
+    });
+    Promise.all(layers).then(() => {
+      if (current) setVisibleIndex(slideIndex);
+    }).catch(() => { /* Leave the last complete pair on screen. */ });
+    return () => { current = false; };
+  }, [mounted, progress.ready, slideIndex, visibleIndex]);
 
   // Keyboard shortcuts while loading: M = toggle loading theme music, Space = next art slide
   useEffect(() => {
     if (!mounted || progress.ready) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.code === 'KeyM') {
         setMusicMuted((prev) => !prev);
       } else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
@@ -246,42 +243,25 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   if (!mounted) return null;
 
-  const activeSlide = GTA_LOADING_SLIDES[slideIndex];
+  const activeSlide = GTA_LOADING_SLIDES[visibleIndex];
   const clampedPercent = Math.max(5, Math.min(100, Math.round(progress.percent)));
 
   return (
-    <div className="du-load app-ui" data-testid="scene-loading-overlay" inert={fadingOut}>
-      <div key={activeSlide.id} className="du-art" data-side={activeSlide.charSide}>
-        <img className="du-street" src={activeSlide.bgImage} alt="" width={1920} height={1080}
-          data-testid="gta-loading-bg-active" draggable={false} />
-        <img className="du-character" src={activeSlide.charImage} alt={activeSlide.charAlt}
-          width={900} height={1200} data-testid="gta-loading-char-active" draggable={false} />
-        <div className="du-tip" data-testid="gta-loading-infobox">
-          <img src="/images/brand/dipatiukur-district-logo.png" alt="Dipatiukur District"
-            width={436} height={218} data-testid="gta-loading-brand-logo" />
-          <span className="du-kicker">{activeSlide.locationTag}</span>
-          <h2>{activeSlide.headline}</h2>
-          <p>{activeSlide.tip}</p>
+    <div className="du-load" data-testid="scene-loading-overlay" inert={fadingOut}
+      role="progressbar" aria-label="Memuat Dipatiukur District"
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampedPercent}>
+      <div key={activeSlide.id} className="du-art" data-scene={activeSlide.id} aria-hidden="true">
+        <div className="du-frame">
+          <img src={activeSlide.bgImage} width={1024} height={576} alt=""
+            data-testid="gta-loading-bg-active" draggable={false} />
         </div>
+        <img className="du-character" src={activeSlide.charImage} alt=""
+          width={activeSlide.charSize[0]} height={activeSlide.charSize[1]}
+          data-testid="gta-loading-char-active" draggable={false} />
       </div>
-      <footer>
-        <div className="du-load-track" role="progressbar" aria-label="Memuat distrik"
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampedPercent}>
-          <div style={{ transform: `scaleX(${clampedPercent / 100})` }} />
-        </div>
-        <button type="button" onClick={() => setMusicMuted(prev => !prev)}
-          aria-pressed={!musicMuted && !globalMuted} disabled={globalMuted} data-testid="gta-loading-mute-btn">
-          <kbd>M</kbd>{musicMuted || globalMuted ? 'Music Off' : 'Music On'}
-        </button>
-        <button type="button" onClick={cycleNextSlide} data-testid="gta-loading-next-btn">
-          <kbd>Spasi</kbd>Berikutnya
-        </button>
-        <div className="du-stage">
-          <span role="status">Loading {progress.stage}</span>
-          <strong>({clampedPercent}%)</strong>
-          <span data-testid="gta-v-spinner" className="du-loader" aria-hidden="true" />
-        </div>
-      </footer>
+      <img className="du-load-logo" src="/images/brand/dipatiukur-district-logo.png"
+        alt="Dipatiukur District" width={436} height={218} data-testid="gta-loading-brand-logo"
+        draggable={false} />
     </div>
   );
 }

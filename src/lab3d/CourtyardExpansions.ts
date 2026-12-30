@@ -3,7 +3,7 @@ import {
   COURTYARD_L2_FLOOR_Y,
   COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
   COURTYARD_SOUTH_OFFSET,
-  COURTYARD_UPPER_Y,
+  COURTYARD_PARKING_Y,
 } from './labLayout';
 
 function makeSafeCanvas(
@@ -148,7 +148,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   const kelasL2Group = new THREE.Group();
   kelasL2Group.name = 'KelasL2SekretariatLegislatif';
   kelasL2Group.position.z = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
-  const kFloorY = COURTYARD_L2_FLOOR_Y; // 4.97
+  const kFloorY = COURTYARD_L2_FLOOR_Y;
   const kWallH = 3.38;
   const kWallMidY = kFloorY + kWallH * 0.5;
 
@@ -327,8 +327,8 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   addBox(leftTerasGroup, 11.6, 0.34, 10.8, 30.2, kFloorY - 0.17, 39.0, creamTileMat, false, true);
   addBox(leftTerasGroup, 11.8, 0.26, 11.0, 30.2, kFloorY + kWallH + 0.13, 39.0, whiteWallMat, true, true);
   // Signature UNIKOM blue horizontal bands on flush West facade (x = 24.38)
-  addBox(leftTerasGroup, 0.14, 0.56, 10.84, 24.38, COURTYARD_UPPER_Y + 3.72, 39.0, unikomBlueMat);
-  addBox(leftTerasGroup, 0.18, 0.4, 10.88, 24.36, COURTYARD_UPPER_Y + 7.12, 39.0, unikomBlueMat);
+  addBox(leftTerasGroup, 0.14, 0.56, 10.84, 24.38, COURTYARD_PARKING_Y + 3.72, 39.0, unikomBlueMat);
+  addBox(leftTerasGroup, 0.18, 0.4, 10.88, 24.36, COURTYARD_PARKING_Y + 7.12, 39.0, unikomBlueMat);
   // Left TERAS blue safety parapets (open at bridge x = 24.40 .. 27.52)
   addBox(leftTerasGroup, 0.18, 0.92, 2.8, 24.48, kFloorY + 0.46, 43.0, unikomBlueMat, false, true);
   addBox(leftTerasGroup, 0.18, 0.92, 2.8, 35.92, kFloorY + 0.46, 43.0, unikomBlueMat, false, true);
@@ -373,9 +373,9 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   addBox(rightTerasGroup, 21.0, 0.34, 11.1, 34.7, kFloorY - 0.17, 57.05, creamTileMat, false, true);
   addBox(rightTerasGroup, 21.2, 0.26, 11.3, 34.7, kFloorY + kWallH + 0.13, 57.05, whiteWallMat, true, true);
   // Signature UNIKOM blue horizontal bands along flush West edge (x = 24.38 above WC & x = 24.18 along Teras)
-  addBox(rightTerasGroup, 0.14, 0.56, 8.54, 24.38, COURTYARD_UPPER_Y + 3.72, 58.35, unikomBlueMat);
-  addBox(rightTerasGroup, 0.18, 0.4, 8.58, 24.36, COURTYARD_UPPER_Y + 7.12, 58.35, unikomBlueMat);
-  addBox(rightTerasGroup, 0.14, 0.56, 2.64, 24.18, COURTYARD_UPPER_Y + 3.72, 52.8, unikomBlueMat);
+  addBox(rightTerasGroup, 0.14, 0.56, 8.54, 24.38, COURTYARD_PARKING_Y + 3.72, 58.35, unikomBlueMat);
+  addBox(rightTerasGroup, 0.18, 0.4, 8.58, 24.36, COURTYARD_PARKING_Y + 7.12, 58.35, unikomBlueMat);
+  addBox(rightTerasGroup, 0.14, 0.56, 2.64, 24.18, COURTYARD_PARKING_Y + 3.72, 52.8, unikomBlueMat);
   // Right TERAS blue safety parapets (open at bridge x = 24.20 .. 27.52)
   addBox(rightTerasGroup, 0.18, 0.92, 2.6, 24.29, kFloorY + 0.46, 52.8, unikomBlueMat, false, true);
   addBox(rightTerasGroup, 0.18, 0.92, 2.6, 45.11, kFloorY + 0.46, 52.8, unikomBlueMat, false, true);

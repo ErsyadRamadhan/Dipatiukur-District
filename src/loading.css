@@ -1,0 +1,84 @@
+/* The first HTML paint and the live loading overlay share one composition. */
+.du-load {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  background: #050505;
+  transition: opacity 400ms ease-out;
+}
+.du-load[inert] { opacity: 0; pointer-events: none }
+.du-art {
+  --center: 55%;
+  --top: 15%;
+  --height: 135%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.du-frame {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  width: min(86%, 214vh);
+  height: 75%;
+  transform: translateX(-50%);
+  clip-path: polygon(5% 8%, 96% 0, 100% 97%, 0 100%);
+  overflow: hidden;
+}
+.du-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+}
+.du-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 48%, #110d1726 76%, #050508a6 100%);
+}
+.du-character {
+  position: absolute;
+  left: var(--center);
+  top: var(--top);
+  height: var(--height);
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.du-load-logo {
+  position: absolute;
+  left: max(4.4vw, env(safe-area-inset-left, 0px));
+  bottom: max(5.4%, env(safe-area-inset-bottom, 0px));
+  width: min(19vw, 36vh);
+  height: auto;
+}
+.du-art[data-scene="warmindo-betuah-scoopy"] { --center: 52%; --height: 105% }
+.du-art[data-scene="kelas-sore-kuliah"] { --center: 51%; --height: 121% }
+.du-art[data-scene="parkiran-dago-duo"] { --center: 56%; --height: 122%; --top: 13% }
+.du-art[data-scene="kelas-ngantuk"] { --center: 51%; --height: 113%; --top: 17% }
+
+@media (max-aspect-ratio: 1/1) {
+  .du-frame { width: 96%; top: 14%; height: 66% }
+  .du-load-logo { width: 32vw; bottom: max(4%, env(safe-area-inset-bottom, 0px)) }
+  .du-character { top: 18%; height: 96% }
+  .du-art[data-scene="unikom-dipatiukur"] .du-character { height: clamp(94%, 210vw, 115%) }
+  .du-art[data-scene="warmindo-betuah-scoopy"] .du-character { left: 40%; height: 84% }
+  .du-art[data-scene="parkiran-dago-duo"] .du-character { left: 51%; height: 91% }
+  .du-art[data-scene="kelas-ngantuk"] .du-character { left: min(80%, 50% + 14vh); height: 88% }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Only animate real slide changes. The boot handover must stay still. */
+  .du-art:not([data-scene="unikom-dipatiukur"]) { animation: du-reveal .4s ease-out }
+  #boot-splash .du-frame img { transform: scale(1.045) }
+  .du-load:not(#boot-splash) .du-frame img { animation: du-drift 7s ease-out both }
+  @keyframes du-reveal { from { opacity: 0 } }
+  @keyframes du-drift { from { transform: scale(1.045) } to { transform: scale(1) } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .du-load { transition: none }
+}

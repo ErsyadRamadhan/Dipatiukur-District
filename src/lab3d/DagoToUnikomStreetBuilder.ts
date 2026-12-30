@@ -5686,7 +5686,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
     { group: oppositeKiosks.group, minZ: 30, maxZ: 75, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
-    { group: hitsRadioMain.group, minZ: 19.2, maxZ: HITS.drivewayEnd, name: 'HitsRadioMain' },
+    { group: hitsRadioMain.group, minZ: 19.2, maxZ: HITS.end, name: 'HitsRadioMain' },
     { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
     { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },
     { group: warungSpg.group, minZ: -25, maxZ: -11, name: 'WarungSpg' },

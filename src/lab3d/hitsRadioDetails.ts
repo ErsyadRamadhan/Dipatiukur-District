@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HITS, hitsPassageY } from './hitsRadioLayout';
+import { GRADE_STEPS, HITS, hitsPassageY } from './hitsRadioLayout';
 import { createSignAtlas } from './signAtlas';
 
 function randomSource(seed: number) {
@@ -78,32 +78,38 @@ export function radioPavingTexture() {
   return tex;
 }
 
-export function radioPaving(west:number,groundY:number) {
-  const h=HITS, pos:number[]=[],uv:number[]=[];
-  const corner=(x:number,z:number)=>{
-    const y=hitsPassageY(x,z,groundY) ?? (x > h.east ? 0 : groundY);
-    pos.push(x,y-groundY+.024,z);
-    // Reflect the same moss edge across the parking entrance without
-    // stretching the last row or reserving another texture for the drive.
-    const textureZ = z > h.end ? 2*h.end-z : z;
-    uv.push(pavementU(x),1-(textureZ-19)/21.5);
+export function radioPaving(west: number, groundY: number) {
+  const h = HITS, pos: number[] = [], uv: number[] = [];
+  const corner = (x: number, z: number) => {
+    const y = hitsPassageY(x, z, groundY) ?? groundY;
+    pos.push(x, y - groundY + .024, z);
+    const u = pavementU(x);
+    uv.push(u > 1 ? 2-u : u, 1 - (z-19)/21.5);
   };
-  const section=(x:number,u:number,z:number,v:number)=>{
-    corner(x,z);corner(x,v);corner(u,v);
-    corner(x,z);corner(u,v);corner(u,z);
+  const section = (x: number, u: number, z: number, v: number) => {
+    corner(x,z); corner(x,v); corner(u,v);
+    corner(x,z); corner(u,v); corner(u,z);
   };
-  section(west,h.east,19.2,25.15);
-  section(west,h.corner,25.15,h.start);
-  section(west,h.apron,h.start,h.end);
-  section(west,h.apron,h.end,h.drivewayEnd);
-  // This diagonal is also the intersection of the two walkable ramp faces.
-  section(h.apron,h.corner,h.start,h.side);
-  for(const [a,b] of [[h.apron,h.corner],[h.corner,h.landing],[h.landing,h.east]]) {
-    section(a,b,h.side,h.end);
+  section(west, h.east, 19.2, 25.15);
+  section(west, h.corner, 25.15, h.side);
+  section(west, h.east, h.side, h.end);
+
+  // Behind the last door the paving turns into the lower yard. Each pair
+  // of strips meets along the same diagonal as the two grades in hitsPassageY.
+  let x0: number = h.guardCorner, z0: number = h.guardStart;
+  for (let i = 1; i <= GRADE_STEPS; i++) {
+    const t = i / GRADE_STEPS;
+    const x1 = THREE.MathUtils.lerp(h.guardCorner, h.east, t);
+    const z1 = THREE.MathUtils.lerp(h.guardStart, h.side, t);
+    if (i < GRADE_STEPS) {
+      corner(h.east,z0); corner(h.east,z1); corner(x1,z1);
+    }
+    corner(h.east,z0); corner(x1,z1); corner(x0,z0);
+    corner(x1,z1); corner(x1,h.end); corner(x0,h.end);
+    corner(x1,z1); corner(x0,h.end); corner(x0,z0);
+    x0 = x1; z0 = z1;
   }
-  // Continue past the last tree to meet the far corner of the guard post.
-  section(h.east,h.guardCorner,h.side,h.end);
-  const g=new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();

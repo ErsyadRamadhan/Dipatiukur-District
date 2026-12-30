@@ -9,6 +9,7 @@ import {
   COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
+  COURTYARD_PARKING_Y,
   DIPATI_UKUR_SHIFT_X,
   PLAYER_EYE_HEIGHT,
   getCourtyardGroundY,
@@ -2066,7 +2067,7 @@ export function buildCourtyardLivingWorld(
   registerNpc({
     name: 'NpcMahasiswa3',
     x: 10.4,
-    y: COURTYARD_UPPER_Y,
+    y: COURTYARD_PARKING_Y,
     z: 45.4 + S + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
     rotY: -Math.PI / 2,
     variant: 'female',

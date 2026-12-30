@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a191b" />
+    <meta name="theme-color" content="#050505" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Dipatiukur District · Bandung Open World &amp; BIOS Simulator</title>
@@ -12,58 +12,20 @@
       content="Dipatiukur District adalah simulasi open-world 3D Jl. Dipati Ukur Bandung, kendaraan, Warmindo Betuah, Kampus UNIKOM, serta praktikum AMI BIOS dan Windows 10."
     />
     <link rel="preload" href="/images/loading/bg-unikom-dipatiukur.jpg" as="image" />
-    <style>
-      @keyframes boot-spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      #boot-splash {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        background: #0a191b;
-        color: #f1f5f9;
-        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-        text-align: center;
-        padding: 24px;
-      }
-      #boot-splash .boot-ring {
-        width: 40px;
-        height: 40px;
-        border-radius: 9999px;
-        border: 3px solid rgba(255, 255, 255, 0.14);
-        border-top-color: #ffcc3e;
-        animation: boot-spin 0.85s linear infinite;
-      }
-      #boot-splash .boot-title {
-        font-size: 20px;
-        font-weight: 800;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-      }
-      #boot-splash .boot-sub {
-        font-size: 12px;
-        color: #94a3b8;
-        letter-spacing: 0.04em;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #boot-splash .boot-ring {
-          animation: none;
-        }
-      }
-    </style>
+    <link rel="preload" href="/images/loading/char-unikom-student.png" as="image" />
+    <link rel="stylesheet" href="/src/loading.css" />
   </head>
   <body class="bg-[#0a191b] text-[#f1f5f9] antialiased selection:bg-[#ffcc3e] selection:text-[#090c10]">
     <div id="root">
-      <div id="boot-splash">
-        <div class="boot-ring" aria-hidden="true"></div>
-        <div class="boot-title">DIPATIUKUR DISTRICT</div>
-        <div class="boot-sub">Menyiapkan jalanan Bandung…</div>
+      <div id="boot-splash" class="du-load" role="progressbar" aria-label="Memuat Dipatiukur District">
+        <div class="du-art" data-scene="unikom-dipatiukur" aria-hidden="true">
+          <div class="du-frame">
+            <img src="/images/loading/bg-unikom-dipatiukur.jpg" width="1024" height="576" alt="" />
+          </div>
+          <img class="du-character" src="/images/loading/char-unikom-student.png" width="336" height="896" alt="" />
+        </div>
+        <img class="du-load-logo" src="/images/brand/dipatiukur-district-logo.png"
+          width="436" height="218" alt="Dipatiukur District" />
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
