@@ -20,6 +20,7 @@ import {
 import { signalAt, signalSetback } from './cityTrafficSignals';
 import { getCourtyardGroundY } from './labLayout';
 import { updatePertaminaFuelQueue } from './pertaminaFuelQueue';
+import { responseStop, updateDispatch, type Incident } from './emergencyDispatch';
 import { followingSpeed, integrateTrafficSpeed, trafficSpeedForGap } from './trafficBraking';
 import { collideVehicles, slideStep, trafficBody, trafficSlide, vehicleMass } from './vehicleContact';
 
@@ -40,6 +41,7 @@ export interface CityTrafficRoute {
   exitSearchAfter?: number;
   stalledSec?: number;
   gapRetrySec?: number;
+  yieldSec?: number;
 }
 
 interface CityEdge {
@@ -312,7 +314,7 @@ export function resolveTrafficAgainstTraffic(agents: readonly TrafficAgent[]): v
         touched = true;
         const first = trafficBody(a), second = trafficBody(b);
         const share = second.mass / (first.mass + second.mass);
-        collideVehicles(first, second, hit.pushX, hit.pushZ);
+        collideVehicles(first, second, hit.pushX, hit.pushZ, trafficObb(a), trafficObb(b));
         displaceTraffic(a, hit.pushX * share, hit.pushZ * share);
         displaceTraffic(b, -hit.pushX * (1-share), -hit.pushZ * (1-share));
         seatTrafficAgentOnGround(a);
@@ -351,13 +353,13 @@ function separateTrafficFromPlayer(agents: readonly TrafficAgent[], player: Traf
     if (Math.abs(agent.root.position.y-player.groundY) > 1.8) continue;
     const hit = resolveCarObbVsObb(trafficObb(agent), playerObb);
     if (!hit.hit) continue;
-    displaceTraffic(agent, hit.pushX, hit.pushZ);
-    const speed = collideVehicles(trafficBody(agent), {
+    const speed = collideVehicles(trafficBody(agent), player.vehicleBody?.() ?? {
       mass: player.vehicleMassKg ?? (playerObb.halfWidth < .6 ? vehicleMass.MOTOR : vehicleMass.CAR),
       vx: Math.sin(playerObb.yaw)*(player.vehicleSpeed ?? 0),
       vz: Math.cos(playerObb.yaw)*(player.vehicleSpeed ?? 0),
       kick: player.onVehicleImpulse ?? (() => {}),
-    },hit.pushX,hit.pushZ);
+    },hit.pushX,hit.pushZ,trafficObb(agent),playerObb);
+    displaceTraffic(agent, hit.pushX, hit.pushZ);
     if (player.onBikeImpact && speed > closingSpeed) {
       strongest = agent;
       closingSpeed = speed;
@@ -442,25 +444,49 @@ function roadSpeed(agent: TrafficAgent, road: BandungRoadSegment, density: numbe
   return roadLimit * vehiclePace[agent.kind] * preference * rushHourCaution;
 }
 
-function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: Pose, shift: number,
+function freeLane(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: Pose, shift: number | undefined,
   player?: TrafficPlayerInput, pedestrians?: readonly TrafficPedestrianInput[],
-  obstacles?: readonly TrafficVehicleObstacle[]) {
+  obstacles?: readonly TrafficVehicleObstacle[], prefer = 0) {
+  const route = agent.cityRoute!;
+  // A single sweep cuts occupied strips out of the usable carriageway. Even a
+  // narrow motorcycle gap between two queues can fall between fixed samples.
+  const search = shift === undefined;
+  const bounds = search ? laneBounds(agent, route) : undefined;
+  const gaps = bounds ? [[bounds.min - route.laneOffset, bounds.max - route.laneOffset]] : undefined;
   const motor = agent.kind === 'MOTOR';
-  const creeping = agent.blockedTimeSec > .8 && agent.currentSpeed < 1;
-  const safetyMargin = creeping ? .14 : motor ? 0.22 : 0.32;
-  const lookahead = creeping ? (motor ? 4 : 7) :
+  const creeping = Math.max(agent.blockedTimeSec, route.stalledSec ?? 0) > .55 && agent.currentSpeed < 1.3;
+  // Keep the selected clearance while centring in the gap. Switching to
+  // cruising margins on the first forward step would strand us on its edge.
+  const filtering = shift !== undefined && route.passLane !== undefined &&
+    Math.abs(route.passLane - route.laneOffset - shift) < .001;
+  const safetyMargin = creeping || filtering ? (motor ? .12 : .17) : motor ? 0.22 : 0.32;
+  const lookahead = creeping ? (motor ? 3.5 : 5.5) :
     motor ? Math.max(8, agent.currentSpeed * 1.7) : Math.max(18, 8 + agent.currentSpeed);
 
   function blocksLane(x: number, z: number, width: number, length: number, speed: number) {
     const dx = x - pose.x, dz = z - pose.z;
     const along = dx * pose.dirX + dz * pose.dirZ;
     const gap = agent.halfLength + length;
-    if (along < -gap - 1.5 - speed || along > gap + lookahead) return false;
+    const closing = Math.max(0, speed - agent.currentSpeed);
+    if (along < -gap - (creeping ? .6 : 1.5) - closing * 1.4 || along > gap + lookahead) return false;
     const side = dx * pose.dirZ - dz * pose.dirX;
     const clearance = agent.halfWidth + width + safetyMargin;
-    if (Math.abs(side - shift) < clearance) return true;
-    // Also keep the part of the lateral move beside our current footprint clear.
-    return Math.abs(along) < gap && side * shift > 0 && Math.abs(side) < Math.abs(shift);
+    // A neighbour abreast rules out crossing its entire side of the lane.
+    const alongside = Math.abs(along) < gap + .04;
+    const lo = alongside && side < 0 ? -Infinity : side - clearance;
+    const hi = alongside && side > 0 ? Infinity : side + clearance;
+    if (!gaps) return shift! > lo && shift! < hi;
+    for (let i = gaps.length - 1; i >= 0; --i) {
+      const [left, right] = gaps[i];
+      if (lo >= right || hi <= left) continue;
+      if (lo <= left && hi >= right) gaps.splice(i, 1);
+      else if (lo <= left) gaps[i][0] = hi;
+      else {
+        gaps[i][1] = lo;
+        if (hi < right) gaps.push([hi, right]);
+      }
+    }
+    return gaps.length === 0;
   }
   for (const other of agents) {
     if (other === agent || isTrafficAgentInactive(other) ||
@@ -470,24 +496,45 @@ function laneClear(agent: TrafficAgent, agents: readonly TrafficAgent[], pose: P
     const angle = other.root.rotation.y - pose.yaw;
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
     if (blocksLane(x, z, c * other.halfWidth + s * other.halfLength,
-      c * other.halfLength + s * other.halfWidth, other.currentSpeed)) return false;
+      c * other.halfLength + s * other.halfWidth, other.currentSpeed)) return undefined;
   }
-  if (player) {
+  if (player && Math.abs(player.groundY - agent.root.position.y) < 1.8) {
     const angle = (player.vehicleYaw ?? pose.yaw) - pose.yaw;
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
     const width = player.vehicleHalfWidth ?? 0.45, length = player.vehicleHalfLength ?? 0.45;
-    if (blocksLane(player.x, player.z, c * width + s * length, c * length + s * width, 0)) return false;
+    if (blocksLane(player.x, player.z, c * width + s * length, c * length + s * width, 0)) return undefined;
   }
-  if (pedestrians?.some(p => blocksLane(p.x, p.z, p.radius ?? 0.45, p.radius ?? 0.45, 0))) return false;
+  // No filtering across a person walking beside the queue. They may take
+  // another step while a rider is moving into the opening.
+  if (pedestrians?.some(p => {
+    const r = p.radius ?? .45;
+    const dx = p.x - pose.x, dz = p.z - pose.z;
+    const along = dx * pose.dirX + dz * pose.dirZ;
+    if (search && along >= 0 && along < agent.halfLength + lookahead + 3 &&
+        Math.abs(dx * pose.dirZ - dz * pose.dirX) < agent.halfWidth + r + 1.1) return true;
+    return blocksLane(p.x, p.z, r + .45, r, 0);
+  })) return undefined;
   if (obstacles) for (const o of obstacles) {
     if (o.isPlayerOccupied || Math.abs(o.y - agent.root.position.y) > 1.8 ||
       Math.abs(o.x - pose.x) > 32 || Math.abs(o.z - pose.z) > 32) continue;
     const angle = o.yaw - pose.yaw;
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
     if (blocksLane(o.x, o.z, c * o.halfWidth + s * o.halfLength,
-      c * o.halfLength + s * o.halfWidth, Math.abs(o.speed ?? 0))) return false;
+      c * o.halfLength + s * o.halfWidth, Math.abs(o.speed ?? 0))) return undefined;
   }
-  return true;
+  if (!gaps) return shift;
+  let best: number | undefined, cost = Infinity;
+  for (const [lo, hi] of gaps) {
+    if (hi < lo) continue;
+    const pad = Math.min((hi - lo) * .5, motor ? .19 : .28);
+    const offset = Math.min(hi - pad, Math.max(lo + pad, prefer));
+    const score = Math.abs(offset - prefer) - Math.min(.35, (hi - lo) * .33);
+    if (score < cost && Math.abs(offset) > .1) {
+      best = offset;
+      cost = score;
+    }
+  }
+  return best;
 }
 
 function junctionTrim(length: number, node: BandungNodeId) {
@@ -638,7 +685,8 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
     // winning ahead of the neighbouring queue. Retry once the way is clear.
     if (signal && (route.stalledSec ?? 0) > .65 && agent.currentSpeed < .5) route.junctionWait = 0;
     else if (approach < 3 && agent.currentSpeed < 1.5) route.junctionWait = (route.junctionWait ?? 0) + dt;
-    const priority = (route.junctionWait ?? 0) - approach / Math.max(4, agent.currentSpeed);
+    const priority = (route.junctionWait ?? 0) - approach / Math.max(4, agent.currentSpeed)
+      + (agent.emergencySirenActive && approach < 24 ? 3 : 0);
     const next = planNext(agent, route);
     const shared = throughRoad(route) !== undefined;
     const lowerPriority = priority <= (grants.get(node)?.priority ?? -Infinity);
@@ -654,7 +702,7 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
       if (typeof exitLane === 'number') {
         route.exitLane = next.laneOffset = exitLane;
       } else {
-        if (preparing || wait < 3.5) continue;
+        if (preparing || wait < 3.5 || agent.emergencySirenActive) continue;
         const open = (outgoing.get(node) ?? []).map(index => edges[index]).find(edge =>
           legalContinuation(route.segIndex, edge) && edge.segIndex !== next.segIndex &&
           !closedEnds.has(edge.to) && canLeaveJunction(agent, {
@@ -739,6 +787,10 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   }
   const pose = route.turn ? turnPose(route.turn, route.turn.distance) : cityRoutePose(route);
   const { dirX, dirZ } = pose;
+  if (agent.emergencyRole) {
+    limit = Math.min(limit, responseStop(agent, dirX, dirZ));
+    if (agent.emergencySirenActive) target = Math.min(roadPaceKmh[seg.category] / 3.6, target * 1.14);
+  }
   const followingRange = Math.min(100, Math.max(16, brakingDistance(speed, deceleration) + 10));
   const nearby = followingRange + 6; // Includes lateral extent and one frame of movement.
   const currentSegmentRange = route.turn ? 8 : Math.max(8, room - trim + 3);
@@ -753,11 +805,17 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     return true;
   }
   for (const other of agents) {
-    if (other === agent || Math.abs(other.root.position.x - pose.x) > nearby ||
-        Math.abs(other.root.position.z - pose.z) > nearby || isTrafficAgentInactive(other)) continue;
+    const range = other.emergencySirenActive ? Math.max(nearby, 40) : nearby;
+    if (other === agent || Math.abs(other.root.position.x - pose.x) > range ||
+      Math.abs(other.root.position.z - pose.z) > range || isTrafficAgentInactive(other)) continue;
     const sample = previousMotion.get(other)!;
     const dx = sample.x - pose.x, dz = sample.z - pose.z;
     const ahead = dx * dirX + dz * dirZ;
+    if (other.emergencySirenActive && !agent.emergencyRole && ahead < 0 && ahead > -38 &&
+        Math.cos(sample.yaw - pose.yaw) > .93 && Math.abs(other.root.position.y - agent.root.position.y) < 1.8 &&
+        Math.abs(dx * dirZ - dz * dirX) < agent.halfWidth + other.halfWidth + .7) {
+      route.yieldSec = 2.2;
+    }
     if (ahead <= 0 || ahead > followingRange) continue;
     const sameLane = other.cityRoute?.segIndex === route.segIndex && other.cityRoute.forward === route.forward;
     // Other approaches can line up with the tangent in the distance without being on our path.
@@ -834,60 +892,61 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   }
 
   const motor = agent.kind === 'MOTOR';
-  warnAboutBlockage(agent, dt, blocker, mustStop, player, horns);
+  const signalQueue = mustStop && (line < 30 || (leader?.roamCity && line < 75 && !blocker?.hazard));
+  warnAboutBlockage(agent, dt, blocker, Boolean(signalQueue), player, horns);
   let passLaneClear = true;
-  // Bikes can keep a filtering lane up to the stop bar. The signal and junction grant still apply.
-  if (route.passLane !== undefined) {
+  const canShift = !route.turn && room > trim + .001 && !recovering;
+  const jammed = speed < 1.3 && agent.blockedTimeSec > (motor ? .55 : .85);
+  const pinched = unsticking && junctions.has(node) && room < trim + 14;
+  if (route.yieldSec) {
+    route.yieldSec = Math.max(0, route.yieldSec - dt);
+    if (canShift && !route.gapRetrySec && line > 1.5) {
+      const outer = laneBounds(agent, route).max - route.laneOffset;
+      if (outer > .15) {
+        const shift = freeLane(agent, agents, pose, undefined, player, pedestrians, obstacles, outer);
+        if (shift !== undefined && shift > 0) {
+          route.passLane = route.laneOffset + shift;
+          route.passSec = 3;
+        }
+      }
+      route.gapRetrySec = .3;
+    }
+    // Ease off only once a clear shoulder has been found.
+    if (route.passLane !== undefined && route.passLane >= route.laneOffset) target = Math.min(target, 6.5);
+  }
+  // A filtering lane lasts until the rear bumper is clear. A green queue
+  // gets a chance to start together before looking for another way out.
+  if (route.passLane !== undefined && canShift) {
     route.passSec = Math.max(0, (route.passSec ?? 0) - dt);
-    const pendingShift = route.passLane - route.laneOffset;
-    passLaneClear = Math.abs(pendingShift) <= 0.55 ||
-      laneClear(agent, agents, pose, pendingShift, player, pedestrians, obstacles);
-    if ((!passLaneClear || !route.passSec || (motor && !leader && !mustStop && room > 17)) &&
-        laneClear(agent, agents, pose, home - route.laneOffset, player, pedestrians, obstacles)) {
+    const pending = route.passLane - route.laneOffset;
+    passLaneClear = Math.abs(pending) < .02 ||
+      freeLane(agent, agents, pose, pending, player, pedestrians, obstacles) !== undefined;
+    const returning = !route.yieldSec && (!route.passSec || (motor && !leader && !mustStop && room > 17 && Math.abs(pending) < .15));
+    if ((!passLaneClear || returning) && !route.gapRetrySec &&
+        freeLane(agent, agents, pose, home - route.laneOffset, player, pedestrians, obstacles) !== undefined) {
       route.passLane = undefined;
     }
-  } else if (blocker && (!releasing || blocker.hazard) && blocker.gap < (motor ? 17 : 22) && !route.turn &&
-      (motor ? room > trim + 1 : room > trim + (agent.blockedTimeSec > .8 ? 3 : 18) && (!mustStop || blocker.hazard)) &&
-      blocker.speed < Math.min(motor ? 7.5 : 7, target * 0.72)) {
-    const deadStop = speed < 1.3 && blocker.speed < 0.9;
-    const inchOut = deadStop && agent.blockedTimeSec > .8 && !mustStop;
-    const clearance = blocker.halfWidth + agent.halfWidth + (inchOut && !blocker.hazard ? .2 : .38);
-    const margin = agent.halfWidth + 0.28;
-    const half = laneHalfWidth(seg);
-    const min = margin + (seg.oneWay ? -half : isDuBoulevard(seg) ? DU_BOULEVARD.medianEdge : 0);
-    const max = half - margin;
-    const preferOuter = motor && hash01(`filter:${agent.id}:${route.visits}`) > 0.5;
-    const preferred = preferOuter ? 1 : -1;
-    for (const direction of [preferred, -preferred]) {
-      const shift = blocker.side + direction * clearance;
-      const lane = route.laneOffset + shift;
-      // A stopped bike can ease sideways first and then roll past the bumper.
-      if (blocker.gap < 0 && blocker.side * shift >= 0) continue;
-      const steeringRoom = inchOut ? -Infinity : deadStop ? 0.7 :
-        motor ? 0.42 + Math.abs(shift) * 0.55 : 0.95 + Math.abs(shift) / 0.42;
-      if (blocker.gap < steeringRoom) continue;
-      if (lane >= min && lane <= max && laneClear(agent, agents, pose, shift, player, pedestrians, obstacles)) {
-        route.passLane = lane;
-        route.passSec = motor ? 5.5 : 4.5;
-        break;
-      }
-    }
   }
-  const pinched = (blocker && blocker.gap < .25) || (junctions.has(node) && room < trim + 14);
-  if (unsticking && pinched && !route.gapRetrySec && !route.turn && room > trim + .001 &&
-      (route.passLane === undefined || !passLaneClear)) {
-    route.gapRetrySec = .3;
-    const { min, max } = laneBounds(agent, route);
-    const lane = centerOutLanes(route.laneOffset, min, max).find(offset =>
-      Math.abs(offset - route.laneOffset) > .24 &&
-      (!blocker || Math.abs(blocker.side - (offset - route.laneOffset)) >=
-        blocker.halfWidth + agent.halfWidth + .14) &&
-      laneClear(agent, agents, pose, offset - route.laneOffset, player, pedestrians, obstacles));
-    if (lane !== undefined) {
-      route.passLane = lane;
-      route.passSec = 4.5;
-      route.stalledSec = 0;
-      passLaneClear = true;
+  const canFilter = blocker && blocker.gap < (motor ? 17 : 22) &&
+    (blocker.hazard || !releasing || jammed) &&
+    (motor ? line > .45 : (!signalQueue || blocker.hazard) &&
+      room > trim + (jammed ? 1 : 18)) &&
+    blocker.speed < Math.min(motor ? 7.5 : 7, target * .72);
+  if (canShift && !route.gapRetrySec && !route.yieldSec && (canFilter || pinched) &&
+      (route.passLane === undefined || !passLaneClear || (jammed && Math.abs(route.passLane - route.laneOffset) < .15))) {
+    route.gapRetrySec = .18 + .12 * hash01(agent.id);
+    // Positive is kerb-side in left-hand traffic. Prefer passing on the
+    // right in a car, but take the nearest usable channel on a motorcycle.
+    const shift = freeLane(agent, agents, pose, undefined, player, pedestrians, obstacles, motor ? .12 : -.4);
+    if (shift !== undefined) {
+      const minGap = jammed || pinched ? -Infinity : speed < 1.3 ? .7 :
+        motor ? .42 + Math.abs(shift) * .55 : .95 + Math.abs(shift) / .42;
+      if (!blocker || (blocker.gap >= minGap && Math.abs(blocker.side - shift) >= blocker.halfWidth + agent.halfWidth &&
+          (blocker.gap >= 0 || blocker.side * shift < 0))) {
+        route.passLane = route.laneOffset + shift;
+        route.passSec = motor ? 5.5 : 4.5;
+        passLaneClear = true;
+      }
     }
   }
   if (route.passLane !== undefined) target = Math.min(target, motor ? (mustStop ? 5.6 : 8.3) : 10);
@@ -922,20 +981,43 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   // Pull away briskly on green, tapering back to cruising acceleration by 25 km/h.
   if (releasing && route.releaseIn! > 0) target = 0;
   const launch = signal === 'green' && (releasing || (mayProceed && line < 25)) ? Math.max(0, 1 - speed / 7) : 0;
-  const acceleration = accelerationByKind[agent.kind] * (1 + .7 * launch);
+  const prev = previousMotion.get(agent)!;
+  // Feed in throttle instead of jumping straight to maximum acceleration.
+  // Keep the full braking envelope available for a cut-in or a red light.
+  const peak = accelerationByKind[agent.kind] * (1 + .7 * launch);
+  const ramp = launch ? 27 : motor ? 14 : 10;
+  const acceleration = Math.min(peak, Math.max(0, prev.acceleration) + ramp * dt);
   const motion = integrateTrafficSpeed(speed, recovering ? 0 : target, dt, acceleration,
     deceleration, stoppingGap, pace, reserve);
+  if (recovering && speed - motion.speed > 6.5 * dt) {
+    // A stop line can constrain the drive command, not absorb an impact.
+    // Physical obstructions are still resolved in the contact pass.
+    const slide = trafficSlide(agent);
+    if (slide) {
+      const residual = speed - motion.speed;
+      slide.x += Math.sin(agent.root.rotation.y) * residual;
+      slide.z += Math.cos(agent.root.rotation.y) * residual;
+    }
+  }
   agent.currentSpeed = motion.speed;
   if (next && room <= trim + 0.001 && !route.turn && mayProceed) startTurn(route, next, trim);
   const step = Math.min(motion.distance,hardLimit);
   // Keep parallel queues in their own tracks through the green light.
   const preferredLane = route.exitLane ?? (next && room < 18 && throughRoad(route) ? route.laneOffset : home);
   const lane = route.passLane === undefined ? preferredLane : passLaneClear ? route.passLane : route.laneOffset;
-  const bypassing = route.passLane !== undefined && (!!blocker || (mayProceed && speed < 1.3)) &&
+  const bypassing = route.passLane !== undefined && (!!blocker || !!route.yieldSec || (mayProceed && speed < 1.3)) &&
     (!mustStop || line > 0.45);
-  const steeringStep = bypassing ? Math.max((motor ? 0.8 : 0.55) * dt, step * 0.8) : step * 0.42;
-  const lateralStep = Math.min(1.3 * dt, steeringStep, Math.abs(lane - route.laneOffset) * (1 - Math.exp(-5 * dt)));
-  const shift = Math.max(-lateralStep, Math.min(lateralStep, lane - route.laneOffset));
+  // Accelerate into a lane change and brake laterally before reaching its
+  // centre. A closed gap cancels the manoeuvre rather than carrying us into it.
+  const error = lane - route.laneOffset;
+  const lateralAccel = motor ? 4.5 : 3.1;
+  const steerLimit = bypassing ? Math.max(motor ? .8 : .55, step / dt * .8) : step / dt * .42;
+  const desired = Math.sign(error) * Math.min(motor ? 1.55 : 1.3, steerLimit,
+    Math.sqrt(2 * lateralAccel * Math.abs(error)), Math.abs(error) * 4.5);
+  const speedAcross = prev.across + Math.max(-lateralAccel*dt, Math.min(lateralAccel*dt, desired-prev.across));
+  const shift = !route.turn && error * speedAcross > 0
+    ? Math.sign(error) * Math.min(Math.abs(error), Math.abs(speedAcross)*dt, steerLimit*dt) : 0;
+  prev.across = shift / dt;
   const prevDist = route.dist, prevOffset = route.laneOffset;
   const bend = route.turn;
   let candidate: Pose;
@@ -945,12 +1027,16 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
     route.laneOffset += shift;
     route.dist += Math.min(step, Math.max(0, room - trim));
     candidate = cityRoutePose(route);
-    if (step > 0) candidate.yaw += Math.atan2(shift, Math.max(3.5 * dt, step)) * 0.6;
+    if (step > 0) candidate.yaw += Math.atan2(shift, Math.max(2.6 * dt, step)) * .78;
   }
   const root = agent.root;
   function steerTo(heading: number) {
+    if (recovering && Math.abs(trafficSlide(agent)?.spin ?? 0) > .06) return root.rotation.y;
     const delta = heading - root.rotation.y;
-    return root.rotation.y + Math.max(-2.4 * dt, Math.min(2.4 * dt, Math.atan2(Math.sin(delta), Math.cos(delta))));
+    const response = 1 - Math.exp(-dt * (motor ? 15 : 10));
+    const maxTurn = dt * (motor ? 2.7 : 1.95);
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta)) * response;
+    return root.rotation.y + Math.max(-maxTurn, Math.min(maxTurn, turn));
   }
   let yaw = steerTo(candidate.yaw);
   let advanced = bend ? step : route.dist - prevDist;
@@ -998,11 +1084,13 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   if (collision && (hitsPlayer() || hitsDuringManeuver() || motion.speed < .12 || advanced <= 0)) {
     route.dist = prevDist;
     route.laneOffset = prevOffset;
+    prev.across = 0;
     agent.currentSpeed = Math.max(0,speed-9*dt);
     if (mayProceed) route.stalledSec = (route.stalledSec ?? 0) + dt;
     if (!route.turn && route.passSec === 0) route.passLane = undefined;
     return;
   }
+  if (!bend && route.laneOffset === prevOffset) prev.across = 0;
   if (signal && mayProceed && advanced > 0 && advanced > line) route.clearingSignal = true;
   if (mayProceed) route.stalledSec = advanced > dt * .5 ? 0 : (route.stalledSec ?? 0) + dt;
   if (bend) {
@@ -1026,7 +1114,7 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
 }
 
 const previousMotion = new WeakMap<TrafficAgent, {
-  x: number; z: number; yaw: number; speed: number; acceleration: number; dt: number;
+  x: number; z: number; yaw: number; speed: number; acceleration: number; dt: number; across: number;
 }>();
 
 function updateVehicleVisuals(agent: TrafficAgent, dt: number, replay=false) {
@@ -1034,6 +1122,13 @@ function updateVehicleVisuals(agent: TrafficAgent, dt: number, replay=false) {
   if (!prev || isTrafficAgentInactive(agent) || (agent.riderState && agent.riderState !== 'RIDING')) return;
   const { position, rotation } = agent.root;
   const distance = Math.hypot(position.x - prev.x, position.z - prev.z);
+  if (agent.pitchGroup && agent.root.visible) {
+    // The body leans, never the footprint used by collision detection.
+    const motor = agent.kind === 'MOTOR';
+    const lateral = Math.sin(rotation.y - prev.yaw) * Math.min(18,agent.currentSpeed) / dt;
+    const roll = (motor ? -.31 : .048) * Math.tanh(lateral / 5.8);
+    agent.pitchGroup.rotation.z += (roll-agent.pitchGroup.rotation.z) * (1-Math.exp(-8*dt));
+  }
   if (agent.wheels && distance > 1e-5 && distance < 2.5) {
     const spin = distance / (agent.kind === 'MOTOR' ? 0.24 : 0.33);
     for (const wheel of agent.wheels) wheel.rotation.x += spin;
@@ -1063,6 +1158,51 @@ function updateVehicleVisuals(agent: TrafficAgent, dt: number, replay=false) {
   }
 }
 
+// Trace upstream from the incident, keeping the connected approaches as
+// explicit turns. Never materialise a responder on top of an existing queue.
+function dispatchApproach(unit: TrafficAgent, call: Incident | undefined, agents: readonly TrafficAgent[],
+  player?: TrafficPlayerInput, obstacles?: readonly TrafficVehicleObstacle[], pedestrians?: readonly TrafficPedestrianInput[]) {
+  const yaw = call?.yaw;
+  const arrival = nearestEdge(call?.x ?? unit.laneX, call?.z ?? (unit.dirZ === 1 ? unit.maxZ : unit.minZ),
+    yaw === undefined ? 0 : Math.sin(yaw), yaw === undefined ? (call ? 0 : unit.dirZ) : Math.cos(yaw));
+  let { edge, dist } = arrival;
+  let next: CityTrafficRoute | undefined, traced = 0;
+  for (let depth = 0; depth < 6 && traced < 205; ++depth) {
+    const route: CityTrafficRoute = {
+      segIndex: edge.segIndex, forward: edge.forward, dist, laneOffset: laneOffsetFor(unit, edge.segIndex),
+      visits: 0, next,
+    };
+    const { min, max } = laneBounds(unit, route);
+    if (max >= min) {
+      if (call) route.laneOffset = Math.min(max, min + .65);
+      const end = Math.min(dist, edge.length - 14);
+      for (let d = Math.min(end, traced + dist - 72); d > 13 && traced + dist - d < 205; d -= 9) {
+        route.dist = d;
+        const pose = cityRoutePose(route);
+        const near = (p: { x: number; z: number }, radius: number) =>
+          Math.abs(p.x - pose.x) < radius && Math.abs(p.z - pose.z) < radius;
+        if ((player && near(player, 65)) || agents.some(a => a !== unit && !isTrafficAgentInactive(a) &&
+            near(a.root.position, 9 + a.halfLength)) || obstacles?.some(o => near(o, 8 + o.halfLength)) ||
+            pedestrians?.some(p => near(p, 8))) continue;
+        unit.cityRoute = route;
+        unit.currentSpeed = call ? 8 : 6;
+        unit.blockedTimeSec = unit.postHitStopSec = 0;
+        placeAgentOnRoute(unit);
+        return true;
+      }
+    }
+    // Prefer an upstream continuation on the same street, respecting one-way roads.
+    const upstream = edges.filter(e => e.to === edge.from && legalContinuation(e.segIndex, edge));
+    if (!upstream.length) break;
+    traced += dist;
+    edge = upstream.find(e => e.roadId === edge.roadId) ?? upstream[0];
+    dist = edge.length;
+    route.dist = 0;
+    next = route;
+  }
+  return false;
+}
+
 export function stepCityTraffic(
   agents: readonly TrafficAgent[],
   dtSec: number,
@@ -1076,6 +1216,11 @@ export function stepCityTraffic(
 ): void {
   const dt = Math.min(0.08, Math.max(0, dtSec));
   if (!dt) return;
+  if (!replay) for (const unit of agents) {
+    if (unit.roamCity && unit.emergencyRole) {
+      updateDispatch(unit, agents, dt, player, call => dispatchApproach(unit, call, agents, player, obstacles, pedestrians));
+    }
+  }
   // Reuse the wheel animation samples for a consistent start-of-step view of every leader.
   for (const agent of agents) {
     if (isTrafficAgentInactive(agent)) {
@@ -1090,7 +1235,7 @@ export function stepCityTraffic(
         (agent.kind !== 'MOTOR' || !agent.riderState || agent.riderState === 'RIDING')) beginCityRoute(agent);
     let prev = previousMotion.get(agent);
     if (!prev) {
-      prev = { x: 0, z: 0, yaw: 0, speed: agent.currentSpeed, acceleration: 0, dt };
+      prev = { x: 0, z: 0, yaw: 0, speed: agent.currentSpeed, acceleration: 0, across: 0, dt };
       previousMotion.set(agent, prev);
     }
     prev.acceleration = Math.max(-9, Math.min(6, (agent.currentSpeed - prev.speed) / prev.dt));
@@ -1110,20 +1255,21 @@ export function stepCityTraffic(
     if (!agent.roamCity || isTrafficAgentInactive(agent)) continue;
     if (agent.kind === 'MOTOR' && agent.riderState && agent.riderState !== 'RIDING') {
       const slide = trafficSlide(agent);
-      if (slide) slide.x = slide.z = 0;
+      if (slide) slide.x = slide.z = slide.spin = 0;
       continue;
     }
     agent.hornCooldownSec = Math.max(0, agent.hornCooldownSec - dt);
     if (!agent.fuelStop) driveCityLane(agent, agents, dt, densityLevel, seconds, grants, player, pedestrians, obstacles, horns);
     const slide = trafficSlide(agent);
-    if (slide && (slide.x || slide.z)) {
-      const {dx,dz} = slideStep(slide,dt);
+    if (slide && (slide.x || slide.z || slide.spin)) {
+      const {dx,dz,yaw} = slideStep(slide,dt);
       const x = agent.root.position.x+dx, z = agent.root.position.z+dz;
       if (queryBandungRoadSurface(x,z).onRoad && !obstacles?.some(o => !o.isPlayerOccupied &&
-          Math.abs(o.y-agent.root.position.y)<1.8 && resolveCarObbVsObb(trafficObb(agent,x,z),o).hit)) {
+        Math.abs(o.y-agent.root.position.y)<1.8 && resolveCarObbVsObb(trafficObb(agent,x,z,agent.root.rotation.y+yaw),o).hit)) {
+        agent.root.rotation.y += yaw;
         displaceTraffic(agent,dx,dz);
         seatTrafficAgentOnGround(agent);
-      } else slide.x = slide.z = 0;
+      } else slide.x = slide.z = slide.spin = 0;
     }
   }
   updatePertaminaFuelQueue(agents, dt, player, obstacles);

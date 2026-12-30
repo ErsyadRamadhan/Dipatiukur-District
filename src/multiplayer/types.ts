@@ -51,6 +51,7 @@ export type SharedWorldCarStatus = 'DRIVEN' | 'PARKED';
 
 export interface SharedWorldCarRecord {
   id: string;
+  slide?: { x: number; z: number; spin?: number };
   fuelMl?: number;
   sourceParkedId: string | null;
   variant: CarVariantId;
@@ -397,7 +398,8 @@ export interface PassengerRequest {
 export interface PlayerStateBroadcastPayload {
   passenger?: PassengerRequest;
   passengers?: string[];
-  poolSeat?: 1 | 2;
+  poolSeat?: import('../lab3d/forklikPool').TableId;
+  poolCue?: { revision: number; angle: number; pull: number; side: number; top: number; x: number; y: number };
   fuel?: VehicleFuelState;
   eventId: string;
   player_id: string;

@@ -38,6 +38,33 @@ describe('carSync', () => {
     useMultiplayerStore.setState({ playerId: 'local-player' });
   });
 
+  it('keeps a bounded slide on a parked car and discards invalid or obsolete motion', () => {
+    const slide = { x: 3, z: -5, spin: .45 };
+    const record = makeCar({ status: 'PARKED', driverId: null, slide });
+    expect(sanitizeWorldCarRecord(record)?.slide).toEqual(slide);
+    expect(sanitizeWorldCarRecord({ ...record, status: 'DRIVEN', driverId: 'peer-b' })?.slide).toBeUndefined();
+    for (const bad of [{ x: 40, z: 10 }, { x: 0, z: NaN }, { x: 1, z: 2, spin: 15 }]) {
+      expect(sanitizeWorldCarRecord({ ...record, slide: bad })?.slide).toBeUndefined();
+    }
+  });
+
+  it('stops a remote parked car at its final pose even if a slide packet arrives late', () => {
+    const moving = makeCar({ slide: { x: 4, z: 0, spin: .3 } });
+    const stopped = makeCar({ x: -40, yaw: .39, updatedAt: 1800 });
+    const receive = (eventId: string, car: SharedWorldCarRecord) =>
+      multiplayerService.applyRemoteWorldCarEvent({
+        eventId, sender_id: car.updatedBy, sent_at: car.updatedAt,
+        payload: { action: 'IMPACT', car },
+      });
+    expect(receive('slide-start', moving)).toBe(true);
+    expect(multiplayerService.getSyncedWorldCars()[0]?.slide).toEqual(moving.slide);
+    expect(receive('slide-end', stopped)).toBe(true);
+    expect(receive('slide-late', moving)).toBe(false);
+    const [final] = multiplayerService.getSyncedWorldCars();
+    expect(final).toMatchObject({ x: stopped.x, yaw: stopped.yaw, status: 'PARKED' });
+    expect(final.slide).toBeUndefined();
+  });
+
   it('preserves Calya identity and dents when parking a shared car', () => {
     const car = makeCar({ variant: 'CALYA', targetLength: 4.07,
       impacts: [{ zone: 'FRONT', localOffsetX: 0.3, impactSpeed: 16, dentStrength: 0.93 }] });

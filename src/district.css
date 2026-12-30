@@ -525,6 +525,7 @@
   animation:du-in var(--du-ease);
 }
 .du-prompt kbd { font:850 13px var(--font-app); white-space:nowrap; background:var(--du-yellow); color:var(--du-ink); border-radius:2px; padding:4px 7px }
+.du-prompt.du-forklik-prompt { top: 34vh }
 .du-context {
   position:absolute;
   bottom:var(--du-bottom);

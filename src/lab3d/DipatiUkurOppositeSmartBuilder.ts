@@ -3,7 +3,7 @@ import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { createBotanicalLeafClusterTexture } from './CourtyardVisualAssets';
 import { JACKAL, jackalSurface } from './jackalLayout';
 import { buildJackalHolidaysComplex } from './JackalHolidaysBuilder';
-import { loadDuBuilding } from './loadDuBuilding';
+import forklikLayout from './forklikLayout.json';
 
 const CIRCLE_K_FASCIA_URL = '/textures/unikom/circlek_fascia_banner.jpg';
 const CIRCLE_K_PYLON_K_URL = '/textures/unikom/circlek_pylon_k.webp';
@@ -1006,18 +1006,7 @@ export function buildDipatiUkurOppositeSmartBlock(
     })
   );
 
-  const forklikGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x1c3139,
-      roughness: 0.12,
-      metalness: 0.32,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08,
-      transparent: true,
-      opacity: 0.44,
-      side: THREE.DoubleSide,
-    })
-  );
+
   const forklikCeilingLightMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1358,6 +1347,9 @@ export function buildDipatiUkurOppositeSmartBlock(
   // =========================================================================
   const forklikGroup = new THREE.Group();
   forklikGroup.name = 'DipatiUkurForklikGlassBuilding';
+  // The block starts on the raised sidewalk. Floor heights already include
+  // that curb, including the parking slab on the ground floor.
+  forklikGroup.position.y = -forklikLayout.levels[0];
 
   // Full spacious weathered cobblestone/conblock lot (North OUT exit + undercroft garage + wide 6.4m South IN driveway)
   addBox(forklikGroup, 21.4, 0.08, 25.6, -18.9, 0.04, -76.6, cobbleDriveMat);
@@ -1377,9 +1369,21 @@ export function buildDipatiUkurOppositeSmartBlock(
     brace.rotation.x = 0.72;
   }
   // Exposed dark steel girder ceiling slab & cantilevered soffit (y = 3.92 .. 4.26m, z = -85.4 .. -71.2) + exposed beams + linear lights
-  addBox(forklikGroup,14.9,.34,14.2,-15.65,4.09,-78.3,darkSteelMat);
+  // Every slab, including the parking soffit, must leave the moving car clear.
+  const {back,front,center,halfWidth} = forklikLayout.shaft;
+  const x0=-22.75+back, x1=-22.75+front;
+  const z0=-85.1+center-halfWidth, z1=-85.1+center+halfWidth;
+  function slab(y:number, h:number, w:number, d:number, mat:THREE.Material) {
+    const left=-15.65-w/2, right=left+w, north=-78.3-d/2, south=north+d;
+    for (const [a,b,c,e] of [[left,x0,north,south],[x1,right,north,south],
+        [x0,x1,north,z0],[x0,x1,z1,south]]) {
+      addBox(forklikGroup,b-a,h,e-c,(a+b)/2,y,(c+e)/2,mat);
+    }
+  }
+  slab(4.09,.34,14.9,14.2,darkSteelMat);
   for (const bx of [-22.6, -19.2, -15.8, -12.4, -9.0]) {
-    addBox(forklikGroup,.18,.22,13.8,bx,3.88,-78.3,darkSteelMat);
+    const start = bx>x0 && bx<x1 ? z1 : -85.2;
+    addBox(forklikGroup,.18,.22,-71.4-start,bx,3.88,(start-71.4)/2,darkSteelMat);
   }
   for (const lx of [-21.4, -17.6, -13.8]) {
     for (const lz of [-81.6, -77.6, -74.0]) {
@@ -1542,9 +1546,11 @@ export function buildDipatiUkurOppositeSmartBlock(
   }
 
   // FLOORS 2, 3 & 4 (y = 4.26 .. 19.25m — EXACT 4-STORY HEIGHT MATCHING GEDUNG MIRACLE ~19.2m & WIDE 13.6m GLASS FACADE!)
-  addBox(forklikGroup,14.2,.26,13.6,-15.65,4.39,-78.3,forklikInteriorWallMat);
-  addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 8.8, -78.3, forklikInteriorWallMat);
-  addBox(forklikGroup, 14.2, 0.28, 13.6, -15.65, 13.35, -78.3, forklikInteriorWallMat);
+  for (const [index,level] of forklikLayout.levels.entries()) {
+    if (!index) continue;
+    const h = index===1 ? .26 : .28;
+    slab(level-h/2,h,14.2,13.6,forklikInteriorWallMat);
+  }
   // Roof deck + overhanging dark-steel canopy + crisp white top parapet crown (maxY = 19.25m!)
   addBox(forklikGroup, 14.6, 0.3, 14.0, -15.65, 18.82, -78.3, darkSteelMat, undefined, true);
   addBox(forklikGroup, 14.75, 0.28, 14.1, -15.65, 19.11, -78.3, brightWhiteMat, undefined, true);
@@ -1553,24 +1559,11 @@ export function buildDipatiUkurOppositeSmartBlock(
   addBox(forklikGroup, 0.34, 19.05, 13.7, -8.55, 9.525, -78.3, forklikInteriorWallMat);
   addBox(forklikGroup, 14.2, 19.05, 0.34, -15.65, 9.525, -85.1, forklikPlanterMat);
 
-  // Span the second-floor doorway with the beam above the billiard lounge.
-  for (const ix of [-20.8, -15.6, -10.8]) {
-    for (const iz of [-82.2, -78.3, -74.4]) {
-      const base = ix === -15.6 && iz === -78.3 ? 8.66 : 4.35;
-      addBox(forklikGroup, 0.38, 18.75-base, 0.38, ix, (18.75+base)/2, iz, brightWhiteMat);
-    }
-  }
-
-  // Interior cafe/billiard tables across L2, L3, L4 + white potted indoor plants along L2 front glass sill!
-  for (const fy of [8.94, 13.49]) {
-    for (const tz of [-82.4, -79.6, -76.8, -74.0]) {
-      addBox(forklikGroup, 1.15, 0.06, 1.35, -19.6, fy + 0.72, tz, darkWoodMat);
-      addBox(forklikGroup, 0.12, 0.72, 0.12, -19.6, fy + 0.36, tz, darkSteelMat);
-    }
-  }
+  // Upper columns are part of the floor model. Keep the lobby span clear
+  // between the lift core and the rear shear wall.
   const fkPlantDummy = new THREE.Object3D();
   const fkPlantCards: THREE.Matrix4[] = [];
-  for (let pz = -83.8; pz <= -72.8; pz += 1.55) {
+  for (let pz = -83.8; pz < -79.2; pz += 1.55) {
     addBox(forklikGroup, 0.26, 0.28, 0.26, -22.25, 4.66, pz, brightWhiteMat);
     for (let k = 0; k < 2; k += 1) {
       fkPlantDummy.position.set(-22.25, 4.98 + k * 0.14, pz);
@@ -1591,7 +1584,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   forklikGroup.add(fkPlantInst);
 
   // Bright linear fluorescent ceiling tubes shining through glass L2, L3 & L4
-  for (const ly of [8.54, 13.08, 17.65]) {
+  for (const ly of [13.08, 17.65]) {
     for (const [lx, lz, rotY] of [
       [-21.0, -81.8, 0.18],
       [-21.0, -78.2, 0.0],
@@ -1604,9 +1597,11 @@ export function buildDipatiUkurOppositeSmartBlock(
     }
   }
 
-  // Translucent dark-tinted glass curtain wall wrapping West (-X) & South (+Z) facades across L2, L3 & L4 (y = 4.26..17.95)
-  addBox(forklikGroup, 0.08, 13.7, 13.6, -22.74, 11.1, -78.3, forklikGlassMat);
-  addBox(forklikGroup, 14.2, 13.7, 0.08, -15.65, 11.1, -71.5, forklikGlassMat);
+  const poolGlass = trackMat(new THREE.MeshBasicMaterial({
+    color: 0x60787a, transparent: true, opacity: .13, depthWrite: false,
+  }));
+  addBox(forklikGroup, .08, 13.7, 13.6, -22.74, 11.10, -78.3, poolGlass);
+  addBox(forklikGroup, 14.2, 13.7, .08, -15.65, 11.10, -71.5, poolGlass);
 
   // Upper L4 bright-white concrete clerestory spandrel band & recessed dark penthouse windows (y = 17.45..18.7)
   addBox(forklikGroup, 0.26, 0.42, 13.78, -22.7, 17.65, -78.3, brightWhiteMat);
@@ -1617,7 +1612,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   }
 
   // Crisp exterior dark-steel curtain-wall horizontal floor spandrels, balcony ledges & safety handrails (Photo 3!)
-  for (const my of [4.26, 6.55, 8.8, 11.08, 13.35, 15.65, 17.45, 18.82]) {
+  for (const my of [4.26, 8.8, 11.08, 13.35, 15.65, 17.45, 18.82]) {
     addBox(forklikGroup, 0.2, 0.16, 13.8, -22.8, my, -78.3, darkSteelMat);
     addBox(forklikGroup, 14.42, 0.16, 0.2, -15.65, my, -71.46, darkSteelMat);
   }
@@ -1958,16 +1953,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   forklikGroup.add(vineInst);
 
   group.add(forklikGroup);
-  const levelTwo = new THREE.Group();
-  levelTwo.name = 'Forklik-L2';
-  levelTwo.position.set(-22.75,4.52,-85.1);
-  levelTwo.rotation.y = -Math.PI / 2;
-  forklikGroup.add(levelTwo);
-  const floorReady = options.loadExternalModels
-    ? loadDuBuilding(levelTwo,'Forklik-L2.glb',{
-        disposed: () => blockDisposed, trackGeo, trackMat, trackTex,
-      }).catch(error => console.warn('Forklik L2',error))
-    : Promise.resolve();
+  // ForklikRoom streams the shared playable interior next to the live tables.
 
   // =========================================================================
   // 4. STREET-FOOD & COFFEE GEROBACKS CONTAINER
@@ -1985,6 +1971,6 @@ export function buildDipatiUkurOppositeSmartBlock(
     textures.forEach((t) => t.dispose());
   };
 
-  const assetsReady = Promise.all([jackalComplex.assetsReady,floorReady]).then(() => {});
+  const assetsReady = jackalComplex.assetsReady;
   return { group, assetsReady, carSlots, bikeSlots, dispose };
 }

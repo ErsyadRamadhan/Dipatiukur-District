@@ -7,11 +7,13 @@ import {
 import { DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import { createSignAtlas } from './signAtlas';
+import { HITS, hitsPassageY } from './hitsRadioLayout';
 
 export interface KampusDagoFrontOptions {
   y: number;
   swY: number;
   pavingMat?: THREE.Material;
+  barkTexture?: THREE.Texture;
 }
 
 export interface KampusDagoOppositeKiosksOptions {
@@ -116,7 +118,11 @@ export function buildKampusDagoFrontParking(
     new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.88 })
   );
   const mossyBarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4b463d, roughness: 0.94 })
+    new THREE.MeshStandardMaterial({
+      color: options.barkTexture ? 0xffffff : 0x776d5d,
+      map: options.barkTexture,
+      roughness: 0.97,
+    })
   );
   const mossPatchMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c7742, roughness: 0.92 })
@@ -157,13 +163,13 @@ export function buildKampusDagoFrontParking(
 
   // 1. Open weathered paving-block driveway apron bridging Jl. Dipati Ukur (-32.80) into Kampus Dago lot (-25.10)
   const apronWestX = -29.8 + DIPATI_UKUR_SHIFT_X;
-  const apronEastX = -25.1;
+  const apronEastX = HITS.apron;
   const apronW = apronEastX - apronWestX;
   const apronCenterX = (apronWestX + apronEastX) * 0.5;
-  addBox(group, apronW, 0.14, 20.5 + kz, apronCenterX, Y - 0.05, 47.25 + kz * 0.5, pavingMat);
+  addBox(group, apronW, 0.14, 20.5 + kz, apronCenterX, SW_Y - 0.07, 47.25 + kz * 0.5, pavingMat);
   // Subtle faded double parking bay lines extending East across the open apron
   for (const lz of [43.5 + kz, 46.8 + kz, 50.1 + kz]) {
-    addBox(group, 6.2, 0.008, 0.12, -28.9, Y + 0.025, lz, fadedLineMat);
+    addBox(group, 6.2, 0.008, 0.12, -28.9, SW_Y + 0.005, lz, fadedLineMat);
   }
 
   // 2. Two towering hero mossy Bandung street trees with hanging 3D staghorn ferns (tanduk rusa)
@@ -205,50 +211,44 @@ export function buildKampusDagoFrontParking(
     parent.add(fern);
   };
 
-  const addHeroMossyStreetTree = (tx: number, tz: number, seed: number) => {
+  const addHeroMossyStreetTree = (tx: number, tz: number, seed: number, yardScale?: number) => {
     const tree = new THREE.Group();
     tree.name = `KampusDagoHeroTree_${seed}`;
     tree.position.set(tx, SW_Y, tz);
 
-    // Towering realistic Bandung Angsana trunk (7.2m tall, 0.48m base radius matching Photos 1 & 3!)
-    const trunk = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.36, 0.5, 7.2, 12)),
-      mossyBarkMat
-    );
-    trunk.position.y = 3.6;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    tree.add(trunk);
-
-    // Organic lichen/moss bark patches
-    for (let m = 0; m < 4; m += 1) {
-      const patch = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.4, 0.46, 0.84, 10)),
-        mossPatchMat
-      );
-      patch.position.set((m % 2 === 0 ? -1 : 1) * 0.04, 1.3 + m * 1.35, (m % 3 - 1) * 0.03);
-      tree.add(patch);
+    // Start every limb inside its parent trunk, and terminate it in the
+    // matching crown. Absolute rotations left detached log ends over the path.
+    const up = new THREE.Vector3(0,1,0);
+    const branch = (a:THREE.Vector3,b:THREE.Vector3,base:number,tip:number,segments=8) => {
+      const axis = b.clone().sub(a);
+      const geo = trackGeo(new THREE.CylinderGeometry(tip,base,axis.length()+.065,segments,2));
+      const p=geo.attributes.position;
+      for (let j=0;j<p.count;j++){
+        const scale=1+.067*Math.sin(Math.atan2(p.getZ(j),p.getX(j))*5+seed);
+        p.setX(j,p.getX(j)*scale);
+        p.setZ(j,p.getZ(j)*scale);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo,mossyBarkMat);
+      mesh.position.addVectors(a,b).multiplyScalar(.5);
+      mesh.quaternion.setFromUnitVectors(up,axis.normalize());
+      mesh.receiveShadow=mesh.castShadow=true;
+      tree.add(mesh);
+    };
+    const root = new THREE.Vector3(0,-.17,0);
+    const fork = new THREE.Vector3(.18*Math.sin(seed),4.17,.23*Math.cos(seed));
+    branch(root,fork,.424,.318,13);
+    branch(fork,new THREE.Vector3(.1,9.75,.1),.325,.121,10);
+    for (const [i,[x,z]] of [[-1.94,-1.38],[1.55,1.23],[-1.41,1.97],[1.22,-1.91]].entries()) {
+      const base = fork.clone();
+      base.y+=i*.41;
+      const bend = new THREE.Vector3(.61*x,6.49+i*.23,.59*z);
+      branch(base,bend,.214,.143);
+      branch(bend,new THREE.Vector3(x,9.12,z),.149,.067);
+      branch(bend,new THREE.Vector3(x+.52*z,8.74,z-.54*x),.095,.039,6);
     }
 
-    // Forked main limbs arching high over the driveway & sidewalk (reaching ~11m)
-    const limbs: [number, number, number, number, number][] = [
-      [-0.95, 6.9, -0.65, 0.55, 0.48],
-      [0.85, 7.2, 0.55, -0.52, -0.34],
-      [-0.5, 7.4, 1.05, 0.35, -0.56],
-      [0.55, 7.0, -0.95, -0.35, 0.5],
-    ];
-    for (const [bx, by, bz, rx, rz] of limbs) {
-      const br = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.13, 0.24, 4.0, 8)),
-        mossyBarkMat
-      );
-      br.position.set(bx, by, bz);
-      br.rotation.set(rx, 0, rz);
-      br.castShadow = true;
-      tree.add(br);
-    }
-
-    // High towering alpha-cutout botanical crown kept strictly max.x <= -25.4 so zero UpperCarLot intrusion (zero low-poly dodecahedrons!)
+    // Vary the overlap and tilt of the leaf clusters without separate lights.
     const kdCrownCardGeo = trackGeo(createCrossedBotanicalCardGeometry(2.8));
     const crownPuffs: [number, number, number, number, number][] = [
       [0, 9.8, 0, 1.55, 0],
@@ -269,13 +269,22 @@ export function buildKampusDagoFrontParking(
         kdCrownCardGeo,
         matIdx === 0 ? canopyDarkMat : matIdx === 1 ? canopyMidMat : canopyLightMat
       );
-      puff.scale.set(sc * 1.12, sc * 0.78, sc * 1.12);
+      const spread = yardScale ? 1.47 : 1.12;
+      puff.scale.set(sc * spread, sc * (yardScale ? .91 : .78), sc * spread);
       puff.position.set(cx, cy, cz);
       puff.rotation.set(((ci % 3) - 1) * 0.22, ci * 1.15 + seed * 0.7, ((ci % 5) - 2) * 0.14);
       puff.castShadow = true;
       tree.add(puff);
     });
 
+    if (yardScale) {
+      tree.position.y = (hitsPassageY(tx,tz,SW_Y) ?? (tx<HITS.apron?SW_Y:0)) - .03;
+      tree.scale.set(yardScale, yardScale, yardScale);
+      tree.rotation.y = seed * 1.37;
+      if (seed===4 || seed===6) addStaghornFern(tree, -.39, 3.4, .04, -.12, .82);
+      group.add(tree);
+      return;
+    }
     // Sidewalk concrete tree planter curb bed + lush botanical groundcover (Image 1 — zero low-poly tufts!)
     addBox(tree, 1.28, 0.24, 3.1, 0, 0.12, 0, rustPostMat);
     addBox(tree, 1.1, 0.26, 2.92, 0, 0.13, 0, mossPatchMat);
@@ -300,6 +309,7 @@ export function buildKampusDagoFrontParking(
     group.add(tree);
   };
 
+  HITS.trees.forEach(([x,z,s], i)=>addHeroMossyStreetTree(x,z,4+i,s));
   addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 37.8 + kz, 1);
   addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 47.6 + kz, 2);
   addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 56.8 + kz, 3);
@@ -320,49 +330,7 @@ export function buildKampusDagoFrontParking(
     );
   }
 
-  // Image 1 & 2 grassy earth berm + white 2-leg UNIVERSITAS KOMPUTER INDONESIA signboard
-  addBox(group, 3.4, 0.36, 2.9, -26.9, Y + 0.14, 38.75 + kz, mossPatchMat, undefined, true);
-  const campusSignTex = makeCanvasTexture(textures, 512, 320, (ctx, w, h) => {
-    ctx.fillStyle = '#ece9e1';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(16, 16, w - 32, 68);
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '900 22px sans-serif';
-    ctx.fillText('UNIVERSITAS KOMPUTER INDONESIA', w * 0.5, 50);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '900 32px sans-serif';
-    ctx.fillText('KAMPUS DAGO', w * 0.5, 148);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '800 24px sans-serif';
-    ctx.fillText('KAWASAN BEBAS NARKOBA', w * 0.5, 206);
-    ctx.fillStyle = '#475569';
-    ctx.font = '700 18px sans-serif';
-    ctx.fillText('JL. DIPATI UKUR BANDUNG', w * 0.5, 266);
-  });
-  const campusSignMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: campusSignTex ?? undefined,
-      roughness: 0.55,
-    })
-  );
-  for (const lz of [38.45 + kz, 39.95 + kz]) {
-    addBox(group, 0.07, 2.45, 0.07, -25.8, Y + 1.225, lz, poleGalvMat, undefined, true);
-  }
-  addBox(group, 0.08, 1.18, 1.95, -25.8, Y + 1.82, 39.2 + kz, canopyLightMat, undefined, true);
-  const campusSignFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.88, 1.12)),
-    campusSignMat
-  );
-  campusSignFace.rotation.y = -Math.PI / 2;
-  campusSignFace.position.set(-25.85, Y + 1.82, 39.2 + kz);
-  group.add(campusSignFace);
+  // The two-sided campus notice lives beside the HITS benches on the same apron.
 
   // Orange safety traffic cone near campus signboard (Image 2 right)
   const signConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 }));
@@ -370,7 +338,13 @@ export function buildKampusDagoFrontParking(
     trackGeo(new THREE.ConeGeometry(0.13, 0.58, 12)),
     signConeMat
   );
-  signCone.position.set(-27.2, Y + 0.31, 39.0 + kz);
+  signCone.position.set(-27.2, SW_Y + 0.366, 39.0 + kz);
+  addBox(group,.40,.052,.40,-27.2,SW_Y+.05,39+kz,rustPostMat);
+  const coneStripe = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(.048,.069,.086,12)), fadedLineMat
+  );
+  coneStripe.position.set(-27.2, SW_Y+.405,39+kz);
+  group.add(coneStripe);
   signCone.castShadow = true;
   group.add(signCone);
 

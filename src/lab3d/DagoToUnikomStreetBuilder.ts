@@ -35,6 +35,7 @@ import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildMasjidSouthKiosks } from './MasjidSouthKiosksBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
+import { HITS } from './hitsRadioLayout';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildSppgLebakGedeBuilding } from './SppgLebakGedeBuilder';
 import { buildDipatiUkurHeritageHouses } from './DipatiUkurHeritageHousesBuilder';
@@ -980,6 +981,7 @@ export function buildDagoToUnikomStreetCorridor(
     y: Y,
     swY: SW_Y,
     pavingMat: plazaTileMat,
+    barkTexture: barkTex ?? undefined,
   });
   staticGroup.add(kampusDagoFront.group);
 
@@ -2247,7 +2249,7 @@ export function buildDagoToUnikomStreetCorridor(
   const hitsRadioAnnex = buildHitsUnikomRadioBuilding({ groundY: SW_Y });
   eastBuildings.add(hitsRadioAnnex.group);
 
-  // Photo-matched colonial HITS UNIKOM RADIO 103.9 FM main station & paving courtyard connecting into Kampus Dago (z = +22.8 .. +33.8)
+  // HITS UNIKOM RADIO 103.9 FM station, apron and Kampus Dago parking walkway.
   const hitsRadioMain = buildHitsUnikomRadioMainStation({ groundY: SW_Y });
   eastBuildings.add(hitsRadioMain.group);
 
@@ -5684,8 +5686,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
     { group: oppositeKiosks.group, minZ: 30, maxZ: 75, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
-    // HITS Radio main station (z = 22.8 .. 33.8) used to stay drawn from anywhere on the street: ~73 draw calls even 500m away
-    { group: hitsRadioMain.group, minZ: 22, maxZ: 34.5, name: 'HitsRadioMain' },
+    { group: hitsRadioMain.group, minZ: 19.2, maxZ: HITS.drivewayEnd, name: 'HitsRadioMain' },
     { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
     { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },
     { group: warungSpg.group, minZ: -25, maxZ: -11, name: 'WarungSpg' },

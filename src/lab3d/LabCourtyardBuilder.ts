@@ -99,7 +99,7 @@ import { stepCityTraffic } from './cityTrafficRoutes';
 import { multiplayerService } from '../multiplayer/multiplayerService';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
 import { trafficBody } from './vehicleContact';
-import { restoreFuelQueue } from './pertaminaFuelQueue';
+import { restoreFuelQueue, type FuelCustomer } from './pertaminaFuelQueue';
 import type { CarObb2D } from './DrivableCarController';
 
 export interface LabCourtyardOptions {
@@ -109,6 +109,7 @@ export interface LabCourtyardOptions {
 }
 
 export interface LabCourtyardHandle {
+  fuelCustomer: (station: 'Sekeloa' | 'Dago') => FuelCustomer | undefined;
   group: THREE.Group;
   interactables: THREE.Object3D[];
   assetsReady: Promise<void>;
@@ -1270,45 +1271,7 @@ export function buildLabCourtyard(
     false,
     true
   );
-  // Vertical concrete retaining cheek wall closing Kampus Dago's elevated (-25.10) apron edge across the ~1m gap behind HITS UNIKOM
-  const westCheekLen = southWallZ - 36.88;
-  const westCheekZ = 36.88 + westCheekLen * 0.5;
-  addBox(
-    tanjakanGroup,
-    0.36,
-    COURTYARD_UPPER_Y,
-    westCheekLen,
-    -25.15,
-    COURTYARD_UPPER_Y * 0.5,
-    westCheekZ,
-    weatheredGrayWallMat,
-    true,
-    true
-  );
-  addBox(
-    tanjakanGroup,
-    0.42,
-    0.14,
-    westCheekLen + 0.08,
-    -25.15,
-    COURTYARD_UPPER_Y + 0.02,
-    westCheekZ,
-    concreteMat,
-    true,
-    true
-  );
-  addBox(
-    tanjakanGroup,
-    0.38,
-    0.26,
-    westCheekLen,
-    -25.15,
-    0.13,
-    westCheekZ,
-    darkPlinthMat,
-    false,
-    true
-  );
+  // The station's sloped paving connects the parking apron to the lower path.
   // North-South concrete return wall closing the West drop-off of the East Tanjakan top landing (z = 33.6..37.2)
   const returnWallZ = (COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_Z) * 0.5;
   const returnWallX = COURTYARD_EAST_RAMP_MIN_X - 0.14;
@@ -1383,7 +1346,7 @@ export function buildLabCourtyard(
   // Crisp painted divider separating South PARKIR MOTOR row from open SPACE MOTOR bay behind it
   addBox(southZoneGroup, 23.6, 0.006, 0.14, 3.2, upperLineY, 35.7 + P, fadedYellowLineMat, false, true);
   for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
-    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 28.8 + L + R, fadedYellowLineMat, false, true);
+    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, COURTYARD_PARKING_LEDGE_Z + 3.07 - S, fadedYellowLineMat, false, true);
   }
   for (const sx of [-9.2, -12.2, -15.1, -18.0, -20.9]) {
     addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 36.2 + P, fadedYellowLineMat, false, true);
@@ -1396,7 +1359,7 @@ export function buildLabCourtyard(
 
   // Yellow wheel-stops on Upper Car Lot (shifted +L + R with North car row)
   for (const wx of [-16.8, -19.6, -22.5]) {
-    addBox(southZoneGroup, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85 + L + R, yellowPaintMat, true, true);
+    addBox(southZoneGroup, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, COURTYARD_PARKING_LEDGE_Z + 1.55 - S, yellowPaintMat, true, true);
   }
 
   // =========================================================================
@@ -1945,81 +1908,7 @@ export function buildLabCourtyard(
   bucket.position.set(-16.5, 0.17, 24.5);
   satpamGroup.add(bucket);
 
-  // 2) Iconic White 2-Leg Metal Signboard: "UNIVERSITAS KOMPUTER INDONESIA — BEBAS NARKOBA" (Image 3 center!)
-  const narkobaSignGroup = new THREE.Group();
-  narkobaSignGroup.name = 'UnikomBebasNarkobaSign';
-  narkobaSignGroup.position.set(-16.15, 0, 27.5);
-  for (const lz of [-1.08, 1.08]) {
-    addBox(narkobaSignGroup, 0.075, 2.9, 0.075, 0, 1.45, lz, weatheredWhiteMat, true, true);
-  }
-  addBox(narkobaSignGroup, 0.09, 1.48, 2.28, 0, 2.2, 0, weatheredWhiteMat, true, true);
-
-  const narkobaTex = (() => {
-    const c = safeMakeCanvas(768, 480);
-    if (!c) return null;
-    const { canvas, ctx } = c;
-    ctx.fillStyle = '#ece9e1';
-    ctx.fillRect(0, 0, 768, 480);
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(10, 10, 748, 460);
-    // Top-left blue UNIKOM crest & top-right circular emblem
-    ctx.fillStyle = '#0b4da2';
-    ctx.beginPath();
-    ctx.arc(92, 82, 42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(92, 82, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.arc(676, 82, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(676, 82, 26, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#1f2937';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '900 42px sans-serif';
-    ctx.fillText('UNIVERSITAS KOMPUTER INDONESIA', 384, 185);
-    ctx.font = '800 36px sans-serif';
-    ctx.fillText('BERKOMITMEN MENCIPTAKAN LINGKUNGAN', 384, 255);
-    ctx.font = '900 54px sans-serif';
-    ctx.fillText('BEBAS', 278, 342);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillText('NARKOBA', 486, 342);
-    const tex = trackTex(new THREE.CanvasTexture(canvas));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  })();
-  const narkobaFaceMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: narkobaTex ?? undefined,
-      roughness: 0.62,
-    })
-  );
-  const narkobaFaceW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.38)), narkobaFaceMat);
-  narkobaFaceW.position.set(-0.052, 2.2, 0);
-  narkobaFaceW.rotation.y = -Math.PI / 2;
-  const narkobaFaceE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.38)), narkobaFaceMat);
-  narkobaFaceE.position.set(0.052, 2.2, 0);
-  narkobaFaceE.rotation.y = Math.PI / 2;
-  narkobaSignGroup.add(narkobaFaceW, narkobaFaceE);
-  satpamGroup.add(narkobaSignGroup);
-
-  // 3) Shady tree trunk hugging the shifted South retaining edge behind the BEBAS NARKOBA sign (Image 3 right!)
-  const corrTree = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.24, 0.32, 5.4, 10)),
-    palmBarkMat
-  );
-  corrTree.position.set(-19.1, 2.7, 29.1);
-  corrTree.castShadow = true;
-  satpamGroup.add(corrTree);
+  // The campus notice and shade trees are placed on the HITS parking walkway.
 
   southZoneGroup.add(satpamGroup);
 
@@ -3217,7 +3106,7 @@ export function buildLabCourtyard(
       id: 'black-accord',
       x: -16.8,
       y: 0.015,
-      z: 28.4 + L + R,
+      z: COURTYARD_PARKING_LEDGE_Z + 3.07 - S,
       rotY: 0.12,
       archetype: 'SEDAN_CLASSIC',
       bodyHex: 0x101318,
@@ -3229,7 +3118,7 @@ export function buildLabCourtyard(
       id: 'silver-brv',
       x: -19.6,
       y: 0.015,
-      z: 28.0 + L + R,
+      z: COURTYARD_PARKING_LEDGE_Z + 3.07 - S,
       rotY: 0.1,
       archetype: 'SUV',
       bodyHex: 0xc8ced6,
@@ -3241,7 +3130,7 @@ export function buildLabCourtyard(
       id: 'black-rush',
       x: -22.5,
       y: 0.015,
-      z: 27.8 + L + R,
+      z: COURTYARD_PARKING_LEDGE_Z + 3.07 - S,
       rotY: 0.08,
       archetype: 'SUV',
       bodyHex: 0x171a20,
@@ -3253,7 +3142,7 @@ export function buildLabCourtyard(
       id: 'white-mpv',
       x: -13.9,
       y: 0.015,
-      z: 28.4 + L + R,
+      z: COURTYARD_PARKING_LEDGE_Z + 3.07 - S,
       rotY: 0.06,
       archetype: 'MPV',
       bodyHex: 0xf1f5f9,
@@ -4711,7 +4600,7 @@ export function buildLabCourtyard(
       if (!following) sync.resume(restoreFuelQueue, allTrafficAgents);
       sync.drain((agent,hit)=>{
         if (hit.fall) knockDownTrafficMotorcyclist(agent,agent.root.position.x,agent.root.position.z,hit.fall,hit.dx,hit.dz);
-        else trafficBody(agent).kick(hit.dx,hit.dz);
+        else trafficBody(agent).kick(hit.dx,hit.dz,hit.spin);
       });
       const densityWave = evaluateTrafficDensityWave(trafficTime);
       const effectiveDensity =
@@ -4894,6 +4783,12 @@ export function buildLabCourtyard(
     update,
     resolveTrafficCollision,
     resolveCarTrafficCollision,
+    fuelCustomer(station) {
+      for (const agent of allTrafficAgents) {
+        const remaining = multiplayerService.traffic.fuelWait(agent, station);
+        if (remaining > 0 && !isTrafficAgentInactive(agent)) return {agent, remaining};
+      }
+    },
     knockDownTrafficMotorNearPoint,
     getInteractiveNpcs: livingWorld.getInteractiveNpcs,
     interactWithNpc: livingWorld.interactWithNpc,

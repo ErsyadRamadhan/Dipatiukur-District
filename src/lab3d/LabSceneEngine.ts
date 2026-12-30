@@ -1,14 +1,17 @@
 import { FuelServiceScene } from './FuelServiceScene';
 import { PERTAMINA_PUMPS } from './fuelStations';
 import { FuelService } from './FuelService';
+import { IdleVehicleReturn, occupiedVehicles } from './idleVehicleReturn';
 import { useFuelStore } from '../store/useFuelStore';
 import * as THREE from 'three';
 import { forklikAction, ForklikBalls, moveUpstairs, upstairs, usePool } from './ForklikRoom';
+import { atDoor, inCab, type LiftCommand, type LiftPhase } from './ForklikLift';
+import { closestFloor, north as forkNorth, shaft, west as forkWest, type ForklikFloor } from './forklikFloors';
 import { GameplayScene } from './scenePerfUtils';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
 import { createCarCabin } from './CarCabin';
-import { collideVehicles, driverBody, moveDriverSlide, trafficBody, vehicleMass } from './vehicleContact';
+import { collideVehicles, driverBody, fixedBarrier, moveDriverSlide, parkedBody, slideStep, trafficBody, vehicleMass, type Body, type Slide } from './vehicleContact';
 import { BOARD_SPEED, PeerContacts, grantSeats, liveDriver, nearestRide, pillion, rideBounds, vehicleId } from './peerRides';
 import type { PassengerRequest, PlayerStateBroadcastPayload } from '../multiplayer/types';
 import {
@@ -200,6 +203,7 @@ import {
   damageWorldCarAtPoint,
   findNearestWorldCrashableCar,
   getParkedCarRecordedImpacts,
+  getParkedCarById,
   getParkedCars,
   getTakenCarColliderIds,
   resolveCarObbAgainstWorldParkedCars,
@@ -218,6 +222,7 @@ import {
   getCarMetrics,
   resolveCarMovement3Circle,
   resolveCarObbVsObb,
+  type CarObb2D,
   resolveMotorcycleMovementObb,
   shouldAllowCarCrashCooldown,
   stepCarPhysics,
@@ -670,6 +675,7 @@ export class LabSceneEngine {
 
   private scene: THREE.Scene;
   private poolBalls: ForklikBalls;
+  private liftPhase: LiftPhase = 'idle';
   private monitorCssScene = new THREE.Scene();
   private projectorCssScene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
@@ -933,6 +939,8 @@ export class LabSceneEngine {
   private dragLookLastY = 0;
   private hoveredBetuahSeatPose: BetuahSeatPose | null = null;
   private readonly fuel = new FuelService();
+  private readonly idleVehicles = new IdleVehicleReturn();
+  private checkParkedAt = 0;
   private fuelScene?: FuelServiceScene;
   private unsubFuelStore: (() => void) | null = null;
   private drivableBikesGroup = new THREE.Group();
@@ -1031,6 +1039,7 @@ export class LabSceneEngine {
     slopePitchX: number;
     preMountPos: { x: number; z: number };
   } | null = null;
+  private readonly parkedSlides = new Map<string, { velocity: Slide; local: boolean; sent?: number }>();
   private reParkedCars: Array<{
     id: string;
     sourceParkedId: string | null;
@@ -3584,6 +3593,20 @@ export class LabSceneEngine {
       lab.lecturerModal === null
     ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
+        // A free mouse or touch can hit a physical button on the very first
+        // click. With pointer lock the same panel is aimed at by the reticle.
+        if (e.button===0 && lab.interactionMode==='ROAMING' && !lab.playerWasted &&
+            !this.activeBike && !this.activeCar && !this.isAirborne && !this.seatRequest &&
+            forklikAction(this.playerPos)) {
+          const rect = this.container.getBoundingClientRect();
+          const hit = this.poolBalls.panel?.pick(this.camera,this.playerPos,closestFloor(this.playerPos.y),
+            (e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height);
+          if (hit) {
+            e.preventDefault();
+            this.pressLiftButton(hit);
+            return;
+          }
+        }
         if (
           this.dragLookPointerId === null &&
           (e.pointerType === 'touch' || e.pointerType === 'pen' || e.button === 0 || e.button === 2)
@@ -4082,6 +4105,12 @@ export class LabSceneEngine {
     }
   };
 
+  private pressLiftButton(command:LiftCommand) {
+    this.poolBalls.panel?.press(command);
+    if (multiplayerService.pressLift(command)) soundEngine.playAcBeep();
+    else soundEngine.playKeyPress();
+  }
+
   private triggerHardwarePartAction(pcId: WorkstationId | null, part: InteractablePart): void {
     const lab = useLabStore.getState();
     if (part === 'PASSENGER' || this.seatRequest) {
@@ -4091,16 +4120,22 @@ export class LabSceneEngine {
     if (part === 'FORKLIK') {
       const action = forklikAction(this.playerPos);
       if (!action || lab.playerWasted || this.activeBike || this.activeCar || this.isAirborne) return;
-      this.clearMovementKeys();
-      lab.setHoveredTarget(null);
-      lab.setActiveEmote(null);
-      if (action.destination) {
-        this.playerPos.copy(action.destination);
-        this.yaw = upstairs(this.playerPos) ? -Math.PI * .75 : Math.PI;
-        this.localAvatarYaw = this.yaw;
-        this.pitch = -.15;
-        soundEngine.playAcBeep();
+      if (action.call) {
+        this.pressLiftButton({button:action.call, hall:true});
+      } else if (action.panel) {
+        const hit = this.poolBalls.panel?.pick(this.camera,this.playerPos,closestFloor(this.playerPos.y));
+        if (hit) this.pressLiftButton(hit);
+        else {
+          // Look at the control panel without moving the passenger.
+          const dx=this.playerPos.x-forkWest-shaft.back-.256;
+          const dz=this.playerPos.z-forkNorth-shaft.center;
+          this.yaw=Math.atan2(dx,dz);
+          this.pitch=Math.atan2(1.32-PLAYER_EYE_HEIGHT,Math.hypot(dx,dz));
+        }
       } else if (action.table) {
+        this.clearMovementKeys();
+        lab.setHoveredTarget(null);
+        lab.setActiveEmote(null);
         this.exitPointerLock();
         usePool.setState({table:action.table});
       }
@@ -4648,6 +4683,16 @@ export class LabSceneEngine {
     const inTextInput = isTypingInTextField(document.activeElement);
 
     const code = e.code;
+    if (!inTextInput && !e.ctrlKey && !e.metaKey && !e.altKey && !lab.playerWasted &&
+        lab.interactionMode==='ROAMING' && !this.activeBike && !this.activeCar &&
+        !this.seatRequest && inCab(this.playerPos)) {
+      if (/^(Digit|Numpad)[1-4]$/.test(code)) {
+        e.preventDefault();
+        if (!e.repeat) this.pressLiftButton({button:Number(code.slice(-1)) as ForklikFloor});
+        return;
+      }
+      if (code==='Space') { e.preventDefault(); return; }
+    }
     if (this.seatRequest && !inTextInput) {
       if (code === 'KeyE' && !e.repeat) {
         e.preventDefault();
@@ -5748,7 +5793,9 @@ export class LabSceneEngine {
       }
 
       const inBetuahZone = isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z);
-      if (upstairs(this.playerPos)) {
+      if (!this.isAirborne && multiplayerService.lift.move(this.playerPos,dx,dz)) {
+        // The moving floor supplies both position and collision in the cab.
+      } else if (upstairs(this.playerPos)) {
         moveUpstairs(this.playerPos, dx, dz);
       } else if (inBetuahZone) {
         const localCur = worldToBetuah(this.playerPos.x, this.playerPos.y, this.playerPos.z);
@@ -5975,7 +6022,7 @@ export class LabSceneEngine {
           return;
         }
       }
-    } else if (!upstairs(this.playerPos) && !isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
+    } else if (!inCab(this.playerPos) && !upstairs(this.playerPos) && !isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
       const currentGroundY = this.playerPos.y - PLAYER_EYE_HEIGHT;
       const currentFeetY = currentGroundY + this.jumpOffsetY;
@@ -6225,7 +6272,7 @@ export class LabSceneEngine {
         ragdollCamRoll +
         (playerWasted ? THREE.MathUtils.clamp(this.wastedElapsedSec * 0.045, 0, 0.085) : 0) +
         (this.localHitRecoilSec > 0 ? Math.sin(this.localHitRecoilSec * 24) * 0.08 : 0),
-      cameraMode: upstairs(this.playerPos) ? 'FPS' : useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
+      cameraMode: upstairs(this.playerPos) || inCab(this.playerPos) ? 'FPS' : useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
       tppDistance: playerWasted
         ? Math.max(storeNow.tppDistance, 4.4) + Math.min(1.6, this.wastedElapsedSec * 0.45)
         : useRagdollCrashCam
@@ -6264,7 +6311,19 @@ export class LabSceneEngine {
       }
       const action = forklikAction(this.playerPos);
       if (action || upstairs(this.playerPos)) {
-        storeNow.setHoveredTarget(action ? { pcId:null, part:'FORKLIK', actionHint:'[Klik / E] '+action.label } : null);
+        let label=action?.label;
+        const lift=multiplayerService.lift;
+        if (action?.call && action.call===lift.floor && lift.open) label='Tahan pintu · Masuk lift';
+        if (action?.panel) {
+          const button=this.poolBalls.panel?.pick(this.camera,this.playerPos,closestFloor(this.playerPos.y))?.button;
+          label=button==='open' ? 'Buka pintu' : button==='close' ? 'Tutup pintu' :
+            button ? 'Pilih L'+button+' · '+(button===1?'Parkir':'Biliar') :
+            lift.travelling ? 'Menuju L'+lift.state.destination : 'Lihat panel · Lantai 1–4';
+        }
+        const threshold = lift.open && atDoor(this.playerPos,lift.floor);
+        const hint = threshold ? (action?.panel ? 'Masuk lebih dalam agar pintu bisa menutup' : 'Masuk atau jauhi pintu lift') :
+          action?.panel && lift.travelling ? 'Menuju L'+lift.state.destination : label && '[Klik / E] '+label;
+        storeNow.setHoveredTarget(hint ? {pcId:null,part:'FORKLIK',actionHint:hint} : null);
         return;
       }
     }
@@ -7123,31 +7182,7 @@ export class LabSceneEngine {
         z: carZ,
         yaw: carYaw,
       });
-      if (this.reParkedCars.length > 10) {
-        const oldest = this.reParkedCars.shift();
-        if (oldest) {
-          oldest.visual.dispose();
-          if (oldest.sourceParkedId) {
-            setParkedCarTaken(oldest.sourceParkedId, false);
-          }
-          multiplayerService.broadcastWorldCarEvent('RESTORE', {
-            id: oldest.id,
-            sourceParkedId: oldest.sourceParkedId,
-            variant: oldest.variant,
-            fuelMl: this.fuel.tank(oldest.id, oldest.variant).ml,
-            bodyHex: oldest.bodyHex,
-            targetLength: oldest.targetLength,
-            heightFactor: oldest.heightFactor,
-            status: 'PARKED',
-            driverId: null,
-            x: oldest.x,
-            y: oldest.y,
-            z: oldest.z,
-            yaw: oldest.yaw,
-            impacts: [],
-          });
-        }
-      }
+      // The shared registry owns eviction. A local ten-car cap returned cars before the idle deadline.
       multiplayerService.broadcastWorldCarEvent('PARK', {
         id: worldCarId,
         sourceParkedId: car.sourceParkedId,
@@ -7166,24 +7201,7 @@ export class LabSceneEngine {
       });
     }
 
-    if (options?.skipSpawnReparked) {
-      multiplayerService.broadcastWorldCarEvent('RESTORE', {
-        id: worldCarId,
-        sourceParkedId: car.sourceParkedId,
-        variant: car.variant,
-        fuelMl: this.fuel.tank(car.id, car.variant).ml,
-        bodyHex: car.bodyHex,
-        targetLength: car.targetLength,
-        heightFactor: car.heightFactor,
-        status: 'PARKED',
-        driverId: null,
-        x: carX,
-        y: carY,
-        z: carZ,
-        yaw: carYaw,
-        impacts: [],
-      });
-    }
+    // A remote driver taking ownership already published the new pose. Never restore it here.
 
     this.activeCar = null;
     soundEngine.updateCarEngine(false, 0, false);
@@ -7221,6 +7239,131 @@ export class LabSceneEngine {
     });
   }
 
+  private pushTraffic(ta: TrafficAgent, driver: Body, source: CarObb2D, nx: number, nz: number) {
+    const before = trafficBody(ta);
+    const closing = collideVehicles(driver, before, nx, nz, source, {
+      x: ta.root.position.x, z: ta.root.position.z, yaw: ta.root.rotation.y,
+      halfWidth: ta.halfWidth, halfLength: ta.halfLength,
+    });
+    if (closing > .4) {
+      const after = trafficBody(ta);
+      multiplayerService.traffic.report(ta.id, after.vx-before.vx, after.vz-before.vz, 0,
+        (after.spin ?? 0) - (before.spin ?? 0));
+    }
+    return closing;
+  }
+
+  private pushParkedCar(id: string, box: CarObb2D, driver: Body, source: CarObb2D, nx: number, nz: number,
+                        pushForce = 0) {
+    const original = getParkedCarById(id);
+    let parked = this.reParkedCars.find(c => c.id === id);
+    const variant = parked?.variant ?? original?.variant;
+    if (!variant || (!parked && original?.taken)) return 0;
+    const sliding = this.parkedSlides.get(id);
+    const velocity = sliding?.velocity ?? { x: 0, z: 0 };
+    const speed = collideVehicles(driver, parkedBody(velocity, vehicleMass[variant], pushForce > 3.15 * vehicleMass[variant]), nx, nz, source, box);
+    if (!speed) return 0;
+    const now = performance.now();
+    // Dents use this bumper's closing speed, independently of the player's
+    // damage cooldown and of any other cars involved in the same collision.
+    if (speed >= 2.4 && (!parked?.lastImpactMs || now - parked.lastImpactMs >= 220)) {
+      const point = computeClosestPointOnCarObb(source.x, source.z, source.yaw,
+        source.halfLength, source.halfWidth, box.x, box.z);
+      if (parked) {
+        const hit = classifyWorldImpactZone(box.x, box.z, box.yaw, point.x, point.z, box.halfLength, box.halfWidth);
+        const dent = parked.visual.applyCrashImpact(hit.zone, hit.localOffsetX, speed);
+        if (dent.applied) parked.lastImpactMs = now;
+      } else damageWorldCarAtPoint(id, point.x, point.z, speed, now);
+    }
+    if (!(velocity.x || velocity.z || velocity.spin)) return speed;
+    // Only promote a static registry instance once it physically moves. It
+    // keeps its identity, dents and tank and can return to the original slot.
+    if (!parked && original) {
+      const p = original.carRoot.getWorldPosition(this._bikeWorldPos);
+      this.applyWorldCarRecord({
+        id, sourceParkedId: id, variant, bodyHex: original.bodyHex,
+        targetLength: original.targetLength, heightFactor: original.heightFactor,
+        status: 'PARKED', driverId: null, x: p.x, y: p.y, z: p.z,
+        yaw: computeWorldYawFromCarRoot(original.carRoot),
+        fuelMl: this.fuel.tank(id, variant).ml, impacts: getParkedCarRecordedImpacts(id),
+        updatedAt: multiplayerService.getSyncedNowMs(), updatedBy: useMultiplayerStore.getState().playerId,
+      }, 'IMPACT', false);
+      parked = this.reParkedCars.find(c => c.id === id);
+    }
+    if (!parked) return speed;
+    // Coalesce sustained contact but send a new crash and the final pose immediately.
+    const send = !sliding?.local || speed >= 2.4 || now - (sliding.sent ?? 0) >= 100;
+    this.parkedSlides.set(id, { velocity, local: true, sent: send ? now : sliding?.sent });
+    if (send) this.broadcastReParkedCarImpact(parked);
+    return speed;
+  }
+
+  private moveHitCars(dt: number) {
+    const lab = useLabStore.getState();
+    const skip = new Set([...PARKED_CAR_COLLIDER_IDS, ...PARKED_BIKE_COLLIDER_IDS, ...getTakenCarColliderIds()]);
+    // A chain impact can wake another parked car. Integrate it next frame.
+    for (const [id, motion] of Array.from(this.parkedSlides)) {
+      const car = this.reParkedCars.find(c => c.id === id);
+      if (!car) { this.parkedSlides.delete(id); continue; }
+      const v = motion.velocity;
+      const steps = Math.max(1, Math.ceil(Math.hypot(v.x, v.z) * dt / .45));
+      for (let i = 0; i < steps; i++) {
+        const delta = slideStep(v, dt / steps, car.yaw);
+        const yaw = car.yaw + delta.yaw, x = car.x + delta.dx, z = car.z + delta.dz;
+        const local = car.visual.getCollisionBox(0, 0, yaw);
+        const obb = { ...local, x: local.x+x, z: local.z+z };
+        const wall = resolveCarMovement3Circle(car.x, car.z, x, z, yaw, car.variant, car.y,
+          lab.glassDoorOpen, lab.courtyardWcDoorsOpen, skip, car.targetLength, car.visual.getDamageState(), local);
+        if (wall.blocked || wall.hitIndoorWall) {
+          const nx = wall.x - x, nz = wall.z - z;
+          if (wall.hitIndoorWall || Math.hypot(nx,nz) < 1e-6) v.x = v.z = v.spin = 0;
+          else collideVehicles(parkedBody(v, vehicleMass[car.variant], true), fixedBarrier, nx, nz);
+          break;
+        }
+        let contact = false;
+        for (const other of this.reParkedCars) {
+          if (other === car || Math.abs(other.y-car.y) >= 1.8) continue;
+          const target = other.visual.getCollisionBox(other.x,other.z,other.yaw);
+          const hit = resolveCarObbVsObb(obb,target);
+          if (!hit.hit) continue;
+          if (motion.local) this.pushParkedCar(other.id, target, parkedBody(v, vehicleMass[car.variant], true),
+            obb, hit.pushX, hit.pushZ);
+          contact = true;
+          break;
+        }
+        if (contact) break;
+        const world = resolveCarObbAgainstWorldParkedCars(obb, resolveCarObbVsObb, car.y);
+        if (world.blocked) {
+          const other = world.hitCars[0];
+          if (motion.local && other) this.pushParkedCar(other.id, other, parkedBody(v,vehicleMass[car.variant],true),
+            obb, world.x-obb.x, world.z-obb.z);
+          break;
+        }
+        const traffic = this.courtyardHandle?.resolveCarTrafficCollision?.(obb,car.y);
+        if (traffic?.blocked) {
+          const agent = traffic.hitAgent ?? traffic.hitAgents?.[0];
+          if (motion.local && agent) this.pushTraffic(agent, parkedBody(v,vehicleMass[car.variant],true),
+            obb, traffic.x-obb.x, traffic.z-obb.z);
+          break;
+        }
+        if (this.reParkedBikes.some(b => Math.abs(b.y - car.y) < 1.8 && resolveCarObbVsObb(obb,
+            { x:b.x, z:b.z, yaw:b.yaw, halfWidth:MOTORCYCLE_OBB_HALF_WIDTH, halfLength:MOTORCYCLE_OBB_HALF_LENGTH }).hit) ||
+            resolveCarObbAgainstWorldParkedMotorcycles(obb, resolveCarObbVsObb, car.y).blocked) {
+          v.x = v.z = v.spin = 0;
+          break;
+        }
+        car.x = x; car.z = z; car.yaw = yaw;
+        car.y = getCourtyardGroundY(x, z, car.y);
+      }
+      car.visual.root.position.set(car.x, car.y, car.z);
+      car.visual.root.rotation.y = car.yaw;
+      if (!v.x && !v.z && !v.spin) {
+        this.parkedSlides.delete(id);
+        if (motion.local) this.broadcastReParkedCarImpact(car);
+      }
+    }
+  }
+
   private updateCarDriving(dtSec: number): void {
     const car = this.activeCar;
     if (!car) return;
@@ -7250,6 +7393,9 @@ export class LabSceneEngine {
     boost = tank.ml > 0 && boost;
     const damageNow = car.visual.getDamageState();
     const handlingImpairment = computeCarHandlingImpairment(damageNow);
+    if (damageNow.integrity < 30) {
+      handlingImpairment.topSpeedScale = Math.min(handlingImpairment.topSpeedScale, .78);
+    }
     const step = stepCarPhysics(
       car.physics,
       { throttle, steer, boost, handbrake },
@@ -7259,9 +7405,6 @@ export class LabSceneEngine {
     );
     moveDriverSlide(car.physics, step, dtSec);
     const metrics = getCarMetrics(car.variant);
-    if (damageNow.integrity < 30 && car.physics.speed > metrics.topSpeed * 0.78) {
-      car.physics.speed = metrics.topSpeed * 0.78;
-    }
 
     const nowMs = performance.now();
     const prevX = car.visual.root.position.x;
@@ -7290,25 +7433,9 @@ export class LabSceneEngine {
       let wallPushZ = 0;
       let vehPushX = 0;
       let vehPushZ = 0;
-      let trafficHit: ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>> | undefined;
-      type HitTrafficAgent = NonNullable<
-        ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>>['hitAgent']
-      >;
-      const hitTrafficAgents: HitTrafficAgent[] = [];
-      const trafficNormals = new Map<HitTrafficAgent, [number, number]>();
-      type HitWorldParkedCar = {
-        id: string;
-        x: number;
-        z: number;
-        yaw: number;
-        halfLength: number;
-        halfWidth: number;
-      };
-      const hitWorldParkedCars: HitWorldParkedCar[] = [];
-      let hitWorldParkedCar: HitWorldParkedCar | null = null;
-      const hitOtherCars: Array<(typeof this.reParkedCars)[number]> = [];
-      let hitOtherCar: (typeof this.reParkedCars)[number] | null = null;
-      let hitParkedBike = false;
+      const trafficNormals = new Map<TrafficAgent, [number, number]>();
+      const parkedHits = new Map<string, { box: CarObb2D; nx: number; nz: number }>();
+      let bikePushX = 0, bikePushZ = 0;
 
       // 2-pass combined exact 2D OBB SAT solver across walls, traffic, static parked cars/bikes, and re-parked cars/bikes
       for (let solverPass = 0; solverPass < 2; solverPass += 1) {
@@ -7357,13 +7484,8 @@ export class LabSceneEngine {
           nextZ = tHit.z - carOffZ;
           vehPushX += nextX - beforeTrafficX;
           vehPushZ += nextZ - beforeTrafficZ;
-          trafficHit = tHit;
-          const agentsHit = tHit.hitAgents ?? (tHit.hitAgent ? [tHit.hitAgent] : []);
-          for (const ag of agentsHit) {
-            if (!hitTrafficAgents.includes(ag)) {
-              hitTrafficAgents.push(ag);
-              trafficNormals.set(ag,[nextX-beforeTrafficX,nextZ-beforeTrafficZ]);
-            }
+          for (const ag of tHit.hitAgents ?? (tHit.hitAgent ? [tHit.hitAgent] : [])) {
+            if (!trafficNormals.has(ag)) trafficNormals.set(ag, [nextX-beforeTrafficX,nextZ-beforeTrafficZ]);
           }
         }
 
@@ -7385,25 +7507,16 @@ export class LabSceneEngine {
           nextZ = worldCarHit.z - carOffZ;
           vehPushX += nextX - beforeWorldCarX;
           vehPushZ += nextZ - beforeWorldCarZ;
-          for (const hc of worldCarHit.hitCars) {
-            if (!hitWorldParkedCars.some((e) => e.id === hc.id)) {
-              hitWorldParkedCars.push(hc);
-            }
-            hitWorldParkedCar = hc;
-          }
-          if (worldCarHit.hitCars.length === 0 && worldCarHit.hitCarId) {
-            const fallbackHit: HitWorldParkedCar = {
-              id: worldCarHit.hitCarId,
-              x: worldCarHit.hitCarX,
-              z: worldCarHit.hitCarZ,
-              yaw: worldCarHit.hitCarYaw,
-              halfLength: worldCarHit.hitCarHalfLength,
-              halfWidth: worldCarHit.hitCarHalfWidth,
-            };
-            if (!hitWorldParkedCars.some((e) => e.id === fallbackHit.id)) {
-              hitWorldParkedCars.push(fallbackHit);
-            }
-            hitWorldParkedCar = fallbackHit;
+          const contacts = worldCarHit.hitCars;
+          if (!contacts.length && worldCarHit.hitCarId) contacts.push({
+            id: worldCarHit.hitCarId, x: worldCarHit.hitCarX, z: worldCarHit.hitCarZ, yaw: worldCarHit.hitCarYaw,
+            halfLength: worldCarHit.hitCarHalfLength, halfWidth: worldCarHit.hitCarHalfWidth,
+          });
+          for (const box of contacts) if (!parkedHits.has(box.id)) {
+            const hit = resolveCarObbVsObb({ x: beforeWorldCarX+carOffX, z: beforeWorldCarZ+carOffZ,
+              yaw: car.physics.yaw, halfWidth: carHalfWidth, halfLength: carHalfLength }, box);
+            parkedHits.set(box.id, { box, nx: hit.hit ? hit.pushX : nextX-beforeWorldCarX,
+              nz: hit.hit ? hit.pushZ : nextZ-beforeWorldCarZ });
           }
         }
 
@@ -7426,10 +7539,7 @@ export class LabSceneEngine {
             nextZ += obbRes.pushZ;
             vehPushX += obbRes.pushX;
             vehPushZ += obbRes.pushZ;
-            hitOtherCar = pc;
-            if (!hitOtherCars.includes(pc)) {
-              hitOtherCars.push(pc);
-            }
+            if (!parkedHits.has(pc.id)) parkedHits.set(pc.id, {box:pcObb, nx:obbRes.pushX, nz:obbRes.pushZ});
           }
         }
 
@@ -7451,7 +7561,8 @@ export class LabSceneEngine {
           nextZ = worldBikeHit.z - carOffZ;
           vehPushX += nextX - beforeWorldBikeX;
           vehPushZ += nextZ - beforeWorldBikeZ;
-          hitParkedBike = true;
+          bikePushX += nextX - beforeWorldBikeX;
+          bikePushZ += nextZ - beforeWorldBikeZ;
         }
 
         for (let i = 0; i < this.reParkedBikes.length; i += 1) {
@@ -7480,7 +7591,8 @@ export class LabSceneEngine {
             nextZ += bikeObbRes.pushZ;
             vehPushX += bikeObbRes.pushX;
             vehPushZ += bikeObbRes.pushZ;
-            hitParkedBike = true;
+            bikePushX += bikeObbRes.pushX;
+            bikePushZ += bikeObbRes.pushZ;
           }
         }
       }
@@ -7525,7 +7637,7 @@ export class LabSceneEngine {
       const driveFwdX = -Math.sin(car.physics.yaw);
       const driveFwdZ = -Math.cos(car.physics.yaw);
       const wallEval = evaluateCarWallCrash({
-        preSignedSpeed,
+        preSignedSpeed, lateralVel: car.physics.lateralVel,
         driveFwdX,
         driveFwdZ,
         intendedDx: step.dx,
@@ -7536,26 +7648,19 @@ export class LabSceneEngine {
         wallPushX,
         wallPushZ,
       });
-      const blockedAlongTravel = wallEval.blockedAlongTravel;
-      const anyVehicleHit =
-        Boolean(trafficHit?.blocked) ||
-        hitWorldParkedCars.length > 0 ||
-        hitOtherCars.length > 0 ||
-        hitParkedBike;
-      const hardBlocked = wallEval.wallCrashTriggered || anyVehicleHit;
-
-      let maxTrafficRelSpeed = 0;
-      const closingSpeeds = new Map<HitTrafficAgent,number>();
-      for (const ta of hitTrafficAgents) {
-        const [nx,nz] = trafficNormals.get(ta)!;
-        const before = trafficBody(ta);
-        const relSpd = collideVehicles(driverBody(car.physics,vehicleMass[car.variant]),before,nx,nz);
-        if (relSpd>0.4) {
-          const after = trafficBody(ta);
-          multiplayerService.traffic.report(ta.id,after.vx-before.vx,after.vz-before.vz);
-        }
+      const driver = () => driverBody(car.physics, vehicleMass[car.variant]);
+      const source = {x: nextX+carOffX, z: nextZ+carOffZ, yaw:car.physics.yaw,
+        halfWidth:carHalfWidth, halfLength:carHalfLength};
+      let effectiveImpactSpeed = 0, targetObb: CarObb2D | undefined;
+      const closingSpeeds = new Map<TrafficAgent, number>();
+      for (const [ta, [nx,nz]] of trafficNormals) {
+        const relSpd = this.pushTraffic(ta, driver(), source, nx, nz);
         closingSpeeds.set(ta,relSpd);
-        if (relSpd > maxTrafficRelSpeed) maxTrafficRelSpeed = relSpd;
+        if (relSpd > effectiveImpactSpeed) {
+          effectiveImpactSpeed = relSpd;
+          targetObb = {x:ta.root.position.x, z:ta.root.position.z, yaw:ta.root.rotation.y,
+            halfWidth:ta.halfWidth, halfLength:ta.halfLength};
+        }
         if (ta.kind === 'MOTOR' && relSpd >= 2.2) {
           this.triggerTrafficMotorKnockdown(
             ta,
@@ -7569,80 +7674,36 @@ export class LabSceneEngine {
         }
       }
 
-      const vehPushMag = Math.hypot(vehPushX, vehPushZ);
-      const vehClosingSpeed =
-        vehPushMag > 1e-4
-          ? Math.max(
-              0,
-              -(
-                driveFwdX * preSignedSpeed * (vehPushX / vehPushMag) +
-                driveFwdZ * preSignedSpeed * (vehPushZ / vehPushMag)
-              )
-            )
-          : preSpeed;
-      const isParallelVehicleGraze =
-        anyVehicleHit &&
-        !wallEval.wallCrashTriggered &&
-        !blockedAlongTravel &&
-        vehPushMag < 0.045 &&
-        vehClosingSpeed < 2.2 &&
-        maxTrafficRelSpeed < 3.5;
-      const trafficOnly = hitTrafficAgents.length > 0 && !hitWorldParkedCars.length &&
-        !hitOtherCars.length && !hitParkedBike && !wallEval.wallCrashTriggered;
-      const effectiveImpactSpeed = trafficOnly ? maxTrafficRelSpeed : isParallelVehicleGraze
-        ? 0
-        : anyVehicleHit
-          ? Math.max(
-              vehClosingSpeed,
-              blockedAlongTravel ? preSpeed : 0,
-              maxTrafficRelSpeed * (vehPushMag >= 0.045 || blockedAlongTravel ? 1 : 0.45)
-            )
-          : blockedAlongTravel
-            ? preSpeed
-            : wallEval.wallNormalSpeed;
+      // Transfer momentum even below the damage threshold. Holding the throttle
+      // against a bumper can overcome parking resistance without a crash sound.
+      for (const [id, {box,nx,nz}] of parkedHits) {
+        const body = driver();
+        const force = handbrake ? 0 : -throttle * (driveFwdX*nx + driveFwdZ*nz) *
+          body.mass * (throttle > 0 ? metrics.accelRate : 5.6) / Math.max(1e-6, Math.hypot(nx,nz));
+        const closing = this.pushParkedCar(id,box,body,source,nx,nz,force);
+        if (closing > effectiveImpactSpeed) {
+          effectiveImpactSpeed = closing;
+          targetObb = box;
+        }
+      }
+      if (bikePushX || bikePushZ) {
+        const closing = collideVehicles(driver(), fixedBarrier, bikePushX, bikePushZ);
+        if (closing > effectiveImpactSpeed) {
+          effectiveImpactSpeed = closing;
+          targetObb = undefined;
+        }
+      }
+      if (wallBlocked) {
+        const nx = wallPushX || wallPushZ ? wallPushX : -wallEval.wallContactDirX;
+        const nz = wallPushX || wallPushZ ? wallPushZ : -wallEval.wallContactDirZ;
+        const closing = collideVehicles(driver(), fixedBarrier, nx, nz);
+        if (closing > effectiveImpactSpeed) {
+          effectiveImpactSpeed = closing;
+          targetObb = undefined;
+        }
+      }
 
-      if (effectiveImpactSpeed >= 2.4 && hardBlocked) {
-        const trafficAgent = trafficHit?.hitAgent ?? hitTrafficAgents[0];
-        const targetObb = hitOtherCar
-          ? (() => {
-              const pm = getCarMetrics(hitOtherCar.variant);
-              return {
-                x: hitOtherCar.x,
-                z: hitOtherCar.z,
-                yaw: hitOtherCar.yaw,
-                halfLength: hitOtherCar.targetLength ? hitOtherCar.targetLength * 0.49 : pm.halfLength,
-                halfWidth: pm.halfWidth,
-              };
-            })()
-          : hitWorldParkedCar
-            ? {
-                x: hitWorldParkedCar.x,
-                z: hitWorldParkedCar.z,
-                yaw: hitWorldParkedCar.yaw,
-                halfLength: hitWorldParkedCar.halfLength,
-                halfWidth: hitWorldParkedCar.halfWidth,
-              }
-            : trafficAgent
-              ? {
-                  x: trafficAgent.root.position.x,
-                  z: trafficAgent.root.position.z,
-                  yaw: trafficAgent.root.rotation.y + Math.PI,
-                  halfLength: trafficAgent.halfLength,
-                  halfWidth: trafficAgent.halfWidth,
-                }
-              : null;
-
-        const contactOnPlayer = targetObb
-          ? computeClosestPointOnCarObb(
-              nextX,
-              nextZ,
-              car.physics.yaw,
-              carHalfLength,
-              carHalfWidth,
-              targetObb.x,
-              targetObb.z
-            )
-          : null;
+      if (effectiveImpactSpeed >= 2.4) {
         const contactOnTarget = targetObb
           ? computeClosestPointOnCarObb(
               targetObb.x,
@@ -7656,7 +7717,6 @@ export class LabSceneEngine {
           : null;
 
         let playerCrashPlayed = false;
-        let playerCrashApplied = false;
         if (
           shouldAllowCarCrashCooldown(
             nowMs,
@@ -7695,7 +7755,6 @@ export class LabSceneEngine {
             effectiveImpactSpeed
           );
           if (crashEval.applied) {
-            playerCrashApplied = true;
             playerCrashPlayed = true;
             this.lastCarCrashMs = nowMs;
             this.lastCarCrashSpeed = effectiveImpactSpeed;
@@ -7704,7 +7763,6 @@ export class LabSceneEngine {
               crashEval.dentStrength >= 0.55 ? 'large' : 'medium',
               0.7 + crashEval.dentStrength * 0.5
             );
-            if (!trafficOnly) car.physics.speed = -Math.sign(preSignedSpeed || 1) * Math.min(2.6, preSpeed * 0.22);
             if (crashEval.cabinDamage > 0 && !storeNow.playerWasted) {
               storeNow.applyPlayerDamage(crashEval.cabinDamage, 'Benturan Keras di Dalam Mobil');
               if (useLabStore.getState().playerWasted) {
@@ -7715,72 +7773,7 @@ export class LabSceneEngine {
           }
         }
 
-        // Independently damage EVERY collided vehicle (never drop re-parked, parked, or traffic cars behind player cooldown!)
-        let damagedAnyVehicle = false;
-        for (const otherCar of hitOtherCars) {
-          if (otherCar.lastImpactMs && nowMs - otherCar.lastImpactMs < 220) {
-            damagedAnyVehicle = true;
-            continue;
-          }
-          const pm = getCarMetrics(otherCar.variant);
-          const otherHalfLen = otherCar.targetLength ? otherCar.targetLength * 0.49 : pm.halfLength;
-          const otherContact = computeClosestPointOnCarObb(
-            nextX,
-            nextZ,
-            car.physics.yaw,
-            carHalfLength,
-            carHalfWidth,
-            otherCar.x,
-            otherCar.z
-          );
-          const otherHit = classifyWorldImpactZone(
-            otherCar.x,
-            otherCar.z,
-            otherCar.yaw,
-            otherContact.x,
-            otherContact.z,
-            otherHalfLen,
-            pm.halfWidth
-          );
-          const otherDent = otherCar.visual.applyCrashImpact(
-            otherHit.zone,
-            otherHit.localOffsetX,
-            Math.max(effectiveImpactSpeed * 0.88, 2.8)
-          );
-          if (otherDent.applied) {
-            otherCar.lastImpactMs = nowMs;
-            this.broadcastReParkedCarImpact(otherCar);
-            if (!playerCrashPlayed) {
-              soundEngine.playCarCrashCrunch(otherDent.dentStrength);
-              playerCrashPlayed = true;
-            }
-          }
-          damagedAnyVehicle = true;
-        }
-        for (const parkedCar of hitWorldParkedCars) {
-          const parkedContact = computeClosestPointOnCarObb(
-            nextX,
-            nextZ,
-            car.physics.yaw,
-            carHalfLength,
-            carHalfWidth,
-            parkedCar.x,
-            parkedCar.z
-          );
-          const dent = damageWorldCarAtPoint(
-            parkedCar.id,
-            parkedContact.x,
-            parkedContact.z,
-            effectiveImpactSpeed,
-            nowMs
-          );
-          if (dent?.applied && !playerCrashPlayed) {
-            soundEngine.playCarCrashCrunch(dent.dentStrength);
-            playerCrashPlayed = true;
-          }
-          damagedAnyVehicle = true;
-        }
-        for (const ta of hitTrafficAgents) {
+        for (const [ta, taRelSpd] of closingSpeeds) {
           if (!ta.crashCarId) continue;
           const taContact = computeClosestPointOnCarObb(
             nextX,
@@ -7791,7 +7784,6 @@ export class LabSceneEngine {
             ta.root.position.x,
             ta.root.position.z
           );
-          const taRelSpd = closingSpeeds.get(ta) ?? 0;
           if (taRelSpd < 2.4) continue;
           const dent = damageWorldCarAtPoint(
             ta.crashCarId,
@@ -7804,20 +7796,8 @@ export class LabSceneEngine {
             soundEngine.playCarCrashCrunch(dent.dentStrength);
             playerCrashPlayed = true;
           }
-          ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, 3.2);
-          ta.currentSpeed *= 0.2;
-          damagedAnyVehicle = true;
+          ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, .35 + Math.min(2.8, taRelSpd / 6.5));
         }
-        void damagedAnyVehicle;
-        void playerCrashApplied;
-        void contactOnPlayer;
-      } else if (hitIndoorWall) {
-        car.physics.speed *= 0.15;
-      } else if (blockedAlongTravel && !trafficOnly) {
-        if (preSpeed > 6.5) {
-          this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
-        }
-        car.physics.speed *= 0.25;
       }
 
       // Solid NPC interaction at low speed vs exact OBB 4-zone knockdown at >= 2.2 m/s
@@ -7870,18 +7850,13 @@ export class LabSceneEngine {
         const idleAgents =
           idleTrafficHit.hitAgents ?? (idleTrafficHit.hitAgent ? [idleTrafficHit.hitAgent] : []);
         for (const ta of idleAgents) {
-          if (ta.kind === 'MOTOR' && ta.currentSpeed >= 2.2) {
-            this.triggerTrafficMotorKnockdown(
-              ta,
-              prevX,
-              prevZ,
-              Math.max(ta.currentSpeed, 4.0),
-              0,
-              -ta.dirZ * ta.currentSpeed,
-              false
-            );
+          const velocity = trafficBody(ta);
+          const impactSpd = this.pushTraffic(ta, driverBody(car.physics, vehicleMass[car.variant]), idleObb,
+            idleTrafficHit.x-idleObb.x, idleTrafficHit.z-idleObb.z);
+          if (ta.kind === 'MOTOR' && impactSpd >= 2.2) {
+            this.triggerTrafficMotorKnockdown(ta, prevX, prevZ, Math.max(impactSpd,4), velocity.vx, velocity.vz, false);
           }
-          if (ta.crashCarId && ta.currentSpeed >= 2.0) {
+          if (ta.crashCarId && impactSpd >= 2.4) {
             const contactOnPlayer = computeClosestPointOnCarObb(
               idleObb.x,
               idleObb.z,
@@ -7891,7 +7866,6 @@ export class LabSceneEngine {
               ta.root.position.x,
               ta.root.position.z
             );
-            const impactSpd = Math.max(ta.currentSpeed, 4.8);
             const dent = damageWorldCarAtPoint(
               ta.crashCarId,
               contactOnPlayer.x,
@@ -7933,8 +7907,7 @@ export class LabSceneEngine {
                 0.7 + bestStrength * 0.45
               );
             }
-            ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, 2.8);
-            ta.currentSpeed *= 0.2;
+            ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, .35 + Math.min(2.8,impactSpd/6.5));
           }
         }
         const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
@@ -9096,12 +9069,19 @@ export class LabSceneEngine {
         nextZ = tHit.z;
         const dx = nextX - beforeBikeTrafficX, dz = nextZ - beforeBikeTrafficZ;
         const before = tHit.hitAgent && trafficBody(tHit.hitAgent);
-        const speed = before
-          ? collideVehicles(driverBody(bike.physics, vehicleMass.MOTOR), before, dx, dz)
+        const other = tHit.hitAgent;
+        const speed = before && other
+          ? collideVehicles(driverBody(bike.physics, vehicleMass.MOTOR), before, dx, dz, {
+              x: nextX, z: nextZ, yaw: bike.physics.yaw,
+              halfWidth: MOTORCYCLE_OBB_HALF_WIDTH, halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+            }, {
+              x: other.root.position.x, z: other.root.position.z, yaw: other.root.rotation.y,
+              halfWidth: other.halfWidth, halfLength: other.halfLength,
+            })
           : 0;
         if (before && tHit.hitAgent && speed>0.4) {
           const after = trafficBody(tHit.hitAgent);
-          multiplayerService.traffic.report(tHit.hitAgent.id,after.vx-before.vx,after.vz-before.vz);
+          multiplayerService.traffic.report(tHit.hitAgent.id,after.vx-before.vx,after.vz-before.vz,0,(after.spin ?? 0)-(before.spin ?? 0));
         }
         if (!trafficHit || speed > closingSpeed) {
           trafficHit = tHit;
@@ -9257,7 +9237,8 @@ export class LabSceneEngine {
         bike.physics.speed *= 0.15;
       } else {
         actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
-        if (!trafficHit?.hitAgent && (blockedByCar || (intendedDist > 0.01 && actualDist < intendedDist * 0.35))) {
+        if (!trafficHit?.hitAgent && !(preCrashSpeed >= 4.5 && (hitOtherCar || hitWorldParkedCar)) &&
+            (blockedByCar || (intendedDist > 0.01 && actualDist < intendedDist * 0.35))) {
           bike.physics.speed *= 0.25;
         }
       }
@@ -9310,6 +9291,16 @@ export class LabSceneEngine {
         }
       }
 
+      if (preCrashSpeed >= 4.5 && (hitOtherCar || hitWorldParkedCar)) {
+        const parked = hitOtherCar ?? hitWorldParkedCar!;
+        const pushed = this.pushParkedCar(parked.id,
+          hitOtherCar?.visual.getCollisionBox(parked.x, parked.z, parked.yaw) ?? hitWorldParkedCar!,
+          driverBody(bike.physics, vehicleMass.MOTOR), {
+            x: nextX, z: nextZ, yaw: bike.physics.yaw,
+            halfWidth: MOTORCYCLE_OBB_HALF_WIDTH, halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+          }, nextX - prevX - step.dx, nextZ - prevZ - step.dz);
+        if (!pushed && !trafficHit) bike.physics.speed *= .25;
+      }
       const crash = evaluateMotorcycleCrash({
         preCrashSpeed,
         intendedDist,
@@ -9950,6 +9941,28 @@ export class LabSceneEngine {
     );
   }
 
+  private returnIdleVehicles(): void {
+    const mp = useMultiplayerStore.getState();
+    const occupied = occupiedVehicles(mp.remoteStates, Date.now());
+    if (this.activeBike) occupied.add(this.activeBike.id);
+    if (this.activeCar) occupied.add(this.activeCar.id);
+    if (this.seatRequest?.seatedCar) occupied.add(this.seatRequest.vehicleId);
+    const now = multiplayerService.getSyncedNowMs();
+    const cars = this.idleVehicles.due(multiplayerService.getSyncedWorldCars(), occupied, now);
+    const bikes = this.idleVehicles.due(multiplayerService.getSyncedWorldBikes(), occupied, now);
+    // Only one peer publishes each return. All peers observe seat changes so
+    // a host handoff does not reset the ten-minute clock.
+    if (mp.connectionState === 'connected' && mp.onlinePlayerIds.some(id => id < mp.playerId)) return;
+    for (const record of cars) {
+      this.applyWorldCarRecord(record, 'RESTORE', false);
+      multiplayerService.broadcastWorldCarEvent('RESTORE', record);
+    }
+    for (const record of bikes) {
+      this.applyWorldBikeRecord(record, 'RESTORE', false);
+      multiplayerService.broadcastWorldBikeEvent('RESTORE', record);
+    }
+  }
+
   private startLoop(): void {
     if (!this.webglRenderer) return;
     let lastTime = performance.now();
@@ -9976,6 +9989,29 @@ export class LabSceneEngine {
       let phaseCss3dMs = 0;
 
       const lab = useLabStore.getState();
+      if (nowMs >= this.checkParkedAt) {
+        this.checkParkedAt = nowMs + 1000;
+        this.returnIdleVehicles();
+      }
+      // Use elapsed time (not the movement clamp) so all tables stay live even
+      // on a slower device, in another activity or after returning to this tab.
+      const lift = multiplayerService.lift;
+      multiplayerService.tickLift(this.playerPos);
+      const ridingLift=lab.interactionMode==='ROAMING' && !this.activeCar && !this.activeBike &&
+        !this.seatRequest && inCab(this.playerPos);
+      if (ridingLift) this.playerPos.y=lift.y+PLAYER_EYE_HEIGHT;
+      if (this.liftPhase!==lift.state.phase) {
+        this.liftPhase=lift.state.phase;
+        if (ridingLift || (forklikAction(this.playerPos)?.call===lift.floor && !lab.playerWasted)) {
+          if (this.liftPhase==='levelling') soundEngine.playLiftChime();
+          if (this.liftPhase==='opening' || this.liftPhase==='closing') soundEngine.playLiftDoors();
+        }
+      }
+      this.poolBalls.update(rawDeltaMs / 1000, this.playerPos, lift, (shot, elapsed) => {
+        if (shot.shooter === useMultiplayerStore.getState().playerId) {
+          multiplayerService.sendPoolShot(shot, elapsed);
+        }
+      });
       // The full-screen workbench has its own on-demand renderer.
       if (lab.utpOpen) {
         this.updateVoiceSpatial(nowMs);
@@ -9990,11 +10026,6 @@ export class LabSceneEngine {
       }
 
       const tMoveStart = profActive ? performance.now() : 0;
-      this.poolBalls.update(dtSec, this.playerPos, (shot, elapsed) => {
-        if (shot.shooter === useMultiplayerStore.getState().playerId) {
-          multiplayerService.sendPoolShot(shot, elapsed);
-        }
-      });
       if (usePool.getState().table && (lab.interactionMode !== 'ROAMING' || lab.playerWasted || !upstairs(this.playerPos))) {
         usePool.setState({table:undefined});
       }
@@ -10272,6 +10303,7 @@ export class LabSceneEngine {
       }
       this.updateBetuahFoods(worldSimDt);
       this.updateFallenReParkedBikes(worldSimDt);
+      if (this.parkedSlides.size) this.moveHitCars(worldSimDt);
       for (let i = 0; i < this.reParkedCars.length; i += 1) {
         this.reParkedCars[i].visual.updateEffects(worldSimDt, 0);
       }
@@ -10588,7 +10620,7 @@ export class LabSceneEngine {
         } else this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
-          visible: showLocalChar && !this.rideDriver?.car,
+            visible: showLocalChar && !this.rideDriver?.car && !usePool.getState().table,
           hideHead: showLocalFppHeadless,
           armMask: localFppArmMask,
           position: {
@@ -10663,6 +10695,8 @@ export class LabSceneEngine {
           dtSec,
         });
       }
+      const pool = usePool.getState();
+      if (pool.table) pool.updateView?.(this.scene, this.camera, nowMs);
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId(), this.passengers.length ? {
         seats:this.passengers, position:this.playerPos, yaw:this.localAvatarYaw, bike:this.activeBike && {
           variant:this.activeBike.variant, bodyHex:this.activeBike.bodyHex, speed:this.activeBike.physics.speed,
@@ -10670,6 +10704,7 @@ export class LabSceneEngine {
         },
       } : undefined);
       this.fuelScene?.updatePeers(useMultiplayerStore.getState().remoteStates, this.camera, dtSec);
+      this.fuelScene?.updateTraffic(this.courtyardHandle?.fuelCustomer, dtSec);
       this.updateVoiceSpatial(nowMs);
 
       // Simultaneous seat-race tie-breaker: never allow two players to stay overlapping on the same chair
@@ -10830,6 +10865,8 @@ export class LabSceneEngine {
             vehicleYaw: occupied?.yaw,
             vehicleSpeed: driver?.physics.speed,
             vehicleMassKg: body?.mass,
+            vehicleBody: driver && body ? () => driverBody(driver.physics, body.mass) : undefined,
+            crashSpeed: nowMs - this.lastCarCrashMs < 1200 ? this.lastCarCrashSpeed : 0,
             onVehicleImpulse: body?.kick,
             onBikeImpact: this.activeBike ? this.handleBikeTrafficImpact : undefined,
             vehicleHalfWidth: occupied?.halfWidth,
@@ -11883,6 +11920,7 @@ export class LabSceneEngine {
     const dist = Math.hypot(record.x - this.playerPos.x, record.z - this.playerPos.z);
 
     if (action === 'RESTORE') {
+      if (this.activeBike?.id === record.id) return;
       this.removeReParkedBikeById(record.id);
       if (record.sourceParkedId) {
         setParkedMotorcycleTaken(record.sourceParkedId, false);
@@ -12081,6 +12119,7 @@ export class LabSceneEngine {
     z: number;
     yaw: number;
   }): void {
+    const slide = this.parkedSlides.get(entry.id)?.velocity;
     multiplayerService.broadcastWorldCarEvent('IMPACT', {
       id: entry.id,
       sourceParkedId: entry.sourceParkedId,
@@ -12096,6 +12135,7 @@ export class LabSceneEngine {
       z: entry.z,
       yaw: entry.yaw,
       impacts: entry.visual.getRecordedImpacts(),
+      slide: slide && { ...slide },
     });
   }
 
@@ -12112,6 +12152,11 @@ export class LabSceneEngine {
     playSpatialSfx: boolean
   ): void {
     this.fuel.sync(record.id, record.variant, record.fuelMl);
+    this.parkedSlides.delete(record.id);
+    if (record.status === 'PARKED' && record.slide && action !== 'RESTORE' &&
+        multiplayerService.getSyncedNowMs() - record.updatedAt < 4000) {
+      this.parkedSlides.set(record.id, { velocity: { ...record.slide }, local: false });
+    }
     const myId = useMultiplayerStore.getState().playerId;
     const dist = Math.hypot(record.x - this.playerPos.x, record.z - this.playerPos.z);
 
@@ -12173,7 +12218,7 @@ export class LabSceneEngine {
           existing.visual.applyCrashImpact(imp.zone, imp.localOffsetX, imp.impactSpeed);
         }
       }
-      if (playSpatialSfx && action === 'IMPACT' && dist < 36) {
+      if (playSpatialSfx && action === 'IMPACT' && record.impacts.length > curLen && dist < 36) {
         soundEngine.playCarCrashCrunch(0.5);
       }
       return;
@@ -12203,6 +12248,8 @@ export class LabSceneEngine {
     });
     if (playSpatialSfx && action === 'PARK' && dist < 20) {
       soundEngine.playCarDoor(false);
+    } else if (playSpatialSfx && action === 'IMPACT' && record.impacts.length && dist < 36) {
+      soundEngine.playCarCrashCrunch(0.5);
     }
     if (this.reParkedCars.length > 18) {
       const oldest = this.reParkedCars.shift();

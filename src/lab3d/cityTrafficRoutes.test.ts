@@ -211,6 +211,82 @@ function juandaCar(id: string, distanceToNode: number) {
 }
 
 describe('city traffic control', () => {
+  it('fits a motor into a narrow opening between two static rows without touching their flanks', () => {
+    const bike = juandaCar('selip', 115);
+    bike.kind = 'MOTOR';
+    bike.halfLength = .98;
+    bike.halfWidth = .34;
+    bike.currentSpeed = 0;
+    const route = bike.cityRoute!;
+    const start = route.dist;
+    const agents = [bike];
+    for (const lane of [1.4, 4.03, 6.66, 9.29]) {
+      for (const ahead of [3.87, 8.6]) {
+        const car = juandaCar('park' + agents.length, 115 - ahead);
+        car.cityRoute!.laneOffset = lane;
+        const pose = cityRoutePose(car.cityRoute!);
+        car.root.position.set(pose.x, getCourtyardGroundY(pose.x, pose.z), pose.z);
+        car.roamCity = false;
+        car.currentSpeed = 0;
+        agents.push(car);
+      }
+    }
+    route.laneOffset = 4.03;
+    const pos = cityRoutePose(route);
+    bike.root.position.set(pos.x, getCourtyardGroundY(pos.x, pos.z), pos.z);
+    for (let i = 0; i < 180; i++) {
+      stepCityTraffic(agents, .05, undefined, .7, 1);
+      if (route.dist > start + 1 && route.dist < start + 10) {
+        expect(Math.min(...[2.715, 5.345].map(x => Math.abs(x - route.laneOffset)))).toBeLessThan(.15);
+      }
+    }
+    expect(route.dist - start).toBeGreaterThan(13);
+  });
+
+  it.each(['AMBULANCE', 'POLICE'] as const)('dispatches %s along a connected approach and stops at the incident', role => {
+    const unit = juandaCar('response', 30);
+    unit.cityRoute = undefined;
+    unit.emergencyRole = role;
+    unit.emergencyActive = false;
+    unit.emergencyStandbySec = 100;
+    const incident = juandaCar('incident', 85);
+    incident.roamCity = false;
+    incident.currentSpeed = 0;
+    const p = incident.root.position;
+    p.y = getCourtyardGroundY(p.x, p.z);
+    const player = { x: p.x + 8, z: p.z, groundY: p.y, isRagdoll: false };
+    stepCityTraffic([unit, incident], .05, player);
+    expect(unit.emergencyActive).toBe(false);
+    if (role === 'AMBULANCE') { incident.kind = 'MOTOR'; incident.riderState = 'DOWN'; }
+    else incident.postHitStopSec = 2;
+    for (let i = 0; i < 10; ++i) stepCityTraffic([unit, incident], .05, player, .4, 1);
+    expect(unit.emergencySirenActive).toBe(true);
+    expect(unit.root.position.distanceTo(p)).toBeGreaterThan(50);
+    let heard = false;
+    for (let i = 0; i < 500 && unit.emergencySirenActive; i++) {
+      const result = stepStreetTraffic([unit], .05, player);
+      heard ||= result.nearestEmergency?.role === role;
+      stepCityTraffic([unit, incident], .05, player, .4, 1);
+    }
+    expect(heard).toBe(true);
+    expect(unit.root.position.distanceTo(p)).toBeLessThan(12);
+    expect(unit.currentSpeed).toBeLessThan(.5);
+    expect(unit.emergencySirenActive).toBe(false);
+    expect(unit.emergencyDispatchCount).toBe(1);
+  });
+
+  it('gives an approaching emergency unit a clear lane on a city route', () => {
+    const car = juandaCar('yield', 115);
+    const unit = juandaCar('emergency', 135);
+    unit.emergencyRole = 'AMBULANCE';
+    unit.emergencyActive = unit.emergencySirenActive = true;
+    unit.currentSpeed = 13;
+    const lane = car.cityRoute!.laneOffset;
+    for (let t = 0; t < 60; ++t) stepCityTraffic([car, unit], .05, undefined, .4, 1);
+    expect(car.cityRoute!.laneOffset - lane).toBeGreaterThan(1.7);
+    expect(car.cityRoute!.laneOffset + car.halfWidth).toBeLessThan(BANDUNG_ROAD_SEGMENTS[car.cityRoute!.segIndex].halfWidth);
+  });
+
   it('keeps a roaming motorcycle and rider at the crash site through remount', () => {
     const bike = juandaCar('roaming-bike',110);
     bike.kind = 'MOTOR';

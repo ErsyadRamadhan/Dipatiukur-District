@@ -256,6 +256,8 @@ export interface TrafficPlayerInput {
   vehicleHalfLength?: number;
   vehicleSpeed?: number;
   vehicleMassKg?: number;
+  vehicleBody?: () => ReturnType<typeof import('./vehicleContact').driverBody>;
+  crashSpeed?: number;
   onVehicleImpulse?: (dx: number, dz: number) => void;
   onBikeImpact?: (agent: TrafficAgent, closingSpeed: number, pushX: number, pushZ: number) => void;
 }
@@ -1638,6 +1640,49 @@ export function resolveCarObbAgainstTraffic(
   return { x: rx, z: rz, blocked, roofY: null, hitAgent, hitAgents };
 }
 
+function updateEmergencyLights(a: TrafficAgent, clampedDt: number) {
+  const isCode3Emergency = !!a.emergencySirenActive;
+  // Animate roof strobe lightbar & zero-cost additive halos for active Ambulance / Polisi vehicles
+  if (a.emergencyRole && a.emergencyLightRig) {
+    const rig = a.emergencyLightRig;
+    a.emergencyFlashPhase =
+      (a.emergencyFlashPhase ?? 0) + clampedDt * (isCode3Emergency ? 9.5 : 4.0);
+    const cyc = a.emergencyFlashPhase % 2.0;
+    const leftOn = isCode3Emergency
+      ? cyc < 0.22 || (cyc >= 0.34 && cyc < 0.56)
+      : cyc < 0.9;
+    const rightOn = isCode3Emergency
+      ? (cyc >= 1.0 && cyc < 1.22) || (cyc >= 1.34 && cyc < 1.56)
+      : cyc >= 1.0 && cyc < 1.9;
+    const centerOn =
+      isCode3Emergency && ((cyc >= 0.62 && cyc < 0.78) || (cyc >= 1.62 && cyc < 1.78));
+
+    rig.leftLensMat.emissiveIntensity = leftOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
+    rig.rightLensMat.emissiveIntensity = rightOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
+    if (rig.centerLensMat) {
+      rig.centerLensMat.emissiveIntensity = centerOn ? 6.8 : 0.25;
+    }
+    if (rig.leftHalo) rig.leftHalo.visible = Boolean(isCode3Emergency && leftOn);
+    if (rig.rightHalo) rig.rightHalo.visible = Boolean(isCode3Emergency && rightOn);
+    if (rig.groundGlow && rig.groundGlowMat) {
+      const showGlow = Boolean(isCode3Emergency && (leftOn || rightOn));
+      rig.groundGlow.visible = showGlow;
+      if (showGlow) {
+        rig.groundGlowMat.color.setHex(
+          a.emergencyRole === 'POLICE'
+            ? leftOn
+              ? 0x2563eb
+              : 0xef4444
+            : leftOn
+              ? 0xef4444
+              : 0xffffff
+        );
+        rig.groundGlowMat.opacity = 0.24;
+      }
+    }
+  }
+}
+
 /**
  * Steps all Jl. Dipati Ukur vehicles with realistic Bandung street AI:
  * - Solid car-following spacing & emergency braking + klakson for blocking players
@@ -1694,6 +1739,22 @@ export function stepStreetTraffic(
 
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
+
+    // City vehicles (including interpolated peers) skip the legacy DU driver below.
+    // Animate the light bar and project siren Doppler along the actual heading here.
+    if (a.roamCity && a.emergencyRole) {
+      if (a.emergencyActive === false) continue;
+      updateEmergencyLights(a, clampedDt);
+      if (a.emergencySirenActive && player) {
+        const dx = player.x - a.root.position.x, dz = player.z - a.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < (nearestEmergency?.dist ?? 74)) {
+          const yaw = a.root.rotation.y;
+          const approach = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * a.currentSpeed / Math.max(.5, 10 * dist);
+          nearestEmergency = { dist, role: a.emergencyRole, approachNorm: THREE.MathUtils.clamp(approach, -1, 1), sirenActive: true };
+        }
+      }
+    }
 
     // A viewer still animates the rider, but must not respawn or move a host vehicle.
     if (replayCity && a.roamCity) {
@@ -3293,45 +3354,7 @@ export function stepStreetTraffic(
       a.brakeMaterial.emissiveIntensity = brakeLit ? 3.8 : 0.45;
     }
 
-    // Animate roof strobe lightbar & zero-cost additive halos for active Ambulance / Polisi vehicles
-    if (a.emergencyRole && a.emergencyLightRig) {
-      const rig = a.emergencyLightRig;
-      a.emergencyFlashPhase =
-        (a.emergencyFlashPhase ?? 0) + clampedDt * (isCode3Emergency ? 9.5 : 4.0);
-      const cyc = a.emergencyFlashPhase % 2.0;
-      const leftOn = isCode3Emergency
-        ? cyc < 0.22 || (cyc >= 0.34 && cyc < 0.56)
-        : cyc < 0.9;
-      const rightOn = isCode3Emergency
-        ? (cyc >= 1.0 && cyc < 1.22) || (cyc >= 1.34 && cyc < 1.56)
-        : cyc >= 1.0 && cyc < 1.9;
-      const centerOn =
-        isCode3Emergency && ((cyc >= 0.62 && cyc < 0.78) || (cyc >= 1.62 && cyc < 1.78));
-
-      rig.leftLensMat.emissiveIntensity = leftOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
-      rig.rightLensMat.emissiveIntensity = rightOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
-      if (rig.centerLensMat) {
-        rig.centerLensMat.emissiveIntensity = centerOn ? 6.8 : 0.25;
-      }
-      if (rig.leftHalo) rig.leftHalo.visible = Boolean(isCode3Emergency && leftOn);
-      if (rig.rightHalo) rig.rightHalo.visible = Boolean(isCode3Emergency && rightOn);
-      if (rig.groundGlow && rig.groundGlowMat) {
-        const showGlow = Boolean(isCode3Emergency && (leftOn || rightOn));
-        rig.groundGlow.visible = showGlow;
-        if (showGlow) {
-          rig.groundGlowMat.color.setHex(
-            a.emergencyRole === 'POLICE'
-              ? leftOn
-                ? 0x2563eb
-                : 0xef4444
-              : leftOn
-                ? 0xef4444
-                : 0xffffff
-          );
-          rig.groundGlowMat.opacity = 0.24;
-        }
-      }
-    }
+    if (a.emergencyRole) updateEmergencyLights(a, clampedDt);
 
     // 5. Track closest car/angkot & closest motorcycle with Doppler approach speed + pass-by whoosh
     if (player) {

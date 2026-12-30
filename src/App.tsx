@@ -1107,8 +1107,8 @@ export function App() {
   }, []);
 
   return (
-    <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
-      <div ref={containerRef} className="w-full h-full relative" />
+    <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root" data-pool={poolTable}>
+      <div ref={containerRef} className="w-full h-full relative du-viewport" />
       {engineInitError && (
         <div className="du-overlay du-front app-ui">
           <div className="du-sheet du-dark max-w-md p-6 space-y-3 overflow-y-auto">

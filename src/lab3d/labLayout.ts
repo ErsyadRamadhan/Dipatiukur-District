@@ -1,5 +1,6 @@
 import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './tomoroFrontage';
 import { JACKAL, jackalSurface } from './jackalLayout';
+import { HITS, hitsPassageY } from './hitsRadioLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
@@ -639,6 +640,14 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return COURTYARD_UPPER_Y + 0.80;
   }
 
+  // The station's two shallow steps lead to the recessed entrance.
+  if (x >= -23.11 && x <= -21.15 && z >= 25.15 && z <= 35.15) {
+    return COURTYARD_UPPER_Y + .08 + (x < -22.82 ? .09 : .18);
+  }
+  const radioY = hitsPassageY(x,z,COURTYARD_UPPER_Y+.08);
+  if (radioY !== undefined) {
+    return radioY + (x>=HITS.corner && z>=HITS.side && z<=HITS.tileEdge ? .09 : 0);
+  }
   // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + Inkubator + HITS UNIKOM + Kampus Dago apron + open parking lot South of Warung Nasi SPG
   if (
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -19.8 && z >= -14.2 && z <= 3.8) ||
@@ -1046,9 +1055,17 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'hits-radio-alcove-brio', minX: -21.65, maxX: -18.0, minZ: 20.75, maxZ: 22.45 },
   { id: 'hits-radio-alcove-scooters', minX: -18.65, maxX: -17.18, minZ: 23.85, maxZ: 25.15 },
   { id: 'hits-radio-sidewalk-rope-barrier', minX: -32.72, maxX: -32.52, minZ: 28.5, maxZ: 36.8 },
-  { id: 'unikom-narkoba-sign-leg-n', minX: -16.25, maxX: -16.05, minZ: 33.36, maxZ: 33.5 },
-  { id: 'unikom-narkoba-sign-leg-s', minX: -16.25, maxX: -16.05, minZ: 35.5, maxZ: 35.64 },
-  { id: 'hits-radio-main-building', minX: -22.85, maxX: -16.8, minZ: 25.15, maxZ: 36.9 },
+  ...[-1.08,1.08].map((dz,i) => ({id:'unikom-narkoba-sign-leg-'+(i?'s':'n'),
+    minX:HITS.noticeX-.04, maxX:HITS.noticeX+.04, minZ:HITS.noticeZ+dz-.04, maxZ:HITS.noticeZ+dz+.04})),
+  ...HITS.trees.map(([x,z,s],i)=>({id:'hits-tree-'+i,
+    minX:x-s*.37, maxX:x+s*.37, minZ:z-s*.37, maxZ:z+s*.37})),
+  { id:'hits-side-bench', minX:-22.62, maxX:-21.02, minZ:36.92, maxZ:37.38 },
+  { id:'hits-parking-bench', minX:-22.65, maxX:-21.06, minZ:39.48, maxZ:40.04 },
+  { id:'hits-porch-notice', minX:-23.23, maxX:-23.15, minZ:35.10, maxZ:36.81 },
+  { id: 'hits-radio-main-building', minX: -21.23, maxX: -16.8, minZ: 25.15, maxZ: 36.9 },
+  { id: 'hits-radio-side-bay', minX:-22.85, maxX:-21.2, minZ:35.15, maxZ:36.9 },
+  ...[25.35,30.15,34.95].map((z,i)=>({id:'hits-porch-'+i,
+    minX:-22.84, maxX:-22.4, minZ:z-.22, maxZ:z+.22})),
   { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -16.8, minZ: 31.8, maxZ: 36.9, maxY: COURTYARD_UPPER_Y - 0.14 },
   { id: 'satpam-corner-palm', minX: -16.6, maxX: -15.9, minZ: 24.95 + COURTYARD_SOUTH_OFFSET, maxZ: 25.65 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bollards', minX: -14.2, maxX: -13.2, minZ: 15.2 + COURTYARD_SOUTH_OFFSET, maxZ: 16.7 + COURTYARD_SOUTH_OFFSET },
@@ -1060,7 +1077,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Tanjakan West retaining curb & vertical 1.18m South retaining wall separating LUAR LAB from LAPANG PARKIR
   // Tagged with maxY so solid when down in lower courtyard (y=0), but passable from above (y=1.18) so players & vehicles can drop down cleanly!
   { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_UPPER_Y - 0.14 },
-  { id: 'courtyard-kampus-gap-west-cheek', minX: -25.4, maxX: -24.95, minZ: 36.9, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_UPPER_Y - 0.14 },
+  // The west end now has a walkable ramp. Only the parking ledge is solid.
   { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
   // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -12.6..15.82 right to Tanjakan West curb!)
   { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
@@ -1088,10 +1105,10 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'tree-bench-se-1', minX: 10.35, maxX: 12.45, minZ: 44.35 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 46.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.35, minZ: 42.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // South-West Car Parking Lot: North car row (White MPV, Black Accord, Silver SUV, Black SUV)
-  { id: 'car-white-mpv', minX: -14.95, maxX: -12.85, minZ: 26.35 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
+  { id: 'car-white-mpv', minX: -14.95, maxX: -12.85, minZ: COURTYARD_PARKING_LEDGE_Z + .70, maxZ: COURTYARD_PARKING_LEDGE_Z + 5.44 },
+  { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: COURTYARD_PARKING_LEDGE_Z + .70, maxZ: COURTYARD_PARKING_LEDGE_Z + 5.44 },
+  { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: COURTYARD_PARKING_LEDGE_Z + .70, maxZ: COURTYARD_PARKING_LEDGE_Z + 5.44 },
+  { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: COURTYARD_PARKING_LEDGE_Z + .70, maxZ: COURTYARD_PARKING_LEDGE_Z + 5.44 },
   // South Car Row (Covered Shelter SUV + 3 cars parked directly in front of South yellow Pembatas Parkir)
   { id: 'car-sw-shelter-row', minX: -21.55, maxX: -19.25, minZ: 34.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 39.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   { id: 'car-gray-mpv', minX: -6.95, maxX: -4.95, minZ: 27.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
@@ -1223,7 +1240,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-alley-white-hatchback', minX: -22.4 + DIPATI_UKUR_SHIFT_X, maxX: -18.4 + DIPATI_UKUR_SHIFT_X, minZ: -63.3, maxZ: -61.8 },
   // Forklik South Notaris/Guard corner (-65.4 .. -63.8) + walkable 6.4m wide Forklik South IN driveway (-71.8 .. -65.4) + Forklik/CircleK/Jackal front (-114.7 .. -71.8)
   { id: 'dipati-east-forklik-notaris-corner', minX: -29.2 + DIPATI_UKUR_SHIFT_X, maxX: -21.0 + DIPATI_UKUR_SHIFT_X, minZ: -65.4, maxZ: -63.8 },
-  { id: 'forklik-lift', minX: -22.51 + DIPATI_UKUR_SHIFT_X, maxX: -18.59 + DIPATI_UKUR_SHIFT_X, minZ: -83.05, maxZ: -81.17 },
+  { id: 'forklik-lift', minX: -22.51 + DIPATI_UKUR_SHIFT_X, maxX: -18.59 + DIPATI_UKUR_SHIFT_X, minZ: -83.14, maxZ: -81.08 },
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: JACKAL.entry.right, maxZ: -71.8 },
@@ -1453,7 +1470,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'hits-radio-annex-building-north', minX: -23.38, maxX: -21.55, minZ: 10.35, maxZ: 13.6 },
   { id: 'hits-radio-annex-building', minX: -23.38, maxX: -20.2, minZ: 13.6, maxZ: 19.15 },
   { id: 'hits-radio-annex-car-south', minX: -27.45, maxX: -23.22, minZ: 16.6, maxZ: 18.4 },
-  { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.3 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // Hollow walk-in Unikommart (Alfamart) storefront (aligned at x = -23.2; open double glass doorway z = -5.95..-3.75) + roomy denah unikomart fixtures
   { id: 'unikommart-wall-front-north', minX: -23.62, maxX: -23.05, minZ: -13.4, maxZ: -5.95 },
   { id: 'unikommart-wall-front-south', minX: -23.62, maxX: -23.05, minZ: -3.75, maxZ: 3.6 },

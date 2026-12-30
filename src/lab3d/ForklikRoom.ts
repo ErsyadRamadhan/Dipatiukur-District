@@ -1,111 +1,123 @@
 import * as THREE from 'three';
+import layout from './forklikLayout.json';
 import { create } from 'zustand';
-import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, PLAYER_EYE_HEIGHT, PLAYER_RADIUS } from './labLayout';
-import { colors, length, poolTables, radius, width, type TableId, type Shot } from './forklikPool';
+import { PLAYER_EYE_HEIGHT, PLAYER_RADIUS } from './labLayout';
+import { closestFloor, floorY, inForklik, landingAt, north, poolBase, shaft, west, type ForklikFloor } from './forklikFloors';
+import { inCab, type ForklikLift } from './ForklikLift';
+import { length, poolTables, width, type TableId, type Shot } from './forklikPool';
 
-export const usePool = create<{ table?: TableId }>(() => ({}));
-const west = -22.75 + DIPATI_UKUR_SHIFT_X;
-const north = -85.1;
-const floor = COURTYARD_UPPER_Y + .08 + 4.52;
-const tableX = [4.8,10.65];
-const tableZ = 9.12;
+export const usePool = create<{
+  table?: TableId;
+  updateView?: (scene: THREE.Scene, camera: THREE.PerspectiveCamera, now: number) => void;
+}>(() => ({}));
+const beds = layout.tables;
+export const tableFrames = poolTables.map(({id}) => {
+  const level = (2 + Math.floor((id-1)/beds.length)) as ForklikFloor;
+  const {x,z,yaw,red} = beds[(id-1)%beds.length];
+  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), yaw * Math.PI / 180);
+  const center = new THREE.Vector3(west+x, floorY(level)+.847, north+z);
+  const origin = new THREE.Vector3(-length / 2,0,-width / 2).applyQuaternion(rotation).add(center);
+  const hx = yaw === 90 ? .855 : 1.48, hz = yaw === 90 ? 1.48 : .855;
+  return {x,z,hx,hz,center,origin,rotation,red,level};
+});
 
-// Local axes follow world X/Z, measured from the front left of the Blender floor.
+// Local axes follow world X/Z. Openings match the Blender partitions, including
+// the separate WC door, the sink alcove and the hinged glass leaf.
+const baseFrames = tableFrames.slice(0,beds.length);
 const solid = [
-  [0,4.16,1.88,3.98], [0,1.92,0,1.86], [4.63,4.76,0,1.96],
-  [6.39,13.98,0,2.03], [10.31,11.12,1.97,4.94],
-  [0,5.8,5.84,5.99], [7.15,14,5.84,5.99], [13.44,14,10.2,11.56],
-  ...tableX.flatMap(x => [
-    [x-1.42,x+1.42,tableZ-.8,tableZ+.8],
-    [x-1.27,x+1.07,12.49,13.08],
-  ]),
+  [0,shaft.front,1.96,4.04], [0,6.41,1.9,2.05], [8.63,14,1.9,2.05],
+  [4.61,4.77,0,.47], [4.61,4.77,1.52,1.96], [3.60,4.66,1.44,1.51],
+  [.21,1.18,.27,1.13], [4.78,13.97,0,.25], [9.28,12.42,.24,.92],
+  [0,5.8,5.84,5.99], [5.765,5.835,5.93,7.16], [7.15,14,5.84,5.99], [13.44,14,10.2,11.56],
+  ...baseFrames.map(({x,z,hx,hz}) => [x-hx,x+hx,z-hz,z+hz]),
+  ...layout.seats.map(([x,z]) => [x-.86,x+1.44,z-.34,z+.34]),
+  ...layout.pillars.map(([x,z]) => [x-.19,x+.19,z-.19,z+.19]),
 ];
-for (const x of [1.95,7.15,11.95]) {
-  for (const z of [2.9,6.8,10.7]) {
-    if (x===7.15 && z===6.8) continue;
-    solid.push([x-.19,x+.19,z-.19,z+.19]);
-  }
-}
+const withDesk = [...solid,[10.35,11.11,1.96,4.94]];
+const withBench = [...solid,[12.95,13.9,2.25,4.85],[13.1,13.46,5.06,5.44]];
 
 export function upstairs(p: THREE.Vector3) {
-  return p.x >= west && p.x <= west+14 && p.z >= north && p.z <= north+13.6 &&
-    Math.abs(p.y-floor-PLAYER_EYE_HEIGHT) < .32;
+  return inForklik(p.x,p.z) && (landingAt(p.y) ?? 1) > 1;
 }
 
 export function moveUpstairs(p: THREE.Vector3, dx:number, dz:number) {
+  const level = landingAt(p.y);
+  if (!level || level===1) return;
+  const walls = level===2 ? withDesk : withBench;
   const r=PLAYER_RADIUS;
   let x=p.x-west, z=p.z-north;
-  const free = (u:number,v:number) => !solid.some(([x0,x1,z0,z1]) =>
+  const free = (u:number,v:number) => !walls.some(([x0,x1,z0,z1]) =>
     u>x0-r && u<x1+r && v>z0-r && v<z1+r);
-  const nextX=THREE.MathUtils.clamp(x+dx,.78,13.71);
-  const nextZ=THREE.MathUtils.clamp(z+dz,.48,13.29);
-  if (free(nextX,z)) x=nextX;
-  if (free(x,nextZ)) z=nextZ;
-  p.set(west+x,floor+PLAYER_EYE_HEIGHT,north+z);
+  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.17));
+  for (let i=0;i<steps;i++) {
+    const nextX=THREE.MathUtils.clamp(x+dx/steps,.43,13.41);
+    const nextZ=THREE.MathUtils.clamp(z+dz/steps,.48,13.23);
+    if (free(nextX,z)) x=nextX;
+    if (free(x,nextZ)) z=nextZ;
+  }
+  p.set(west+x,floorY(level)+PLAYER_EYE_HEIGHT,north+z);
 }
 
 export function forklikAction(p:THREE.Vector3) {
+  if (!inForklik(p.x,p.z)) return;
   const x=p.x-west, z=p.z-north;
-  const upper = upstairs(p);
-  const ground = COURTYARD_UPPER_Y + .08;
-  if (x > 4.16 && x < 5.68 && Math.abs(z-2.99) < 1.03 &&
-      (upper || Math.abs(p.y-ground-PLAYER_EYE_HEIGHT)<.65)) {
-    return {
-      label:upper ? 'Lift turun · Parkir Lt. 1' : 'Lift naik · Biliar Lt. 2',
-      destination:new THREE.Vector3(west+5.05,(upper ? ground : floor)+PLAYER_EYE_HEIGHT,north+2.99),
-    };
+  if (inCab(p)) return {label:'Panel lift · 1–4',panel:true};
+  const level = landingAt(p.y);
+  if (!level) return;
+  if (x >= shaft.front-.08 && x < 6.06 && Math.abs(z-shaft.center) < 1.16) {
+    return {label:'Panggil lift · L'+level, call:level};
   }
-  if (!upper) return;
-  if (z<6.05) return;
-  for (const table of poolTables) {
-    const dx=Math.max(0,Math.abs(x-tableX[table.id-1])-1.42);
-    const dz=Math.max(0,Math.abs(z-tableZ)-.8);
-    if (dx*dx+dz*dz < 1.32**2) return {label:'Main biliar · Meja '+table.id, table:table.id};
+  if (level===1 || z<6.05) return;
+  let id: TableId | undefined, nearest = 1.32 ** 2;
+  for (let i = (level-2)*beds.length; i < (level-1)*beds.length; i++) {
+    const t = tableFrames[i];
+    const dx = Math.max(0,Math.abs(x-t.x)-t.hx);
+    const dz = Math.max(0,Math.abs(z-t.z)-t.hz);
+    if (dx*dx+dz*dz < nearest) {
+      nearest = dx*dx+dz*dz;
+      id = poolTables[i].id;
+    }
   }
+  if (id) return {label:'Main biliar · Meja '+(1+(id-1)%beds.length), table:id};
 }
 
-// One draw call for both racks. The engine advances the same fixed-step simulation
-// the overhead view reads, including while a player watches from beside a table.
+// The room, tables and players all use the normal game scene.
+// Stream just the billiard equipment when approaching Forklik.
+type Tables = ReturnType<typeof import('../components/lab/pool/room').liveTables>;
 export class ForklikBalls {
-  private mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(radius,16,10),
-    new THREE.MeshStandardMaterial({roughness:.29}),20);
-  private matrix = new THREE.Matrix4();
-  private last = poolTables.map(t=>t.last);
-  private dirty = true;
-  constructor(scene:THREE.Scene) {
-    this.mesh.name='ForklikPoolBalls';
-    this.mesh.position.set(west,floor+.847+radius,north);
-    this.mesh.visible=false;
-    this.mesh.frustumCulled=false;
-    for (let i=0; i<20; i++) this.mesh.setColorAt(i,new THREE.Color(colors[i%10]));
-    scene.add(this.mesh);
-  }
-  update(dt:number,p:THREE.Vector3, settled:(shot:Shot,elapsed:number)=>void) {
-    this.mesh.visible=Math.abs(p.x-west)<36 && Math.abs(p.z-north)<36;
+  private tables?: Tables;
+  private loading = false;
+  private disposed = false;
+  constructor(private scene: THREE.Scene) {}
+
+  update(dt: number, p: THREE.Vector3, lift: ForklikLift, settled: (shot: Shot, elapsed: number) => void) {
     for (const t of poolTables) {
-      if (t.moving || t.last !== this.last[t.id-1]) this.dirty=true;
-      this.last[t.id-1]=t.last;
-      if (t.moving) {
-        t.advance(dt);
-        // Repeat the final layout for peers that missed the initial broadcast.
-        if (!t.moving && t.last) settled(t.last, t.elapsed+1/240);
-      }
+      if (!t.moving) continue;
+      t.advance(dt, dt > .5);
+      if (!t.moving && t.last) settled(t.last, t.elapsed);
     }
-    if (!this.dirty || !this.mesh.visible) return;
-    for (const t of poolTables) {
-      t.balls.forEach((b,i)=>{
-        if (b.out) this.matrix.makeScale(0,0,0);
-        else this.matrix.makeTranslation(tableX[t.id-1]+b.x-length/2,0,tableZ+b.y-width/2);
-        this.mesh.setMatrixAt(10*(t.id-1)+i,this.matrix);
-      });
+    const distance = Math.max(Math.abs(p.x - west - 7), Math.abs(p.z - north - 9.67));
+    if (!this.tables && !this.loading && distance < 50 && typeof document !== 'undefined') {
+      this.loading = true;
+      void import('../components/lab/pool/room').then(({liveTables}) => {
+        if (!this.disposed) {
+          this.tables = liveTables(this.scene, baseFrames, new THREE.Vector3(west, poolBase, north));
+          this.tables.update(false, 0, 2, lift, p);
+        }
+      }).catch(error => console.warn('Forklik', error));
     }
-    this.mesh.instanceMatrix.needsUpdate=true;
-    this.dirty=false;
+    // Street-level players can see the club through the glass, but not the
+    // playing surfaces. The simulation above keeps ticking on every client.
+    const level = closestFloor(p.y);
+    this.tables?.update(distance < 48, dt, level, lift, p);
   }
+
+  get panel() {
+    return this.tables?.panel;
+  }
+
   dispose() {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.mesh.dispose();
+    this.disposed = true;
+    this.tables?.dispose();
   }
 }

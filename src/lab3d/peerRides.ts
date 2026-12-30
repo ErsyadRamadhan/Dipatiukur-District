@@ -141,8 +141,13 @@ export class PeerContacts {
           Math.hypot(x-pos.x,z-pos.z) < a.halfLength+b.halfLength+3 &&
           (x-pos.x)*incoming.nx+(z-pos.z)*incoming.nz > -.5) {
         const speed = Math.min(55,incoming.speed,Math.abs(state.speed)+Math.abs((p.car ?? p.bike)!.speed)+8);
-        const kick = speed*1.12*otherMass/(localMass+otherMass);
-        driverBody(state,localMass).kick(incoming.nx*kick,incoming.nz*kick);
+        const local = driverBody(state, localMass);
+        // Reconstruct the reported normal approach without trusting a peer
+        // to choose our impulse, angular velocity or mass.
+        collideVehicles(local, {
+          mass: otherMass, vx: local.vx + incoming.nx*speed, vz: local.vz + incoming.nz*speed,
+          kick() {},
+        }, incoming.nx, incoming.nz, { ...body, x:x+body.x, z:z+body.z }, b);
         sample.hit = now;
         if (speed > impact) { impact = speed; nx = incoming.nx; nz = incoming.nz; }
       }
@@ -160,7 +165,7 @@ export class PeerContacts {
         z += uz*correction;
         const other = { yaw:b.yaw, speed:(p.car ?? p.bike)!.speed };
         if (now-sample.hit <= 320) break;
-        const closing = collideVehicles(driverBody(state,localMass),driverBody(other,otherMass),ux,uz);
+        const closing = collideVehicles(driverBody(state,localMass),driverBody(other,otherMass),ux,uz,a,b);
         if (closing > 1) {
           sample.hit = now;
           if (sync && vehicle) sync.send({from:sync.id,to:id,source:sync.vehicle,target:vehicle,

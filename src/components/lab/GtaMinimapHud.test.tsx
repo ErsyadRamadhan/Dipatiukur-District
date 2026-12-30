@@ -48,6 +48,13 @@ describe('GtaMinimapHud', () => {
     expect(north90.forward).toBeCloseTo(0, 5);
   });
 
+  it('distinguishes the Forklik hall from the driveway directly below it', () => {
+    expect(getMinimapZoneLabel('LAB', -14.63, 7.36, -73.88, 1, false)).toBe('FORKLIK BILIAR · L2');
+    expect(getMinimapZoneLabel('LAB', -14.63, 2.84, -73.88, 1, false)).toBe('FORKLIK · L1');
+    expect(getMinimapZoneLabel('LAB', -14.63, 11.78, -73.88, 1, false)).toBe('FORKLIK BILIAR · L3');
+    expect(getMinimapZoneLabel('LAB', -14.63, 16.33, -73.88, 1, false)).toBe('FORKLIK BILIAR · L4');
+  });
+
   it('detects dynamic UNIKOM, Unikommart, Hits Radio, Dipati Ukur, and Betuah zone labels', () => {
     expect(getMinimapZoneLabel('LAB', 0, 1.66, 0, 1, false)).toBe('LAB KOMPUTER UNIKOM');
     expect(getMinimapZoneLabel('LAB', -25, 2.84, -3.5, 1, false)).toBe('UNIKOMMART (ALFAMART)');

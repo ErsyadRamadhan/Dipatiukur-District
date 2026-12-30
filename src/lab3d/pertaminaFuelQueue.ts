@@ -96,12 +96,21 @@ export interface FuelStop {
   length: number;
 }
 
+export function queuePump(station: StationId) {
+  return PERTAMINA_PUMPS.find(p => p.station === station && p.number === (station === 'Sekeloa' ? 3 : 1))!;
+}
+
+// Peers already receive the remaining seconds. A shared duration lets a late
+// observer join the nozzle animation at the correct stage without extra data.
+export const serviceSeconds = (agent: Pick<TrafficAgent, 'kind'>) => agent.kind === 'MOTOR' ? 6.8 : 9.2;
+export type FuelCustomer = {agent: TrafficAgent; remaining: number};
+
 function routePoints(station: StationId) {
   const info = stationRoad(station);
   const { road, gates, side } = info;
   const lane = (along: number) => roadPoint(road, along, road.halfWidth * 0.42, side);
   const gate = (id: GateId, depth: GateDepth) => pertaminaGatePoint(station, id, depth);
-  const pump = PERTAMINA_PUMPS.find(p => p.station === station && p.number === (station === 'Sekeloa' ? 3 : 1))!;
+  const pump = queuePump(station);
   // Local coordinates along the island, using the same transform as fuelStations.
   function pad(across: number, back: number) {
     const x = across + (station === 'Sekeloa' ? 1.03 : 1.8);
@@ -191,7 +200,7 @@ export function startPertaminaQueue(agents: readonly TrafficAgent[], station: St
     const lengths = path.getLengths();
     const length = lengths[lengths.length - 1];
     const distance = -lengths[entry.length * 12];
-    agent.fuelStop = { station, phase: 'GO', waitSec: 6 + Math.random() * 4, distance,
+    agent.fuelStop = { station, phase: 'GO', waitSec: serviceSeconds(agent), distance,
       exitDistance: length + distance,
       yieldDistance: lengths[(entry.length + exit.length - 3) * 12] + distance,
       length, path };

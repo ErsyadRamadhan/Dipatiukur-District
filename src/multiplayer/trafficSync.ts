@@ -7,7 +7,7 @@ export interface TrafficPacket {
   seq: number;
   cars?: string;
   stops?: [number,number[]][];
-  hit?: {id: string; dx: number; dz: number; fall: number};
+  hit?: {id: string; dx: number; dz: number; fall: number; spin?: number};
 }
 
 const stride = 16;
@@ -85,6 +85,18 @@ export class TrafficSync {
   private replaying = false;
   private queue = new Map<number,number[]>();
 
+  fuelWait(agent: TrafficAgent, station: 'Sekeloa' | 'Dago') {
+    if (!this.replaying) {
+      const stop = agent.fuelStop;
+      return stop?.station === station && stop.phase === 'WAIT' ? stop.waitSec : 0;
+    }
+    if (!this.queue.size) return 0;
+    const stop = this.queue.get(key(agent));
+    if (!stop || stop[0] !== (station === 'Dago' ? 1 : 0) || stop[1] !== 1 ||
+        !Number.isFinite(stop[2]) || stop[2] > 11) return 0;
+    return Math.max(0, stop[2] - Math.max(0, this.lastFrame - this.received) * .001);
+  }
+
   resume(restore:(a:TrafficAgent,s:number[])=>void, agents=this.agents) {
     if (!this.replaying) return;
     for (const a of agents) {
@@ -113,6 +125,7 @@ export class TrafficSync {
     this.peers.set(p.from,{epoch:p.epoch,seq:p.seq,seen:now});
     if (p.hit && this.leader===this.local && player && this.hits.length<12) {
       const {dx,dz,id,fall}=p.hit;
+      if (p.hit.spin !== undefined && (!Number.isFinite(p.hit.spin) || Math.abs(p.hit.spin) > 5)) return;
       if (![dx,dz,fall].every(Number.isFinite) || Math.hypot(dx,dz)>45 || fall<0 || fall>65) return;
       const a=this.agents.find(a=>a.id===id);
       if (a && Math.hypot(a.root.position.x-player.position.x,a.root.position.z-player.position.z)<14)
@@ -171,10 +184,10 @@ export class TrafficSync {
     return this.poses.size>0 && now-this.received<850;
   }
 
-  report(id:string,dx:number,dz:number,fall=0) {
+  report(id:string,dx:number,dz:number,fall=0,spin?:number) {
     if(!this.send || this.leader===this.local || (!fall && this.lastFrame-this.lastHit<120)) return;
     this.lastHit=this.lastFrame;
-    this.send({from:this.local,epoch:this.epoch,seq:++this.seq,hit:{id,dx,dz,fall}});
+    this.send({from:this.local,epoch:this.epoch,seq:++this.seq,hit:{id,dx,dz,fall,spin}});
   }
   drain(fn:(a:TrafficAgent,h:Impact)=>void) {
     for(const h of this.hits) {

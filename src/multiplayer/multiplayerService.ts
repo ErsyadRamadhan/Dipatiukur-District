@@ -63,6 +63,7 @@ import type { WorkstationId } from '../store/workstationRegistry';
 import type { VehicleFuelState } from './types';
 import { TrafficSync, type TrafficPacket } from './trafficSync';
 import { poolTables, type Shot, type TableId } from '../lab3d/forklikPool';
+import { atDoor, ForklikLift, type LiftCommand } from '../lab3d/ForklikLift';
 import { validFuelMl } from '../lab3d/vehicleFuel';
 import { getDesk, type CableState } from '../lab3d/utp/desk';
 
@@ -108,6 +109,59 @@ function makeEventId(prefix: string): string {
 class MultiplayerService {
   private channel: RealtimeChannel | null = null;
   private poolSeat?: TableId;
+  readonly lift = new ForklikLift();
+  private lastLiftPacket = 0;
+  private lastLiftSent = 0;
+  private liftOwner() {
+    const {playerId, onlinePlayerIds} = useMultiplayerStore.getState();
+    return onlinePlayerIds.reduce((owner, id) => id<owner ? id : owner,playerId);
+  }
+
+  private shareLift(now:number) {
+    const {playerId,connectionState} = useMultiplayerStore.getState();
+    if (!this.channel || connectionState!=='connected' || playerId!==this.liftOwner()) return;
+    this.lastLiftSent=now;
+    void this.channel.send({type:'broadcast', event:'forklik_lift',
+      payload:{from:playerId, time:now, state:{...this.lift.state, queue:[...this.lift.state.queue]}}});
+  }
+
+  pressLift(command:LiftCommand) {
+    const now = this.getSyncedNowMs();
+    if (!this.lift.press(command,now)) return false;
+    const {playerId,connectionState} = useMultiplayerStore.getState();
+    if (this.channel && connectionState==='connected') {
+      if (playerId===this.liftOwner()) this.shareLift(now);
+      else void this.channel.send({type:'broadcast',event:'forklik_lift',
+        payload:{from:playerId,time:now,command}});
+    }
+    return true;
+  }
+
+  // Only the elected peer orders simultaneous calls. Followers integrate
+  // the same door and cabin curves locally instead of streaming mesh poses.
+  tickLift(player:PlayerStateBroadcastPayload['position']) {
+    const lift=this.lift;
+    const previous=lift.state.phase;
+    if (previous==='idle') return;
+    const now=this.getSyncedNowMs();
+    let blocked=false;
+    if (previous==='open' || previous==='closing' || previous==='opening') {
+      blocked=atDoor(player,lift.floor);
+      if (!blocked) {
+        const state=useMultiplayerStore.getState();
+        for (const id of state.onlinePlayerIds) {
+          const peer=state.remoteStates[id];
+          if (peer?.position && Date.now()-peer.sent_at<4500 && atDoor(peer.position,lift.floor)) {
+            blocked=true; break;
+          }
+        }
+      }
+    }
+    lift.advance(now,blocked);
+    if (previous!==lift.state.phase || now-this.lastLiftSent>1250) this.shareLift(now);
+  }
+
+  private poolCue?: PlayerStateBroadcastPayload['poolCue'];
   private passenger?: PlayerStateBroadcastPayload['passenger'];
   private seatVehicle?: string;
   private passengers: string[] = [];
@@ -122,8 +176,19 @@ class MultiplayerService {
 
   setPoolSeat(table?: TableId) {
     this.poolSeat = table;
+    this.poolCue = undefined;
     this.lastBroadcastKey = '';
     this.sendCurrentPlayerStateImmediate();
+  }
+
+  // Piggyback the stance on ordinary throttled position packets (no extra channel).
+  setPoolCue(cue?: PlayerStateBroadcastPayload['poolCue']) {
+    const prev = this.poolCue;
+    if (prev === cue || (prev && cue && prev.revision === cue.revision &&
+        prev.angle === cue.angle && prev.pull === cue.pull && prev.top === cue.top &&
+        prev.side === cue.side && prev.x === cue.x && prev.y === cue.y)) return;
+    this.poolCue = cue;
+    this.lastBroadcastKey = '';
   }
 
   private pendingImpact?: { hit: RideImpact; received: number };
@@ -142,7 +207,7 @@ class MultiplayerService {
     const store = useMultiplayerStore.getState();
     if (this.channel && store.connectionState === 'connected') {
       void this.channel.send({ type:'broadcast', event:'forklik_pool',
-        payload:{from:store.playerId, shot, elapsed} });
+        payload:{from:store.playerId, shot, elapsed, sentAt:this.getSyncedNowMs()} });
     }
   }
   readonly traffic = new TrafficSync();
@@ -382,6 +447,8 @@ class MultiplayerService {
     this.latestCar = null;
     this.latestFuel = undefined;
     this.poolSeat = undefined;
+    this.poolCue = undefined;
+    this.lastLiftPacket=this.lastLiftSent=0;
     this.setRideSeats(undefined, undefined, []);
     this.pendingImpact = undefined;
     this.latestHp = 100;
@@ -708,6 +775,7 @@ class MultiplayerService {
       bike: this.latestBike,
       car: this.latestCar,
       poolSeat: this.poolSeat,
+      poolCue: this.poolCue,
       passenger: !this.latestCar && !this.latestBike ? this.passenger : undefined,
       passengers: this.seatVehicle && this.seatVehicle ===
         (this.latestCar?.worldCarId ?? this.latestBike?.worldBikeId) ? this.passengers : undefined,
@@ -755,6 +823,12 @@ class MultiplayerService {
         // Immediately share our live pose & active room environment so newcomers sync without waiting
         this.sendCurrentPlayerStateImmediate();
         this.handlers.onPeerJoined?.(key);
+        // A newcomer may itself become the next owner, so share the last
+        // landing even if there are no current calls.
+        if (this.lift.state.at) {
+          void channel.send({type:'broadcast', event:'forklik_lift',
+            payload:{from:store.playerId, time:this.getSyncedNowMs(), to:key, state:this.lift.state}});
+        }
         for (const table of poolTables) {
           if (table.last) this.sendPoolShot(table.last, table.elapsed);
         }
@@ -973,13 +1047,30 @@ class MultiplayerService {
       }
     });
 
+    channel.on('broadcast', {event:'forklik_lift'}, ({payload}) => {
+      const {playerId,onlinePlayerIds}=useMultiplayerStore.getState();
+      const now=this.getSyncedNowMs();
+      if (!payload || payload.from===playerId || !onlinePlayerIds.includes(payload.from) ||
+          !Number.isFinite(payload.time) || Math.abs(payload.time-now)>8000) return;
+      if (payload.command && playerId===this.liftOwner()) {
+        this.lift.press(payload.command,now);
+        this.shareLift(now);
+      } else if (payload.state && payload.time>=this.lastLiftPacket &&
+          (payload.to ? payload.to===playerId && !this.lastLiftPacket : payload.from===this.liftOwner())) {
+        if (this.lift.restore(payload.state,now,atDoor(this.latestPosition,payload.state.floor)))
+          this.lastLiftPacket=payload.time;
+      }
+    });
+
     channel.on('broadcast', { event: 'forklik_pool' }, ({payload}) => {
       const store = useMultiplayerStore.getState();
       if (!payload?.shot || payload.from === store.playerId ||
           (!store.onlinePlayerIds.includes(payload.from) && !store.remoteStates[payload.from]) ||
           !Number.isFinite(payload.elapsed) || payload.elapsed < 0 || payload.elapsed > 16) return;
       const table = poolTables.find(t => t.id === payload.shot.table);
-      table?.apply(payload.shot, payload.elapsed);
+      const lag = Number.isFinite(payload.sentAt)
+        ? Math.max(0, Math.min(.5, (this.getSyncedNowMs() - payload.sentAt) / 1000)) : 0;
+      table?.apply(payload.shot, payload.elapsed + lag);
     });
 
     channel.on('broadcast', { event: 'city_traffic' }, ({payload}) => {

@@ -17,6 +17,8 @@ import {
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 import { buildBetuahDipatiUkurStreetscape } from './betuahDipatiUkur';
 import { computeHitsRadioProximity, getHitsRadioStation } from '../audio/hitsRadioAudio';
+import { radioPaving } from './hitsRadioDetails';
+import { HITS } from './hitsRadioLayout';
 import { buildLabRoom } from './RoomBuilder';
 import {
   buildProjectorEmbedUrl,
@@ -522,6 +524,61 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     textures.dispose();
   });
 
+  it('connects the HITS UNIKOM parking walkway to DU around the station and benches', () => {
+    // The parking-side entrance slopes continuously around the return bay,
+    // past both benches, and into the original ground-level guard lane.
+    // Cross between the two posts, clear of the tree trunks and seats.
+    for (const z of [38.16,38.55,39.06]) {
+      let x=-26.4, feet=getCourtyardGroundY(x,z);
+      for(let i=1;i<=105;i++){
+        const next=-26.4+i*.1;
+        const step=resolvePlayerMovement(x,z,next,z,PLAYER_RADIUS,LAB_COLLIDERS,true,undefined,feet);
+        expect(step.x).toBeCloseTo(next);
+        const ground=getCourtyardGroundY(step.x,z);
+        expect(Math.abs(ground-feet)).toBeLessThan(.125);
+        x=step.x;feet=ground;
+      }
+      expect(feet).toBe(0);
+    }
+    const atPost = resolvePlayerMovement(-26.5,37.81,-25.1,37.81,PLAYER_RADIUS,LAB_COLLIDERS,true);
+    expect(atPost.x).toBeLessThanOrEqual(-25.87-PLAYER_RADIUS);
+    expect(getCourtyardGroundY(-21,37.75)).toBeCloseTo(.73);
+    expect(getCourtyardGroundY(-21,38.55)).toBeCloseTo(.64);
+    expect(getCourtyardGroundY(-25.1,38.55)).toBeCloseTo(1.26);
+  });
+
+  it('matches the HITS UNIKOM paving triangles to both ramps and the car park', () => {
+    const streetY = COURTYARD_UPPER_Y + .08;
+    const surf = new THREE.Mesh(
+      radioPaving(-29.8 + DIPATI_UKUR_SHIFT_X, streetY), new THREE.MeshBasicMaterial()
+    );
+    surf.position.y = streetY;
+    surf.updateMatrixWorld();
+    const ray = new THREE.Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    for (const [x,z] of [
+      [-27, 41.5], [-26.3, 38.4], [-24.8, 35.9], [-23.6, 35.3], [-23.31, 36.39],
+      [HITS.corner, 38.5], [-20.35, 39.1], [-18.75, 38.55], [-16.84, 38.22], [-14, 38.22],
+    ]) {
+      ray.ray.origin.set(x, 3, z);
+      const [hit] = ray.intersectObject(surf);
+      expect(hit.point.y).toBeCloseTo(getCourtyardGroundY(x,z) + .024, 4);
+    }
+    surf.geometry.dispose();
+    surf.material.dispose();
+  });
+
+  it('keeps the HITS UNIKOM porch open between the columns, with a solid facade', () => {
+    const step = (x:number, z:number) =>
+      resolvePlayerMovement(-24,z,x,z,PLAYER_RADIUS,LAB_COLLIDERS,true);
+    expect(step(-21.82,28).x).toBeCloseTo(-21.82);
+    expect(getCourtyardGroundY(-22.98,28)).toBeCloseTo(1.35);
+    expect(getCourtyardGroundY(-21.82,28)).toBeCloseTo(1.44);
+    expect(step(-20,28).x).toBeLessThanOrEqual(-21.23-PLAYER_RADIUS);
+    expect(step(-20,30.15).x).toBeLessThanOrEqual(-22.84-PLAYER_RADIUS);
+    expect(step(-20,36.12).x).toBeLessThanOrEqual(-22.85-PLAYER_RADIUS);
+  });
+
   it('allows exploring the expansive UNIKOM campus courtyard outside the Lab and enforces outdoor colliders even when the door is closed', () => {
     // Stepping out through the open glass door into veranda -> courtyard -> Pos Satpam -> East hex walkway
     const outVeranda = resolvePlayerMovement(-3.75, 6.8, -3.75, 8.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -595,12 +652,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(wideSatpamCorridor).toEqual({ x: -16.0, z: 27.6 + S });
     const blockedThickHitsBox = resolvePlayerMovement(-16.0, 27.6 + S, -17.5, 27.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedThickHitsBox.x).toBeGreaterThan(-16.8);
-    const afterHitsGapWalk = resolvePlayerMovement(-18.5, 37.5, -24.2, 37.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(afterHitsGapWalk).toEqual({ x: -24.2, z: 37.5 });
-    expect(getCourtyardGroundY(-24.2, 37.5)).toBe(0);
-    const afterHitsGapWideWalk = resolvePlayerMovement(-18.5, 39.2, -24.2, 39.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(afterHitsGapWideWalk).toEqual({ x: -24.2, z: 39.2 });
-    expect(getCourtyardGroundY(-24.2, 39.2)).toBe(0);
+
 
     // Walk smoothly into the expanded LAPANG PARKIR and South-West car parking lot
     const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S + L + R, 4.0, 31.0 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -1334,21 +1386,25 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(getCourtyardGroundY(-31.5, 15.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-26.5, 15.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
 
-    const walkToMainApron = resolvePlayerMovement(-26.5, 15.0, -27.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(walkToMainApron).toEqual({ x: -27.0, z: 28.0 });
+    // The parked annex car spans x -27.45..-23.22. Walk around its nose.
+    const walkToMainApron = resolvePlayerMovement(-28.5, 15.0, -28.5, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(walkToMainApron.x).toBeCloseTo(-28.5);
+    expect(walkToMainApron.z).toBeCloseTo(28);
     expect(getCourtyardGroundY(-31.5, 28.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-27.0, 28.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
 
     // 2. Solid walls stop players cleanly without walking through visible buildings or barriers
     const blockedHitsAnnex = resolvePlayerMovement(-26.5, 15.0, -23.0, 15.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedHitsAnnex.x).toBeLessThanOrEqual(-23.75);
+    expect(blockedHitsAnnex.x).toBeLessThanOrEqual(-23.38 - PLAYER_RADIUS);
+    expect(blockedHitsAnnex.x).toBeGreaterThan(-23.38 - PLAYER_RADIUS - .12);
 
-    const blockedHitsMain = resolvePlayerMovement(-27.0, 28.0, -21.5, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedHitsMain.x).toBeLessThanOrEqual(-22.85);
+    const blockedHitsMain = resolvePlayerMovement(-27.0, 28.0, -20.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHitsMain.x).toBeLessThanOrEqual(-21.23 - PLAYER_RADIUS);
 
     // 2B. Deeply recessed HITS UNIKOM RADIO alcove ("menjorok ke dalam": z = 19.2..25.2) is walkable to x = -17.6 & stops at recessed Left Wing wall (-17.05)
     const intoRecessedAlcove = resolvePlayerMovement(-26.5, 23.5, -17.6, 23.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(intoRecessedAlcove).toEqual({ x: -17.6, z: 23.5 });
+    expect(intoRecessedAlcove.x).toBeCloseTo(-17.6);
+    expect(intoRecessedAlcove.z).toBeCloseTo(23.5);
     expect(getCourtyardGroundY(-17.6, 23.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
 
     const blockedRecessedLeftWing = resolvePlayerMovement(-17.6, 23.5, -16.5, 23.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -1368,7 +1424,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     // 3. Audited collider fixes: stale Kampus Dago pillars removed, new courtyard/street props solid, studio East doorway wall non-bloated
     const openKampusGateSouthSide = resolvePlayerMovement(-24.8, 51.0, -27.2, 51.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(openKampusGateSouthSide).toEqual({ x: -27.2, z: 51.0 });
+    expect(openKampusGateSouthSide.x).toBeCloseTo(-27.2, 8);
+    expect(openKampusGateSouthSide.z).toBeCloseTo(51, 8);
 
     const blockedKampusGateScooters = resolvePlayerMovement(-27.2, 54.0, -27.2, 56.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedKampusGateScooters.z).toBeLessThan(55.3);
@@ -1546,10 +1603,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const sx = DIPATI_UKUR_SHIFT_X;
 
     // 1. Courtyard: white MPV, HIMA front bench, Pos Satpam waiting chairs
-    const whiteMpvZ = 28.4 + S + L + R;
-    expect(
-      resolvePlayerMovement(-12.0, whiteMpvZ, -13.9, whiteMpvZ, PLAYER_RADIUS, LAB_COLLIDERS, true).x
-    ).toBe(-12.0);
+    const whiteMpvZ = 29.67 + S + L + R;
+    // Substeps take the player up to the bumper, without entering it.
+    const byMpv = resolvePlayerMovement(-12.0, whiteMpvZ, -13.9, whiteMpvZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(byMpv.x).toBeGreaterThanOrEqual(-12.85 + PLAYER_RADIUS);
+    expect(byMpv.x).toBeLessThan(-12.85 + PLAYER_RADIUS + .12);
     expect(
       resolvePlayerMovement(-16.1, 12.2, -16.1, 11.4, PLAYER_RADIUS, LAB_COLLIDERS, true).z
     ).toBe(12.2);

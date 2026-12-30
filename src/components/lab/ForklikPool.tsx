@@ -3,173 +3,431 @@ import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { soundEngine } from '../../audio/soundEngine';
 import { usePool } from '../../lab3d/ForklikRoom';
-import { colors, poolTables, type TableId } from '../../lab3d/forklikPool';
-import { boardH, boardW, drawPool, rail, surface } from './drawPool';
+import { colors, poolTables, type PoolMode, type TableId } from '../../lab3d/forklikPool';
+import { PoolView } from './pool/PoolView';
+import { tipLimit } from '../../lab3d/forklikMotion';
+import { delivery, Pull } from './pool/stroke';
 import './ForklikPool.css';
 
-export default function ForklikPool({id}:{id:TableId}) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{
-    const ui=dialog.current!;
-    const canvas=ui.querySelector('canvas')!;
-    const pen=canvas.getContext('2d')!;
-    const power=ui.querySelector('input')!;
-    const shoot=ui.querySelector<HTMLButtonElement>('.fk-shot')!;
-    const status=ui.querySelector('output')!;
-    const count=ui.querySelector('small')!;
-    const table=poolTables[id-1];
-    const bed=document.createElement('canvas');
-    const badges=ui.querySelectorAll<HTMLElement>('.fk-balls span');
-    let angle=0, frame=0, dirty=true, moving=false, previous=table.last;
-    let allowed=false, previousSeat='', checkSeatsAt=0;
-    const close=()=>usePool.setState({table:undefined});
+function close() {
+  usePool.setState({table: undefined});
+}
+
+export default function ForklikPool({id}: {id: TableId}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const ui = dialog.current!;
+    const surface = ui.querySelector<HTMLElement>('.fk-aim')!;
+    const power = ui.querySelector<HTMLButtonElement>('.fk-pull')!;
+    const track = ui.querySelector<HTMLElement>('.fk-track')!;
+    const amount = ui.querySelector<HTMLElement>('.fk-pull b')!;
+    const shoot = ui.querySelector<HTMLButtonElement>('.fk-shot')!;
+    const camera = ui.querySelector<HTMLButtonElement>('.fk-camera')!;
+    const place = ui.querySelector<HTMLButtonElement>('.fk-place')!;
+    const status = ui.querySelector('output')!;
+    const hint = ui.querySelector('footer')!;
+    const count = ui.querySelector('small')!;
+    const badges = ui.querySelectorAll<HTMLElement>('.fk-balls span');
+    const modes = ui.querySelectorAll<HTMLButtonElement>('.fk-modes button');
+    const table = poolTables[id - 1];
+    const view = new PoolView(table);
+    const tip = ui.querySelector<HTMLButtonElement>('.fk-tip')!;
+    let allowed = false, placing = false, refresh = true;
+    let confirmMode: PoolMode | undefined;
+    let previous = table.last, moving = table.moving, seat = '', checkSeatsAt = 0;
+    let stroke: {start: number; previous: typeof table.last; speed: number; reach: number; duration: number} | undefined;
+    let pull: Pull | undefined;
+    let axis: {id: number; x: number; y: number; dx: number; dy: number; range: number} | undefined;
+    let pointer: {id: number; x: number; y: number; angle: number; elevation: number;
+      moved: boolean; place: boolean} | undefined;
+    const abort = new AbortController();
+    const events = {signal: abort.signal};
     ui.showModal();
+    surface.focus();
     multiplayerService.setPoolSeat(id);
-    table.sound=(speed,pocket)=>soundEngine.playPoolHit(speed,pocket);
-    const resize=new ResizeObserver(()=>{
-      const w=Math.min(2400,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio)));
-      if (!w) return;
-      canvas.width=bed.width=w;
-      canvas.height=bed.height=Math.round(w*boardH/boardW);
-      surface(bed);
-      dirty=true;
-    });
-    resize.observe(canvas);
+    table.sound = (speed, pocket) => soundEngine.playPoolHit(speed, pocket);
 
     function players() {
-      const mp=useMultiplayerStore.getState();
-      const me=mp.playerId || 'local';
-      const seats=[me];
-      if(mp.connectionState==='connected') {
-        const now=Date.now();
-        for(const key in mp.remoteStates) {
-          const player=mp.remoteStates[key];
-          if(key!==me && player.poolSeat===id &&
-              (mp.onlinePlayerIds.includes(key) || now-player.sent_at<6500)) seats.push(key);
+      const mp = useMultiplayerStore.getState();
+      const me = mp.playerId || 'local';
+      const seats = [me];
+      if (mp.connectionState === 'connected') {
+        const now = Date.now();
+        for (const key in mp.remoteStates) {
+          const player = mp.remoteStates[key];
+          if (key !== me && player.poolSeat === id &&
+              (mp.onlinePlayerIds.includes(key) || now - player.sent_at < 6500)) seats.push(key);
         }
       }
       seats.sort();
-      const turn=seats.includes(table.turn)?table.turn:seats[0];
-      return {me,turn,seats,mp};
+      const turn = seats.includes(table.turn) ? table.turn : seats[0];
+      return {me, turn, seats, mp};
     }
 
-    function play() {
-      const {me,turn,seats,mp}=players();
-      if(table.moving || (!table.winner && turn!==me)) return;
-      const next=seats[(seats.indexOf(me)+1)%seats.length];
-      const shot=table.makeShot(me,next,mp.username || 'Pemain',angle,Number(power.value)*.055);
-      if(table.apply(shot)) {
-        if(mp.connectionState==='connected') multiplayerService.sendPoolShot(shot);
-        dirty=true;
+    function play(speed: number) {
+      const {me, turn, seats, mp} = players();
+      if (table.moving || table.over || turn !== me) return;
+      const next = seats[(seats.indexOf(me) + 1) % seats.length];
+      const shot = table.makeShot(me, next, mp.username || 'Pemain', view.angle, speed, view.side, view.top);
+      if (table.apply(shot)) {
+        if (mp.connectionState === 'connected') multiplayerService.sendPoolShot(shot);
       }
     }
 
-    function point(e:PointerEvent) {
-      if(!allowed) return;
-      const rect=canvas.getBoundingClientRect();
-      const x=(e.clientX-rect.left)/rect.width*boardW-rail;
-      const y=(e.clientY-rect.top)/rect.height*boardH-rail;
-      const cue=table.balls[0];
-      if(table.foul && (e.shiftKey || placing)) {
-        if(table.canPlace(x,y)) {
-          cue.x=x;
-          cue.y=y;
+    function rack(mode: PoolMode) {
+      const {me, seats, mp} = players();
+      if (table.moving || stroke || pull) return;
+      if (table.last?.count && !table.over) {
+        if (seats.length > 1 || mode === table.mode) return;
+        if (confirmMode !== mode) {
+          confirmMode = mode;
+          refresh = true;
+          return;
         }
-      } else angle=Math.atan2(y-cue.y,x-cue.x);
-      dirty=true;
+      }
+      const shot = table.newRack(mode, me, mp.username || 'Pemain');
+      if (table.apply(shot) && mp.connectionState === 'connected') multiplayerService.sendPoolShot(shot);
+      updateUI();
+      surface.focus();
     }
-    let placing=false;
-    canvas.onpointerdown=e=>{
-      canvas.setPointerCapture(e.pointerId);
-      const r=canvas.getBoundingClientRect();
-      const cue=table.balls[0];
-      placing=!!table.foul && Math.hypot((e.clientX-r.left)/r.width*boardW-rail-cue.x,
-        (e.clientY-r.top)/r.height*boardH-rail-cue.y)<.085;
-      point(e);
-    };
-    canvas.onpointermove=e=>{ if(canvas.hasPointerCapture(e.pointerId)) point(e); };
-    canvas.onlostpointercapture=()=>{placing=false;};
-    shoot.onclick=play;
-    power.oninput=()=>{dirty=true;};
-    const keys=(e:KeyboardEvent)=>{
-      if(e.key==='Tab') return;
-      e.stopImmediatePropagation();
-      if(e.key==='Escape') { e.preventDefault(); close(); return; }
-      if(e.key==='Enter' && e.target instanceof HTMLButtonElement) return;
-      if(e.code==='Space' || e.key==='Enter') {
-        e.preventDefault();
-        if(!e.repeat) play();
-      }
-      if(!allowed || e.target===power) return;
-      if(e.key==='ArrowLeft' || e.key==='ArrowRight') {
-        angle+=(e.key==='ArrowLeft' ? -1 : 1)*(e.shiftKey ? .001 : .012);
-        dirty=true;
-      }
-      if(e.key==='ArrowUp' || e.key==='ArrowDown') {
-        power.value=String(Number(power.value)+(e.key==='ArrowUp'?2:-2));
-        dirty=true;
-      }
-    };
-    window.addEventListener('keydown',keys,true);
 
-    function render(now=0) {
-      frame=requestAnimationFrame(render);
-      if (!dirty && previous===table.last && moving===table.moving && now<checkSeatsAt) {
-        if (moving) drawPool(pen,bed,table,angle,Number(power.value)/100,false);
+    function release(strength = 0) {
+      if (!pull) return;
+      if (strength && allowed && !placing && !table.moving && !table.over && previous === table.last) {
+        stroke = {start: performance.now(), previous: table.last,
+          ...delivery(strength, pull.amount, view.side, view.top, view.tilt)};
+      }
+      axis = pull = undefined;
+      ui.classList.remove('fk-pulling');
+      refresh = true;
+    }
+
+    function changeView() {
+      if (stroke || pull) return;
+      view.overview = !view.overview;
+      placing = false;
+      pointer = undefined;
+      refresh = true;
+      surface.focus();
+    }
+
+    function changePlacement() {
+      if (!table.foul || !allowed || stroke || pull) return;
+      placing = !placing;
+      view.overview = true;
+      refresh = true;
+      surface.focus();
+    }
+
+    function pick(e: PointerEvent) {
+      const rect = surface.getBoundingClientRect();
+      return view.pick((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    }
+
+    function point(e: PointerEvent, moveBall: boolean) {
+      const p = pick(e);
+      if (!p) return;
+      const cue = table.balls[0];
+      if (moveBall && table.foul) {
+        if (table.canPlace(p.x, p.y)) {
+          cue.x = p.x;
+          cue.y = p.y;
+        }
+      } else if (Math.hypot(p.x - cue.x, p.y - cue.y) > .02) {
+        view.angle = Math.atan2(p.y - cue.y, p.x - cue.x);
+      }
+    }
+
+    function tilt(value: number) {
+      view.elevation = Math.max(.16, Math.min(.95, value));
+    }
+
+    function startPull(e: PointerEvent, dx: number, dy: number) {
+      if (!allowed || pull || pointer || stroke || placing || e.button !== 0) return;
+      const onRail = e.currentTarget === power;
+      const element = onRail ? power : surface;
+      element.setPointerCapture(e.pointerId);
+      const bounds = surface.getBoundingClientRect();
+      // Allow a full backswing even when grabbing near the edge of the screen.
+      const freeX = dx > 0 ? bounds.right - e.clientX : e.clientX - bounds.left;
+      const freeY = dy > 0 ? bounds.bottom - e.clientY : e.clientY - bounds.top;
+      const available = Math.min(freeX / Math.abs(dx || .0001), freeY / Math.abs(dy || .0001));
+      const range = onRail ? track.clientHeight : Math.max(40, Math.min(bounds.height * .26, available - 10));
+      axis = {id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy, range};
+      pull = new Pull(e.timeStamp);
+      ui.classList.add('fk-pulling');
+      refresh = true;
+      surface.focus();
+    }
+    power.addEventListener('pointerdown', e => startPull(e, 0, 1), events);
+    ui.addEventListener('pointermove', e => {
+      if (!pull || !axis || e.pointerId !== axis.id) return;
+      const along = (e.clientX - axis.x) * axis.dx + (e.clientY - axis.y) * axis.dy;
+      const hit = pull.move(along / axis.range, e.timeStamp);
+      if (hit) release(hit);
+    }, events);
+    ui.addEventListener('pointerup', e => {
+      if (axis?.id === e.pointerId) release(pull?.release());
+    }, events);
+    ui.addEventListener('lostpointercapture', e => {
+      if (axis?.id === e.pointerId) release();
+    }, events);
+    window.addEventListener('blur', () => { release(); pointer = undefined; }, events);
+    surface.addEventListener('pointerdown', e => {
+      if (!allowed || stroke || pull || pointer || e.button !== 0) return;
+      const p = pick(e), cue = table.balls[0];
+      const move = !!table.foul && (placing || e.shiftKey || (view.overview && !!p &&
+        Math.hypot(p.x - cue.x, p.y - cue.y) < .075));
+      const rect = surface.getBoundingClientRect();
+      const handle = view.strokeAxis(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+      if (!move && handle) {
+        startPull(e, handle.x, handle.y);
         return;
       }
-      checkSeatsAt=now+180;
-      const {me,turn,seats,mp}=players();
-      const seat=turn+'|'+seats.length;
-      if(previous!==table.last || moving!==table.moving || seat!==previousSeat || dirty) {
-        previous=table.last;
-        moving=table.moving;
-        previousSeat=seat;
-        allowed=!moving && !table.winner && turn===me;
-        const turnText=turn===me ? (seats.length>1?'Giliranmu · ':'') :
-          'Giliran '+(mp.remoteStates[turn]?.username || 'pemain lain')+' · ';
-        status.textContent=table.winner ? table.winner+' menang!' :
-          moving ? 'Pukulan '+table.last?.name :
-          turnText+(table.foul ? table.foul+' · Geser bola putih' : 'Bidik bola '+table.target+' dulu');
-        count.textContent=(table.last?.count ?? 0)+' pukulan';
-        shoot.disabled=!allowed && !table.winner;
-        power.disabled=!allowed;
-        shoot.textContent=table.winner?'Main lagi':'Pukul';
-        ui.querySelector('b')!.textContent=power.value+'%';
-        badges.forEach((el,i)=>{
-          el.classList.toggle('sunk',table.balls[i+1].out);
-          el.classList.toggle('target',!moving && table.target===i+1);
-        });
-        dirty=true;
+      surface.setPointerCapture(e.pointerId);
+      surface.focus();
+      pointer = {id: e.pointerId, x: e.clientX, y: e.clientY, angle: view.angle,
+        elevation: view.elevation, moved: false, place: move};
+      if (move) point(e, true);
+    }, events);
+    surface.addEventListener('pointermove', e => {
+      if (!allowed || !pointer || e.pointerId !== pointer.id || stroke) return;
+      const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
+      if (!pointer.moved && Math.hypot(dx, dy) < 4) return;
+      pointer.moved = true;
+      if (pointer.place || view.overview) point(e, pointer.place);
+      else {
+        view.angle = pointer.angle + dx * (e.shiftKey ? .0004 : .0035);
+        tilt(pointer.elevation + dy * .0025);
       }
-      if(dirty || moving) {
-        drawPool(pen,bed,table,angle,Number(power.value)/100,allowed);
-        dirty=false;
+    }, events);
+    surface.addEventListener('pointerup', e => {
+      if (!pointer || pointer.id !== e.pointerId) return;
+      if (allowed && !stroke && !pointer.moved) point(e, pointer.place);
+      pointer = undefined;
+    }, events);
+    surface.addEventListener('lostpointercapture', () => { pointer = undefined; }, events);
+    surface.addEventListener('wheel', e => {
+      e.preventDefault();
+      if (allowed && !stroke && !pull && !view.overview) tilt(view.elevation + e.deltaY * .00085);
+    }, {...events, passive: false});
+    shoot.addEventListener('click', () => { if (table.over) rack(table.mode); }, events);
+    modes.forEach((el, i) => el.addEventListener('click', () => rack(i ? 9 : 8), events));
+    ui.addEventListener('pointerdown', e => {
+      if (confirmMode && !(e.target as HTMLElement).closest('.fk-modes')) {
+        confirmMode = undefined;
+        refresh = true;
       }
+    }, events);
+    camera.addEventListener('click', changeView, events);
+    place.addEventListener('click', changePlacement, events);
+
+    function setTip(x: number, y: number) {
+      const offset = Math.hypot(x,y);
+      const ratio = offset < .04 ? 0 : Math.min(1, tipLimit / offset);
+      view.side = x * ratio;
+      view.top = y * ratio;
+      tip.style.setProperty('--x', (50 + 38 * view.side / tipLimit) + '%');
+      tip.style.setProperty('--y', (50 - 38 * view.top / tipLimit) + '%');
+      const direction = (view.top > .03 ? 'Atas' : view.top < -.03 ? 'Bawah' : '') +
+        (view.side > .03 ? ' kanan' : view.side < -.03 ? ' kiri' : '');
+      tip.setAttribute('aria-label', 'Titik pukul ' + (direction || 'tengah') + '. WASD untuk geser, X untuk reset.');
     }
-    render();
-    return ()=>{
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      window.removeEventListener('keydown',keys,true);
+    function touchTip(e: PointerEvent) {
+      if (!allowed || pull || stroke || placing) return;
+      const r = tip.getBoundingClientRect();
+      setTip(((e.clientX-r.left)/r.width - .5) * tipLimit/.38, (.5 - (e.clientY-r.top)/r.height) * tipLimit/.38);
+    }
+    tip.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      tip.setPointerCapture(e.pointerId);
+      touchTip(e);
+    }, events);
+    tip.addEventListener('pointermove', e => {
+      if (tip.hasPointerCapture(e.pointerId)) touchTip(e);
+    }, events);
+    tip.addEventListener('click', e => { if (e.detail === 0) setTip(0, 0); }, events);
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Tab') return;
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') { e.preventDefault(); if (pull) release(); else close(); return; }
+      if (e.code === 'KeyC' && !e.repeat) { changeView(); return; }
+      if (e.target instanceof HTMLButtonElement && e.target !== power && e.key === 'Enter') return;
+      if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        if (allowed && !placing && !stroke && !pointer && !pull && !e.repeat) {
+          pull = new Pull(performance.now());
+          ui.classList.add('fk-pulling');
+          refresh = true;
+        }
+        return;
+      }
+      if (!allowed || stroke || pull || placing) return;
+      if (e.code === 'KeyX') setTip(0,0);
+      if (e.code === 'KeyW' || e.code === 'KeyS') setTip(view.side,view.top+(e.code==='KeyW' ? .06 : -.06));
+      if (e.code === 'KeyD' || e.code === 'KeyA') setTip(view.side+(e.code==='KeyD' ? .06 : -.06),view.top);
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        view.angle += (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .001 : .012);
+      }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        tilt(view.elevation + (e.key === 'ArrowUp' ? .025 : -.025));
+      }
+    }, {...events, capture: true});
+    window.addEventListener('keyup', e => {
+      if ((e.code === 'Space' || e.key === 'Enter') && pull && !axis) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pull.hold(performance.now());
+        release(pull.release());
+      }
+    }, {...events, capture: true});
+
+    function updateUI() {
+      const {me, turn, seats, mp} = players();
+      const key = turn + '|' + seats.length + '|' + me;
+      if (!refresh && key === seat && moving === table.moving && previous === table.last) return;
+      if (previous !== table.last || table.moving || me !== turn) release();
+      if (previous !== table.last || seats.length > 1 || pull) confirmMode = undefined;
+      if (previous !== table.last && !table.last?.count) {
+        view.angle = 0;
+        view.overview = false;
+        view.elevation = .23;
+      }
+      if (previous !== table.last) setTip(0,0);
+      seat = key;
+      view.player = me;
+      previous = table.last;
+      moving = table.moving;
+      allowed = !moving && !table.over && me === turn && !stroke;
+      if (!allowed || !table.foul) placing = false;
+      if (!allowed) pointer = undefined;
+      const who = turn === me ? (seats.length > 1 ? 'Giliranmu  ·  ' : '') :
+        'Giliran ' + (mp.remoteStates[turn]?.username || 'pemain lain') + '  ·  ';
+      const group = table.groupFor(turn);
+      const instruction = table.mode === 9 ? 'Bidik bola ' + table.target + ' dulu' :
+        table.canHit(8, turn) ? 'Masukkan bola 8' :
+        group === 'solid' ? 'Bola polos 1–7' : group === 'stripe' ? 'Bola garis 9–15' :
+        table.last?.count ? 'Meja terbuka' : 'Pukulan pembuka';
+      status.textContent = confirmMode ? 'Tekan lagi untuk memulai ulang' :
+        table.loser ? table.loser + ' kalah · ' + table.foul :
+        table.winner ? table.winner + ' menang!' :
+        moving ? 'Pukulan ' + table.last?.name :
+        placing ? 'Pilih posisi bola putih' :
+        who + (table.foul || instruction);
+      count.textContent = (table.last?.count ?? 0) + ' pukulan';
+      shoot.hidden = !table.over;
+      modes.forEach((el, i) => {
+        const mode = i ? 9 : 8;
+        el.setAttribute('aria-pressed', String(table.mode === mode));
+        el.disabled = moving || !!stroke || !!pull || (!!table.last?.count && seats.length > 1 && !table.over);
+        el.textContent = confirmMode === mode ? 'Ulang?' : mode + '-Ball';
+      });
+      power.disabled = !allowed || placing;
+      tip.disabled = !!pull || !!stroke || !allowed || placing;
+      camera.disabled = !!stroke || !!pull;
+      camera.setAttribute('aria-pressed', String(view.overview));
+      camera.querySelector('span')!.textContent = view.overview ? 'Kamera stik' : 'Lihat meja';
+      place.hidden = !(allowed && table.foul);
+      place.textContent = placing ? 'Selesai' : 'Geser putih';
+      hint.textContent = placing ? 'Pilih area kosong' : !allowed ? '' :
+        pull ? 'Lepas untuk memukul' :
+        view.overview ? 'Ketuk untuk membidik' : 'Geser untuk bidik  ·  Tarik stik atau tahan Spasi';
+      ui.classList.toggle('fk-busy', moving || table.over || (me !== turn && !stroke));
+      ui.classList.toggle('fk-eight', table.mode === 8);
+      ui.classList.toggle('fk-placing', placing);
+      badges.forEach((el, i) => {
+        el.hidden = !table.balls[i + 1];
+        el.classList.toggle('sunk', !!table.balls[i + 1]?.out);
+        el.classList.toggle('target', !moving && !table.over && table.canHit(i + 1, turn) &&
+          (table.mode === 9 || !!group || i === 7));
+      });
+      refresh = false;
+    }
+
+    const updateView: NonNullable<ReturnType<typeof usePool.getState>['updateView']> = (scene, camera3D, now) => {
+      let offset = .012;
+      if (stroke) {
+        const t = Math.max(0, (now - stroke.start) / stroke.duration);
+        // Invalidate a pending wind-up if a remote shot arrived in the meantime.
+        if (stroke.previous !== table.last || t >= 1) {
+          if (stroke.previous === table.last) play(stroke.speed);
+          stroke = undefined;
+          refresh = true;
+        } else {
+          offset = stroke.reach * (1 - t * t);
+        }
+      }
+      if (refresh || previous !== table.last || moving !== table.moving || now >= checkSeatsAt) {
+        checkSeatsAt = now + 200;
+        updateUI();
+      }
+      if (pull && !axis) pull.hold(now);
+      if (pull) offset += .245 * pull.amount;
+      const value = Math.round((pull?.amount ?? 0) * 100);
+      const caption = value ? value + '%' : 'Tarik';
+      if (amount.textContent !== caption) {
+        amount.textContent = caption;
+        ui.style.setProperty('--pull', value + '%');
+      }
+      view.update(scene, camera3D, now, allowed && !placing, offset, !!stroke);
+      const {x,y} = table.balls[0];
+      multiplayerService.setPoolCue(allowed || stroke ? {
+        revision: table.last?.revision ?? 0, angle: view.angle, pull: offset,
+        side: view.side, top: view.top, x, y,
+      } : undefined);
+    };
+    usePool.setState({updateView});
+    return () => {
+      abort.abort();
+      if (usePool.getState().updateView === updateView) usePool.setState({updateView: undefined});
       multiplayerService.setPoolSeat();
-      table.sound=undefined;
+      table.sound = undefined;
+      view.dispose();
       ui.close();
     };
-  },[id]);
-  return <dialog ref={dialog} className="fk-pool" aria-label="Biliar Forklik" onCancel={()=>usePool.setState({table:undefined})}>
+  }, [id]);
+
+  return <dialog ref={dialog} className="fk-pool" aria-label="Biliar Forklik" onCancel={close}>
+    <div tabIndex={-1} className="fk-aim" role="application"
+      aria-label="Meja biliar 3D. Panah kiri dan kanan untuk membidik, Shift untuk gerakan halus. Panah atas dan bawah untuk sudut kamera. Tahan lalu lepas Spasi untuk memukul. C untuk kamera."/>
     <header>
-      <strong>Forklik <i>9-BALL</i></strong>
-      <div className="fk-balls">{colors.slice(1).map((color,i)=>
-        <span key={i} style={{backgroundColor:color}}>{i+1}</span>)}</div>
-      <button onClick={()=>usePool.setState({table:undefined})}>Keluar</button>
+      <div className="fk-console">
+        <div className="fk-brand"><strong>Forklik</strong><span>L{2 + Math.floor((id-1)/4)} · Meja 0{1 + (id-1)%4}</span></div>
+        <div className="fk-modes" role="group" aria-label="Mode biliar">
+          <button>8-Ball</button><button>9-Ball</button>
+        </div>
+      </div>
+      <section>
+        <div className="fk-balls">{colors.slice(1).map((color, i) =>
+          <span key={i} style={{backgroundColor: color}}>{i + 1}</span>)}</div>
+        <div className="fk-state"><output aria-live="polite"/><small/></div>
+      </section>
+      <button type="button" className="fk-exit" onClick={close} title="Keluar (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
+        Keluar
+      </button>
     </header>
-    <section><span>Meja 0{id}</span><output aria-live="polite"/><small/></section>
-    <canvas aria-label="Sentuh meja untuk membidik. Panah kiri dan kanan mengatur arah."/>
-    <footer>
-      <label>Daya <input type="range" min="4" max="100" defaultValue="72"/><b/></label>
-      <button className="fk-shot">Pukul</button>
-    </footer>
-    <p>Ketuk meja untuk membidik · Masukkan bola 9 dengan pukulan sah untuk menang</p>
+    <div className="fk-views">
+      <button className="fk-camera" title="Ganti kamera (C)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Lihat meja</span>
+      </button>
+      <button className="fk-place" hidden>Geser putih</button>
+    </div>
+    <button type="button" className="fk-tip" aria-label="Titik pukul tengah. WASD untuk geser, X untuk reset."
+      title="Geser titik pukul · WASD untuk efek · X untuk tengah"><i/></button>
+    <div className="fk-strike">
+      <button className="fk-pull" title="Tarik ke bawah lalu lepaskan, atau tahan Spasi"
+        aria-label="Tarik ke bawah lalu lepas untuk memukul. Atau tahan dan lepas Spasi.">
+        <b>Tarik</b>
+        <span className="fk-track"><i/><span className="fk-grip"/></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6 6-6M6 12l6 6 6-6"/></svg>
+      </button>
+      <button className="fk-shot" hidden>Main lagi</button>
+    </div>
+    <footer/>
   </dialog>;
 }

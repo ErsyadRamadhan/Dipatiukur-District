@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import { HITS, hitsPassageY } from './hitsRadioLayout';
+import { radioGraphics, radioPaving, radioPavingTexture } from './hitsRadioDetails';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 
 export interface HitsRadioMainCarSlot {
@@ -35,7 +37,7 @@ function makeCanvas(width: number, height: number): {
 
 /**
  * Builds crisp, bold 2D `THREE.Shape` glyph contours (normalized height = 1.0) for true 3D
- * extruded channel letters ("HITS UNIKOM" & "RADIO 103.9 FM") — 100% self-contained & jsdom-safe.
+ * extruded channel letters for the two lines of the radio station sign.
  */
 function createChannelGlyphShape(char: string): { shape: THREE.Shape; width: number } | null {
   const s = new THREE.Shape();
@@ -446,42 +448,7 @@ function createReflectiveWindowTexture(
   return trackTex(tex);
 }
 
-function createCobbleCourtyardTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(512, 512);
-  if (!created) return null;
-  const { canvas, ctx } = created;
 
-  ctx.fillStyle = '#97938b';
-  ctx.fillRect(0, 0, 512, 512);
-
-  const brickW = 32;
-  const brickH = 16;
-  const palette = ['#a4a097', '#908c83', '#848078', '#aca89f'];
-
-  for (let row = 0; row < 512 / brickH; row++) {
-    const shift = (row % 2) * (brickW * 0.5);
-    for (let col = -1; col <= 512 / brickW; col++) {
-      ctx.fillStyle = palette[(row * 5 + col + 3) % palette.length];
-      ctx.fillRect(col * brickW + shift + 1, row * brickH + 1, brickW - 2, brickH - 2);
-    }
-  }
-
-  for (let i = 0; i < 320; i++) {
-    const sx = (i * 157) % 512;
-    const sy = (i * 263) % 512;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(30, 41, 59, 0.08)' : 'rgba(255, 255, 255, 0.05)';
-    ctx.fillRect(sx, sy, 8, 8);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 8);
-  return trackTex(tex);
-}
 
 function createCampusNoticeBoardTexture(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture,
@@ -620,7 +587,7 @@ function createHippedRoofGeometry(
  * Builds the 1:1 photo-matched colonial **HITS UNIKOM RADIO 103.9 FM Main Station**
  * (`z = +22.80 .. +37.00`, `14.20m` wide) with a `7.00m - 8.55m` deep conblock parking forecourt,
  * L-shaped white colonial house, 3-column symmetric covered front porch, true 4-sided terracotta
- * hipped `atap limasan` roofs, `"HITS UNIKOM RADIO 103.9 FM"` rooftop sign, and `1.70m` scale reference.
+ * hipped `atap limasan` roofs, `"UNIKOM RADIO 103.9 FM"` rooftop sign, and `1.70m` scale reference.
  */
 export function buildHitsUnikomRadioMainStation(
   options: HitsUnikomRadioMainBuildOptions
@@ -739,8 +706,9 @@ export function buildHitsUnikomRadioMainStation(
     new THREE.MeshStandardMaterial({
       color: windowGlassTex ? 0xffffff : 0x1a3040,
       map: windowGlassTex ?? undefined,
-      roughness: 0.12,
-      metalness: 0.65,
+      roughness: 0.31,
+      metalness: 0.08,
+      emissive: 0x1b2b2c,
     })
   );
   const darkRidgeMat = trackMat(
@@ -759,7 +727,7 @@ export function buildHitsUnikomRadioMainStation(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.48, metalness: 0.12 })
   );
   const chairGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.52 })
+    new THREE.MeshStandardMaterial({ color: 0x049c80, roughness: 0.44 })
   );
   const exposedBrickMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x7c4a38, roughness: 0.9 })
@@ -792,7 +760,8 @@ export function buildHitsUnikomRadioMainStation(
     new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92 })
   );
 
-  const cobbleTex = createCobbleCourtyardTexture(trackTex);
+  const cobbleTex = radioPavingTexture();
+  if (cobbleTex) trackTex(cobbleTex);
   const cobbleMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: cobbleTex ? 0xffffff : 0x97938b,
@@ -815,15 +784,7 @@ export function buildHitsUnikomRadioMainStation(
   );
 
   // 3D Channel-Letter Materials ("Huruf Timbul 3D" acrylic face + white metallic side returns + speaker O emblem)
-  const channelHitsOrangeMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.28,
-      roughness: 0.22,
-      metalness: 0.14,
-    })
-  );
+
   const channelUnikomBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x2563eb,
@@ -866,14 +827,7 @@ export function buildHitsUnikomRadioMainStation(
     })
   );
 
-  const orangeBoardTex = createCampusNoticeBoardTexture(trackTex, 'orange');
-  const orangeBoardMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: orangeBoardTex ?? undefined,
-      roughness: 0.45,
-    })
-  );
+
 
   // =========================================================================
   // 1. DEEP 1:1 CONBLOCK PARKING FORECOURT + FOUNDATION SKIRT (z = +19.2 .. +37.0)
@@ -883,10 +837,10 @@ export function buildHitsUnikomRadioMainStation(
 
   const swInnerX = -29.8 + DIPATI_UKUR_SHIFT_X;
 
-  // Left-wing DEEPLY RECESSED cobblestone parking alcove ("menjorok ke dalam": x = swInnerX .. -16.80, z = 19.20 .. 25.15)
-  addBox(courtyardGroup, -16.8 - swInnerX, 0.06, 5.95, (swInnerX - 16.8) * 0.5, 0.03, 22.175, cobbleMat);
-  // Main porch forecourt (x = -32.80 .. -22.80, z = 25.15 .. 37.00 -> widened +2.0m North)
-  addBox(courtyardGroup, -22.8 - swInnerX, 0.06, 11.85, (swInnerX - 22.8) * 0.5, 0.03, 31.075, cobbleMat);
+  const paving = new THREE.Mesh(trackGeo(radioPaving(swInnerX,groundY)),cobbleMat);
+  paving.name = 'HitsParkingPassage';
+  paving.receiveShadow = true;
+  courtyardGroup.add(paving);
 
   // Faded yellow nose-in parking bay lines (4.8m long x 2.5m wide bays matching Image 2)
   for (const [lx, lz, w] of [
@@ -894,21 +848,12 @@ export function buildHitsUnikomRadioMainStation(
     [-23.6, 22.8, 4.4],
     [-24.4, 25.8, 2.9],
   ] as const) {
-    addBox(courtyardGroup, w, 0.008, 0.09, lx, 0.064, lz, parkingLineMat);
+    addBox(courtyardGroup, w, 0.008, 0.09, lx, 0.03, lz, parkingLineMat);
   }
 
-  // Solid lower stone foundation skirt sealing smoothly to y = -1.32 under main forecourt & recessed alcove
-  addBox(
-    courtyardGroup,
-    9.77 - DIPATI_UKUR_SHIFT_X,
-    1.32,
-    17.7,
-    -24.865 + DIPATI_UKUR_SHIFT_X * 0.5,
-    -0.66,
-    28.05,
-    foundationSkirtMat
-  );
-  addBox(courtyardGroup, 3.2, 1.32, 5.95, -18.4, -0.66, 22.175, foundationSkirtMat);
+  // End the raised foundation at the ramp instead of blocking the passage.
+  addBox(courtyardGroup,-16.8-swInnerX,1.3,15.4,(swInnerX-16.8)/2,-.65,26.9,foundationSkirtMat);
+  addBox(courtyardGroup,HITS.apron-swInnerX,1.3,2.4,(swInnerX+HITS.apron)/2,-.65,35.8,foundationSkirtMat);
 
   group.add(courtyardGroup);
 
@@ -957,9 +902,8 @@ export function buildHitsUnikomRadioMainStation(
   addBox(verandaGroup, 0.08, 1.32, 1.14, -16.79, 1.62, 34.3, darkMetalMat);
   addBox(verandaGroup, 0.1, 1.18, 1.0, -16.78, 1.62, 34.3, studioGlassMat);
   addBox(verandaGroup, 0.11, 1.2, 0.04, -16.775, 1.62, 34.3, brightWhiteMat);
-  addBox(verandaGroup, 1.14, 1.32, 0.08, -18.4, 1.62, 36.86, darkMetalMat);
-  addBox(verandaGroup, 1.0, 1.18, 0.1, -18.4, 1.62, 36.87, studioGlassMat);
-  addBox(verandaGroup, 0.04, 1.2, 0.11, -18.4, 1.62, 36.875, brightWhiteMat);
+  // The side bay returns flush with the porch towards the guard post.
+  addBox(verandaGroup,1.66,3.45+groundY,1.70,-21.974,(3.45-groundY)/2,36,colonialWhiteMat,undefined,true);
 
   // Boxy Rear Upper Volume strictly over PosSatpam North vestibule (x = -16.80..-13.05, z = 25.02..26.90 -> zero overlap with Left Wing roof!)
   const rearBoxMinY = Math.max(2.36, 3.8 - groundY);
@@ -1046,12 +990,10 @@ export function buildHitsUnikomRadioMainStation(
   // Low wooden parcel/bench box tucked below right studio window
   addBox(verandaGroup, 0.48, 0.48, 0.82, -21.48, 0.42, 33.85, woodBoxMat, undefined, true);
 
-  // Right Exposed Wall outside Column 3 (z = 35.15 .. 36.85): 2-pane window + sill + notice plaque
-  addBox(verandaGroup, 0.08, 1.32, 0.98, -21.15, 1.6, 35.95, darkMetalMat);
-  addBox(verandaGroup, 0.1, 1.18, 0.84, -21.16, 1.6, 35.95, studioGlassMat);
-  addBox(verandaGroup, 0.11, 1.2, 0.04, -21.165, 1.6, 35.95, darkMetalMat);
-  addBox(verandaGroup, 0.14, 0.07, 1.08, -21.19, 0.91, 35.95, brightWhiteMat);
-  addBox(verandaGroup, 0.05, 0.52, 0.42, -21.18, 1.65, 35.35, orangeBoardMat);
+  addBox(verandaGroup,.067,1.32,1.07,-22.818,1.60,35.96,darkMetalMat);
+  addBox(verandaGroup,.114,1.21,.043,-22.825,1.60,35.96,brightWhiteMat);
+  addBox(verandaGroup,.135,.065,1.17,-22.852,.91,35.96,brightWhiteMat);
+  addBox(verandaGroup,.074,1.02,1.71,-22.832,.412,36,plinthDadoMat);
 
   // Two terracotta potted tropical plants flanking the colonial porch entrance steps
   const potGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 14));
@@ -1114,26 +1056,22 @@ export function buildHitsUnikomRadioMainStation(
   connectSegment(roofAndSignGroup, WRS, WSE, 0.09, 0.1, darkRidgeMat);
 
   // Main station hipped terracotta roof (x = -21.65 .. -16.72, z = 25.05 .. 36.90, y = 3.45 .. 5.45)
-  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-21.65, -16.72, 25.05, 36.9, 3.45, 5.45, 3.1));
+  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-23.28,-16.29,24.91,37.55,3.45,5.48,2.83));
   const mainRoofMesh = new THREE.Mesh(mainRoofGeo, terracottaRoofMat);
   mainRoofMesh.castShadow = true;
   mainRoofMesh.receiveShadow = true;
   roofAndSignGroup.add(mainRoofMesh);
-  // Crisp perimeter dark-wood listplank fascia & white eave soffit sealing Main Station roof edges
-  addBox(roofAndSignGroup, 0.07, 0.12, 11.88, -21.65, 3.41, 30.975, woodBoxMat);
-  addBox(roofAndSignGroup, 0.07, 0.12, 11.88, -16.72, 3.41, 30.975, woodBoxMat);
-  addBox(roofAndSignGroup, 4.96, 0.12, 0.07, -19.185, 3.41, 25.05, woodBoxMat);
-  addBox(roofAndSignGroup, 4.96, 0.12, 0.07, -19.185, 3.41, 36.9, woodBoxMat);
-  // Subtle white attic soffit connecting porch roof beam (y = 3.32) seamlessly up into main roof eave (3.45)
-  addBox(roofAndSignGroup, 0.45, 0.16, 10.0, -21.38, 3.38, 30.15, brightWhiteMat);
-
-  // Molded clay ridge caps (`bubungan genteng`) along main crown & 4 hip diagonals
-  const RN = new THREE.Vector3(-19.185, 5.47, 27.875);
-  const RS = new THREE.Vector3(-19.185, 5.47, 34.075);
-  const NW = new THREE.Vector3(-21.65, 3.47, 25.05);
-  const SW = new THREE.Vector3(-21.65, 3.47, 36.9);
-  const SE = new THREE.Vector3(-16.72, 3.47, 36.9);
-  const NE = new THREE.Vector3(-16.72, 3.47, 25.05);
+  addBox(roofAndSignGroup,6.96,.097,12.58,-19.785,3.387,31.23,brightWhiteMat);
+  for(const x of [-23.28,-16.29])
+    addBox(roofAndSignGroup,.076,.135,12.68,x,3.405,31.23,woodBoxMat);
+  for(const z of [24.91,37.55])
+    addBox(roofAndSignGroup,7.02,.135,.076,-19.785,3.405,z,woodBoxMat);
+  const RN = new THREE.Vector3(-19.785,5.50,28.40);
+  const RS = new THREE.Vector3(-19.785,5.50,34.06);
+  const NW = new THREE.Vector3(-23.28,3.47,24.91);
+  const SW = new THREE.Vector3(-23.28,3.47,37.55);
+  const SE = new THREE.Vector3(-16.29,3.47,37.55);
+  const NE = new THREE.Vector3(-16.29,3.47,24.91);
   connectSegment(roofAndSignGroup, RN, RS, 0.13, 0.13, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NW, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NE, 0.1, 0.11, darkRidgeMat);
@@ -1144,10 +1082,10 @@ export function buildHitsUnikomRadioMainStation(
   addBox(roofAndSignGroup, 3.76, 0.24, 1.88, -14.93, 3.55, 25.96, rearFlatDeckMat, undefined, true);
   addBox(roofAndSignGroup, 3.84, 0.14, 1.94, -14.93, 3.72, 25.96, brightWhiteMat);
 
-  // Prominent 3D Extruded Channel-Letter Rooftop Sign ("HITS UNIKOM / RADIO 103.9 FM" — Huruf Timbul 3D!)
+  // Two rows of blue channel letters on a steel frame above the porch.
   const channelSignGroup = new THREE.Group();
   channelSignGroup.name = 'HitsRadio3DChannelSign';
-  channelSignGroup.position.set(-22.58, 3.92, 30.15);
+  channelSignGroup.position.set(-23.07, 3.98, 29.02);
   channelSignGroup.rotation.y = -Math.PI / 2;
 
   const glyphGeoCache = new Map<string, { geo: THREE.ExtrudeGeometry; width: number }>();
@@ -1233,38 +1171,15 @@ export function buildHitsUnikomRadioMainStation(
     }
   };
 
-  // Top Row: Bold 3D "HITS" (gold-orange) + "UNIKOM" (cobalt-blue with 3D speaker O)
-  add3DChannelRow(
-    [
-      { text: 'HITS  ', faceMat: channelHitsOrangeMat },
-      { text: 'UNIKOM', faceMat: channelUnikomBlueMat, speakerO: true },
-    ],
-    0.04,
-    0.62,
-    0.14,
-    0.09
-  );
-  // Bottom Row: Crisp 3D "RADIO 103.9 FM" (cobalt-blue)
-  add3DChannelRow(
-    [{ text: 'RADIO 103.9 FM', faceMat: channelUnikomBlueMat }],
-    -0.54,
-    0.36,
-    0.1,
-    0.055
-  );
-
-  // Horizontal dark-steel carrier rails behind both 3D letter rows connecting cleanly to roof struts
-  addBox(channelSignGroup, 6.2, 0.055, 0.055, 0, 0.34, -0.095, darkMetalMat);
-  addBox(channelSignGroup, 4.5, 0.045, 0.055, 0, -0.36, -0.075, darkMetalMat);
-  for (const rx of [-2.55, 0, 2.55]) {
-    addBox(channelSignGroup, 0.05, 0.78, 0.05, rx, -0.02, -0.1, darkMetalMat);
+  add3DChannelRow([{text:'UNIKOM',faceMat:channelUnikomBlueMat,speakerO:true}],.038,.864,.128,.094);
+  add3DChannelRow([{text:'RADIO 103.9 FM',faceMat:channelUnikomBlueMat}],-.488,.355,.104,.054);
+  for(const y of [.31,-.33])
+    addBox(channelSignGroup,4.94,.038,.048,0,y,-.107,galvanizedSteelMat);
+  for(const x of [-2.45,0,2.45]) {
+    addBox(channelSignGroup,.051,1.24,.051,x,.071,-.11,brightWhiteMat);
+    addBox(channelSignGroup,.87,.045,.045,x,-.41,-.5,darkMetalMat);
   }
   roofAndSignGroup.add(channelSignGroup);
-
-  // Slim rear dark steel struts anchoring 3D channel-letter frame into terracotta roof
-  for (const sz of [27.6, 30.15, 32.7]) {
-    addBox(roofAndSignGroup, 0.85, 0.05, 0.05, -22.12, 3.65, sz, darkMetalMat);
-  }
 
   group.add(roofAndSignGroup);
 
@@ -1277,10 +1192,11 @@ export function buildHitsUnikomRadioMainStation(
   // Orange safety traffic cones (left of Column 1 + courtyard foreground, Images 1-3)
   for (const [cx, cz] of [
     [-22.9, 24.6],
-    [-26.4 + DIPATI_UKUR_SHIFT_X, 29.2],
+    [-25.72,32.67],
+    [-27.76,35.36],
   ] as const) {
     const cone = new THREE.Group();
-    cone.position.set(cx, 0.04, cz);
+    cone.position.set(cx, 0.024, cz);
     addBox(cone, 0.32, 0.04, 0.32, 0, 0.02, 0, darkMetalMat);
     const body = new THREE.Mesh(
       trackGeo(new THREE.ConeGeometry(0.11, 0.54, 12)),
@@ -1442,19 +1358,112 @@ export function buildHitsUnikomRadioMainStation(
     propsGroup.add(sc);
   }
 
-  // Black-and-orange "SMOKING AREA" sidewalk totem sign (exact Image 4 foreground detail!)
-  const smokingTotem = new THREE.Group();
-  smokingTotem.position.set(-28.4 + DIPATI_UKUR_SHIFT_X, 0.06, 29.8);
-  addBox(smokingTotem, 0.16, 1.35, 0.24, 0, 0.675, 0, darkMetalMat, undefined, true);
-  addBox(smokingTotem, 0.17, 0.48, 0.25, 0, 1.12, 0, coneOrangeMat);
-  propsGroup.add(smokingTotem);
-
-  // Row of 4 green plastic campus waiting chairs along South wall (Image 1 behind Tree #1)
-  for (const cx of [-22.4, -21.8, -21.2, -20.6]) {
-    addBox(propsGroup, 0.46, 0.06, 0.44, cx, 0.45, 36.74, chairGreenMat, undefined, true);
-    addBox(propsGroup, 0.46, 0.44, 0.06, cx, 0.68, 36.54, chairGreenMat, undefined, true);
-    addBox(propsGroup, 0.05, 0.44, 0.36, cx, 0.22, 36.74, darkMetalMat);
+  // Parking-side arcade. The front wall turns the corner at the veranda,
+  // then steps down to the guard-post approach. All heights are local.
+  const across = new THREE.Group();
+  across.name = 'HitsKamdagArcade';
+  propsGroup.add(across);
+  const base = (x:number) => (hitsPassageY(x,HITS.side,groundY) ?? 0)-groundY;
+  const strip = (x0:number,x1:number,y:number,h:number,z:number,d:number,mat:THREE.Material)=>{
+    const rise=base(x1)-base(x0);
+    const tread=addBox(across,Math.hypot(x1-x0,rise),h,d,(x0+x1)*.5,
+      (base(x1)+base(x0))*.5+y,z,mat);
+    tread.rotation.z=Math.atan2(rise,x1-x0);
+  };
+  for(const [a,b] of [[HITS.corner,HITS.landing],[HITS.landing,HITS.east]]) {
+    strip(a,b,.055,.104,37.352,.994,foundationSkirtMat);
+    for(let i=0;i<2;i++){
+      const n=i?6:7, step=(b-a)/n;
+      for(let j=0;j<n;j++)
+        strip(a+step*j+.012,a+step*(j+1)-.012,.117,.022,37.113+i*.48,.45,plinthDadoMat);
+    }
   }
+  addBox(across,5.97,1.11,.05,-19.802,-.141,36.89,plinthDadoMat);
+  addBox(across,5.99,.072,.10,-19.802,.425,36.914,brightWhiteMat);
+  addBox(across,6.26,.108,1.18,-19.81,2.667,37.401,colonialWhiteMat);
+  addBox(across,6.28,.112,.08,-19.81,2.706,37.955,darkMetalMat);
+  addBox(across,6.24,.066,1.24,-19.81,2.8,37.43,woodBoxMat).rotation.x=.137;
+  for(const x of [-22.69,-19.22,-16.94]){
+    addBox(across,.062,.196,1.042,x,2.571,37.394,darkMetalMat);
+    connectSegment(across,new THREE.Vector3(x,2.13,36.93),new THREE.Vector3(x,2.53,37.55),.032,.032,darkMetalMat);
+  }
+  // Grey metal display case and split window, distribution box, exposed cable.
+  addBox(across,1.575,1.243,.085,-21.55,1.14,36.918,galvanizedSteelMat);
+  addBox(across,.045,1.192,.026,-21.55,1.14,36.969,galvanizedSteelMat);
+  addBox(across,1.617,.054,.167,-21.55,.501,36.953,brightWhiteMat);
+  addBox(across,1.364,1.012,.066,-20.021,1.225,36.924,colonialWhiteMat);
+  addBox(across,.177,.33,.138,-19.19,1.403,36.964,darkMetalMat);
+  addBox(across,.023,1.021,.023,-19.188,2.053,36.934,darkMetalMat);
+  addBox(across,.623,.364,.062,-18.708,1.703,36.92,studioGlassMat);
+  for (const x of [-19,-18.82,-18.6,-18.4])
+    addBox(across,.026,.366,.041,x,1.703,36.957,galvanizedSteelMat);
+  addBox(across,1.226,2.733,.102,-17.641,.621,36.961,darkMetalMat);
+  addBox(across,1.112,1.882,.054,-17.641,.968,37.031,studioGlassMat);
+  // Extend the kick plate down to the tile at the low end of the sloping path.
+  const kickBottom = base(-17.082)+.05;
+  addBox(across,1.118,.03-kickBottom,.052,-17.641,(.03+kickBottom)/2,37.029,galvanizedSteelMat);
+  for(const x of [-17.914,-17.37])
+    addBox(across,.036,1.899,.05,x,.962,37.067,galvanizedSteelMat);
+  addBox(across,.035,.42,.072,-18.112,.291,37.098,chromeMat);
+
+  // Facing banks of moulded, curved polypropylene shells on steel rails.
+  const shell = new THREE.BufferGeometry();
+  const rows=[[-.29,.858,.183],[-.25,.779,.217],[-.205,.549,.229],
+    [-.151,.472,.223],[.073,.441,.224],[.194,.453,.217],[.222,.416,.189]];
+  const verts:number[]=[],indices:number[]=[];
+  for(const [i,[z,y,w]] of rows.entries()) {
+    for(let j=0;j<5;j++){
+      const k=j/2-1;
+      verts.push(k*w,y+k*k*.028,z+k*k*.016);
+      const n=i*5+j;
+      if(i && j) indices.push(n-6,n-1,n,n-6,n,n-5);
+    }
+  }
+  shell.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  shell.setIndex(indices);
+  shell.computeVertexNormals();
+  trackGeo(shell);
+  chairGreenMat.side=THREE.DoubleSide;
+  for(const facing of [1,-1]){
+    const bank = new THREE.Group();
+    bank.position.set(-21.86,base(-21.86)+(facing>0?.128:.024),facing>0?37.204:39.777);
+    bank.rotation.y=facing>0?0:Math.PI;
+    addBox(bank,1.55,.069,.081,0,.372,0,darkMetalMat);
+    for(const dx of [-.53,.53]){
+      addBox(bank,.055,.381,.066,dx,.192,0,darkMetalMat);
+      addBox(bank,.08,.041,.37,dx,.022,0,darkMetalMat);
+    }
+    for(const dx of [-.515,0,.515]){
+      const seat = new THREE.Mesh(shell,chairGreenMat);
+      seat.position.x=dx;
+      bank.add(seat);
+    }
+    across.add(bank);
+  }
+  // Clear a standing avatar under the sign between the two posts.
+  const postHeight = HITS.noticeY+.695;
+  for(const z of [HITS.noticeZ-1.08,HITS.noticeZ+1.08])
+    addBox(across,.065,postHeight,.065,HITS.noticeX,postHeight/2,z,brightWhiteMat);
+  addBox(across,.085,1.396,2.267,HITS.noticeX,HITS.noticeY,HITS.noticeZ,galvanizedSteelMat);
+  addBox(across,.075,.651,1.726,-23.19,1.626,35.955,darkMetalMat);
+  for (const z of [35.17,36.73]) {
+    const bottom = hitsPassageY(-23.19,z,groundY)!-groundY;
+    addBox(across,.043,1.33-bottom,.049,-23.19,(1.33+bottom)*.5,z,darkMetalMat);
+  }
+  // Keep the middle of the path clear. Short sagging chains protect the
+  // trees on either side of the crossing, leaving room to enter from DU.
+  for(const [x0,z0,x1,z1] of [[-25.28,35.32,-23.19,36.73],[-25.83,39.97,-23.24,39.67]]) {
+    const tip=(x:number,z:number)=>{
+      const y=(hitsPassageY(x,z,groundY)??groundY)-groundY;
+      addBox(across,.047,.65,.047,x,y+.325,z,galvanizedSteelMat);
+      return new THREE.Vector3(x,y+.56,z);
+    };
+    const a=tip(x0,z0), b=tip(x1,z1), middle=a.clone().lerp(b,.5);
+    middle.y-=.39;
+    const line=new THREE.QuadraticBezierCurve3(a,middle,b);
+    across.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(line,12,.013,5,false)),ropeMat));
+  }
+  const graphics=radioGraphics(across,trackGeo);
 
   // Low galvanized steel rope-and-post barrier along sidewalk edge (z = 28.5 .. 36.8, leaves 22.8..28.5 open)
   const postZs = [28.5, 31.2, 34.0, 36.8];
@@ -1487,6 +1496,7 @@ export function buildHitsUnikomRadioMainStation(
   group.add(propsGroup);
 
   const dispose = () => {
+    graphics.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

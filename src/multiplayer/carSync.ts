@@ -188,6 +188,9 @@ export function sanitizeWorldCarRecord(raw: unknown): SharedWorldCarRecord | nul
     z: Number(r.z.toFixed(3)),
     yaw: Number(r.yaw.toFixed(3)),
     impacts: sanitizeCarImpactList(r.impacts),
+    slide: status === 'PARKED' && r.slide && [r.slide.x, r.slide.z, r.slide.spin ?? 0].every(Number.isFinite) &&
+      Math.hypot(r.slide.x, r.slide.z) <= 32 && Math.abs(r.slide.spin ?? 0) <= 2.5
+      ? { x: r.slide.x, z: r.slide.z, spin: r.slide.spin ?? 0 } : undefined,
     updatedAt,
     updatedBy,
   };

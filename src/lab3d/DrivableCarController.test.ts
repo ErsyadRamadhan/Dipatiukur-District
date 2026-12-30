@@ -75,8 +75,9 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(lastRes.speed).toBeGreaterThan(metrics.topSpeed);
     expect(lastRes.boosting).toBe(true);
 
-    // Handbrake brings car cleanly to stop
-    for (let i = 0; i < 40; i += 1) {
+    // A boosted sedan cannot lose 25 m/s in two seconds on road tyres.
+    for (let i = 0; i < 72; i += 1) {
+      if (i === 40) expect(state.speed).toBeGreaterThan(4);
       lastRes = stepCarPhysics(
         state,
         { throttle: 0, steer: 0, boost: false, handbrake: true },

@@ -1024,7 +1024,7 @@ export function LabHud({
 
                 {hoveredTarget && !showTouchControls && (
                   <div
-                    className="du-prompt"
+                    className={hoveredTarget.part==='FORKLIK' ? 'du-prompt du-forklik-prompt' : 'du-prompt'}
                     data-testid="interaction-prompt"
                   >
                     {prompt ? <><kbd>{prompt[1]}</kbd><span>{prompt[2]}</span></> : hoveredTarget.actionHint}

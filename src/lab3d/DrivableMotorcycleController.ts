@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { brakeStep, type BrakeState } from './driverBrakes';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import type { PlayerBikeHitBroadcastPayload } from '../multiplayer/types';
 import { isInsideLabRoom } from './labLayout';
@@ -127,7 +128,7 @@ export function getMotorcycleWheelRadius(variant: OpenSourceBikeVariant): number
   return MOTORCYCLE_WHEEL_RADII[variant] ?? 0.24;
 }
 
-export interface MotorcyclePhysicsState {
+export interface MotorcyclePhysicsState extends BrakeState {
   yaw: number;
   speed: number;
   leanZ: number;
@@ -195,59 +196,35 @@ export function stepMotorcyclePhysics(
 
   const topSpeed = boosting ? MOTORCYCLE_BOOST_TOP_SPEED : MOTORCYCLE_NORMAL_TOP_SPEED;
   const accelRate = boosting ? 14.2 : 9.5;
-  const brakeRate = 18.5;
-  const handbrakeRate = 27.0;
-  const coastDrag = 3.2;
+  const coastDrag = 1.45;
   const reverseAccel = 6.2;
 
   let speed = state.speed;
   let isBraking = false;
   let targetAccelPitch = 0;
 
-  if (input.handbrake) {
-    isBraking = Math.abs(speed) > 0.15 || throttle < -0.1;
-    const decel = handbrakeRate * dt;
-    if (Math.abs(speed) <= decel) {
-      speed = 0;
+  const braked = brakeStep(state, speed, throttle, input.handbrake, dt,
+    6.8, 7.9);
+  if (braked !== undefined) {
+    isBraking = true;
+    speed = braked;
+    targetAccelPitch = -.045 * (state.brakePressure ?? 0) * THREE.MathUtils.clamp(speed / 2, -1, 1);
+  } else if (throttle > .05) {
+    const target = topSpeed * throttle;
+    if (speed < target) {
+      speed = Math.min(target, speed + accelRate * throttle * dt);
+      targetAccelPitch = boosting ? 0.038 : 0.022;
     } else {
-      speed -= Math.sign(speed) * decel;
+      speed = Math.max(target, speed - coastDrag * 1.45 * dt);
     }
-    if (speed > 0.5) {
-      targetAccelPitch = -0.045;
-    }
-  } else if (throttle > 0.05) {
-    if (speed < -0.1) {
-      // Braking out of reverse
-      isBraking = true;
-      speed = Math.min(0, speed + brakeRate * dt);
-    } else {
-      const target = topSpeed * throttle;
-      if (speed < target) {
-        speed = Math.min(target, speed + accelRate * throttle * dt);
-        targetAccelPitch = boosting ? 0.038 : 0.022;
-      } else {
-        // Ease down smoothly when releasing Shift boost
-        speed = Math.max(target, speed - coastDrag * 1.45 * dt);
-      }
-    }
-  } else if (throttle < -0.05) {
-    if (speed > 0.18) {
-      isBraking = true;
-      speed = Math.max(0, speed - brakeRate * Math.abs(throttle) * dt);
-      targetAccelPitch = -0.042;
-    } else {
-      const targetRev = MOTORCYCLE_REVERSE_MAX_SPEED * Math.abs(throttle);
-      speed = Math.max(targetRev, speed - reverseAccel * Math.abs(throttle) * dt);
-      isBraking = true;
-    }
+  } else if (throttle < -.05) {
+    isBraking = true;
+    const target = MOTORCYCLE_REVERSE_MAX_SPEED * Math.abs(throttle);
+    speed = speed > target ? Math.max(target, speed + reverseAccel * throttle * dt)
+      : Math.min(target, speed + coastDrag * dt);
   } else {
-    // Natural engine braking + rolling drag
-    const drag = (coastDrag + 0.04 * speed * speed) * dt;
-    if (Math.abs(speed) <= drag) {
-      speed = 0;
-    } else {
-      speed -= Math.sign(speed) * drag;
-    }
+    const drag = (coastDrag + .005 * speed * speed) * dt;
+    speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - drag);
   }
 
   // Smooth steering response
@@ -275,7 +252,7 @@ export function stepMotorcyclePhysics(
   const pitchAlpha = 1 - Math.exp(-8 * dt);
   const accelPitchX = state.accelPitchX + (targetAccelPitch - state.accelPitchX) * pitchAlpha;
 
-  const dist = speed * dt;
+  const dist = .5 * (state.speed + speed) * dt;
   const dx = -Math.sin(yaw) * dist;
   const dz = -Math.cos(yaw) * dist;
   const wheelDeltaRad = dist / 0.24;

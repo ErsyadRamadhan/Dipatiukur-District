@@ -84,8 +84,9 @@ describe('DrivableMotorcycleController', () => {
     expect(last.boosting).toBe(true);
     expect(last.speedKmh).toBeGreaterThanOrEqual(68);
 
-    // Handbrake stops the motorcycle rapidly
-    for (let i = 0; i < 20; i += 1) {
+    // A hard stop still takes several seconds from boost speed.
+    for (let i = 0; i < 70; i += 1) {
+      if (i === 20) expect(state.speed).toBeGreaterThan(8);
       last = stepMotorcyclePhysics(
         state,
         { throttle: 0, steer: 0, boost: false, handbrake: true },

@@ -4,6 +4,7 @@ import { queryBandungCollidersNear } from './BandungRoadNetwork';
 import { getCarMetrics } from './DrivableCarController';
 import { evaluateBikeTransition } from './DrivableMotorcycleController';
 import { FuelProps } from './FuelProps';
+import { queuePump, serviceSeconds, type FuelCustomer } from './pertaminaFuelQueue';
 import type { FuelVehicle } from './FuelService';
 import { PERTAMINA_PUMPS, type FuelPump } from './fuelStations';
 import { getCourtyardGroundY } from './labLayout';
@@ -53,9 +54,8 @@ function clearStaffPath(from: THREE.Vector3, to: THREE.Vector3) {
   return true;
 }
 
-function pumpOutlet(pump: FuelPump, vehicle: FuelVehicle, out: THREE.Vector3) {
+function pumpOutlet(pump: FuelPump, pos: {x:number; z:number}, out: THREE.Vector3) {
   const cos = Math.cos(pump.yaw), sin = Math.sin(pump.yaw);
-  const pos = vehicle.visual.root.position;
   const front = (pos.x - pump.x) * sin + (pos.z - pump.z) * cos >= 0 ? 1 : -1;
   out.set(pump.x + sin * front * 0.34,
     getCourtyardGroundY(pump.x, pump.z) + (pump.station === 'Sekeloa' ? 1.38 : 1.12),
@@ -63,6 +63,10 @@ function pumpOutlet(pump: FuelPump, vehicle: FuelVehicle, out: THREE.Vector3) {
 }
 
 export class FuelServiceScene {
+  private trafficProps?: FuelProps;
+  private trafficPost?: AttendantPost;
+  private readonly trafficPort = new THREE.Vector3();
+  private readonly trafficOutlet = new THREE.Vector3();
   private props?: FuelProps;
   private shot: FuelOrder | null = null;
   private readonly origin = new THREE.Vector3();
@@ -176,6 +180,10 @@ export class FuelServiceScene {
     this.shot = null;
     this.serving = null;
     if (!post) return;
+    this.returnToPost(post);
+  }
+
+  private returnToPost(post: AttendantPost) {
     post.returnDelay = 0.9;
     post.returnVia = null;
     post.canReturn = clearStaffPath(post.position, post.home);
@@ -192,6 +200,72 @@ export class FuelServiceScene {
         }
       }
     }
+  }
+
+  private approach(post: AttendantPost, goal: THREE.Vector3, yaw: number, dt: number) {
+    const pos = post.position;
+    const distance = Math.hypot(goal.x - pos.x, goal.z - pos.z);
+    const walking = distance > .06;
+    const face = distance > .32 ? facing(pos, goal) : yaw;
+    if (walking) {
+      pos.lerp(goal, Math.min(1, 1.68 * dt / distance));
+      pos.y = getCourtyardGroundY(pos.x, pos.z);
+    }
+    post.yaw = turn(post.yaw, face, 1 - Math.exp(-10 * dt));
+    this.actors.updateFuelAttendant(post.pump, pos, post.yaw, walking, dt);
+    return 1 - smooth(distance, .06, .48);
+  }
+
+  // Queue vehicles have a different forward convention from player vehicles.
+  // Share the existing attendant for that pump and yield it to a real order.
+  updateTraffic(find: ((station: FuelPump['station']) => FuelCustomer | undefined) | undefined, dt: number) {
+    const pump = this.station && queuePump(this.station);
+    const job = pump && !this.busy.has(pump) && find?.(pump.station);
+    const post = pump && this.attendants.get(pump);
+    if (this.trafficPost && (post !== this.trafficPost || !job)) {
+      if (!this.busy.has(this.trafficPost.pump)) this.returnToPost(this.trafficPost);
+      this.trafficPost = undefined;
+      if (this.trafficProps) this.trafficProps.group.visible = false;
+    }
+    if (!job || !post || !pump) return;
+    const {agent, remaining} = job;
+    const pos = agent.root.position;
+    const car = agent.kind !== 'MOTOR';
+    const yaw = agent.root.rotation.y + Math.PI;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const side = (pump.x - pos.x) * c - (pump.z - pos.z) * s >= 0 ? 1 : -1;
+    const across = (car ? agent.halfWidth - .04 : .14) * side;
+    const rear = car ? agent.halfLength * .63 : .31;
+    const port = this.trafficPort.set(pos.x + c*across + s*rear,
+      getCourtyardGroundY(pos.x, pos.z) + (car ? .84 : .62), pos.z - s*across + c*rear);
+    const goal = this.aim.set(port.x + c * side * .58 + s * .18, port.y, port.z - s * side * .58 + c * .18);
+    goal.y = getCourtyardGroundY(goal.x, goal.z);
+    this.busy.add(pump);
+    this.trafficPost = post;
+    if (!this.trafficProps) {
+      this.trafficProps = new FuelProps();
+      this.scene.add(this.trafficProps.group);
+    }
+    const props = this.trafficProps;
+    const t = serviceSeconds(agent) - remaining;
+    const reached = this.approach(post, goal, facing(goal, port), dt);
+    const insert = reached * smooth(t, .6, 1.8) * smooth(remaining, .55, 1.3);
+    const carried = smooth(t, 0, .45) * smooth(remaining, .08, .52);
+    this.grip.copy(post.position);
+    this.grip.y += .99;
+    this.grip.x += .25 * Math.cos(post.yaw) - .18 * Math.sin(post.yaw);
+    this.grip.z -= .25 * Math.sin(post.yaw) + .18 * Math.cos(post.yaw);
+    this.aim.set(port.x + c * side * .18, port.y + .15, port.z - s * side * .18);
+    this.grip.lerp(this.aim, insert);
+    this.actors.reachForFuelProp(pump, this.grip, carried, this.nozzleHand, insert * (car ? .52 : .78));
+    props.group.visible = carried > 0;
+    props.cash.visible = false;
+    props.cap.visible = insert > .1;
+    props.cap.position.copy(port);
+    props.cap.rotation.set(0, yaw, car ? -side * Math.PI / 2 : 0, 'YXZ');
+    pumpOutlet(pump, pos, this.trafficOutlet);
+    this.nozzleHand.lerp(this.trafficOutlet, 1 - carried);
+    props.updateNozzle(this.trafficOutlet, this.nozzleHand, port, yaw + (side === 1 ? Math.PI : 0), insert, true);
   }
 
   private idleAt(post: AttendantPost, x: number, z: number, dt: number) {
@@ -245,7 +319,7 @@ export class FuelServiceScene {
     this.yaw = vehicle.physics.yaw;
     const { x, z } = vehicle.visual.root.position;
     this.origin.set(x, vehicle.groundY, z);
-    pumpOutlet(pump, vehicle, this.counter);
+    pumpOutlet(pump, vehicle.visual.root.position, this.counter);
     const across = (pump.x - x) * Math.cos(this.yaw) - (pump.z - z) * Math.sin(this.yaw);
     const side = this.side = across >= 0 ? 1 : -1;
     const port = order.tank.spec.port;
@@ -342,10 +416,12 @@ export class FuelServiceScene {
     const t = order.elapsed, pay = t - order.fillEnd, done = t - order.payEnd;
     const seat = order.tank.spec.port === 'seat';
     const open = smooth(t, 0.65, 1.26) * (1 - smooth(pay, 0.4, 0.94));
-    const insert = smooth(t, 1.2, order.prepareDuration) * (1 - smooth(pay, 0, 0.41));
+    const staffYaw = turn(facing(this.staff, this.port), facing(this.staff, this.customer), smooth(pay, .45, 1.18));
+    const post = this.attendants.get(pump)!;
+    const reached = this.approach(post, this.staff, staffYaw, dt);
+    const insert = reached * smooth(t, 1.2, order.prepareDuration) * (1 - smooth(pay, 0, 0.41));
     const exchange = smooth(pay, 0.95, 1.65) * (1 - smooth(pay, 1.91, 2.56));
     const stand = smooth(t, 0.65, 1.16) * (1 - smooth(done, 0.15, 0.65));
-    const turnToPay = smooth(pay, 0.45, 1.18);
     const rider = this.riderPose(order, vehicle);
     vehicle.visual.setSeatOpen?.(seat ? open : 0);
     props.cap.visible = seat ? open > 0.1 : insert > 0.05;
@@ -357,16 +433,10 @@ export class FuelServiceScene {
       bikeRide: rider, emote: null, isAirborne: false, verticalVelocity: 0, dtSec: dt,
     });
 
-    const staffYaw = turn(facing(this.staff, this.port), facing(this.staff, this.customer), turnToPay);
-    this.actors.updateFuelAttendant(pump, this.staff, staffYaw, false, dt);
-    const post = this.attendants.get(pump)!;
-    post.position.copy(this.staff);
-    post.yaw = staffYaw;
-
     // Keep the handle in the right hand and guide the metal tip into the filler neck.
-    this.grip.copy(this.staff);
-    this.grip.x += 0.25 * Math.cos(staffYaw) - 0.2 * Math.sin(staffYaw);
-    this.grip.z -= 0.25 * Math.sin(staffYaw) + 0.2 * Math.cos(staffYaw);
+    this.grip.copy(post.position);
+    this.grip.x += 0.25 * Math.cos(post.yaw) - 0.2 * Math.sin(post.yaw);
+    this.grip.z -= 0.25 * Math.sin(post.yaw) + 0.2 * Math.cos(post.yaw);
     this.grip.y += 0.91;
     this.aim.copy(this.port);
     this.aim.x += Math.cos(this.yaw) * this.side * 0.18;
@@ -418,6 +488,8 @@ export class FuelServiceScene {
   }
 
   hide() {
+    if (this.trafficProps) this.trafficProps.group.visible = false;
+    this.trafficPost = undefined;
     this.shot = null;
     this.serving = null;
     if (this.station) this.actors.hideFuelAttendants();
@@ -430,5 +502,6 @@ export class FuelServiceScene {
     this.peers.clear();
     this.hide();
     this.props?.dispose();
+    this.trafficProps?.dispose();
   }
 }

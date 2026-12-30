@@ -28,6 +28,7 @@ import {
   UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from '../../lab3d/labLayout';
+import { closestFloor, inForklik } from '../../lab3d/forklikFloors';
 import {
   BANDUNG_DUMMY_BUILDINGS,
   DAGO_SHOE_SHOP,
@@ -618,6 +619,10 @@ export function getMinimapZoneLabel(
   }
   if (x >= -32.0 + sx && x <= -11.0 + sx && z >= -124.5 && z <= -114.0) {
     return 'JL. RADEN PATAH';
+  }
+  if (inForklik(x,z)) {
+    const level = closestFloor(y);
+    return level === 1 ? 'FORKLIK · L1' : 'FORKLIK BILIAR · L' + level;
   }
   if (x >= -5.4 && x <= 5.4 && z >= -7.6 && z <= 7.6) {
     return 'LAB KOMPUTER UNIKOM';

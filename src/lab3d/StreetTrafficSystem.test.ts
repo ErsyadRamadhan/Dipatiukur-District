@@ -21,7 +21,7 @@ import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomMiracleBuilding } from './UnikomMiracleBuilder';
-import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import { DIPATI_UKUR_SHIFT_X, MIRACLE_COURTYARD_BOUNDS } from './labLayout';
 
 function makeTrafficAgent(overrides: Partial<TrafficAgent> = {}): TrafficAgent {
   const root = new THREE.Group();
@@ -787,7 +787,15 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(miracle.bikeSlots).toHaveLength(5);
 
     miracle.group.updateMatrixWorld(true);
+    // The inner court extends behind the street wing, with a 40 cm west wall.
+    const rear = miracle.group.getObjectByName('UnikomMiracleWhiteCorridorBehindGate')!;
+    const parent = rear.parent!;
+    const whole = new THREE.Box3().setFromObject(miracle.group);
+    expect(whole.min.x).toBeCloseTo(MIRACLE_COURTYARD_BOUNDS.minSx - 0.2, 4);
+    expect(whole.max.x).toBeLessThanOrEqual(-47.1);
+    rear.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(miracle.group);
+    parent.add(rear);
     expect(Number.isFinite(bounds.min.x)).toBe(true);
     expect(Number.isFinite(bounds.max.x)).toBe(true);
     expect(bounds.max.x).toBeLessThanOrEqual(-47.1);

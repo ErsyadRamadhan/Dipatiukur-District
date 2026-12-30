@@ -404,6 +404,40 @@ class SoundEngine {
     }
   }
 
+  playLiftChime(): void {
+    const ctx=this.ensureContext(), vol=this.getVolume();
+    if (!ctx || vol<=0) return;
+    const now=ctx.currentTime;
+    for (const [hz,level,decay] of [[824,.056,.86],[1662,.016,.45],[2184,.006,.21]]) {
+      const bell=ctx.createOscillator(), envelope=ctx.createGain();
+      bell.frequency.value=hz;
+      envelope.gain.setValueAtTime(.0001,now);
+      envelope.gain.linearRampToValueAtTime(level*vol,now+.009);
+      envelope.gain.exponentialRampToValueAtTime(.0001,now+decay);
+      bell.connect(envelope).connect(ctx.destination);
+      bell.start(now); bell.stop(now+decay+.01);
+    }
+  }
+
+  playLiftDoors(): void {
+    const ctx=this.ensureContext(), vol=this.getVolume();
+    if (!ctx || vol<=0) return;
+    const now=ctx.currentTime;
+    const roller=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+    roller.buffer=this.getFoleyNoiseBuffer(ctx);
+    roller.loop=true;
+    filter.type='lowpass';
+    filter.frequency.setValueAtTime(320,now);
+    filter.frequency.linearRampToValueAtTime(1300,now+.44);
+    filter.frequency.linearRampToValueAtTime(310,now+1.02);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(.095*vol,now+.33);
+    gain.gain.linearRampToValueAtTime(0,now+1.02);
+    roller.connect(filter).connect(gain).connect(ctx.destination);
+    roller.start(now); roller.stop(now+1.04);
+    this.playFilteredNoiseBurst(ctx,now+1.015,.105,'lowpass',450,112,1,.18*vol);
+  }
+
   playAcBeep(): void {
     const ctx = this.ensureContext();
     const vol = this.getVolume();
