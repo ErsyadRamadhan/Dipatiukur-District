@@ -325,6 +325,53 @@ export function resolveTrafficAgainstTraffic(agents: readonly TrafficAgent[]): v
   }
 }
 
+// Reuse a tightly packed, ordered broad phase across junction, following,
+// overtaking and contact tests. Keep the same order for equal-gap decisions.
+// One lane step owns the scratch list until it returns.
+class TrafficPositions {
+  private coords = new Float64Array(0);
+  private readonly matches: TrafficAgent[] = [];
+  maxReach = 0;
+
+  begin(agents: readonly TrafficAgent[]) {
+    if (this.coords.length < 2 * agents.length) this.coords = new Float64Array(2 * agents.length);
+    this.maxReach = 0;
+    for (let i=0; i<agents.length; i++) {
+      const a = agents[i];
+      if (isTrafficAgentInactive(a)) {
+        this.coords[2*i] = Infinity;
+      } else {
+        this.maxReach = Math.max(this.maxReach, a.halfWidth + a.halfLength);
+        this.update(i, a);
+      }
+    }
+  }
+
+  end() {
+    this.matches.length = 0;
+  }
+
+  update(index: number, agent: TrafficAgent) {
+    const p = agent.root.position;
+    this.coords[2*index] = p.x;
+    this.coords[2*index + 1] = p.z;
+  }
+
+  within(agents: readonly TrafficAgent[], x: number, z: number, radius: number) {
+    const {coords, matches} = this;
+    let n = 0;
+    for (let i = 0; i < agents.length; i++) {
+      if (Math.abs(coords[2*i]-x) <= radius && Math.abs(coords[2*i+1]-z) <= radius) {
+        matches[n++] = agents[i];
+      }
+    }
+    matches.length = n;
+    return matches;
+  }
+}
+
+const trafficPositions = new TrafficPositions();
+
 function overlapsAny(agent: TrafficAgent, agents: readonly TrafficAgent[], x: number, z: number, yaw: number): boolean {
   const self = trafficObb(agent, x, z, yaw);
   for (const other of agents) {
@@ -599,10 +646,8 @@ function canLeaveJunction(agent: TrafficAgent, next: CityTrafficRoute, trim: num
     const t = Math.min(horizon, pace / brake);
     return along + (pace - .5 * brake * t) * t < agent.halfLength + halfLength + 2.4;
   }
-  for (const other of agents) {
-    if (other === agent || isTrafficAgentInactive(other) ||
-        Math.abs(other.root.position.y - agent.root.position.y) > 2.2) continue;
-    if (Math.abs(other.root.position.x - exit.x) > 13 || Math.abs(other.root.position.z - exit.z) > 13) continue;
+  for (const other of trafficPositions.within(agents, exit.x, exit.z, 13)) {
+    if (other === agent || Math.abs(other.root.position.y - agent.root.position.y) > 2.2) continue;
     const angle = exit.yaw - other.root.rotation.y;
     const alignment = Math.cos(angle), c = Math.abs(alignment), s = Math.abs(Math.sin(angle));
     if (blocksExit(other.root.position.x, other.root.position.z, c * other.halfWidth + s * other.halfLength,
@@ -744,7 +789,7 @@ function selectJunctionTraffic(agents: readonly TrafficAgent[], dt: number, seco
   return permitted;
 }
 
-function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt: number,
+function driveCityLane(agent: TrafficAgent, fleet: readonly TrafficAgent[], dt: number,
   density: number, seconds: number, grants: ReturnType<typeof selectJunctionTraffic>, player?: TrafficPlayerInput,
   pedestrians?: readonly TrafficPedestrianInput[], obstacles?: readonly TrafficVehicleObstacle[],
   horns?: TrafficHornEvent[]) {
@@ -793,6 +838,8 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
   }
   const followingRange = Math.min(100, Math.max(16, brakingDistance(speed, deceleration) + 10));
   const nearby = followingRange + 6; // Includes lateral extent and one frame of movement.
+  const radius = Math.max(nearby, 40); // Includes sirens (40 m) and both passing lanes (30 m).
+  const agents = trafficPositions.within(fleet, pose.x, pose.z, radius);
   const currentSegmentRange = route.turn ? 8 : Math.max(8, room - trim + 3);
   const throughExit = next && throughRoad(route) ? next : undefined;
   let gap = Infinity, leader: TrafficAgent | undefined;
@@ -1058,7 +1105,12 @@ function driveCityLane(agent: TrafficAgent, agents: readonly TrafficAgent[], dt:
       Math.abs(o.y - root.position.y) < 1.8 &&
       resolveCarObbVsObb(trafficObb(agent, candidate.x, candidate.z, yaw), o).hit)
   );
-  const blocked = () => hitsPlayer() || hitsDuringManeuver() || overlapsAny(agent, agents, candidate.x, candidate.z, yaw);
+  const margin = radius - agent.halfWidth - agent.halfLength - trafficPositions.maxReach;
+  const blocked = () => {
+    // A route change can put a candidate outside this frame's neighbourhood.
+    const local = Math.abs(candidate.x-pose.x) < margin && Math.abs(candidate.z-pose.z) < margin;
+    return hitsPlayer() || hitsDuringManeuver() || overlapsAny(agent, local ? agents : fleet, candidate.x, candidate.z, yaw);
+  };
   let collision = blocked();
   if (collision && !bend && shift !== 0) {
     // If merging is unsafe, keep advancing in the current gap.
@@ -1250,8 +1302,10 @@ export function stepCityTraffic(
     for (const agent of agents) if (agent.roamCity) updateVehicleVisuals(agent,dt,true);
     return;
   }
+  trafficPositions.begin(agents);
   const grants = selectJunctionTraffic(agents, dt, seconds, obstacles);
-  for (const agent of agents) {
+  for (let i=0; i<agents.length; i++) {
+    const agent = agents[i];
     if (!agent.roamCity || isTrafficAgentInactive(agent)) continue;
     if (agent.kind === 'MOTOR' && agent.riderState && agent.riderState !== 'RIDING') {
       const slide = trafficSlide(agent);
@@ -1271,7 +1325,9 @@ export function stepCityTraffic(
         seatTrafficAgentOnGround(agent);
       } else slide.x = slide.z = slide.spin = 0;
     }
+    trafficPositions.update(i, agent);
   }
+  trafficPositions.end();
   updatePertaminaFuelQueue(agents, dt, player, obstacles);
   resolveTrafficAgainstTraffic(agents);
   separateTrafficFromPlayer(agents, player);

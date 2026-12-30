@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { applyBandungElevationToObject } from './bandungElevationProfile';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
 import { loadDuBuilding } from './loadDuBuilding';
+import { SEKELOA_FORK_POINT, SEKELOA_LANE_YAW } from './sekeloaLowerStreet';
 import type {
   NorthToBetuahBikeSlot,
   NorthToBetuahCarSlot,
@@ -1312,7 +1313,27 @@ export function buildSekeloaToRizkiEyeRow(options: {
   ];
 
   let disposed = false;
-  const assetsReady = options.loadExternalModels ? (async () => {
+  // Both storefronts load independently. The lane uses its own road frame,
+  // so loading the upper corner first can never rotate or remove the lower row.
+  const loadLowerStreet = async () => {
+    const row = new THREE.Group();
+    row.name = 'Sekeloa-MM.glb';
+    row.position.copy(zone.worldToLocal(new THREE.Vector3(SEKELOA_FORK_POINT.x, SW_Y, SEKELOA_FORK_POINT.z)));
+    row.rotation.y = SEKELOA_LANE_YAW - SEKELOA_YAW;
+    try {
+      await loadDuBuilding(row, row.name, {
+        disposed: () => disposed, trackGeo, trackMat, trackTex, streetDetail: options.streetDetail,
+      });
+      if (disposed) return;
+      zone.add(row);
+      row.updateWorldMatrix(true, true);
+      for (const geometry of applyBandungElevationToObject(row)) trackGeo(geometry);
+    } catch (error) {
+      row.removeFromParent();
+      if (!disposed) console.warn('Sekeloa MM frontage failed to load', error);
+    }
+  };
+  const loadUpperCorner = async () => {
     const model = new THREE.Group();
     model.name = 'Sekeloa-Shops.glb';
     try {
@@ -1328,7 +1349,10 @@ export function buildSekeloaToRizkiEyeRow(options: {
       model.removeFromParent();
       if (!disposed) console.warn('Keeping Sekeloa shops fallback', error);
     }
-  })() : Promise.resolve();
+  };
+  const assetsReady = options.loadExternalModels
+    ? Promise.all([loadLowerStreet(), loadUpperCorner()]).then(() => undefined)
+    : Promise.resolve();
 
   const dispose = () => {
     disposed = true;

@@ -262,6 +262,12 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
       <img className="du-load-logo" src="/images/brand/dipatiukur-district-logo.png"
         alt="Dipatiukur District" width={436} height={218} data-testid="gta-loading-brand-logo"
         draggable={false} />
+      <div className="du-load-progress" aria-hidden="true">
+        <div className="du-load-track">
+          <div className="du-load-fill" style={{ transform: `scaleX(${clampedPercent / 100})` }} />
+        </div>
+        <span>{clampedPercent}%</span>
+      </div>
     </div>
   );
 }

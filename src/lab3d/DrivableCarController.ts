@@ -238,7 +238,7 @@ export interface CarPhysicsState extends BrakeState {
   lateralVel: number;
   /** Current slip/drift angle (rad) between car heading and velocity vector */
   slipAngleRad: number;
-  /** Speed-tapered visible front wheel steer angle (rad, up to ±0.52) */
+  /** Speed-tapered visible front wheel steer angle in radians. */
   visualSteerAngle: number;
 }
 
@@ -338,7 +338,7 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
 
   const topSpeed = (boosting ? metrics.boostTopSpeed : metrics.topSpeed) * (impairment?.topSpeedScale ?? 1);
   const accelRate = (boosting ? metrics.boostAccelRate : metrics.accelRate) * (impairment?.accelScale ?? 1);
-  const coastDrag = 1.08;
+  const coastDrag = 1.38;
   const reverseAccel = 5.6;
 
   let speed = state.speed;
@@ -347,18 +347,18 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
 
   // More steering assist for parking and city corners. Fade it out at speed
   // so a quick lane correction still uses the original high-speed response.
-  const assist = 1 - THREE.MathUtils.smoothstep(Math.abs(speed), 6, 22);
+  const assist = 1 - THREE.MathUtils.smoothstep(Math.abs(speed), 10, 23);
   const prevSteer = state.steerSmoothed;
   const steerRate =
     Math.abs(steer) <= 0.05
-      ? 6.8 + Math.min(Math.abs(speed), 15) * .28 + 2.7 * assist
+      ? 15 + 4 * assist
       : steer * prevSteer < -0.05
-        ? 11.5 + 4 * assist
-        : THREE.MathUtils.lerp(8.2, 5.8, Math.min(Math.abs(speed) / 22, 1)) + 4.6 * assist;
+        ? 14 + 7 * assist
+        : 5.8 + 11.5 * assist;
   const steerAlpha = 1 - Math.exp(-steerRate * dt);
   const steerSmoothed = prevSteer + (steer - prevSteer) * steerAlpha;
   const steerMag = Math.abs(steerSmoothed);
-  const progressiveSteer = steerSmoothed * (1 - (.48 - .24 * assist) * (1 - steerMag));
+  const progressiveSteer = steerSmoothed * (1 - (.48 - .37 * assist) * (1 - steerMag));
 
   const braked = brakeStep(state, speed, throttle, input.handbrake, dt,
     metrics.brakeRate, metrics.handbrakeRate * (1 - .32 * Math.abs(steerSmoothed)));
@@ -370,7 +370,7 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
     const target = topSpeed * throttle;
     if (speed < target) {
       speed = Math.min(target, speed + accelRate * throttle * dt);
-      targetAccelPitch = boosting ? 0.032 : 0.018;
+      targetAccelPitch = (boosting ? .032 : .018) * throttle * Math.min(1, (target - speed) / 1.8);
     } else {
       speed = Math.max(target, speed - coastDrag * 1.45 * dt);
     }
@@ -412,27 +412,33 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
   const lock = state.rearLock ?? 0;
   const lockDemand = input.handbrake ? THREE.MathUtils.smoothstep(absSpeed, 2.5, 5.5) : 0;
   state.rearLock = lock + (lockDemand - lock) * (1 - Math.exp(-dt * (input.handbrake ? 15 : 6)));
-  const muF = grip * 1.04 * (1 - .18 * brake * (1 - state.rearLock));
-  const muR = grip * 1.12 * (1 - .9 * state.rearLock);
-  const lockAngle = (.52 + .064 * assist) / (1 + absSpeed * absSpeed * (.006 - .003 * state.rearLock));
+  const rolling = 1 - state.rearLock;
+  const muF = grip * (1.04 + .13 * assist * rolling) * (1 - .18 * brake * rolling);
+  const muR = grip * (1.12 + .14 * rolling) * (1 - .9 * state.rearLock);
+  const lockAngle = (.52 + .106 * assist) / (1 + absSpeed * absSpeed * (.006 - .003 * state.rearLock));
   const steering = lockAngle * effectiveSteer * metrics.maxSteerRate / 2.05;
   const prevYawVel = state.yawVel ?? 0, prevLat = state.lateralVel ?? 0;
   const longitudinal = Math.max(2.4, absSpeed);
   const alphaF = Math.atan2(prevLat - front * prevYawVel, longitudinal) + steering * Math.sign(speed);
   const alphaR = Math.atan2(prevLat + rear * prevYawVel, longitudinal);
-  const forceF = 9.81 * frontLoad * muF * Math.tanh(9 * alphaF / muF);
-  const forceR = 9.81 * (1 - frontLoad) * muR * Math.tanh(11.5 * alphaR / muR);
+  const forceF = 9.81 * frontLoad * muF * Math.tanh((9 + 2 * assist) * alphaF / muF);
+  const forceR = 9.81 * (1 - frontLoad) * muR * Math.tanh((11.5 + 3 * rolling) * alphaR / muR);
   const lateralF = forceF * Math.cos(steering);
   const dynamic = THREE.MathUtils.smoothstep(Math.hypot(speed, prevLat), 2.2, 5.2);
   const kinematicRate = speed * Math.tan(steering) / wheelbase;
   const torque = (front * lateralF - rear * forceR) / inertia;
   // As steering unwinds, damp the yaw and let the rolling tyres recover
   // progressively. Counter-steering still produces an opposing axle force.
-  const damping = .64 + (1 - state.rearLock) * (1 - steerMag) * 3.7;
-  const yawAccel = THREE.MathUtils.lerp((kinematicRate - prevYawVel) * 11,
-    torque - prevYawVel * damping, dynamic);
+  const damping = .64 + rolling * (1 - steerMag) * 5.4;
+  const limit = Math.min(metrics.maxSteerRate, (10.5 * grip + 12 * state.rearLock) / longitudinal);
+  // Let a planted rear axle follow the steering arc promptly. Bound the
+  // request by available lateral acceleration, and leave a skid to tyre forces.
+  const traction = rolling * rolling * grip * (1 - THREE.MathUtils.smoothstep(Math.abs(alphaR), .20, .45));
+  const arc = THREE.MathUtils.clamp(kinematicRate, -limit, limit);
+  const trackArc = (arc - prevYawVel) * 5.8 * assist * traction;
+  const yawAccel = THREE.MathUtils.lerp((kinematicRate - prevYawVel) * 15,
+    torque + trackArc - prevYawVel * damping, dynamic);
   let yawVel = prevYawVel + yawAccel * dt;
-  const limit = Math.min(metrics.maxSteerRate, (10.5 + 12 * state.rearLock) / longitudinal);
   yawVel += (THREE.MathUtils.clamp(yawVel, -limit, limit) - yawVel) * (1 - Math.exp(-18 * dt));
   if (Math.abs(yawVel) < .0001 && absSpeed < .05) yawVel = 0;
   const dYaw = .5 * (prevYawVel + yawVel) * dt;
@@ -442,9 +448,15 @@ function integrateCar(state: CarPhysicsState, input: CarControlInput, metrics: C
   const coastSide = prevLat - (lateralF + forceR) * dt;
   const forward = speed - forceF * Math.sin(steering) * dt * dynamic;
   const c = Math.cos(dYaw), s = Math.sin(dYaw);
-  speed = forward * c - coastSide * s;
-  const slowSide = prevLat + (-rear * kinematicRate - prevLat) * (1 - Math.exp(-12 * dt));
+  // At parking speeds the wheels roll along their arc. Rotating momentum
+  // there used to add a tiny forward impulse even after the brakes stopped us.
+  speed = THREE.MathUtils.lerp(speed, forward * c - coastSide * s, dynamic);
+  const slowSide = prevLat + (-rear * kinematicRate - prevLat) * (1 - Math.exp(-16 * dt));
   let lateralVel = THREE.MathUtils.lerp(slowSide, coastSide * c + forward * s, dynamic);
+  // Bleed residual side slip when straightening. Preserve the yaw of a
+  // tight low-speed turn, handbrake drifts and strong collision impulses.
+  const sideDamping = traction * dynamic * (1 - steerMag) * 7.5;
+  lateralVel *= Math.exp(-sideDamping * dt);
   if (Math.abs(lateralVel) < .0001) lateralVel = 0;
   if (Math.abs(speed) < .0001 && Math.abs(lateralVel) < .001) speed = 0;
   absSpeed = Math.abs(speed);

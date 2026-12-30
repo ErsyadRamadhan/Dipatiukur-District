@@ -1,14 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { atDoor, ForklikLift, inCab, type LiftPhase } from './ForklikLift';
 import { floorY, north, shaft, west, type ForklikFloor } from './forklikFloors';
-import { forklikAction, moveUpstairs } from './ForklikRoom';
+import { forklikAction, forklikBlocksStreet, moveUpstairs } from './ForklikRoom';
 import { PLAYER_EYE_HEIGHT } from './labLayout';
 
 const point = (floor: ForklikFloor, x:number, z=shaft.center) =>
   new Vector3(west+x, floorY(floor)+PLAYER_EYE_HEIGHT, north+z);
 
 describe('Forklik passenger lift', () => {
+  it('keeps the street through both windows and masks it only behind the solid walls or closed cab', () => {
+    const camera = new PerspectiveCamera(60, 16/9, .03, 400);
+    function turn(yaw: number) {
+      camera.rotation.y = yaw;
+      camera.updateMatrixWorld(true);
+    }
+    for (const level of [2,3,4] as const) {
+      camera.position.copy(point(level, 11.12, 11.22));
+      turn(0);
+      expect(forklikBlocksStreet(camera, level, false)).toBe(true);
+      for (const yaw of [Math.PI/2, Math.PI, .55]) {
+        turn(yaw);
+        expect(forklikBlocksStreet(camera, level, false)).toBe(false);
+      }
+      camera.position.copy(point(level, 3.4));
+      expect(forklikBlocksStreet(camera, level, true)).toBe(true);
+      camera.position.x += 2;
+      expect(forklikBlocksStreet(camera, level, true)).toBe(false);
+    }
+    camera.position.copy(point(1, 11.12, 11.22));
+    turn(0);
+    expect(forklikBlocksStreet(camera, 1, false)).toBe(false);
+  });
+
   it('opens in place, closes before accelerating and stops level before unlocking',()=>{
     const lift=new ForklikLift();
     lift.press({button:1,hall:true},100);

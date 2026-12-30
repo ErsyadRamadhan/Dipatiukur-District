@@ -115,6 +115,8 @@ export interface LabCourtyardHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
   assetsReady: Promise<void>;
+  /** Street-only branches, excluding lights and the slabs and walls of Forklik. */
+  outsideForklik: readonly THREE.Object3D[];
   /** See DagoToUnikomStreetHandle.setForceAllVisibleForWarmup: `focus` is the player's position after warmup / respawn. */
   setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   update: (
@@ -4790,6 +4792,11 @@ export function buildLabCourtyard(
     group,
     interactables,
     assetsReady,
+    outsideForklik: [
+      livingWorld.group, signals.group, bandungCity.group, distantCampus,
+      dagoToUnikom.dynamicGroup,
+      ...dagoToUnikom.culledBuildingGroups.filter(block => block !== dagoToUnikom.forklikBlock),
+    ],
     setForceAllVisibleForWarmup,
     update,
     resolveTrafficCollision,

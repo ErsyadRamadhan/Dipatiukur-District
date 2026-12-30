@@ -1,6 +1,7 @@
 import { TOMORO_SHIFT_Z } from './tomoroFrontage';
 import { BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
 import { beginCityRoute } from './cityTrafficRoutes';
+import { batchStaticMeshes, type StaticBatchResult } from './scenePerfUtils';
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -500,12 +501,27 @@ export function buildCourtyardLivingWorld(
     parent.add(mesh);
   };
 
+  // Only batch rigid parts that share one transform. Hands, transparent
+  // visors, bones and the separately articulated crash rig stay independent.
+  const propBatches: StaticBatchResult[] = [];
+  const rigidProp = (root: THREE.Group) => {
+    const batch = batchStaticMeshes(root, {
+      mergeByColor: true, preserveIndices: true, batchNamePrefix: root.name,
+    });
+    batch.sealColorBatches();
+    propBatches.push(batch);
+    return root;
+  };
+  const riderModels = new Map<string, THREE.Group>();
   const buildRealisticMotorcycleRider = (
     variant: OpenSourceBikeVariant,
     jacketIdx: number,
     helmetIdx: number,
     hasBackpack: boolean
   ): THREE.Group => {
+    const key = [variant, jacketIdx, helmetIdx, hasBackpack].join('/');
+    const template = riderModels.get(key);
+    if (template) return template.clone();
     const rider = new THREE.Group();
     rider.name = 'MotorcycleRiderRig';
     const jacketMat = riderJacketPalette[jacketIdx % riderJacketPalette.length];
@@ -593,7 +609,8 @@ export function buildCourtyardLivingWorld(
       rider.add(knJoint, shoe);
     }
 
-    return rider;
+    riderModels.set(key, rigidProp(rider));
+    return rider.clone();
   };
 
   // Shared geometries for articulated dismounted motorcycle riders (zero per-bike geometry bloat)
@@ -1805,7 +1822,7 @@ export function buildCourtyardLivingWorld(
           pack.add(strap);
         }
         pack.add(body, topDome, frontPocket, zipLine, bottle);
-        spine2.add(pack);
+        spine2.add(rigidProp(pack));
       }
 
       if (acc.toteBagColor !== undefined) {
@@ -1817,7 +1834,7 @@ export function buildCourtyardLivingWorld(
         const strap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.28, 0.03)), toteMat);
         strap.position.set(0.185, 0.02, -0.01);
         tote.add(pouch, strap);
-        spine2.add(tote);
+        spine2.add(rigidProp(tote));
       }
 
       if (acc.lanyard) {
@@ -1834,7 +1851,7 @@ export function buildCourtyardLivingWorld(
         const header = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.057, 0.022, 0.006)), accLanyardBlueMat);
         header.position.set(0, 0.006, 0.149);
         lan.add(badge, header);
-        spine2.add(lan);
+        spine2.add(rigidProp(lan));
       }
 
       if (acc.almamaterCrest) {
@@ -1856,7 +1873,7 @@ export function buildCourtyardLivingWorld(
         const bridge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.02, 0.004, 0.004)), accDarkMat);
         bridge.position.set(0, 0.108, 0.105);
         gl.add(bridge);
-        headBone.add(gl);
+        headBone.add(rigidProp(gl));
       }
 
       if (acc.headphones) {
@@ -1877,7 +1894,7 @@ export function buildCourtyardLivingWorld(
           ring.position.set(hx, 0.102, -0.004);
           hp.add(cup, ring);
         }
-        headBone.add(hp);
+        headBone.add(rigidProp(hp));
       }
 
       if (acc.baseballCapColor !== undefined) {
@@ -1896,7 +1913,7 @@ export function buildCourtyardLivingWorld(
         brim.position.set(0, 0.155, 0.056);
         brim.rotation.x = 0.12;
         cap.add(dome, brim);
-        headBone.add(cap);
+        headBone.add(rigidProp(cap));
       }
     }
 
@@ -1922,7 +1939,7 @@ export function buildCourtyardLivingWorld(
       straw.rotation.z = -0.18;
       cup.add(body, sleeve, lid, straw);
       cup.position.set(0.01, 0.04, 0.035);
-      leftHand.add(cup);
+      leftHand.add(rigidProp(cup));
     } else if (acc.propInHand === 'folder' && leftForeArm) {
       const folder = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.024, 0.28, 0.21)), accFolderMat);
       folder.name = 'MahasiswaModulFolder';
@@ -4898,6 +4915,8 @@ export function buildCourtyardLivingWorld(
     for (const tpl of loadedTemplates) {
       disposeTemplateScene(tpl);
     }
+    for (const batch of propBatches) batch.dispose();
+    riderModels.clear();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -79,6 +79,7 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     });
     expect(useLabStore.getState().sceneLoadProgress.ready).toBe(true);
     expect(useLabStore.getState().sceneLoadProgress.percent).toBe(100);
+    expect(screen.getByText('100%')).toBeInTheDocument();
 
     // After 420ms fade-out: overlay unmounts cleanly
     act(() => {
@@ -89,7 +90,7 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     stopTimer();
   });
 
-  it('shows only the illustration and fixed district logo, with progress available to assistive tech', () => {
+  it('keeps the bottom bar, numeric label and accessible progress in sync without descriptions', () => {
     render(
       <GtaLoadingScreen
         progress={{
@@ -115,7 +116,8 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     const logo = screen.getByTestId('gta-loading-brand-logo');
     expect(logo).toHaveAttribute('src', '/images/brand/dipatiukur-district-logo.png');
     expect(logo).toHaveAttribute('alt', 'Dipatiukur District');
-    expect(overlay.textContent).toBe('');
+    expect(overlay.textContent).toBe('42%');
+    expect(overlay.querySelector('.du-load-fill')).toHaveStyle({ transform: 'scaleX(0.42)' });
     expect(overlay.querySelector('footer, button, kbd')).toBeNull();
     expect(screen.getByRole('progressbar', { name: 'Memuat Dipatiukur District' }))
       .toHaveAttribute('aria-valuenow', '42');

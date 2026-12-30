@@ -79,6 +79,7 @@ export interface DagoToUnikomStreetHandle {
   dynamicGroup: THREE.Group;
   dynamicSubtrees: THREE.Object3D[];
   culledBuildingGroups: THREE.Object3D[];
+  forklikBlock: THREE.Group;
   persistentLights: THREE.Light[];
   interactables: THREE.Object3D[];
   trafficAgents: TrafficAgent[];
@@ -6292,6 +6293,7 @@ export function buildDagoToUnikomStreetCorridor(
     dynamicGroup,
     dynamicSubtrees,
     culledBuildingGroups,
+    forklikBlock: oppositeSmartBlock.group,
     persistentLights: [...unikomBuildings.basementLights],
     interactables,
     trafficAgents,

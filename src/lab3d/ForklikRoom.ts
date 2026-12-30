@@ -85,6 +85,31 @@ export function forklikAction(p:THREE.Vector3) {
 
 // The room, tables and players all use the normal game scene.
 // Stream just the billiard equipment when approaching Forklik.
+const view = new THREE.Frustum();
+const projection = new THREE.Matrix4();
+const glass = new THREE.Box3();
+
+// The club has two glazed sides. Keep the outdoor scene for even a sliver
+// of either window (including wide-aspect and third-person camera views).
+export function forklikBlocksStreet(camera: THREE.Camera, level: ForklikFloor, closedCab: boolean) {
+  const eye = camera.position;
+  if (closedCab) {
+    return eye.x > west + shaft.back + .18 && eye.x < west + shaft.front - .22 &&
+      Math.abs(eye.z - north - shaft.center) < .84;
+  }
+  if (level === 1 || !inForklik(eye.x, eye.z)) return false;
+  const base = floorY(level);
+  if (eye.y < base + .12 || eye.y > base + 3.85) return false;
+  view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // West side, from the solid lift shaft and WC to the south corner.
+  glass.min.set(west - .1, base - .1, north + 3.92);
+  glass.max.set(west + .25, base + 4.4, north + 13.7);
+  if (view.intersectsBox(glass)) return false;
+  glass.min.z = north + 13.32;
+  glass.max.x = west + 14.2;
+  return !view.intersectsBox(glass);
+}
+
 type Tables = ReturnType<typeof import('../components/lab/pool/room').liveTables>;
 export class ForklikBalls {
   private tables?: Tables;
@@ -112,6 +137,27 @@ export class ForklikBalls {
     // playing surfaces. The simulation above keeps ticking on every client.
     const level = closestFloor(p.y);
     this.tables?.update(distance < 48, dt, level, lift, p);
+  }
+
+  private readonly hidden: THREE.Object3D[] = [];
+
+  // Only mask the render pass. Simulation, multiplayer, shadows and the
+  // distance-culling state must not inherit an indoor camera's visibility.
+  hideStreet(camera: THREE.Camera, p: THREE.Vector3, lift: ForklikLift, outside: readonly THREE.Object3D[]) {
+    if (!this.tables || !inForklik(p.x, p.z)) return;
+    const closedCab = inCab(p) && lift.door === 0;
+    if (!closedCab && !this.tables.interiorReady) return;
+    if (!forklikBlocksStreet(camera, closestFloor(p.y), closedCab)) return;
+    for (const obj of outside) {
+      if (!obj.visible) continue;
+      this.hidden.push(obj);
+      obj.visible = false;
+    }
+  }
+
+  restoreStreet() {
+    for (const obj of this.hidden) obj.visible = true;
+    this.hidden.length = 0;
   }
 
   get playerPoses() {

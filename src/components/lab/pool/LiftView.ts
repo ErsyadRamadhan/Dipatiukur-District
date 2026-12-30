@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batch, disposeEquipment } from './club';
+import { drawIndicator, drawKey } from './liftPanelArt';
 import { floorY, closestFloor, north, shaft, west, type ForklikFloor } from '../../../lab3d/forklikFloors';
 import { inCab, type ForklikLift, type LiftButton, type LiftCommand } from '../../../lab3d/ForklikLift';
 import { PLAYER_EYE_HEIGHT } from '../../../lab3d/labLayout';
@@ -44,58 +45,36 @@ function text(c:CanvasRenderingContext2D, value:string,x:number,y:number,size:nu
   c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=color;
   c.fillText(value,x,y);
 }
-function arrow(c:CanvasRenderingContext2D,x:number,y:number,sign:number) {
-  c.beginPath();
-  c.moveTo(x+sign*16,y);
-  c.lineTo(x-sign*11,y-25);
-  c.lineTo(x-sign*11,y+25);
-  c.fill();
-}
+const callHeight = 1.205, callOffset = -.874, hitRadius = .099;
 // Positive X faces the lobby. The panel is directly ahead when walking in.
 const rear=shaft.back+.14, front=shaft.front;
 const keyLayout: [LiftButton,number,number][]=[
   [3,1.49,.11],[4,1.49,-.11],[1,1.275,.11],[2,1.275,-.11],
   ['open',1.06,.11],['close',1.06,-.11],
 ];
-function key(group:THREE.Group, x:number,y:number,z:number,label:LiftButton | 'call', edge:THREE.Material) {
+function key(group:THREE.Group, base:THREE.Group, x:number,y:number,z:number,label:LiftButton | 'call', edge:THREE.Material) {
   const plate=painted(128,128,()=>{});
+  plate.mat.toneMapped=false;
   const bezel=new THREE.Mesh(new THREE.CylinderGeometry(.081,.084,.019,32),edge);
   bezel.rotation.z=-Math.PI/2;
   bezel.position.set(x,y,z);
-  group.add(bezel);
+  base.add(bezel);
   const cap=new THREE.Mesh(new THREE.CircleGeometry(.073,36),plate.mat);
   cap.rotation.y=Math.PI/2;
   cap.position.set(x+.021,y,z);
   group.add(cap);
   let lit:boolean | undefined, pressedAt=-1000, lastFloor=0;
-  return {label,cap,press(now:number){pressedAt=now;},
+  return {label,press(now:number){pressedAt=now;},
     update(on:boolean,now:number,level:ForklikFloor) {
       const t=now-pressedAt;
-      cap.position.x=x+.021-(t<230 ? .009*Math.sin(Math.PI*t/230) : 0);
-      const glow=on||t<260;
-      if(lit===glow && lastFloor===level) return;
+      if(t>=0 && t<230) cap.position.x=x+.021-.009*Math.sin(Math.PI*t/230);
+      else if(t>=230 && pressedAt>=0) cap.position.x=x+.021;
+      const glow=on || (t>=0 && t<260);
+      if(t>=260) pressedAt=-1000;
+      if(lit===glow && (label!=='call' || lastFloor===level)) return;
       lastFloor=level;
       lit=glow;
-      plate.redraw(c=>{
-        c.fillStyle='#0b1015'; c.fillRect(0,0,128,128);
-        c.strokeStyle=glow?'#ffca46':'#a9b3b8'; c.lineWidth=glow?9:4;
-        c.beginPath();c.arc(64,64,57,0,Math.PI*2);c.stroke();
-        const ink=glow?'#ffd05c':'#f8f5e8';
-        if (typeof label==='number') text(c,String(label),64,67,73,ink);
-        else if(label==='call') {
-          c.fillStyle=ink;
-          c.translate(64,64);
-          c.rotate(Math.PI/2);
-          if (level<4) arrow(c,level===1?0:-19,0,-1);
-          if (level>1) arrow(c,level===4?0:19,0,1);
-          c.resetTransform();
-        } else {
-          c.fillStyle=ink;
-          c.fillRect(62,33,4,62);
-          const dir=label==='open'?1:-1;
-          arrow(c,40,64,-dir); arrow(c,88,64,dir);
-        }
-      });
+      plate.redraw(c=>drawKey(c,label,level,glow));
     }};
 }
 
@@ -133,8 +112,8 @@ function buildLift() {
     box(frame,dark,x,.025,0,.013,.004,1.207);
   box(frame,steel,front+.039,1.248,-.874,.044,.462,.224);
   box(frame,dark,front+.062,1.248,-.874,.005,.43,.204);
+  const call=key(shell,frame,front+.082,callHeight,callOffset,'call',steel);
   batch(frame);shell.add(frame);
-  const call=key(shell,front+.082,1.205,-.874,'call',steel);
   const floorTag=painted(256,144,()=>{});
   face(shell,floorTag.mat,front+.069,1.381,-.874,.162,.091);
 
@@ -155,26 +134,26 @@ function buildLift() {
     box(interior,steel,front-.198,1.136,s*.621,.031,2.28,.036);
   }
   box(interior,dark,rear+.024,1.17,0,.043,2.26,.612);
-  box(interior,steel,rear+.06,1.276,0,.026,.717,.493);
-  box(interior,dark,rear+.075,1.276,0,.011,.686,.467);
+  box(interior,rail,rear+.06,1.276,0,.026,.717,.493);
+  box(interior,steel,rear+.075,1.276,0,.011,.701,.477);
   box(interior,rail,cx,-.026,0,1.81,.087,1.836);
   box(interior,stone,cx,.019,0,1.593,.012,1.626);
   box(interior,dark,cx,2.362,0,1.828,.08,1.869);
   box(interior,warm,cx,2.306,0,1.333,.033,1.13);
   box(interior,rail,front-.174,2.32,0,.076,.168,1.88);
-  // Lintel display remains visible from inside the lift as well.
+  const keys=keyLayout.map(([id,y,z])=>key(car,interior,rear+.095,y,z,id,steel));
   batch(interior);car.add(interior);
-  const keys=keyLayout.map(([id,y,z])=>key(car,rear+.095,y,z,id,steel));
   const name=painted(384,98,(c,w,h)=>{
     c.fillStyle='#20252a';c.fillRect(0,0,w,h);
     text(c,'F O R K L I K',w/2,h*.52,45,'#e7ce92');
   }).mat;
   face(car,name,rear+.052,2.073,0,.43,.112);
   face(shell,name,front+.023,2.729,0,.518,.132);
-  const screen=painted(512,176,()=>{});
-  face(car,screen.mat,rear+.052,1.821,0,.51,.175);
-  face(shell,screen.mat,front+.025,2.493,0,.584,.201);
-  face(car,screen.mat,front-.214,2.314,0,.407,.14,true);
+  const screen=painted(576,192,()=>{});
+  screen.mat.toneMapped=false;
+  face(car,screen.mat,rear+.052,1.821,0,.54,.18);
+  face(shell,screen.mat,front+.025,2.493,0,.666,.222);
+  face(car,screen.mat,front-.214,2.314,0,.45,.15,true);
   const guide=painted(512,249,(c,w,h)=>{
     c.fillStyle='#20252a'; c.fillRect(0,0,w,h);
     text(c,'L2 – L4    BILIAR',w/2,47,45,'#fff8e2');
@@ -225,11 +204,11 @@ export class LiftView {
     const z=origin.z+t*direction.z-north-shaft.center;
     const h=origin.y+t*direction.y-(inside?m.car.position.y:floorY(level));
     if(!inside) {
-      if(Math.abs(z+.874)<.155 && Math.abs(h-1.24)<.239) return {button:level,hall:true};
+      if((z-callOffset)**2+(h-callHeight)**2<=hitRadius**2) return {button:level,hall:true};
       return;
     }
     for(const [button,y,offset] of keyLayout) {
-      if((z-offset)**2+(h-y)**2<=.099**2) return {button};
+      if((z-offset)**2+(h-y)**2<=hitRadius**2) return {button};
     }
   }
 
@@ -275,23 +254,13 @@ export class LiftView {
       this.lastTag=level;
     }
     const cab=closestFloor(lift.y+PLAYER_EYE_HEIGHT);
-    const direction=s.phase==='moving' ? Math.sign(s.destination-s.floor) : 0;
-    const label = s.phase==='closing' ? 'MENUTUP' : s.phase==='opening' ? 'MEMBUKA' :
-      s.phase==='open' ? 'TERBUKA' : s.phase==='moving' ? 'KE  L'+s.destination :
-      s.phase==='levelling' ? 'TIBA' : s.phase==='departing' ? 'KE  L'+s.queue[0] :
-      cab===1?'PARKIR':'BILIAR';
-    const screen=cab+label;
+    const target=s.phase==='moving' ? s.destination :
+      s.phase==='departing' || s.phase==='closing' ? s.queue[0] : undefined;
+    const direction=target ? Math.sign(target-s.floor) : 0;
+    const screen=cab+':'+direction;
     if(screen!==this.lastScreen) {
       this.lastScreen=screen;
-      m.screen.redraw((c,w,h)=>{
-        c.fillStyle='#101616';c.fillRect(0,0,w,h);
-        text(c,'L'+cab,96,91,129,'#ffca49');
-        text(c,label,346,91,52,'#fff2bf');
-        if(direction) {
-          c.save(); c.translate(205,89);c.rotate(-Math.PI/2);
-          c.fillStyle='#ffca49';arrow(c,0,0,direction); c.restore();
-        }
-      });
+      m.screen.redraw(c=>drawIndicator(c,cab,direction));
     }
   }
   dispose() { if(this.model) disposeEquipment(this.model.root); }

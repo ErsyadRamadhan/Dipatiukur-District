@@ -1,4 +1,5 @@
 import { FuelServiceScene } from './FuelServiceScene';
+import { brakeAtMartabak, limitSekeloaPlayer, sekeloaClearance } from './sekeloaPlayerAccess';
 import { PERTAMINA_PUMPS } from './fuelStations';
 import { FuelService } from './FuelService';
 import { IdleVehicleReturn, occupiedVehicles } from './idleVehicleReturn';
@@ -268,6 +269,17 @@ import {
 
 // Patch three.js light loop before any material compiles: skip zero-contribution point/spot lights per fragment.
 installInvisibleDirectLightSkip();
+
+// Parked vehicles are tested separately as oriented boxes. Usually the IDs
+// of taken vehicles are already covered, so the common case needs no new Set.
+const parkedVehicleIds = new Set([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
+function vehicleCollisionSkipIds(): ReadonlySet<string> {
+  const taken = getTakenCarColliderIds();
+  for (const id of taken) {
+    if (!parkedVehicleIds.has(id)) return new Set([...parkedVehicleIds, ...taken]);
+  }
+  return parkedVehicleIds;
+}
 
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
 const PROJECTOR_CSS_WIDTH = 800;
@@ -667,6 +679,13 @@ function powerOffAllWorkstationsForBlackout(): void {
   }
 }
 
+export interface ScenePreloadProgress {
+  stage: string;
+  detail: string;
+  percent: number;
+  done: boolean;
+}
+
 export class LabSceneEngine {
   private container: HTMLElement;
   public readonly screenMountEl: HTMLDivElement;
@@ -701,8 +720,9 @@ export class LabSceneEngine {
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
   private labInteriorVisible = true;
-  private preloadListeners = new Set<(state: { stage: string; detail: string; done: boolean }) => void>();
-  private preloadState: { stage: string; detail: string; done: boolean } = {
+  private preloadListeners = new Set<(state: ScenePreloadProgress) => void>();
+  private preloadState: ScenePreloadProgress = {
+    percent: 12,
     stage: 'Memuat Dunia Bandung & UNIKOM',
     detail: 'Menyiapkan peta Jl. Dipati Ukur, Kampus Dago & Warmindo Betuah',
     done: false,
@@ -818,6 +838,15 @@ export class LabSceneEngine {
   private ragdollSeed = 1.7;
   private ragdollFovKick = 0;
   private lastPlayerRespawnSeq = 0;
+  private lastSekeloaNoticeMs = -Infinity;
+
+  private notifySekeloaLimit() {
+    const now = performance.now();
+    if (now - this.lastSekeloaNoticeMs > 6000) {
+      useLabStore.getState().showStatusToast('Batas Sekeloa di Martabak MM. Silakan putar balik.');
+    }
+    this.lastSekeloaNoticeMs = now;
+  }
   private bikeDamageCooldownSec = 0;
   private localPunchTimerSec = 0;
   private localPunchCombo: PunchComboStep = 0;
@@ -1568,7 +1597,7 @@ export class LabSceneEngine {
   }
 
   public onPreloadProgress(
-    cb: (state: { stage: string; detail: string; done: boolean }) => void
+    cb: (state: ScenePreloadProgress) => void
   ): () => void {
     this.preloadListeners.add(cb);
     cb(this.preloadState);
@@ -1577,16 +1606,21 @@ export class LabSceneEngine {
     };
   }
 
-  private emitPreloadProgress(stage: string, detail: string, done: boolean): void {
-    this.preloadState = { stage, detail, done };
+  private emitPreloadProgress(stage: string, detail: string, percent: number): void {
+    this.preloadState = { stage, detail, percent, done: percent === 100 };
     for (const cb of this.preloadListeners) {
       cb(this.preloadState);
     }
   }
 
+  private advancePreload(percent: number): void {
+    const {stage, detail} = this.preloadState;
+    if (percent > this.preloadState.percent) this.emitPreloadProgress(stage, detail, percent);
+  }
+
   private finishPreload(): void {
     if (this.disposed || this.preloadState.done) return;
-    this.emitPreloadProgress('Siap Masuk Simulasi', 'Dunia 3D siap dimainkan', true);
+    this.emitPreloadProgress('Siap Masuk Simulasi', 'Dunia 3D siap dimainkan', 100);
   }
 
   private async runPreloadAndShaderWarmup(): Promise<void> {
@@ -1608,7 +1642,7 @@ export class LabSceneEngine {
     this.emitPreloadProgress(
       'Menyiapkan Warmindo Betuah & Jl. Dipati Ukur',
       'Membangun geometri 3D seluruh zona Bandung sebelum mulai',
-      false
+      19
     );
     this.ensureBetuahBuilt();
     if (this.betuahHandle) {
@@ -1623,7 +1657,7 @@ export class LabSceneEngine {
     this.emitPreloadProgress(
       'Memuat Model 3D & Aset Kendaraan',
       'Mengunduh mobil, motor, NPC, dan interior Warmindo Betuah...',
-      false
+      32
     );
     const courtyardAssets = this.courtyardHandle?.assetsReady ?? Promise.resolve();
     const betuahAssets = this.betuahHandle?.assetsReady ?? Promise.resolve();
@@ -1645,7 +1679,7 @@ export class LabSceneEngine {
       this.emitPreloadProgress(
         'Mengompilasi Shader & Render GPU Semua Zona',
         'Menghilangkan lag saat jalan ke UNIKOM & Warmindo Betuah...',
-        false
+        52
       );
       const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
       const prevEnvMap = this.scene.environment;
@@ -1710,6 +1744,7 @@ export class LabSceneEngine {
                 // Skip unloaded or jsdom textures
               }
             }
+            this.advancePreload(52 + Math.floor(24 * end / allTextures.length));
             await nextFrame();
           }
         }
@@ -1735,7 +1770,8 @@ export class LabSceneEngine {
           { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -110.0], look: [-36.0 + DIPATI_UKUR_SHIFT_X, 3.8, -148.0] }, // UNIKOM Smart, Harald & Richeese
           { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -142.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 4.0, -200.0] }, // Indomaret, Mixue, Aragon & Kabobs
         ];
-        for (const view of warmupViews) {
+        this.advancePreload(78);
+        for (const [index, view] of warmupViews.entries()) {
           if (!canWarmUp()) break;
           if (this.sceneEnvs) {
             this.scene.environment =
@@ -1750,6 +1786,7 @@ export class LabSceneEngine {
           } else {
             this.webglRenderer.render(this.scene, this.camera);
           }
+          this.advancePreload(78 + Math.floor(20 * (index + 1) / warmupViews.length));
           await nextFrame();
         }
         if (canWarmUp()) {
@@ -5947,6 +5984,12 @@ export class LabSceneEngine {
           this.ragdollVelX *= -0.25;
           this.ragdollVelZ *= -0.25;
         }
+        const limit = limitSekeloaPlayer(resolved.x, resolved.z, PLAYER_RADIUS);
+        if (limit) {
+          resolved.x = limit.x;
+          resolved.z = limit.z;
+          this.notifySekeloaLimit();
+        }
         let groundFloorY = getCourtyardGroundY(resolved.x, resolved.z, currentGroundY);
         if (!isRagdollActive) {
           if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
@@ -7037,8 +7080,7 @@ export class LabSceneEngine {
     const groundY = getCourtyardGroundY(carX, carZ, carY);
 
     // Gently depenetrate if the parked car was visually placed grazing a curb or planter
-    const mountSkipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
-    for (const cid of getTakenCarColliderIds()) mountSkipIds.add(cid);
+    const mountSkipIds = vehicleCollisionSkipIds();
     const settled = resolveCarMovement3Circle(
       carX,
       carZ,
@@ -7303,7 +7345,7 @@ export class LabSceneEngine {
 
   private moveHitCars(dt: number) {
     const lab = useLabStore.getState();
-    const skip = new Set([...PARKED_CAR_COLLIDER_IDS, ...PARKED_BIKE_COLLIDER_IDS, ...getTakenCarColliderIds()]);
+    const skip = vehicleCollisionSkipIds();
     // A chain impact can wake another parked car. Integrate it next frame.
     for (const [id, motion] of Array.from(this.parkedSlides)) {
       const car = this.reParkedCars.find(c => c.id === id);
@@ -7399,6 +7441,7 @@ export class LabSceneEngine {
     if (damageNow.integrity < 30) {
       handlingImpairment.topSpeedScale = Math.min(handlingImpairment.topSpeedScale, .78);
     }
+    const previousHeading = car.physics.yaw;
     const step = stepCarPhysics(
       car.physics,
       { throttle, steer, boost, handbrake },
@@ -7412,6 +7455,10 @@ export class LabSceneEngine {
     const nowMs = performance.now();
     const prevX = car.visual.root.position.x;
     const prevZ = car.visual.root.position.z;
+    const carObbLocal = car.visual.getCollisionBox(0, 0, car.physics.yaw);
+    const nose = sekeloaClearance(car.physics.yaw, carObbLocal.halfWidth, carObbLocal.halfLength,
+      carObbLocal.x, carObbLocal.z);
+    if (brakeAtMartabak(prevX, prevZ, car.physics, nose, step, dtSec)) this.notifySekeloaLimit();
     const intendedDist = Math.hypot(step.dx, step.dz);
     let nextX = prevX;
     let nextZ = prevZ;
@@ -7419,10 +7466,8 @@ export class LabSceneEngine {
     if (intendedDist > 1e-5) {
       // Exact 2D OBB SAT handles all parked world cars via resolveCarObbAgainstWorldParkedCars,
       // so skip coarse static AABB car/bike boxes here to eliminate oversized invisible box corners.
-      const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
-      for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
+      const skipIds = vehicleCollisionSkipIds();
 
-      const carObbLocal = car.visual.getCollisionBox(0,0,car.physics.yaw);
       const carOffX = carObbLocal.x;
       const carOffZ = carObbLocal.z;
       const carHalfWidth = carObbLocal.halfWidth;
@@ -7598,6 +7643,8 @@ export class LabSceneEngine {
             bikePushZ += bikeObbRes.pushZ;
           }
         }
+        // An unchanged pose cannot discover a new contact on a second SAT pass.
+        if (nextX === beforeWallX && nextZ === beforeWallZ) break;
       }
 
       // Final static-wall clamp so post-wall vehicle/traffic pushes cannot shove the car inside buildings.
@@ -7913,8 +7960,7 @@ export class LabSceneEngine {
             ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, .35 + Math.min(2.8,impactSpd/6.5));
           }
         }
-        const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
-        for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
+        const skipIds = vehicleCollisionSkipIds();
         const clamped = resolveCarMovement3Circle(
           prevX,
           prevZ,
@@ -7951,6 +7997,14 @@ export class LabSceneEngine {
         soundEngine.playCarCrashCrunch(dent.dentStrength);
         this.broadcastActiveCarWorldEvent('IMPACT');
       }
+    }
+    const limit = limitSekeloaPlayer(nextX, nextZ, nose, car.physics);
+    if (limit) {
+      nextX = limit.x;
+      nextZ = limit.z;
+      step.speedKmh = Math.round(Math.abs(car.physics.speed) * 3.6);
+      step.isBraking = true;
+      this.notifySekeloaLimit();
     }
     const nextGroundY = getCourtyardGroundY(nextX, nextZ, car.groundY);
     const carVert = stepVehicleVerticalPhysics(
@@ -8019,16 +8073,24 @@ export class LabSceneEngine {
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     const speedRatio = Math.min(1, Math.abs(car.physics.speed) / metrics.boostTopSpeed);
 
-    // Fluid chase-cam auto-align behind car while driving forward (with subtle apex slip follow)
+    // Keep a driver's view relative to the cabin even while reversing or
+    // looking sideways. The chase camera leads with a fraction of the turn.
+    const inCabin = storeNow.cameraMode === 'FPS';
+    const headingChange = car.physics.yaw - previousHeading;
+    if (inCabin) this.yaw += headingChange;
     const shouldAlignCam =
       car.physics.speed > 0.55 &&
       ((Math.abs(steer) > 0.05 && nowMs - this.lastMouseMoveMs > 550) ||
         nowMs - this.lastMouseMoveMs > 850);
     if (shouldAlignCam) {
-      const targetCamYaw = car.physics.yaw - step.slipAngleRad * 0.35;
+      if (!inCabin) this.yaw += .42 * headingChange;
+      // Low-speed steering moves the axle sideways without a skid.
+      const drift = inCabin ? 0 : THREE.MathUtils.smoothstep(car.physics.speed, 8, 15) *
+        THREE.MathUtils.clamp(step.slipAngleRad * .30, -.10, .10);
+      const targetCamYaw = car.physics.yaw - drift;
       let yawDiff = ((targetCamYaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-      const camFollowRate = 4.2 + speedRatio * 3.2;
+      const camFollowRate = 6.8 + speedRatio * 2.2;
       this.yaw += yawDiff * (1 - Math.exp(-camFollowRate * dtSec));
     }
 
@@ -8042,7 +8104,6 @@ export class LabSceneEngine {
       this.camera.updateProjectionMatrix();
     }
 
-    const inCabin = storeNow.cameraMode === 'FPS';
     car.visual.setCabinView(inCabin ? metrics.hoodEyeHeight : undefined);
     if (this.carCabin) this.carCabin.root.visible = inCabin;
     if (inCabin) {
@@ -9014,12 +9075,13 @@ export class LabSceneEngine {
     moveDriverSlide(bike.physics, step, dtSec);
     const prevX = bike.visual.root.position.x;
     const prevZ = bike.visual.root.position.z;
+    const nose = sekeloaClearance(bike.physics.yaw, MOTORCYCLE_OBB_HALF_WIDTH, MOTORCYCLE_OBB_HALF_LENGTH);
+    if (brakeAtMartabak(prevX, prevZ, bike.physics, nose, step, dtSec)) this.notifySekeloaLimit();
     const intendedDist = Math.hypot(step.dx, step.dz);
 
     let nextX = prevX + step.dx;
     let nextZ = prevZ + step.dz;
-    const bikeSkipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
-    for (const cid of getTakenCarColliderIds()) bikeSkipIds.add(cid);
+    const bikeSkipIds = vehicleCollisionSkipIds();
 
     let trafficHit:
       | ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>>
@@ -9347,6 +9409,14 @@ export class LabSceneEngine {
         isCarImpact: true, vehicleX: nextX, vehicleZ: nextZ,
       });
       return;
+    }
+    const limit = limitSekeloaPlayer(nextX, nextZ, nose, bike.physics);
+    if (limit) {
+      nextX = limit.x;
+      nextZ = limit.z;
+      step.speedKmh = Math.round(Math.abs(bike.physics.speed) * 3.6);
+      step.isBraking = true;
+      this.notifySekeloaLimit();
     }
     const targetGroundY = getCourtyardGroundY(nextX, nextZ, bike.groundY);
     const bikeVert = stepVehicleVerticalPhysics(
@@ -9982,7 +10052,9 @@ export class LabSceneEngine {
       const profActive = this.perfProfilerEnabled || Boolean(this.perfHudEl);
       const frameStartCpuMs = profActive ? performance.now() : 0;
       const rawDeltaMs = Math.max(0.1, nowMs - lastTime);
-      const dtSec = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
+      // Car motion is substepped at 120 Hz. Keep short frame spikes from
+      // dropping travel time while retaining a limit for background tabs.
+      const dtSec = Math.min(this.activeCar ? .1 : .05, Math.max(.001, rawDeltaMs / 1000));
       lastTime = nowMs;
       let phaseMoveMs = 0;
       let phaseLabMs = 0;
@@ -11160,8 +11232,7 @@ export class LabSceneEngine {
                 if (shoveMag > 0.1) {
                   const shoveX = (trafficRes.hit.impactVelX / shoveMag) * 0.35;
                   const shoveZ = (trafficRes.hit.impactVelZ / shoveMag) * 0.35;
-                  const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
-                  for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
+                  const skipIds = vehicleCollisionSkipIds();
                   const shoved = resolveCarMovement3Circle(
                     carX,
                     carZ,
@@ -11454,10 +11525,17 @@ export class LabSceneEngine {
       }
       const tRenderStart = profActive ? performance.now() : 0;
       if (!this.webglContextLost) {
-        if (this.postProcess) {
-          this.postProcess.render(bypassPostForCutout);
-        } else {
-          this.webglRenderer?.render(this.scene, this.camera);
+        try {
+          if (this.courtyardHandle && !this.webglRenderer?.shadowMap.needsUpdate) {
+            this.poolBalls.hideStreet(this.camera, this.playerPos, lift, this.courtyardHandle.outsideForklik);
+          }
+          if (this.postProcess) {
+            this.postProcess.render(bypassPostForCutout);
+          } else {
+            this.webglRenderer?.render(this.scene, this.camera);
+          }
+        } finally {
+          this.poolBalls.restoreStreet();
         }
       }
       if (profActive) {

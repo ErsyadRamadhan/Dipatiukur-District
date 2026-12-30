@@ -88,6 +88,7 @@ export function liveTables(scene: THREE.Scene, frames: typeof tableFrames, floor
   let dirty = true;
   return {
     panel, playerPoses,
+    get interiorReady() { return hall.visible && hall.children.length > 0; },
     update(visible:boolean, dt:number, level:ForklikFloor, lift:ForklikLift, player:THREE.Vector3) {
       playerPoses.clear();
       const next = level===1 ? 2 : level;

@@ -1,6 +1,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+// A scene and its top-level groups often use matrixAutoUpdate even when
+// stationary. A fresh compose alone doesn't mean the frozen city moved.
+// Compare against the last render, since raycasts can update world matrices
+// before this pass. Moving bones and leaves never need a snapshot.
+const renderedTransforms = new WeakMap<THREE.Object3D, THREE.Matrix4>();
+function invalidateAttachment(event: { child: THREE.Object3D }) {
+  event.child.matrixWorldNeedsUpdate = true;
+}
+
+function groupMoved(node: THREE.Object3D): boolean {
+  const previous = renderedTransforms.get(node);
+  if (previous) {
+    if (previous.equals(node.matrixWorld)) return false;
+    previous.copy(node.matrixWorld);
+  } else {
+    renderedTransforms.set(node, node.matrixWorld.clone());
+    node.addEventListener('childadded', invalidateAttachment);
+  }
+  return true;
+}
+
 // Three normally updates every descendant before frustum culling, even when
 // an entire district has already been hidden by the game's visibility pass.
 function updateVisibleBranch(node: THREE.Object3D, parentChanged: boolean): void {
@@ -14,17 +35,26 @@ function updateVisibleBranch(node: THREE.Object3D, parentChanged: boolean): void
     node.updateMatrixWorld(parentChanged);
     return;
   }
-  const changed = parentChanged || node.matrixAutoUpdate || node.matrixWorldNeedsUpdate;
+  let changed = parentChanged || node.matrixAutoUpdate || node.matrixWorldNeedsUpdate;
   if (changed) node.updateWorldMatrix(false, false, parentChanged);
   const children = node.children;
+  if (children.length && node.matrixAutoUpdate && node instanceof THREE.Group) {
+    changed = groupMoved(node) || parentChanged;
+  }
   for (let i = 0; i < children.length; i++) updateVisibleBranch(children[i], changed);
 }
 
 export class GameplayScene extends THREE.Scene {
   override updateMatrixWorld(force = false): void {
-    if (force) return super.updateMatrixWorld(true);
-    const changed = this.matrixAutoUpdate || this.matrixWorldNeedsUpdate;
+    if (force) {
+      super.updateMatrixWorld(true);
+      // Also invalidate the next visible traversal, including groups whose
+      // previous render transform is restored before the next draw.
+      renderedTransforms.delete(this);
+      return;
+    }
     this.updateWorldMatrix(false, false);
+    const changed = groupMoved(this);
     for (let i = 0; i < this.children.length; i++) updateVisibleBranch(this.children[i], changed);
   }
 }

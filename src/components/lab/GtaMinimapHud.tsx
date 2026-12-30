@@ -1,5 +1,6 @@
 import { focusDialog } from '../ui/District';
 import { JACKAL } from '../../lab3d/jackalLayout';
+import { playerWaypoint } from '../../lab3d/sekeloaPlayerAccess';
 import { PERTAMINA_PUMPS } from '../../lab3d/fuelStations';
 import { getDipatiUkurStorefrontLots } from '../../lab3d/dipatiUkurStorefrontLayout';
 import { roadHalfWidthAt, DU_FORK_HALF_WIDTH, isDuBoulevard, isDuSouthTaper, isJuandaApproach } from '../../lab3d/bandungRoadPaths';
@@ -1404,7 +1405,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const [legendCategory, setLegendCategory] = useState<LegendCategory>('ALL');
   const [legendSearch, setLegendSearch] = useState('');
   const [legendDrawerOpen, setLegendDrawerOpen] = useState(true);
-  const [waypoint, setWaypoint] = useState<ActiveWaypoint | null>(null);
+  const [waypoint, storeWaypoint] = useState<ActiveWaypoint | null>(null);
+  const setWaypoint = useCallback((target: ActiveWaypoint | null) => {
+    storeWaypoint(target && playerWaypoint(target));
+  }, []);
   const [headingCardinal, setHeadingCardinal] = useState<string>('U');
   const [waypointDistM, setWaypointDistM] = useState<number | null>(null);
   const [waypointTurn, setWaypointTurn] = useState<GpsTurnDirection>('STRAIGHT');

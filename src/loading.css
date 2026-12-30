@@ -53,9 +53,37 @@
 .du-load-logo {
   position: absolute;
   left: max(4.4vw, env(safe-area-inset-left, 0px));
-  bottom: max(5.4%, env(safe-area-inset-bottom, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + max(5.4%, 34px));
   width: min(19vw, 36vh);
   height: auto;
+}
+.du-load-progress {
+  position: absolute;
+  left: max(4.4vw, env(safe-area-inset-left, 0px));
+  right: max(4.4vw, env(safe-area-inset-right, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + max(1.65%, 8px));
+  display: flex;
+  gap: .8em;
+  align-items: center;
+  font: 700 clamp(13px, 1.7vh, 24px) / 1.15 "Figtree", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+}
+.du-load-progress span { min-width: 4.2ch; text-align: right }
+.du-load-track {
+  flex: 1;
+  height: clamp(3px, .4vh, 6px);
+  background: #ffffff40;
+  box-shadow: 0 0 0 1px #0008;
+}
+.du-load-fill {
+  height: 100%;
+  transform-origin: left;
+  background: #ffcc3e;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .du-load-fill { transition: transform 110ms linear }
 }
 .du-art[data-scene="warmindo-betuah-scoopy"] { --center: 52%; --height: 105% }
 .du-art[data-scene="kelas-sore-kuliah"] { --center: 51%; --height: 121% }
@@ -64,7 +92,7 @@
 
 @media (max-aspect-ratio: 1/1) {
   .du-frame { width: 96%; top: 14%; height: 66% }
-  .du-load-logo { width: 32vw; bottom: max(4%, env(safe-area-inset-bottom, 0px)) }
+  .du-load-logo { width: 32vw }
   .du-character { top: 18%; height: 96% }
   .du-art[data-scene="unikom-dipatiukur"] .du-character { height: clamp(94%, 210vw, 115%) }
   .du-art[data-scene="warmindo-betuah-scoopy"] .du-character { left: 40%; height: 84% }

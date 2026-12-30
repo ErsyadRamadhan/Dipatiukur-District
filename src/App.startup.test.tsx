@@ -5,8 +5,8 @@ import { multiplayerService } from './multiplayer/multiplayerService';
 import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
 import { voiceChatService } from './multiplayer/voiceChatService';
 import { useLabStore } from './store/useLabStore';
+import type { ScenePreloadProgress as PreloadStage } from './lab3d/LabSceneEngine';
 
-type PreloadStage = { stage: string; detail: string; done: boolean };
 let reportPreload: (progress: PreloadStage) => void;
 const requestPointerLock = vi.fn();
 
@@ -24,7 +24,7 @@ vi.mock('./lab3d/LabSceneEngine', () => ({
 
     onPreloadProgress(listener: (progress: PreloadStage) => void) {
       reportPreload = listener;
-      listener({ stage: 'Memuat model', detail: 'Aset belum siap', done: false });
+      listener({ stage: 'Memuat model', detail: 'Aset belum siap', percent: 32, done: false });
       return () => { reportPreload = () => {}; };
     }
   },
@@ -60,7 +60,13 @@ it('finishes one loading screen before accepting a username and keeps the game o
     expect(screen.getByTestId('scene-loading-overlay')).toBeInTheDocument();
     expect(screen.queryByTestId('player-username-input')).not.toBeInTheDocument();
 
-    act(() => reportPreload({ stage: 'Siap', detail: '', done: true }));
+    const percent = () => Number(screen.getByTestId('scene-loading-overlay').getAttribute('aria-valuenow'));
+    const beforeTextures = percent();
+    act(() => reportPreload({ stage: 'Tekstur', detail: '', percent: 70, done: false }));
+    expect(percent()).toBeGreaterThan(beforeTextures);
+    expect(percent()).toBeLessThan(100);
+    expect(screen.getByText(percent() + '%')).toBeVisible();
+    act(() => reportPreload({ stage: 'Siap', detail: '', percent: 100, done: true }));
     const username = screen.getByTestId('player-username-input');
     expect(fireEvent.keyDown(username, { code: 'Space', key: ' ' })).toBe(true);
     fireEvent.change(username, { target: { value: 'Anak Dipatiukur' } });
@@ -72,7 +78,7 @@ it('finishes one loading screen before accepting a username and keeps the game o
 
     act(() => {
       vi.advanceTimersByTime(450);
-      reportPreload({ stage: 'Memuat aset terlambat', detail: '', done: false });
+      reportPreload({ stage: 'Memuat aset terlambat', detail: '', percent: 70, done: false });
     });
     expect(useLabStore.getState().sceneLoadProgress.ready).toBe(true);
     expect(screen.queryByTestId('scene-loading-overlay')).not.toBeInTheDocument();

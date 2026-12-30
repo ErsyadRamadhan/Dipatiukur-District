@@ -6,6 +6,7 @@ import { beginCityRoute, cityRoutePose, cityRouteRoadId, resolveTrafficAgainstTr
 import { resolveCarObbVsObb } from './DrivableCarController';
 import { collideVehicles, driverBody, slideStep, trafficBody, vehicleMass } from './vehicleContact';
 import { getCourtyardGroundY } from './labLayout';
+import { lowerStreetStation, MARTABAK_LIMIT_M } from './sekeloaLowerStreet';
 import type { TrafficAgent, TrafficHornEvent, TrafficVehicleObstacle } from './StreetTrafficSystem';
 import { knockDownTrafficMotorcyclist, stepStreetTraffic } from './StreetTrafficSystem';
 
@@ -34,6 +35,20 @@ function makeAgent(x: number, z: number, yaw: number): TrafficAgent {
 }
 
 describe('city traffic routes', () => {
+  it('drives NPCs through the Martabak player limit in both directions', () => {
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.roadId === 'sekeloa' && s.fromNodeId === 'SEKELOA_FORK');
+    const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+    for (const forward of [true, false]) {
+      const car = makeAgent(0, 0, 0);
+      const atShop = forward ? MARTABAK_LIMIT_M : seg.length - MARTABAK_LIMIT_M;
+      beginCityRoute(car, { segIndex, forward, dist: atShop - 3 });
+      for (let i = 0; i < 36; i++) stepCityTraffic([car], .05, undefined, .5, i * .05);
+      const { x, z } = car.root.position;
+      expect((lowerStreetStation(x, z) - MARTABAK_LIMIT_M) * (forward ? 1 : -1)).toBeGreaterThan(2);
+    }
+  });
+
   it('continues downhill into Sekeloa and reserves the uphill ramp for outbound traffic', () => {
     for (const forward of [true, false]) {
       const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s => forward

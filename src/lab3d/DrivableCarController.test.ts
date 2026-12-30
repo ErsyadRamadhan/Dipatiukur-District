@@ -35,6 +35,49 @@ import {
 } from './labLayout';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 
+describe('City driving on dry pavement', () => {
+  const controls = {throttle:0, steer:1, boost:false, handbrake:false};
+
+  it.each(['SEDAN','HATCHBACK','CALYA','MPV','SUV','VAN'] as const)(
+    '%s turns in promptly and coasts straight when the wheel is released', variant => {
+      const car = createInitialCarPhysics(0);
+      car.speed = 10;
+      for (let i = 1; i <= 60; i++) {
+        const step = stepCarPhysics(car, controls, variant, 1/60);
+        if (i === 12) expect(step.yaw).toBeGreaterThan(.07);
+        if (i === 30) expect(step.yaw).toBeGreaterThan(.34);
+        expect(step.isDrifting).toBe(false);
+      }
+      for (let i = 0; i < 15; i++) stepCarPhysics(car, {...controls, steer:0}, variant, 1/60);
+      expect(Math.abs(car.lateralVel)).toBeLessThan(.08);
+      expect(Math.abs(car.yawVel)).toBeLessThan(.04);
+    }
+  );
+
+  it('keeps distance and heading across refresh rates and intermittent long frames', () => {
+    function laneChange(fps: number) {
+      const car = createInitialCarPhysics(0);
+      car.speed = 13;
+      let x=0, z=0;
+      for (const steer of [.56, -.56, 0]) {
+        for (let i=0; i<fps/2; i++) {
+          const step = stepCarPhysics(car, {...controls, steer, throttle:.6}, 'SEDAN', 1/fps);
+          x += step.dx;
+          z += step.dz;
+        }
+      }
+      return { x, z, yaw: car.yaw, speed: car.speed };
+    }
+    const ref = laneChange(120);
+    for (const fps of [12, 30, 60, 90, 144]) {
+      const result = laneChange(fps);
+      expect(Math.hypot(result.x-ref.x, result.z-ref.z)).toBeLessThan(.1);
+      expect(Math.abs(result.yaw-ref.yaw)).toBeLessThan(.01);
+      expect(Math.abs(result.speed-ref.speed)).toBeLessThan(.1);
+    }
+  });
+});
+
 describe('DrivableCarController & OpenSourceCarLoader audit', () => {
   it('simulates realistic car acceleration, turbo boost, handbrake, reverse steer inversion, outward roll, and zero spin-in-place', () => {
     const state = createInitialCarPhysics(0);

@@ -17,7 +17,7 @@
   </head>
   <body class="bg-[#0a191b] text-[#f1f5f9] antialiased selection:bg-[#ffcc3e] selection:text-[#090c10]">
     <div id="root">
-      <div id="boot-splash" class="du-load" role="progressbar" aria-label="Memuat Dipatiukur District">
+      <div id="boot-splash" class="du-load" role="progressbar" aria-label="Memuat Dipatiukur District" aria-valuenow="0">
         <div class="du-art" data-scene="unikom-dipatiukur" aria-hidden="true">
           <div class="du-frame">
             <img src="/images/loading/bg-unikom-dipatiukur.jpg" width="1024" height="576" alt="" />
@@ -26,6 +26,9 @@
         </div>
         <img class="du-load-logo" src="/images/brand/dipatiukur-district-logo.png"
           width="436" height="218" alt="Dipatiukur District" />
+        <div class="du-load-progress" aria-hidden="true">
+          <div class="du-load-track"></div><span>0%</span>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

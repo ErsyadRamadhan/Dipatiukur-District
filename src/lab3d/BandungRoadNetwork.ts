@@ -16,6 +16,8 @@ import { ithbKioskColliders } from './kiosKiriIthbLayout';
 import { MONJU_COLLIDER_SQUARES, MONJU_PLAN, monjuLocalGroundOffset } from './monjuLayout';
 
 import { inSekeloaFrontage, sekeloaPoint, sekeloaShopFootprints, sekeloaShopPoint, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M } from './sekeloaJunctionLayout';
+import { inLowerFrontage, lowerStreetPoint, SEKELOA_FORK_POINT, SEKELOA_END_POINT,
+  SEKELOA_LANE_YAW, SEKELOA_LOTS } from './sekeloaLowerStreet';
 
 export interface BandungAabb2D {
   id: string;
@@ -285,8 +287,8 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   SEKELOA_IN_BEND: makeNode('SEKELOA_IN_BEND', sekeloaPoint(19.5, -2.3)),
   SEKELOA_OUT_MOUTH: makeNode('SEKELOA_OUT_MOUTH', sekeloaPoint(8, 15.2)),
   SEKELOA_OUT_BEND: makeNode('SEKELOA_OUT_BEND', sekeloaPoint(16, 13.2)),
-  SEKELOA_FORK: makeNode('SEKELOA_FORK', sekeloaPoint(28, 2.1)),
-  SEKELOA_END: makeNode('SEKELOA_END', { x: -155.25, z: -488.34 }),
+  SEKELOA_FORK: makeNode('SEKELOA_FORK', SEKELOA_FORK_POINT),
+  SEKELOA_END: makeNode('SEKELOA_END', SEKELOA_END_POINT),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
   DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(340, 489.5), 'Simpang Teuku Umar'),
   DU_UNPAD_NE: makeNode('DU_UNPAD_NE', pxToGame(356, 515)),
@@ -1731,7 +1733,7 @@ function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
     isPointInsideIthbToMakaroniStrip(x, z) || isInsideNdowerLot(x, z) ||
     isPointInsideNeoHotelStrip(x, z) ||
     isPointInsideNeoToSekeloaStrip(x, z) ||
-    inSekeloaFrontage(x, z) ||
+    inSekeloaFrontage(x, z) || inLowerFrontage(x, z) ||
     isPointInsideSekeloaToRizkiEyeStrip(x, z) ||
     isPointInsideSimpangDagoEastStrip(x, z) ||
     isPointInsideSimpangDagoWestStrip(x, z) ||
@@ -2755,6 +2757,7 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
   }
 
   function clearOfDriveways({ x, z }: BandungPoint2D): boolean {
+    if (inLowerFrontage(x, z)) return false;
     for (const { cx, cz, rotY, width, depth } of dagoParcels) {
       const dx = x - cx, dz = z - cz;
       const along = dx * Math.cos(rotY) - dz * Math.sin(rotY);
@@ -2862,6 +2865,11 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     solids.push({ id: 'unpad-fork-fence-' + i, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2,
       width: .38, depth: Math.hypot(b.x - a.x, b.z - a.z), rotY: Math.atan2(b.x - a.x, b.z - a.z) });
   }
+  for (const [name, start, end, left, right] of SEKELOA_LOTS) {
+    const { x, z } = lowerStreetPoint((start + end) / 2, (left + right) / 2);
+    solids.push({ id: 'sekeloa-mm-' + name, cx: x, cz: z,
+      width: right - left, depth: end - start, rotY: SEKELOA_LANE_YAW });
+  }
   for (const b of solids) {
     const corners = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY).slice(1, 5);
     const bottom = Math.min(...corners.map(point => point[1]));
@@ -2943,7 +2951,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     for (const [s, q, r] of [
       [10, 3.2, 0.86], [10, 5.3, 1], [10, 7.4, 1], [10, 9.4, 0.85],
       [12, 4, 1.25], [12, 7, 1.35], [14, 5.5, 1.55], [16, 3.8, 1.3], [18.5, 2.8, 0.85],
-      [13,-8,2], [17,-8,2], [21,-8,2], [30,8,2], [34,8,2], [38,8,2],
+      [13,-8,2], [17,-8,2], [21,-8,2],
     ]) {
       const p = sekeloaPoint(s, q);
       pushAsphaltSafeAabb(`col-sekeloa-vendor-${s}-${q}`, p.x-r, p.x+r, p.z-r, p.z+r);

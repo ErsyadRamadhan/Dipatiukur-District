@@ -31,6 +31,29 @@ describe('scenePerfUtils', () => {
     expect(prop.matrixWorld.elements[12]).toBe(53);
   });
 
+  it('updates late frozen attachments after a forced scene move and return', () => {
+    const scene = new GameplayScene();
+    const group = new THREE.Group();
+    group.position.x = 8;
+    scene.add(group);
+    const original = new THREE.Mesh();
+    group.add(original);
+    freezeStaticTransforms(original);
+    scene.updateMatrixWorld();
+    scene.position.x = 42;
+    scene.updateMatrixWorld(true);
+    expect(original.matrixWorld.elements[12]).toBe(50);
+    scene.position.x = 0;
+    scene.updateMatrixWorld();
+    expect(original.matrixWorld.elements[12]).toBe(8);
+    const replacement = new THREE.Mesh();
+    replacement.position.x = 2;
+    freezeStaticTransforms(replacement);
+    group.remove(original).add(replacement);
+    scene.updateMatrixWorld();
+    expect(replacement.matrixWorld.elements[12]).toBe(10);
+  });
+
   it('updates both levels before a moving vehicle switches LOD and respects custom mesh hooks', () => {
     const scene = new GameplayScene();
     const lod = new THREE.LOD();

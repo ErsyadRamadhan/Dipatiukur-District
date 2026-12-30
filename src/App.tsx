@@ -13,7 +13,7 @@ import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface'
 import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
 import { PartitionQuestionPopup } from './components/lab/PartitionQuestionPopup';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
-import type { LabSceneEngine } from './lab3d/LabSceneEngine';
+import type { LabSceneEngine, ScenePreloadProgress } from './lab3d/LabSceneEngine';
 import { multiplayerService } from './multiplayer/multiplayerService';
 
 const AcControlModal = lazy(() =>
@@ -189,43 +189,26 @@ export function App() {
     let stopTimer: (() => void) | null = null;
     let unsubPreload: (() => void) | null = null;
 
-    let timerDone = false;
+    let introPercent = 0;
     let introFinished = false;
-    let preloadState = {
-      stage: 'Mengompilasi Shader & Render GPU Semua Zona',
-      detail: 'Menyiapkan seluruh peta Lab, Jl. Dipati Ukur & Warmindo Betuah...',
-      done: false,
-    };
-
-    const syncLoading = (
-      timerProgress?: ReturnType<typeof useLabStore.getState>['sceneLoadProgress']
-    ) => {
+    let preload: ScenePreloadProgress | undefined;
+    let shown = 0;
+    const syncLoading = () => {
       if (cancelled || introFinished) return;
-      if (timerDone && preloadState.done) {
-        introFinished = true;
-        useLabStore.getState().setSceneLoadProgress({
-          ready: true,
-          percent: 100,
-          stage: 'Siap Masuk Distrik',
-          detail: 'Selamat datang di Dipatiukur District',
-        });
-        return;
-      }
-      if (timerDone) {
-        useLabStore.getState().setSceneLoadProgress({
-          ready: false,
-          percent: 97,
-          stage: preloadState.stage,
-          detail: preloadState.detail,
-        });
-        return;
-      }
-      if (timerProgress) {
-        useLabStore.getState().setSceneLoadProgress({
-          ...timerProgress,
-          percent: Math.min(timerProgress.percent, 97),
-        });
-      }
+      // Keep both gates. The remaining work after the intro includes texture
+      // uploads and the first draw of each street, which can take several frames.
+      const ready = introPercent === 100 && preload?.done === true;
+      const estimate = Math.floor(.30 * introPercent + .70 * (preload?.percent ?? 0));
+      const percent = ready ? 100 : Math.min(99, Math.max(5, shown, estimate));
+      if (percent === shown) return;
+      shown = percent;
+      introFinished = ready;
+      useLabStore.getState().setSceneLoadProgress({
+        ready,
+        percent,
+        stage: ready ? 'Siap Masuk Distrik' : preload?.stage ?? 'Memuat Dipatiukur District',
+        detail: ready ? 'Selamat datang di Dipatiukur District' : preload?.detail ?? '',
+      });
     };
 
     const mountEngine = async () => {
@@ -240,7 +223,7 @@ export function App() {
         setBetuahTvMountEl(engine.betuahTvMountEl);
         setEngineInitError(null);
         unsubPreload = engine.onPreloadProgress((next) => {
-          preloadState = next;
+          preload = next;
           syncLoading();
         });
       } catch (err) {
@@ -336,12 +319,8 @@ export function App() {
 
     // Paint GTA loading screen immediately BEFORE dynamic 3D world build runs (eliminates blank #0a1628 freeze)
     stopTimer = startFixedIntroLoadingTimer((progress) => {
-      if (progress.ready) {
-        timerDone = true;
-        syncLoading();
-      } else {
-        syncLoading(progress);
-      }
+      introPercent = progress.percent;
+      syncLoading();
     });
     raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {

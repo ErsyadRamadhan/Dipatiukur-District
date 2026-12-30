@@ -1138,7 +1138,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
               Math.max(curb, outer),
               ROAD_Y - 0.04,
               ROAD_Y + sp.curbHeightM,
-              record?.surfaceFinish ?? 'TILES'
+              sekeloa ? 'SLABS' : record?.surfaceFinish ?? 'TILES'
             );
             sidewalkTopParts.push(...sidewalk.topParts);
             sidewalkCurbParts.push(sidewalk.curb);
