@@ -7,16 +7,15 @@ The uncompressed file is also directly usable by the game.
 """
 from math import cos, sin, pi, tau, ceil
 from pathlib import Path
-import json
 import sys
 
 sys.path.insert(0,str(Path(__file__).parent))
 from du_blender import parts
-from dago_kit import (ROOT, A, B, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc,
-                      export, graphic, label, lantern, leaves, letters, panel, part, plant,
+from dago_kit import (A, B, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc,
+                      graphic, label, lantern, leaves, letters, panel, part, plant,
                       pos, roof, row, shade, solid, tree, tube)
-from borromeus_street import (bake_ao, ball, bed, bench, bikes, building, cable, cone, court,
-                              dark_glass, inset_kerb, local_plan, palm, parked, parking, pillar, plot,
+from juanda_street import (ball, bed, bench, bikes, building, cable, cone, court,
+                              dark_glass, export_street, inset_kerb, palm, parked, parking, pillar, plot,
                               poster, scooter, signal, strip, terrace, tiled_gable, walk, wall)
 
 TILE = 'a9573f'
@@ -885,15 +884,6 @@ def hasanudin():
     solid(1080.615,-.16,.178,.178)
 
 
-def export_street():
-    export('Dago-Borromeus','Juanda',(845,-17,5.6),(854,21,3.4),33,40,
-           by_section=True,bake=bake_ao)
-    plan=local_plan()
-    data=',\n'.join('  '+json.dumps(lot,ensure_ascii=False) for lot in plan['lots'])
-    (ROOT/'src/lab3d/dagoBorromeusLots.json').write_text(
-        '{"front": '+str(plan['front'])+', "lots": [\n'+data+'\n]}\n',encoding='utf-8')
-
-
 if __name__ == '__main__':
     riels()
     blossom()
@@ -907,4 +897,4 @@ if __name__ == '__main__':
     main_gate()
     taxi_bay()
     hasanudin()
-    export_street()
+    export_street('Borromeus',(845,-17,5.6),(854,21,3.4))

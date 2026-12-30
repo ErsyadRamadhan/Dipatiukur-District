@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
-import { BANDUNG_NODES, DAGO_SCHOOL_CROSSING, JUANDA_GAPURA_LAYOUT, type BandungNodeId } from './BandungRoadNetwork';
+import { BANDUNG_NODES, DAGO_SCHOOL_CROSSING, JUANDA_GAPURA_LAYOUT, LIKMI_STOP, PASUPATI_TURN, type BandungNodeId } from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface JuandaDagoBoulevardOptions {
@@ -57,7 +57,7 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegBasis 
  *  - Green painted bicycle lanes (`jalur sepeda`) on both outer lanes
  *  - Tall columnar Cemara / Bandung cypress trees lining both sidewalks
  *  - Direction sign by RS Santo Borromeus, SMA Negeri 1 Bandung + red ZoSS school zone
- *    & corrugated construction fence, and Flyover Pasupati viaduct over Simpang DU Selatan!
+ *    & corrugated construction fence. Dago-Pasupati.blend supplies the viaduct.
  */
 export function buildJuandaDagoBoulevard(
   options: JuandaDagoBoulevardOptions
@@ -90,15 +90,9 @@ export function buildJuandaDagoBoulevard(
   const darkCharcoalMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.42, metalness: 0.65 })
   );
-  const galvSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xa4acb5, roughness: 0.42, metalness: 0.65 })
-  );
   // Tier B: Matte concrete, masonry, foliage, paint (roughness 0.86, metalness 0.04) -> 1 merged draw call
   const crispWhiteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xecedeb, roughness: 0.86, metalness: 0.04 })
-  );
-  const concreteGreyMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.86, metalness: 0.04 })
   );
   const concreteDarkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x4b4f54, roughness: 0.86, metalness: 0.04 })
@@ -382,17 +376,26 @@ export function buildJuandaDagoBoulevard(
     }
 
     for (const side of [-1, 1]) {
-      if (segIdx > 5 || (segIdx >= 4 && side < 0)) {
+      if (segIdx >= 4 && side < 0) {
         addBox(segGroup, 1.15, .012, spanLen, side * (DU_BOULEVARD.half - .85), .012, 0, bikeLaneGreenMat);
         continue;
       }
+      const active = (s: number, margin: number) => {
+        if (side < 0) return true;
+        if (juandaNodeChain[segIdx] === PASUPATI_TURN.segment.fromNodeId && s + margin >= PASUPATI_TURN.start - 3.2) return false;
+        if (juandaNodeChain[segIdx] !== LIKMI_STOP.segment.fromNodeId) return true;
+        const [start, end] = LIKMI_STOP.busBay!;
+        return s + margin < start || s - margin > end;
+      };
       const offset = (s: number) => side * ((segIdx ? DU_BOULEVARD.half :
         THREE.MathUtils.lerp(JUANDA_GATE_HALF_WIDTH, DU_BOULEVARD.half,
           THREE.MathUtils.smoothstep(s, JUANDA_APPROACH_END, JUANDA_APPROACH_END + 30))) - .85);
       for (let s = startS + .7; s < endS; s += 2.8) {
+        if (!active(s, .65)) continue;
         addBox(segGroup, .1, .008, 1.25, offset(s) - side * .63, .018, s - midS, crispWhiteMat);
       }
       for (let s = startS + 8; s < endS - 2; s += 22) {
+        if (!active(s, 1.25)) continue;
         const mark = new THREE.Group();
         mark.position.set(offset(s), .013, s - midS);
         mark.rotation.y = side > 0 ? Math.PI : 0;
@@ -419,7 +422,7 @@ export function buildJuandaDagoBoulevard(
       }
     }
 
-    // The Borromeus model continues the east sidewalk planting to Hasanudin.
+    // The Blender parcels already include east-side planting to the viaduct.
     if (segIdx < 4) continue;
     for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
       const hW = 13.5 + ((segIdx * 7 + Math.floor(s)) % 4) * 1.1;
@@ -428,12 +431,6 @@ export function buildJuandaDagoBoulevard(
         basis.ax + basis.tx * s - basis.rx * 10.6,
         basis.az + basis.tz * s - basis.rz * 10.6,
         hW
-      );
-      if (segIdx > 5) addCemaraTree(
-        targetZone,
-        basis.ax + basis.tx * s + basis.rx * 10.6,
-        basis.az + basis.tz * s + basis.rz * 10.6,
-        14.0 + ((segIdx * 5 + Math.floor(s)) % 4)
       );
     }
   }
@@ -497,52 +494,6 @@ export function buildJuandaDagoBoulevard(
     }
   }
 
-  // --- 2E. ICONIC FLYOVER PASUPATI (`Jl. Layang Prof. Mochtar Kusumaatmadja`) over Simpang DU Selatan (Video 02:58-03:14 / frame_182!) ---
-  {
-    const sdSel = BANDUNG_NODES.SIMPANG_DU_SEL;
-    const lastBasis = bases[bases.length - 1];
-    const flyoverGroup = new THREE.Group();
-    flyoverGroup.name = 'FlyoverPasupatiViaduct';
-    // Positioned spanning East-West across SIMPANG_DU_SEL (orthogonal to Jl. Ir. H. Juanda!)
-    flyoverGroup.position.set(sdSel.x, roadY, sdSel.z);
-    flyoverGroup.rotation.y = lastBasis.rotY;
-    zoneSouth.add(flyoverGroup);
-
-    const deckSpanX = 136.0; // Total East-West viaduct span
-    const deckWidthZ = 15.6; // 4-lane elevated highway width
-    const clearHeight = 7.6; // Generous bus/truck clearance underneath
-
-    // Main concrete box-girder deck & trapezoidal dark soffit
-    addBox(flyoverGroup, deckSpanX, 1.45, deckWidthZ - 1.8, 0, clearHeight + 0.725, 0, concreteDarkMat, true);
-    addBox(flyoverGroup, deckSpanX, 0.52, deckWidthZ, 0, clearHeight + 1.65, 0, concreteGreyMat, true);
-    // North & South concrete New-Jersey parapet guardrails + steel top rails
-    addBox(flyoverGroup, deckSpanX, 1.05, 0.45, 0, clearHeight + 2.42, -deckWidthZ * 0.5 + 0.22, concreteGreyMat, true);
-    addBox(flyoverGroup, deckSpanX, 1.05, 0.45, 0, clearHeight + 2.42, deckWidthZ * 0.5 - 0.22, concreteGreyMat, true);
-    addBox(flyoverGroup, deckSpanX, 0.14, 0.12, 0, clearHeight + 3.05, -deckWidthZ * 0.5 + 0.22, galvSteelMat);
-    addBox(flyoverGroup, deckSpanX, 0.14, 0.12, 0, clearHeight + 3.05, deckWidthZ * 0.5 - 0.22, galvSteelMat);
-
-    // Heavy twin tapered concrete bridge piers strictly outside Jl. Ir. H. Juanda (±14.5m, ±40m, ±62m)
-    for (const px of [-60.0, -38.0, -14.8, 14.8, 38.0, 60.0]) {
-      // Pier cap beam supporting box girder
-      addBox(flyoverGroup, 2.4, 1.15, deckWidthZ - 1.6, px, clearHeight - 0.55, 0, concreteGreyMat, true);
-      // Twin massive concrete columns
-      for (const pz of [-4.2, 4.2]) {
-        addBox(flyoverGroup, 1.95, clearHeight - 1.0, 2.25, px, (clearHeight - 1.0) * 0.5, pz, concreteGreyMat, true);
-        addBox(flyoverGroup, 2.35, 0.65, 2.65, px, 0.325, pz, concreteDarkMat);
-      }
-    }
-
-    // Elevated highway lamp poles lining the viaduct center median
-    for (let lx = -54; lx <= 54; lx += 18) {
-      addCyl(flyoverGroup, 0.08, 0.11, 6.2, 6, lx, clearHeight + 5.0, 0, galvSteelMat);
-      addBox(flyoverGroup, 0.12, 0.12, 3.2, lx, clearHeight + 8.0, 0, galvSteelMat);
-    }
-
-    // Tall central high-mast floodlight pole on median approaching Flyover Pasupati (frame_182!)
-    addCyl(flyoverGroup, 0.14, 0.24, 15.5, 8, 0, 7.75, -24.0, galvSteelMat, true);
-    addBox(flyoverGroup, 1.8, 0.38, 1.8, 0, 15.5, -24.0, darkCharcoalMat);
-    addBox(flyoverGroup, 1.4, 0.14, 1.4, 0, 15.28, -24.0, warmLampGlowMat);
-  }
 
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();

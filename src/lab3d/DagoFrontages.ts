@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { DAGO_BORROMEUS_LOTS, DAGO_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { DAGO_BORROMEUS_LOTS, DAGO_LOTS, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
 import type { DagoStrip } from './dagoLayout';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
@@ -12,10 +12,15 @@ import { fitFrontage, frontageJoints } from './frontageJoints';
 
 export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-Juanda', detail?: ReturnType<typeof createDagoSurfaceDetail>) {
   const west = model === 'Dago-Barat';
-  const hospital = model === 'Dago-Borromeus';
-  const lots = west ? DAGO_WEST_LOTS : hospital ? DAGO_BORROMEUS_LOTS : DAGO_LOTS;
+  const streamed = model === 'Dago-Borromeus' || model === 'Dago-Pasupati';
+  const [lots, name] = ({
+    'Dago-Juanda': [DAGO_LOTS, 'Juanda • Simpang Dago – Teuku Umar'],
+    'Dago-Barat': [DAGO_WEST_LOTS, 'Juanda Barat'],
+    'Dago-Borromeus': [DAGO_BORROMEUS_LOTS, 'Juanda • Borromeus – Hasanudin'],
+    'Dago-Pasupati': [DAGO_PASUPATI_LOTS, 'Juanda • Hasanudin – Pasupati'],
+  } as const)[model];
   const group = new THREE.Group();
-  group.name = west ? 'Juanda Barat' : hospital ? 'Juanda • Borromeus – Hasanudin' : 'Juanda • Simpang Dago – Teuku Umar';
+  group.name = name;
   const targets = new Map(lots.map(lot => {
     const root = new THREE.Group();
     root.name = lot.id === 'pascasarjana' ? 'UnikomPascasarjanaJuandaFrontage' : lot.id;
@@ -92,7 +97,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
           if (mesh.castShadow || satin) {
             // Keep the baked shop signs and tinted glass readable under the
             // trees. Materials are shared across all batches of a given finish.
-            if (hospital) mesh.material.color.setScalar(satin ? 1.78 : 1.28);
+            if (streamed) mesh.material.color.setScalar(satin ? 1.78 : 1.28);
             detail?.apply(mesh.material, satin);
           }
           root.add(mesh);
@@ -131,7 +136,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
         for (const lot of lots) for (const [i, car] of lot.cars.entries()) {
           const carRoot = new THREE.Group();
           const parcel = targets.get(lot.id)!;
-          const curbDrop = hospital && queryBandungRoadSurface(car.x, car.z).onRoad ? .08 : 0;
+          const curbDrop = streamed && queryBandungRoadSurface(car.x, car.z).onRoad ? .08 : 0;
           carRoot.position.set(car.x, sidewalkY - curbDrop + getBandungElevationDeltaY(car.x, car.z), car.z)
             .sub(parcel.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -lot.rotY);
           carRoot.rotation.y = car.yaw;
@@ -152,13 +157,12 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
         console.warn(model, error);
       });
   }
-  // The hospital is a kilometre from spawn. Start fetching before it comes
-  // into view, including approaches from Surya Kencana behind the campus.
-  if (!hospital) loadStrip();
+  // Defer the two long southern strips until the player approaches from any street.
+  if (!streamed) loadStrip();
   function updateVisibility(player: { x: number; z: number }, distance: number) {
     let changed = false;
     for (const { id, center, parcel } of lots) {
-      const extra = hospital ? Math.max(25, parcel.depth) : id === 'bca' || id === 'patra' ? 80 : 20;
+      const extra = streamed ? Math.max(25, parcel.depth) : id === 'bca' || id === 'patra' ? 80 : 20;
       const x = player.x - center.x, z = player.z - center.z;
       const root = targets.get(id)!;
       const rangeSq = x * x + z * z;

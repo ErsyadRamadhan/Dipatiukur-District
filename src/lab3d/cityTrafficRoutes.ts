@@ -619,7 +619,7 @@ function junctionApproach(agent: TrafficAgent, seg: BandungRoadSegment, node: Ba
   room: number, seconds: number) {
   const signal = signalAt(node, seg.roadId, seconds);
   // Arbitration and braking must use the same bar as the visible light.
-  const setback = signal ? signalSetback(seg.length, node) : junctionTrim(seg.length, node) + JUNCTION_CLEARANCE;
+  const setback = signal ? signalSetback(seg.length, node, seg.roadId) : junctionTrim(seg.length, node) + JUNCTION_CLEARANCE;
   const line = room - setback - agent.halfLength;
   // A queue can nudge a bumper over the paint. Only a granted crossing
   // (or a vehicle already inside the box when attached) gets to clear on red.

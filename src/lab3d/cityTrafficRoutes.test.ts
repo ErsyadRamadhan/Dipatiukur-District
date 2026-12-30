@@ -445,6 +445,24 @@ describe('city traffic control', () => {
     signals.dispose();
   });
 
+  it('holds traffic at the BCA crossing before the sweep into Pasupati and releases on green', () => {
+    const segIndex = BANDUNG_ROAD_SEGMENTS.findIndex(s =>
+      s.roadId === 'ir-h-juanda' && s.toNodeId === 'SIMPANG_DU_SEL');
+    const seg = BANDUNG_ROAD_SEGMENTS[segIndex];
+    const car = makeAgent(0, 0, 0);
+    beginCityRoute(car, { segIndex, forward: true, dist: seg.length - 72 });
+    car.currentSpeed = 13;
+    for (let i = 0; i < 160; i++) stepCityTraffic([car], .05, undefined, .25, 12 + i * .05);
+    const line = signalSetback(seg.length, seg.toNodeId, seg.roadId);
+    expect(line).toBeGreaterThan(40);
+    expect(seg.length - car.cityRoute!.dist - car.halfLength).toBeCloseTo(line, 2);
+    expect(car.currentSpeed).toBe(0);
+    for (let i = 0; i < 40; i++) stepCityTraffic([car], .05, undefined, .25, 34 + i * .05);
+    expect(car.currentSpeed).toBeGreaterThan(0);
+    expect(seg.length - car.cityRoute!.dist - car.halfLength).toBeLessThan(line);
+  });
+
+
   it('stops at the painted line, lights brakes and only rolls wheels while moving', () => {
     const approachDistance = 52;
     const car = juandaCar('red-stop', approachDistance);

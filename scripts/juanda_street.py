@@ -1,11 +1,28 @@
-"""Street details for the Juanda shopfronts and Borromeus grounds, in metres."""
+"""Street details for the Juanda shopfronts, hospital and flyover, in metres."""
+from contextlib import contextmanager
+import json
 from math import ceil, cos, pi, sin, tau
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from dago_kit import (A, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc, front,
+import du_blender as model
+from dago_kit import (ROOT, A, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc, export, front,
                       graphic, lantern, leaves, letters, lots, panel, part, plant, pos, row,
                       section, shade, solid, tube)
+
+
+@contextmanager
+def facing(x, y, z, yaw, flat=False):
+    """Orient a group of details in the current collection, e.g. a hanging sign."""
+    saved = model.base, model.u, model.v, model.up
+    model.base = pos(x, y, z)
+    model.u = Vector((cos(yaw), sin(yaw), 0))
+    model.v = Vector((0, 0, -1)) if flat else Vector((-sin(yaw), cos(yaw), 0))
+    model.up = model.u.cross(model.v)
+    try:
+        yield
+    finally:
+        model.base, model.u, model.v, model.up = saved
 
 
 def strip(name, x0, x1, y, depth, z, color):
@@ -310,3 +327,12 @@ def bake_ao(mesh, colors):
             r,g,bv,_=colors[i]
             attr.data[loop].color=(r*strength,g*strength,bv*strength,1)
     return attr
+
+
+def export_street(name, eye, target, lens=33, distance=40):
+    export('Dago-'+name,'Juanda',eye,target,lens,distance,
+           by_section=True,bake=bake_ao)
+    plan=local_plan()
+    data=',\n'.join('  '+json.dumps(lot,ensure_ascii=False) for lot in plan['lots'])
+    (ROOT/f'src/lab3d/dago{name}Lots.json').write_text(
+        '{"front": '+str(plan['front'])+', "lots": [\n'+data+'\n]}\n',encoding='utf-8')

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_SHOE_SHOP,
-  queryBandungRoadSurface, type BandungRoadSegment,
+  BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
+  LIKMI_STOP, PASUPATI_TURN, queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
 import { resolveCarMovement3Circle, resolveMotorcycleMovementObb } from './DrivableCarController';
+import { signalSetback } from './cityTrafficSignals';
 import { getCourtyardGroundY } from './labLayout';
 
 type Point = { x: number; z: number };
@@ -88,5 +89,91 @@ describe('Dago from Toko Sepatu to Hasanudin', () => {
       const straight = Array.from({ length: 91 }, (_, i) => onLane(hasanudin, 12 + .62*i, lane));
       drive(lane < 0 ? straight.reverse() : straight);
     }
+  });
+});
+
+describe('Dago from Hasanudin through the Pasupati underpass', () => {
+  const lots = DAGO_PASUPATI_LOTS;
+  const { segment, du, start, duEnd } = PASUPATI_TURN;
+  const surface = ({ x, z }: Point) => queryBandungRoadSurface(x, z);
+  const cross = lots.find(l => l.turn)!.turn!;
+
+  it('replaces the generic facades in street order with a single, reachable GPS point for each venue', () => {
+    expect(lots.map(l => l.id)).toEqual([
+      'hasanudin-selatan', 'kisah-manis', 'likmi', 'halte-likmi', 'bosscha', 'palais-dago',
+      'adc-dago', 'boven', 'eduplex', 'dago-82', 'asri-dago', 'dago-78', 'samsung-dago',
+      'dago-paviliun', 'jabarano', 'east-indies', 'bca-juanda', 'taman-pasupati', 'pasupati-pier',
+    ]);
+    for (const lot of lots.filter(l => l.title)) {
+      const pois = BANDUNG_LANDMARKS.filter(l => l.id === lot.id);
+      expect(pois, lot.id).toHaveLength(1);
+      expect(pois[0]).toMatchObject(lot.entrance);
+      for (let t = 0; t < 3; t += .2) {
+        const x = lot.entrance.x + lot.segment.normX * t, z = lot.entrance.z + lot.segment.normZ * t;
+        const blockers = queryBandungCollidersNear(x, z, 1).filter(c =>
+          x > c.minX - .32 && x < c.maxX + .32 && z > c.minZ - .32 && z < c.maxZ + .32);
+        expect(blockers.map(b => b.id), lot.id).toEqual([]);
+      }
+    }
+    expect(BANDUNG_LANDMARKS.find(l => l.id === 'likmi')?.category).toBe('KAMPUS');
+    expect(BANDUNG_LANDMARKS.find(l => l.id === 'simpang-du-selatan')?.title).toContain('Pasupati');
+  });
+
+  it('clears both LIKMI gates and keeps the bus stop on asphalt', () => {
+    const [a, b] = LIKMI_STOP.busBay!;
+    for (let s = a; s < b; s += .5) {
+      expect(surface(onLane(LIKMI_STOP.segment, s, 8.36)).onRoad).toBe(true);
+    }
+    const campus = lots.find(l => l.id === 'likmi')!;
+    for (const offset of [-15.97, 14.726]) {
+      const path = Array.from({ length: 35 }, (_, k) =>
+        onLane(campus.segment, campus.along + offset, 6.2 + k * .537));
+      drive(path);
+      drive(path.reverse());
+    }
+  });
+
+  it('keeps columns and parked-vehicle access out of both travel lanes from Hasanudin to the flyover', () => {
+    for (const s of [LIKMI_STOP.segment, segment]) {
+      for (const offset of [3.15, 6.65, -3.15, -6.65]) {
+        const path = Array.from({ length: Math.ceil(s.length / .66) }, (_, i) => onLane(s, i * .66, offset));
+        drive(offset > 0 ? path : path.reverse());
+      }
+    }
+    for (const s of [du, BANDUNG_ROAD_SEGMENTS.find(r => r.roadId === 'ir-h-juanda-south-cap')!]) {
+      for (const offset of [-2.89, 2.89]) {
+        const path = Array.from({ length: 59 }, (_, i) => onLane(s, (s === du ? s.length - 41 : 0) + i * .698, offset));
+        drive(offset > 0 ? path : path.reverse());
+      }
+    }
+  });
+
+  it('uses all twelve physical pier footprints outside the junction and leaves the deck clear underneath', () => {
+    const flyover = lots.find(l => l.id === 'pasupati-pier')!;
+    expect(flyover.along).toBeCloseTo(segment.length, 3);
+    const pillars = flyover.solids.filter(s => s.width > 2 && s.depth > 2);
+    expect(pillars).toHaveLength(12);
+    for (const { cx, cz, id } of pillars) {
+      expect(queryBandungRoadSurface(cx, cz).onRoad).toBe(false);
+      expect(queryBandungCollidersNear(cx, cz, 1).some(c => c.id.startsWith('col-' + id + '-'))).toBe(true);
+    }
+    drive(Array.from({ length: 76 }, (_, i) => onLane(segment, segment.length - 21 + i * .5, 4.82)));
+  });
+
+  it('places the red-light stop before the zebra crossing and follows the continuous curb into DU', () => {
+    const setback = signalSetback(segment.length, segment.toNodeId, segment.roadId);
+    expect(segment.length - setback).toBeCloseTo(start - 3.7);
+    expect(duEnd).toBeGreaterThan(du.length - 45);
+    expect(duEnd).toBeLessThan(du.length - 30);
+    const arc = cross.slice(1, -2).map(({ x, z }, i) => {
+      const dx = cross[i + 2].x - cross[i].x, dz = cross[i + 2].z - cross[i].z;
+      const scale = 3.17 / Math.hypot(dx, dz);
+      const p = { x: x - dz * scale, z: z + dx * scale };
+      expect(surface(p).onRoad).toBe(true);
+      expect(surface({ x: x + dz * scale * .32, z: z - dx * scale * .32 }).onRoad).toBe(false);
+      return p;
+    });
+    drive(arc);
+    drive(arc.reverse());
   });
 });

@@ -1,4 +1,4 @@
-import { getDagoLots } from './dagoLayout';
+import { getDagoLots, pasupatiTurn } from './dagoLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -858,8 +858,8 @@ const buildMajorLandmarks = (hospitalEntrance: { x: number; z: number }): readon
     x: BANDUNG_NODES.SIMPANG_DU_SEL.x,
     z: BANDUNG_NODES.SIMPANG_DU_SEL.z,
     label: 'DS',
-    title: 'Simpang Dipati Ukur Selatan',
-    subtitle: 'Pertemuan Jl. Dipati Ukur & Jl. Ir. H. Juanda Selatan',
+    title: 'Simpang Dipati Ukur Selatan · Pasupati',
+    subtitle: 'Jl. Layang Prof. Mochtar Kusumaatmadja · Dago',
     category: 'LAYANAN',
   },
 ];
@@ -1069,6 +1069,7 @@ export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfac
     }
   }
 
+  if (!onRoad && PASUPATI_TURN.contains(x, z)) onRoad = true;
   if (onSidewalk && !onRoad) {
     for (const kerb of DAGO_INSET_KERBS) {
       const { segment: s, profile, start, end } = kerb;
@@ -1732,9 +1733,6 @@ export function isPointInsideJuandaBoulevardLandmarks(x: number, z: number): boo
   if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 12, 112, -29, -8)) return true;
   // Indomaret Fresh before Gapura (east side)
   if (checkSegBox('SIMPANG_DAGO', 'JUANDA_KAMPUS', 55, 116, 8, 38)) return true;
-  // Flyover Pasupati bridge deck & pier clearance zone over SIMPANG_DU_SEL
-  const sdSel = BANDUNG_NODES.SIMPANG_DU_SEL;
-  if (Math.abs(z - sdSel.z) <= 13.0 && Math.abs(x - sdSel.x) <= 68.0) return true;
   return false;
 }
 
@@ -1885,21 +1883,16 @@ const DISTRICT_SITES: DistrictSite[] = [
   ['bebeke-om-aris', 'Bebeke Om Aris', 'Jl. Hasanudin', 'RUKO', 267, 664, 15, 12, 5, 0],
   ['lavie', 'Lavie Baby House', 'Jl. Tengku Angkasa', 'RUKO', 217, 617, 13, 16, 7, -90],
   ['dreezel', 'Dreezel Coffee', 'Jl. Hasanudin', 'RUKO', 165, 639, 13, 13, 5, 180],
-  ['kisah-manis', 'Kisah Manis Dago', 'Jl. Ir. H. Juanda', 'RUKO', 40, 671, 13, 17, 7, 90],
   ['sendja', 'Sendja Dago', 'Jl. Hasanudin', 'RUKO', 123, 669, 14, 19, 8, 0],
   ['ayam-sajolna', 'Ayam Sajolna', 'Jl. Pager Gunung', 'RUKO', 144, 729, 17, 15, 5, -90],
   ['rebel', 'Rebel Gym', 'Jl. Kyai Gede Utama', 'OFFICE', 110, 751, 18, 21, 8, 90],
   ['madalangu', 'Madalangu Bakehouse', 'Jl. Pager Gunung', 'RUKO', 146, 766, 12, 15, 6, -90],
   ['ekspansi', 'Ekspansi Space', 'Jl. Pager Gunung', 'RUKO', 147, 782, 11, 14, 6, -90],
   ['toko-you', 'Toko You', 'Jl. Hasanudin', 'RUKO', 143, 665, 16, 16, 5, 0],
-  ['likmi', 'STMIK LIKMI', 'Jl. Ir. H. Juanda', 'CAMPUS', 48, 699, 26, 37, 18, 90],
-  ['bosscha', 'Bosscha Space', 'Jl. Ir. H. Juanda', 'RUKO', 42, 729, 11, 33, 5, 90],
-  ['jabarano', 'Jabarano Coffee', 'Jl. Ir. H. Juanda', 'RUKO', 42, 841, 20, 46, 6, 90],
   ['deu', 'De.u Coffee', 'Jl. Dipati Ukur', 'RUKO', 241, 726, 15, 14, 6, -139],
   ['sushi-yay', 'Sushi Yay!', 'Jl. Dipati Ukur', 'RUKO', 219, 792, 12, 16, 7, 47],
   ['rs-pasundan', 'RS Pasundan', 'Jl. Dipati Ukur', 'HOSPITAL', 130, 861, 28, 23, 13, 52],
   ['delapan-padi', 'Delapan Padi', 'Jl. Dipati Ukur', 'RUKO', 115, 876, 14, 16, 6, 53],
-  ['east-indies', 'East Indies Coffee', 'Jl. Ir. H. Juanda', 'RUKO', 35, 864, 14, 21, 6, 90],
   ['sinar-warisan', 'Sinar Warisan', 'Jl. Dipati Ukur', 'RUKO', 75, 859, 16, 13, 5, -127],
   ['hyphen', 'Hyphen', 'Jl. Kyai Luhur', 'RUKO', 221, 680, 11, 14, 7, 90],
   ['naughty-neighbors', 'Naughty Neighbors', 'Jl. Panatayuda', 'RUKO', 287, 817, 12, 11, 6, 35],
@@ -1936,18 +1929,22 @@ export function insideDagoShoeShop(x: number, z: number): boolean {
 }
 export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
 export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
+export const DAGO_PASUPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Pasupati');
+export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS);
+export const LIKMI_STOP = DAGO_PASUPATI_LOTS.find(lot => lot.busBay)!;
+const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS];
 const borromeusGate = DAGO_BORROMEUS_LOTS.find(lot => lot.id === 'borromeus-masuk')!;
 const MAJOR_LANDMARKS = buildMajorLandmarks(borromeusGate.entrance);
 export const DAGO_SCHOOL_CROSSING = borromeusGate.along - 4.92;
-// World and vehicle surfaces share the two Blender kerb profiles.
-export const DAGO_INSET_KERBS = DAGO_BORROMEUS_LOTS.flatMap(({ segment, kerb }) =>
+// World and vehicle surfaces share the kerb profiles on both sides of Hasanudin.
+export const DAGO_INSET_KERBS = southLots.flatMap(({ segment, kerb }) =>
   kerb ? [{ segment, profile: kerb, start: kerb[0].along, end: kerb[kerb.length - 1].along }] : []);
 // Short westbound streets in the Blender strip end at the edge of the model.
 export const DAGO_SIDE_STREETS = DAGO_WEST_LOTS.flatMap(lot => {
   const width = lot.id === 'dayang-sumbi' ? 8.4 : lot.id === 'jl-ix' ? 6 : 0;
   return width ? [{ ...lot, width, cos: Math.cos(lot.rotY), sin: Math.sin(lot.rotY) }] : [];
 });
-const dagoSites = [...DAGO_LOTS, ...DAGO_WEST_LOTS, ...DAGO_BORROMEUS_LOTS];
+const dagoSites = [...DAGO_LOTS, ...DAGO_WEST_LOTS, ...southLots];
 const dagoParcels = dagoSites.map(lot => lot.parcel);
 const storefrontLots = getDipatiUkurStorefrontLots(BANDUNG_ROAD_SEGMENTS);
 
@@ -2039,11 +2036,12 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   }
 
   // Reserve the exact metric Blender footprints before fitting procedural lots.
-  for (const lot of DAGO_BORROMEUS_LOTS) {
+  for (const lot of southLots) {
     for (const building of lot.buildings) {
       out.push({
         ...building, source: 'BLENDER',
-        kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' : 'RUKO',
+        kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' :
+          lot.id === 'likmi' || lot.id === 'eduplex' ? 'CAMPUS' : 'RUKO',
       });
     }
   }
@@ -2467,7 +2465,7 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
     const x = building.cx + Math.sin(building.rotY) * entrance;
     const z = building.cz + Math.cos(building.rotY) * entrance;
     const category = building.kind === 'RUKO' && !['lavie', 'surapati'].includes(building.id)
-      ? 'KULINER' : building.id === 'likmi' ? 'KAMPUS' : 'LAYANAN';
+      ? 'KULINER' : 'LAYANAN';
     return [{
       id: building.id, x, z, title, subtitle: street, category,
       label: title.slice(0, 2).toUpperCase(),
@@ -2477,7 +2475,9 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
 
 const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance }): BandungLandmarkSpec => ({
   id, title, ...entrance, label: title.slice(0, 2).toUpperCase(), subtitle: 'Jl. Ir. H. Juanda',
-  category: id === 'pascasarjana' ? 'KAMPUS' : ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan', 'riels-coffee', 'richeese-pizza'].includes(id) ? 'KULINER' : 'LAYANAN',
+  category: ['pascasarjana', 'likmi', 'eduplex'].includes(id) ? 'KAMPUS' :
+    ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan',
+      'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano'].includes(id) ? 'KULINER' : 'LAYANAN',
 }));
 
 export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [...MAJOR_LANDMARKS, ...districtLandmarks, ...dagoLandmarks];
@@ -3592,16 +3592,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushJuandaLocal(seg5, `col-juanda-sman1-zinc-${idx}`, smanS + 9.0 + idx * 4.0, -13.3, 0.65);
       }
 
-      // 14F. Flyover Pasupati Viaduct (`SIMPANG_DU_SEL`): 12 massive concrete bridge piers outside road lanes
-      const segLast = makeJuandaBasis('JUANDA_SEL_MID', 'SIMPANG_DU_SEL');
-      const sdSel = BANDUNG_NODES.SIMPANG_DU_SEL;
-      const pasupatiBasis = { ...segLast, ax: sdSel.x, az: sdSel.z };
-      let pierIdx = 0;
-      for (const px of [-60.0, -38.0, -14.8, 14.8, 38.0, 60.0]) {
-        for (const pz of [-4.2, 4.2]) {
-          pushJuandaLocal(pasupatiBasis, `col-juanda-pasupati-pier-${pierIdx++}`, pz, px, 1.2);
-        }
-      }
+      // Pier bases come directly from the same plan as the Blender deck.
 
       // 14G. Jl. Ir. H. Juanda Continuous Raised Central Median Islands, Heritage Lamps & Cemara Tree Trunks
       const juandaNodeChain: BandungNodeId[] = [
@@ -3627,11 +3618,10 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
           const ms = startS + (mi / mCount) * (endS - startS);
           pushJuandaLocal(b, `col-juanda-median-${segIdx}-${mi}`, ms, 0, 0.42, true);
         }
-        // The detailed east frontage runs all the way to Hasanudin.
+        // The Blender lots include their own east-side trees through Pasupati.
         if (segIdx < 4) continue;
         for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
           pushJuandaLocal(b, `col-juanda-cemara-w-${segIdx}-${Math.round(s)}`, s, -10.6, 0.28);
-          if (segIdx > 5) pushJuandaLocal(b, `col-juanda-cemara-e-${segIdx}-${Math.round(s)}`, s, 10.6, 0.28);
         }
       }
     }

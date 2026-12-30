@@ -320,8 +320,9 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
 
   it('keeps district buildings solid and their street entrances and parks clear', () => {
     const sites = BANDUNG_DUMMY_BUILDINGS.filter(b => b.frontage);
+    expect(BANDUNG_DUMMY_BUILDINGS.find(b => b.id === 'likmi')).toMatchObject({ source: 'BLENDER', kind: 'CAMPUS' });
     expect(sites.map(b => b.id)).toEqual(expect.arrayContaining([
-      'likmi', 'rsgm-unpad', 'rs-pasundan', 'kyomi', 'third-space',
+      'rsgm-unpad', 'rs-pasundan', 'kyomi', 'third-space',
     ]));
     expect(DISTRICT_DRIVEWAYS).toHaveLength(sites.length);
     expect(BANDUNG_DUMMY_BUILDINGS.filter(b => b.id.startsWith('osm-district-')).length).toBeGreaterThan(1000);

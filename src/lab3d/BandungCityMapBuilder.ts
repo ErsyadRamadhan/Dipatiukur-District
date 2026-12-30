@@ -21,6 +21,7 @@ import {
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
   DAGO_INSET_KERBS,
+  PASUPATI_TURN,
   DAGO_SIDE_STREETS,
   DAGO_WEST_LOTS,
   DISTRICT_DRIVEWAYS,
@@ -1088,8 +1089,14 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
               ].filter(piece => piece.endM > piece.startM));
             }
           }
-          if (side === -1 && road.id === 'hasanudin' && nA.id === 'JUANDA_HASANUDIN') {
-            // The swept pavement continues up the north side beside the motorcycle row.
+          if ((side === -1 && seg === PASUPATI_TURN.segment) || (side === 1 && seg === PASUPATI_TURN.du)) {
+            // Join the two tangent points of the BCA garden instead of paving the turn.
+            const end = side === -1 ? PASUPATI_TURN.start : PASUPATI_TURN.duEnd;
+            spans = spans.map(span => ({ ...span, endM: Math.min(span.endM, end) }))
+              .filter(span => span.endM > span.startM);
+          }
+          if (road.id === 'hasanudin' && nA.id === 'JUANDA_HASANUDIN') {
+            // The court and the villa model both sides of this turn.
             spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, 14.4) }))
               .filter(span => span.endM > span.startM);
           }
@@ -1250,6 +1257,16 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
         )
       );
     }
+  }
+
+  // North approach at BCA. Keep the median exposed and align the stripes
+  // with the stop bar used by the traffic simulation.
+  const { segment, stopDistance } = PASUPATI_TURN;
+  const zebra = pathSlice(BANDUNG_ROAD_PATHS.paths.get(segment)!, segment.length - stopDistance + .92,
+    segment.length - stopDistance + 3.64);
+  for (const side of [-1, 1]) for (let k = 0; k < 9; k++) {
+    const start = side * (1.04 + k * .983);
+    whiteLineParts.push(buildSegmentRibbonGeo(zebra, start - .225, start + .225, ROAD_Y + .023, 4));
   }
 
   // The crossing in front of the corner court spans Hasanudin, not the Dago median.
@@ -2197,6 +2214,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Juanda', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Barat', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Borromeus', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Pasupati', dagoDetail),
     buildDagoShoeShop(SIDEWALK_Y, dagoDetail),
   ];
   const particleAnchors = DAGO_WEST_LOTS.filter((_, index) => index % 2 === 0).map(({ entrance }) =>
