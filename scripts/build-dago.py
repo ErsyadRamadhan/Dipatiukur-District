@@ -12,7 +12,8 @@ from dago_unikom import build_unikom_side
 build_unikom_side()
 
 # 10–15. Houses, courtyard, and the provincial OJK office.
-lot('dago158',115,136)
+# Stop the return wall outside Kamdag's shaded exit and its blue end wall.
+lot('dago158',115,136,depth=28.34)
 villa(9,16)
 fence(-10.3,6)
 fence(6,10.3,K,W,True)

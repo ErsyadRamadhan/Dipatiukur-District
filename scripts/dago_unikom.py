@@ -388,14 +388,16 @@ def fresh():
     label('PARKIR',2.569,-3.884,2.339,.497,.122,K)
     # Blue bus-stop flag perpendicular to the curb.
     post(.932,-4.932,5.008,D,.057)
-    with facing(.932,-4.932,0,pi/2):
-        block(-.516,0,4.629,1.042,.085,.989,'25508b')
-        for v in (-.05,.05):
-            panel('Halte',-.516,v,4.629,.871,.82,W)
-            panel('Bus',-.516,v*1.059,4.688,.702,.271,K)
-            for u in row(-.498,.613,5):
+    with facing(.932,-5.448,0,pi/2):
+        block(0,0,4.629,1.042,.085,.989,'25508b')
+    for angle in (pi/2,-pi/2):
+        with facing(.932,-5.448,0,angle):
+            v=-.05
+            panel('Halte',0,v,4.629,.871,.82,W)
+            panel('Bus',0,v*1.059,4.688,.702,.271,K)
+            for u in row(0,.613,5):
                 panel('Kaca',u,v*1.11,4.722,.091,.108,W)
-            for u in (-.766,-.262):
+            for u in (-.251,.251):
                 disc('Ban',u,v*1.168,4.536,.058,.058,K,10)
 
 
@@ -454,6 +456,18 @@ def accreditation(x,y):
     for z in (3.337,6.772,10.415):
         block(x,y+.133,z,6.012,.189,.148,'353d40')
     block(x,y-.223,6.981,5.946,.132,6.928,'285489')
+    # The board faces Juanda. The campus side exposes its metal backing and truss.
+    for i,u in enumerate(row(x,5.921,27)):
+        block(u,y-.136,6.981,.219,.049,6.908,('d7c7aa','decfb5','c9b9a4','cfbea5')[i%4])
+        block(u-.091,y-.1,7.011,.018,.038,6.805,'a99477')
+    for i in range(4):
+        h=3.493+1.724*i
+        block(x,y+.664,h,5.821,.077,.068,'5b483e')
+        for j in range(3):
+            a=x-2.853+1.902*j
+            block(a,y+.625,h+.862,.066,.071,1.724,'745444')
+            tube('Pengaku silang',(a,y+.664,h),(a+1.902,y+.664,h+1.724),.036,'774c34',5)
+            tube('Pengaku silang',(a,y+.668,h+1.724),(a+1.902,y+.668,h),.027,'514339',5)
     v=y-.302
     for z,h,c in [(8.096,.802,'e3e4df'),(4.672,1.409,'d7e1e1'),(3.762,.39,'234271')]:
         panel('Media',x,v,z,5.876,h,c)
@@ -500,8 +514,8 @@ def gatehouse(x,y):
         block(u,y-1.323,1.16,.499,.476,.079,'d4d0c6')
         solid(u,y-1.323,.455,.44)
         for j in range(5):
-            p=(u-s*j*.253,y-1.409,.94+j*.278)
-            q=(u-s*(j+1)*.253,y-1.409,1.218+j*.278)
+            p=(u-s*j*.187,y-1.409,.94+j*.324)
+            q=(u-s*(j+1)*.187,y-1.409,1.264+j*.324)
             tube('Palang',p,q,.064,R if j%2 else W,4)
     for u in (-1.259,-.034,1.25):
         post(x+u,y-1.911,.713,S,.037)
@@ -535,11 +549,60 @@ def service_works():
     solid(-11.742,-3.345,.677,1.518,.44)
 
 
+def campus_exit():
+    # View from Kamdag, looking out under the billboard towards the two booths.
+    # Keep the gap between the arms (x=10.21..14.43) clear all the way to the road.
+    for x in (9.376,14.862):
+        block(x,6.539,1.768,.097,.092,3.496,'e4dfd1')
+        solid(x,6.539,.1,.1)
+    for y in (4.428,5.71,6.981,8.267,9.537):
+        block(12.064,y,3.224,6.02,.084,.161,'e0dccd')
+    for x in row(12.063,6,7):
+        block(x,6.996,3.25,.064,5.425,.084,'789193')
+        box('Atap kaca',x,6.996,3.325,.848,5.425,.046,'9cc3c6','Glass')
+    block(14.566,6.016,1.322,1.078,2.481,2.616,W)
+    solid(14.566,6.016,1.088,2.497)
+    block(14.566,6.016,.365,1.102,2.5,.726,'304d71')
+    block(14.566,6.016,2.735,1.349,2.777,.206,'e6e0cd')
+    with facing(14.012,6.016,0,-pi/2):
+        panes(0,0,1.633,2.228,1.379,3,1,'e5dfcd')
+    for x,y,w in [(14.566,7.279,.933),(9.319,6.351,1.626)]:
+        with facing(x,y,0,pi):
+            panes(0,0,1.645,w,1.336,2,1,'e5dfcd')
+    with facing(9.369,12.394,0,pi/2):
+        panes(0,0,1.734,3.151,2.937,3,1,'ece6da')
+        block(0,0,3.696,3.377,.113,.198,TEAL)
+        for j in range(5):
+            block(0,-.145,1.138+j*.092,3.093,.031,.022,'adafa5')
+        for u in row(0,3.574,5):
+            block(u,-.454,3.272,.056,1.207,.093,'94acae')
+        box('Kaca ATM',0,-.454,3.337,3.563,1.207,.054,'86b7b7','Glass')
+        block(2.714,-.092,2.039,.391,.218,.645,'9c9f9d')
+        block(2.714,-.203,2.146,.194,.015,.161,'485456')
+        for j in range(3):
+            u=2.53+.099*j
+            tube('Kabel',(u,-.099,2.331),(u,-.099,4.977),.017,D,5)
+            for i in range(16):
+                def wire_pt(t):
+                    return (u+.222*cos(t),-.167,1.491+.261*sin(t))
+                tube('Gulungan',wire_pt(tau*i/16),wire_pt(tau*(i+1)/16),.016,D,4)
+    with facing(6.997,17.868,0,pi):
+        panes(0,0,2.081,3.652,1.902,5,1,'6d5039')
+        block(0,0,.408,4.659,.121,.801,'46698e')
+        for u in (-1.419,1.419):
+            for j in range(6):
+                block(u,0,5.322+j*.196,.339,.103,.111,'43434a')
+    # Short return behind the adjoining Fresh drive-through, short of room 204.
+    block(-14.113,33.885,1.195,2.772,.196,2.443,'c6c3b9')
+    solid(-14.113,33.885,2.772,.196)
+
+
 def graduate_school():
-    frontage('pascasarjana',84,115,'Pascasarjana UNIKOM',depth=34,entry=11.719)
+    frontage('pascasarjana',84,115,'Pascasarjana UNIKOM',depth=34,entry=12.278,rear_wall=False)
     x=-5.323
-    building('juanda-pascasarjana-162',x,8.913,19.749,17.802,10.574,'cfcec6')
-    building('juanda-bni',6.995,10.672,4.717,16.003,9.677,'d5d4cc')
+    # End both street buildings at 17.85 m, in front of the rear classroom wing.
+    building('juanda-pascasarjana-162',x,8.913,19.749,8.937,10.574,'cfcec6')
+    building('juanda-bni',6.995,10.672,4.717,7.178,9.677,'d5d4cc')
     # Deep entrance recess under the blue folded metal fascia.
     dark_glass(-5.431,8.855,1.69,18.742,3.128,13,'5e6060')
     block(-13.265,8.759,1.613,3.536,.335,3.217,'e4dcca')
@@ -607,8 +670,7 @@ def graduate_school():
     solid(15.298,14.211,.349,28.419)
     gatehouse(9.319,5.189)
     accreditation(12.072,9.757)
-    bikes(11.917,21.447,6)
-    bikes(11.917,24.544,6)
+    campus_exit()
     post(14.884,.517,4.86,'c9c6b9',.157)
     with facing(14.884,.517,0,-.716):
         block(0,0,4.117,1.017,.282,2.019,W)

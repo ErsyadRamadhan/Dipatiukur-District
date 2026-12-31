@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 import { buildBetuahVenue } from './BetuahBuilder';
@@ -8,6 +10,7 @@ import {
   BETUAH_WORLD_ROT_Y,
 } from './betuahLayout';
 import {
+  COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
   LAB_BASEMENT_COLLIDERS,
@@ -159,10 +162,34 @@ function hasAnyRealGeometry(c: AabbCollider2D, occupied: Set<number>): boolean {
   return false;
 }
 
+// The L1 walls, stairs and parked bikes are one Blender model. Use its
+// actual triangles for the audit even with network asset loading disabled.
+async function loadKamdagGeometry() {
+  const { readFileSync } = await import(/* @vite-ignore */ 'node:' + 'fs') as {
+    readFileSync(path: string): Uint8Array;
+  };
+  const data = readFileSync('public/models/street/du/Kamdag.glb');
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return (await loader.parseAsync(Uint8Array.from(data).buffer, '')).scene;
+}
+
 describe('Zero-Invisible-Collider World Audit', () => {
-  it('ensures zero ghost static colliders and complete PARKED_CAR_COLLIDER_IDS coverage across the 3D world', () => {
+  it('matches Kamdag obstacles to visible triangles in the shipped GLB', async () => {
+    const campus = await loadKamdagGeometry();
+    campus.position.y = COURTYARD_RESTROOM_TERRACE_Y;
+    const occupied = buildGroundRelativeOccupancyGrid(campus);
+    const solids = LAB_COURTYARD_COLLIDERS.filter(c =>
+      c.id.startsWith('courtyard-blue-stair-') ||
+      (c.id.startsWith('kamdag-') && c.minX >= 20)
+    );
+    expect(solids.length).toBeGreaterThan(25);
+    expect(solids.filter(c => !hasAnyRealGeometry(c, occupied)).map(c => c.id)).toEqual([]);
+  });
+
+  it('ensures zero ghost static colliders and complete PARKED_CAR_COLLIDER_IDS coverage across the 3D world', async () => {
     const scene = new THREE.Scene();
     const handle = buildLabCourtyard(scene, { loadExternalModels: false });
+    scene.getObjectByName('PascaSarjanaCourtyardWing')!.add(await loadKamdagGeometry());
     handle.setForceAllVisibleForWarmup(true);
     const betuah = buildBetuahVenue(scene, { embeddedInMainWorld: true });
     betuah.group.position.set(

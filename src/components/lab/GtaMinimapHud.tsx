@@ -36,6 +36,7 @@ import {
   DAGO_PARK,
   DAGO_SIDE_STREETS,
   BANDUNG_LANDMARKS,
+  KAMDAG_PASSAGE,
   BANDUNG_NODES,
   SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_RADIUS,
   BANDUNG_ROADS, BANDUNG_ROAD_SEGMENTS, BANDUNG_ROAD_PATHS,
@@ -289,15 +290,28 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   },
   {
     id: 'kampus-kelas',
-    x: 29.0,
-    z: 48.0,
+    x: 20.4,
+    z: 49.05,
     label: 'K',
     color: CATEGORY_VISUALS.KAMPUS.color,
     shape: CATEGORY_VISUALS.KAMPUS.shape,
     sprite: 'radar_office',
     tint: '#60a5fa',
     title: 'Kelas & WC Kampus Dago',
-    subtitle: 'Ruang Kelas L2 & Toilet',
+    subtitle: 'Tangga ruang kelas 201–204 dan WC',
+    category: 'KAMPUS',
+  },
+  {
+    id: 'kamdag',
+    x: 37.6,
+    z: 51.15,
+    label: 'K',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
+    sprite: 'radar_biker_clubhouse',
+    tint: '#60a5fa',
+    title: 'Kamdag UNIKOM',
+    subtitle: 'Parkir motor dan pintu keluar Jl. Dago',
     category: 'KAMPUS',
   },
   {
@@ -681,6 +695,10 @@ export function getMinimapZoneLabel(
     }
     return 'KELAS L2 · PASCA SARJANA';
   }
+  if (x >= 46 && x <= 72.6 && Math.abs(z - (58.84 + (x - 72.63) * .464)) < 4.8) {
+    return 'KAMDAG · PINTU JL. DAGO';
+  }
+  if (x >= 27.5 && x < 46 && z >= 39.8 && z < 57.3) return 'KAMDAG · PARKIR MOTOR';
   if (x >= -26.0 && x <= 46.0 && z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z && z <= 68.0) {
     return 'LAPANG PARKIR · KAMPUS DAGO';
   }
@@ -1168,6 +1186,7 @@ function drawLabWorldLayer(
     49.0,
     26.9 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z
   );
+  ctx.fillRect(23.45, 39.8, 24.55, 17.5);
   ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z);
   ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0);
   ctx.fillRect(-29.8 + sx, -14.2, 6.6 - sx, 18.0);
@@ -1247,6 +1266,17 @@ function drawLabWorldLayer(
   drawWorldBuilding(ctx, 23.45, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 27.6, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
   drawWorldBuilding(ctx, 24.2, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 45.2, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#35373a');
   drawWorldBuilding(ctx, 22.8, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 29.8, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
+
+  drawWorldBuilding(ctx, 36, 34.8, 48.1, 39.85, '#35373a');
+  // The light strip passes beneath the skybridge and out between both booths.
+  ctx.save();
+  ctx.strokeStyle = '#839994';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.1;
+  ctx.beginPath();
+  KAMDAG_PASSAGE.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.z) : ctx.lineTo(p.x, p.z));
+  ctx.stroke();
+  ctx.restore();
 
   // South Jl. Dipati Ukur West Ruko Row
   for (let rz = -7; rz <= 74; rz += 11) {

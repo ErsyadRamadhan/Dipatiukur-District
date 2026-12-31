@@ -72,6 +72,7 @@ import type {
 } from './NpcInteractionSystem';
 import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
+import { buildKamdag } from './Kamdag';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -935,16 +936,6 @@ export function buildLabCourtyard(
       color: 0xbeb5a2,
       roughness: 0.92,
       metalness: 0.02,
-    })
-  );
-  const polyBlueCanopyMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      roughness: 0.28,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.68,
-      side: THREE.DoubleSide,
     })
   );
   const mintCanopyMat = trackMat(
@@ -2160,8 +2151,10 @@ export function buildLabCourtyard(
     addBox(backEastGroup, 1.5, 1.15, 0.08, ax, 4.8, 7.52, darkAluMat);
     addBox(backEastGroup, 1.38, 1.02, 0.04, ax, 4.8, 7.55, darkWindowGlassMat);
   }
-  // Background weathered gray perimeter backdrop behind shifted East TEMBOK & Banyan tree
-  addBox(backEastGroup, 0.4, 6.4, tembokLen + 2.0, 25.4 + E, 3.2, tembokCenterZ, weatheredGrayWallMat, false, true);
+  // End the high wall at the north facade so it cannot pierce classroom 201.
+  const backdropEnd = COURTYARD_SOUTH_RAMP_MAX_Z - .05;
+  addBox(backEastGroup, .4, 6.4, backdropEnd - tembokMinZ + 1, 25.4 + E, 3.2,
+    (backdropEnd + tembokMinZ - 1) / 2, weatheredGrayWallMat, false, true);
   // Green plastic trash bin + black garbage bags neatly tucked beside shifted TEMBOK
   const greenBin = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 12)),
@@ -2206,133 +2199,8 @@ export function buildLabCourtyard(
   addBox(unikomBldgGroup, 4.0, 0.92, 0.34, 19.85, 0.46, 11.65, weatheredWhiteMat, true, true);
   addBox(unikomBldgGroup, 4.04, 0.36, 0.36, 19.85, 0.2, 11.65, unikomBlueMat);
 
-  // NORTH WING (Z: 11.6 .. 22.4): L1 & L2 flush-aligned UNIKOM wing (no freestanding pillars or L2 glass)
-  // L1 interior back wall aligned flush with L2 wall line (localX: 21.8..27.2)
-  addBox(unikomBldgGroup, 5.4, 3.45, 10.8, 24.5, 1.88, 17.0, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 0.06, 0.56, 10.8, 21.77, 0.44, 17.0, unikomBlueMat);
-  // L2 North Wing is now a hollow, sunlit, enterable Classroom / Sekretariat Legislatif UNIKOM
-  // built by buildCourtyardExpansions() directly at the exact flush footprint (localX: 21.8..27.2, localZ: 11.6..22.4)!
-  // Translucent sky-blue polycarbonate canopy overhang above L2 facade (Photo 9 detail!)
-  const l2PolyCanopy = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.45, 0.06, 9.8)),
-    polyBlueCanopyMat
-  );
-  l2PolyCanopy.position.set(21.15, 6.26, 17.0);
-  l2PolyCanopy.rotation.z = 0.22;
-  unikomBldgGroup.add(l2PolyCanopy);
-
-  // Dark-framed horizontal classroom windows recessed inside L1 colonnade (L2 has real transparent glass windows)
-  for (const wz of [13.5, 16.4, 19.6]) {
-    addBox(unikomBldgGroup, 0.06, 1.5, 2.25, 21.77, 1.88, wz, darkAluMat);
-    addBox(unikomBldgGroup, 0.02, 1.36, 2.1, 21.725, 1.88, wz, darkWindowGlassMat);
-    addBox(unikomBldgGroup, 0.04, 1.38, 0.06, 21.705, 1.88, wz, darkAluMat);
-  }
-
-  // CENTER STAIRCASE + OPEN-AIR SKYBRIDGE & WIDE GROUND BREEZEWAY (Z: 22.4 .. 29.5, Photos 6 & 11!)
-  // 15 cream-tiled concrete steps with contrasting risers & anti-slip nosing climbing East into open L2 stairwell (z = 22.92..24.78)
-  const stairStepCount = 15;
-  const stairMinX = 18.8;
-  const stairMaxX = 21.55;
-  const stairBaseY = 0.16;
-  const stairTopY = 3.79;
-  const stepRun = (stairMaxX - stairMinX) / stairStepCount;
-  const stepRise = (stairTopY - stairBaseY) / stairStepCount;
-  for (let i = 0; i < stairStepCount; i += 1) {
-    const stepFrontX = stairMinX + i * stepRun;
-    const stepTopY = stairBaseY + (i + 1) * stepRise;
-    // Recessed concrete riser/body
-    addBox(
-      unikomBldgGroup,
-      stepRun + 0.04,
-      stepRise + 0.02,
-      1.72,
-      stepFrontX + stepRun * 0.5 + 0.02,
-      stepTopY - stepRise * 0.5 - 0.01,
-      23.85,
-      stairRiserMat,
-      true,
-      true
-    );
-    // Overhanging cream ceramic tread cap
-    addBox(
-      unikomBldgGroup,
-      stepRun + 0.055,
-      0.036,
-      1.72,
-      stepFrontX + stepRun * 0.5 + 0.005,
-      stepTopY - 0.018,
-      23.85,
-      stairTileMat,
-      true,
-      true
-    );
-    // Crisp dark-charcoal anti-slip nosing strip
-    addBox(
-      unikomBldgGroup,
-      0.032,
-      0.018,
-      1.72,
-      stepFrontX - 0.012,
-      stepTopY - 0.009,
-      23.85,
-      darkAluMat,
-      false,
-      true
-    );
-  }
-  // Sloped underside structural soffit tucked cleanly beneath the risers
-  const stairSpanX = stairMaxX - stairMinX;
-  const stairSpanY = stairTopY - stairBaseY;
-  const stairSlopeAngle = Math.atan2(stairSpanY, stairSpanX);
-  const stairHyp = Math.hypot(stairSpanX, stairSpanY);
-  const stairSoffit = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(stairHyp - 0.16, 0.16, 1.74)),
-    concreteMat
-  );
-  stairSoffit.position.set(20.28, 1.84, 23.85);
-  stairSoffit.rotation.z = stairSlopeAngle;
-  stairSoffit.castShadow = true;
-  stairSoffit.receiveShadow = true;
-  unikomBldgGroup.add(stairSoffit);
-
-  // Crisp UNIKOM-blue sloped concrete stair side parapets & flush bottom/top posts (Photos 6 & 11)
-  const stairStringerGeo = trackGeo(new THREE.BoxGeometry(stairHyp - 0.18, 0.66, 0.14));
-  for (const sz of [22.92, 24.78]) {
-    const stringer = new THREE.Mesh(stairStringerGeo, unikomBlueMat);
-    stringer.position.set(20.16, 2.26, sz);
-    stringer.rotation.z = stairSlopeAngle;
-    stringer.castShadow = true;
-    stringer.receiveShadow = true;
-    unikomBldgGroup.add(stringer);
-    addBox(unikomBldgGroup, 0.18, 0.8, 0.14, 18.82, 0.56, sz, unikomBlueMat, true, true);
-    addBox(unikomBldgGroup, 0.18, 0.84, 0.14, 21.56, 4.18, sz, unikomBlueMat, true, true);
-  }
-  // Split L2 skybridge deck slab cleanly around the open stairwell cutout (localX: 18.8..21.55, localZ: 22.92..24.78)
-  addBox(unikomBldgGroup, 4.15, 0.34, 4.7, 22.925, 3.62, 27.15, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 3.45, 0.34, 2.4, 23.275, 3.62, 23.6, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 0.18, 0.86, 4.7, 20.88, 4.2, 27.15, unikomBlueMat, true, true);
-  // U-shaped Pasca Sarjana UNIKOM / Sekretariat Legislatif L1 footprint strictly under L2 Wings + open sunlit atrium
-  const pascaWingGroup = new THREE.Group();
-  pascaWingGroup.name = 'PascaSarjanaCourtyardWing';
-  // L1 Left Rear Wing (localX: 27.2..33.4 -> worldX: 29.8..36.0, localZ: 11.6..22.4 -> worldZ: 33.6..44.4)
-  addBox(pascaWingGroup, 6.2, 3.62, 10.8, 30.3, 1.81, 17.0, weatheredWhiteMat, false, true);
-  addBox(pascaWingGroup, 6.3, 0.24, 10.9, 30.3, 3.62, 17.0, weatheredGrayWallMat, false, true);
-  for (const wx of [29.2, 31.8]) {
-    addBox(pascaWingGroup, 1.8, 1.48, 0.06, wx, 1.88, 22.42, darkAluMat);
-    addBox(pascaWingGroup, 1.65, 1.34, 0.02, wx, 1.88, 22.46, darkWindowGlassMat);
-  }
-  // L1 Right Rear Wing (localX: 27.2..42.6 -> worldX: 29.8..45.2, localZ: 29.5..40.6 -> worldZ: 51.5..62.6)
-  addBox(pascaWingGroup, 15.4, 3.62, 11.1, 34.9, 1.81, 35.05, weatheredWhiteMat, false, true);
-  addBox(pascaWingGroup, 15.5, 0.24, 11.2, 34.9, 3.62, 35.05, weatheredGrayWallMat, false, true);
-  for (const wx of [30.2, 34.9, 39.6]) {
-    addBox(pascaWingGroup, 2.1, 1.48, 0.06, wx, 1.88, 29.48, darkAluMat);
-    addBox(pascaWingGroup, 1.95, 1.34, 0.02, wx, 1.88, 29.44, darkWindowGlassMat);
-  }
-  // Open-air sunlit inner courtyard floor, mossy square tree planter & slim East L1 garden perimeter wall
-  addBox(pascaWingGroup, 15.4, 0.14, 7.1, 34.9, 0.12, 25.95, concreteMat, false, true);
-  addBox(pascaWingGroup, 3.0, 0.28, 3.0, 32.0, 0.28, 26.0, mossCurbMat, false, true);
-  addBox(pascaWingGroup, 0.36, 3.0, 7.1, 42.42, 1.5, 25.95, weatheredWhiteMat, false, true);
-  unikomBldgGroup.add(pascaWingGroup);
+  // The north wing, lobby, stairs and upper floor share a single Blender model.
+  // L1 restroom doors and fittings stay here because they have their own controls.
   // Weathered orange traffic cone standing at the breezeway entrance (Photos 5 & 6)
   const makeTrafficCone = (parent: THREE.Object3D, cx: number, cy: number, cz: number) => {
     addBox(parent, 0.36, 0.05, 0.36, cx, cy + 0.025, cz, darkAluMat, true, true);
@@ -2350,7 +2218,7 @@ export function buildLabCourtyard(
     collar.position.set(cx, cy + 0.44, cz);
     parent.add(collar);
   };
-  makeTrafficCone(unikomBldgGroup, 15.85 - E, 0.015, 26.85);
+  makeTrafficCone(unikomBldgGroup, 15.85 - E, 0.015, 27.85);
 
   // SOUTH RESTROOM / TOILET ANNEX (Z: 29.5 .. 39.2, 4 interactive hinged WC stalls!)
   const restroomGroup = new THREE.Group();
@@ -2973,19 +2841,6 @@ export function buildLabCourtyard(
   addShadeTree(11.4, 45.4 + R, 5.0, 5.2, 3106);
   flushFoliageBucket(proceduralShadeFallback, 'CourtyardShadeFallbackCanopyInstanced', true);
   shadeTreeGroup.add(proceduralShadeFallback);
-
-  // Pasca Sarjana UNIKOM inner green courtyard atrium tree (visible through ground breezeway & satellite aerial view!)
-  const atriumTreeGroup = new THREE.Group();
-  atriumTreeGroup.name = 'PascaSarjanaAtriumTree';
-  const atriumTrunk = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.24, 0.36, 4.8, 9)),
-    banyanBarkMat
-  );
-  atriumTrunk.position.set(32.5 + E, COURTYARD_PARKING_Y + 2.55, 24.9 + EWZ);
-  atriumTreeGroup.add(atriumTrunk);
-  addFoliageCloud(atriumTreeGroup, 32.5 + E, COURTYARD_PARKING_Y + 6.0, 24.9 + EWZ, 3.3, 2.0, 3.4, 3190, 26);
-  flushFoliageBucket(atriumTreeGroup, 'PascaSarjanaAtriumCanopyInstanced', false);
-  shadeTreeGroup.add(atriumTreeGroup);
 
   // Hero Massive Leaning Mossy-Bark Shade Tree along far West Upper Plaza edge (keeps LAPANG PARKIR center wide open!)
   const mossyHeroTree = new THREE.Group();
@@ -4100,7 +3955,7 @@ export function buildLabCourtyard(
     {
       x: 18.75 + E,
       y: 0.01,
-      z: 26.2 + S + EWZ,
+      z: 21.85 + S + EWZ,
       rotY: -1.62,
       steerAngle: -0.22,
       archetype: 'MATIC',
@@ -4272,7 +4127,10 @@ export function buildLabCourtyard(
   const livingWorld = buildCourtyardLivingWorld(loadExternalModels, options.onNpcSpeak);
   group.add(livingWorld.group);
 
-  // Mount Walkable Map Expansions (L2 Pasca Sarjana Classroom + Hits Radio 103.9 FM Studio + Lorong Fotokopi & Kios Kopi)
+  const kamdag = buildKamdag(loadExternalModels);
+  group.add(kamdag.group);
+  interactables.push(...kamdag.interactables);
+
   const expansions = buildCourtyardExpansions();
   group.add(expansions.staticGroup, expansions.dynamicGroup);
   interactables.push(...expansions.interactables);
@@ -4297,6 +4155,7 @@ export function buildLabCourtyard(
     carLoadPromise,
     bikeLoadPromise,
     livingWorld.assetsReady,
+    kamdag.ready,
     dagoToUnikom.assetsReady,
     ...treeLoadPromises,
   ]).then(() => undefined);
@@ -4387,6 +4246,7 @@ export function buildLabCourtyard(
     betuahPortal.group,
     expansions.staticGroup,
     expansions.dynamicGroup,
+    kamdag.group,
     ...wcDoorPivots,
   ];
   const courtyardStaticBatch = batchStaticMeshes(kampusInnerGroup, {
@@ -4462,9 +4322,12 @@ export function buildLabCourtyard(
       expansions.dynamicGroup.visible = wantGateDetails;
     }
 
+    // Keep the courtyard visible when looking back up the driveway from Jl. Dago.
+    const byJuanda = px >= 47 && px <= 96 && pz > 32 && pz < 81;
     const farFromKampusInner =
-      (px < -27.5 && (pz < 12.0 || pz > 66.0)) || px > 58.0 || pz < -28.0 || pz > 82.0;
+      !byJuanda && ((px < -27.5 && (pz < 12 || pz > 66)) || px > 58 || pz < -28 || pz > 82);
     const nearKampusInner =
+      byJuanda ||
       (px >= -25.5 && px <= 54.0 && pz >= -22.0 && pz <= 76.0) ||
       (px < -25.5 && px >= -52.0 && pz > 18.0 && pz < 62.0);
     if (forceEvaluate) {
@@ -4715,6 +4578,7 @@ export function buildLabCourtyard(
     bikesLotBatch?.dispose();
     livingWorld.dispose();
     expansions.dispose();
+    kamdag.dispose();
     bandungCity.dispose();
     dagoToUnikom.dispose();
     skyDomeHandle.dispose();

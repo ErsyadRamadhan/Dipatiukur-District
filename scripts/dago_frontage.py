@@ -6,7 +6,7 @@ from dago_kit import (A, C, D, H, K, R, S, W, block, disc, graphic, letters, lot
 from juanda_street import court, facing, strip, walk
 
 
-def frontage(key, start, end, title='', *, depth=32, entry=0, west=False):
+def frontage(key, start, end, title='', *, depth=32, entry=0, west=False, rear_wall=True):
     """Use the parcel centre as x=0. Positive y goes into the site from the property line."""
     lot(key, start, end, title, depth, entry, west, street=True)
     lots[-1]['buildings'] = []
@@ -16,8 +16,9 @@ def frontage(key, start, end, title='', *, depth=32, entry=0, west=False):
     strip('Jalur pemandu', -half, half, -1.26, .27, .024, 'd8bd82')
     for v in (-1.22,-1.15,-1.08):
         strip('Rusuk pemandu', -half, half, v, .022, .027, 'e8cf95')
-    block(0, depth-.11, 1, 2*half, .2, 2.25, 'aba699')
-    solid(0, depth-.11, 2*half, .2)
+    if rear_wall:
+        block(0, depth-.11, 1, 2*half, .2, 2.25, 'aba699')
+        solid(0, depth-.11, 2*half, .2)
     return half
 
 

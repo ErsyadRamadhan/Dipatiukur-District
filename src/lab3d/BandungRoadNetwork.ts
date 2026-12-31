@@ -3919,8 +3919,50 @@ export function snapPointToRoadSegment(x: number, z: number): RoadSegmentSnap | 
   return best;
 }
 
+// West to east, via the L1 passage below the bridge, not over the classrooms.
+const pascaGate = DAGO_LOTS.find(lot => lot.id === 'pascasarjana')!;
+const gateOffset = (depth: number) => ({
+  x: pascaGate.entrance.x - Math.sin(pascaGate.rotY) * depth,
+  z: pascaGate.entrance.z - Math.cos(pascaGate.rotY) * depth,
+});
+export const KAMDAG_PASSAGE: readonly BandungPoint2D[] = [
+  { x: -32.8, z: 47.6 }, { x: -12, z: 47.6 }, { x: 2, z: 48.05 },
+  { x: 14, z: 51.23 }, { x: 23.6, z: 51.64 }, { x: 27.5, z: 51.15 },
+  { x: 40, z: 51.15 }, { x: 46, z: 50.5 }, { x: 50, z: 49.89 },
+  gateOffset(23), gateOffset(12), gateOffset(5.62), pascaGate.entrance,
+];
+const juandaGate = gateOffset(-11.95);
+
 function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
-  return x >= -27 && x <= 46 && z >= -15 && z <= 68;
+  if (x <= 46) return x >= -27 && z >= -15 && z <= 68;
+  if (x > juandaGate.x) return false;
+  const along = (x - pascaGate.entrance.x) * Math.cos(pascaGate.rotY)
+    - (z - pascaGate.entrance.z) * Math.sin(pascaGate.rotY);
+  return Math.abs(along) < 3.2 || (x < 51 && z > 44 && z < 58);
+}
+
+// Join the aisle south of the stair parapet. The lab reaches this same aisle
+// via the east ramp, between the scooter racks and the classroom stairs.
+function campusApproach(p: BandungPoint2D): BandungPoint2D[] {
+  if (p.x >= 17.6 && p.x < 21.2 && p.z >= 39.8 && p.z < 50.9)
+    return [{ x: p.x, z: 51.4 }];
+  if (p.x < -27 || p.x > 21.2 || p.z >= 39.8) return [];
+  const points: BandungPoint2D[] = [];
+  if (p.z < 7.7) points.push({ x: -3.75, z: 6.8 }, { x: -3.75, z: 8.7 });
+  if (p.z < 10.6) points.push({ x: -5.5, z: 8.9 }, { x: -5.5, z: 11.5 });
+  if (p.x < 0 && p.z < 15.3) points.push({ x: -2, z: 15.3 });
+  if (p.x < 0 && p.z < 21.7) points.push({ x: -2, z: 21.7 });
+  if (p.z < 27.3) points.push({ x: 18.1, z: Math.max(21.7, p.z) });
+  return [...points, { x: 18.7, z: 38.5 }, { x: 18.7, z: 51.4 }];
+}
+
+function passageBends(from: BandungPoint2D, to: BandungPoint2D): BandungPoint2D[] {
+  const start = campusApproach(from);
+  const end = campusApproach(to);
+  const a = start.at(-1)?.x ?? from.x;
+  const b = end.at(-1)?.x ?? to.x;
+  const bends = KAMDAG_PASSAGE.filter(p => p.x > Math.min(a, b) && p.x < Math.max(a, b));
+  return [...start, ...(b < a ? bends.reverse() : bends), ...end.reverse()];
 }
 
 /**
@@ -3934,25 +3976,22 @@ export function findShortestRoadRoute(
   goalX: number,
   goalZ: number
 ): BandungPoint2D[] {
-  const directDist = Math.hypot(goalX - startX, goalZ - startZ);
-  if (directDist < 14) {
-    return [
-      { x: startX, z: startZ },
-      { x: goalX, z: goalZ },
-    ];
-  }
-
+  const start = { x: startX, z: startZ };
+  const goal = { x: goalX, z: goalZ };
   const roadX = -41.5;
   const gateZ = 47.6;
+  const duGate = { x: roadX, z: gateZ };
   const startInKampus = isInsideKampusDagoCourtyard(startX, startZ);
   const goalInKampus = isInsideKampusDagoCourtyard(goalX, goalZ);
 
-  if (startInKampus && goalInKampus) {
-    return [
-      { x: startX, z: startZ },
-      { x: goalX, z: goalZ },
-    ];
+  if (startInKampus && goalInKampus && Math.max(startX, goalX) >= 20 &&
+      (Math.max(startZ, goalZ) > 40 || Math.max(startX, goalX) >= 46)) {
+    return [start, ...passageBends(start, goal), goal];
   }
+  if ((startInKampus && goalInKampus) || Math.hypot(goalX - startX, goalZ - startZ) < 14)
+    return [start, goal];
+
+  const gate = (startInKampus ? goalX : startX) > 46 ? juandaGate : duGate;
 
   // Fast direct corridor path when both endpoints are on existing straight Jl. Dipati Ukur
   const startOnStraightDu =
@@ -3963,7 +4002,7 @@ export function findShortestRoadRoute(
   if (startInKampus && goalOnStraightDu) {
     return [
       { x: startX, z: startZ },
-      { x: Math.min(startX, -18), z: gateZ },
+      ...passageBends(start, duGate),
       { x: roadX, z: gateZ },
       { x: roadX, z: goalZ },
       { x: goalX, z: goalZ },
@@ -3974,7 +4013,7 @@ export function findShortestRoadRoute(
       { x: startX, z: startZ },
       { x: roadX, z: startZ },
       { x: roadX, z: gateZ },
-      { x: Math.min(goalX, -18), z: gateZ },
+      ...passageBends(duGate, goal),
       { x: goalX, z: goalZ },
     ];
   }
@@ -3988,10 +4027,10 @@ export function findShortestRoadRoute(
   }
 
   // Full segment-projected Dijkstra shortest-path across the Bandung road graph
-  const entryX = startInKampus ? roadX : startX;
-  const entryZ = startInKampus ? gateZ : startZ;
-  const exitX = goalInKampus ? roadX : goalX;
-  const exitZ = goalInKampus ? gateZ : goalZ;
+  const entryX = startInKampus ? gate.x : startX;
+  const entryZ = startInKampus ? gate.z : startZ;
+  const exitX = goalInKampus ? gate.x : goalX;
+  const exitZ = goalInKampus ? gate.z : goalZ;
 
   const startSnap = snapPointToRoadSegment(entryX, entryZ);
   const goalSnap = snapPointToRoadSegment(exitX, exitZ);
@@ -4004,7 +4043,7 @@ export function findShortestRoadRoute(
 
   const pts: BandungPoint2D[] = [{ x: startX, z: startZ }];
   if (startInKampus) {
-    pts.push({ x: Math.min(startX, -18), z: gateZ }, { x: roadX, z: gateZ });
+    pts.push(...passageBends(start, gate), gate);
   }
 
   // Same road segment -> route directly along centerline with zero backtracking
@@ -4080,7 +4119,7 @@ export function findShortestRoadRoute(
   }
 
   if (goalInKampus) {
-    pts.push({ x: roadX, z: gateZ }, { x: Math.min(goalX, -18), z: gateZ });
+    pts.push(gate, ...passageBends(gate, goal));
   }
   pts.push({ x: goalX, z: goalZ });
 

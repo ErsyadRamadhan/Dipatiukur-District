@@ -22,6 +22,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
   } as const)[model];
   const group = new THREE.Group();
   group.name = name;
+  const smoothFacades = new Set(lots.filter(lot => !streamed && lot.buildings.length).map(lot => lot.id));
   const targets = new Map(lots.map(lot => {
     const root = new THREE.Group();
     root.name = lot.id === 'pascasarjana' ? 'UnikomPascasarjanaJuandaFrontage' : lot.id;
@@ -81,19 +82,33 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
       import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', ({ scene }) => {
         // Batch names end with the surface finish. The packed clinic sign
         // retains its local transform while the vertex-colour batches are at zero.
+        const facadePaint = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
         for (const mesh of [...scene.children]) {
           if (!(mesh instanceof THREE.Mesh)) continue;
           geometries.add(mesh.geometry);
           materials.add(mesh.material);
           if (disposed) continue;
-          const root = targets.get(mesh.name.slice(0, mesh.name.lastIndexOf('-')));
+          const id = mesh.name.slice(0, mesh.name.lastIndexOf('-'));
+          const root = targets.get(id);
           if (!root) throw new Error('Unmapped Dago mesh ' + mesh.name);
           // Keep the self-lit screen legible under the trees, including at dusk.
           mesh.receiveShadow = !mesh.material.emissiveMap;
           mesh.castShadow = mesh.name.endsWith('-Matte');
           // Window glazing and polished trim share the Satin batch.
           const satin = mesh.name.endsWith('-Satin');
-          if (mesh.castShadow || satin) {
+          if ((mesh.castShadow || satin) && smoothFacades.has(id)) {
+            // Aluminium fascia, painted gates and lettering share a vertex-colour
+            // batch. Keep the old strip's masonry shader off these new panels.
+            let paint = facadePaint.get(mesh.material);
+            if (!paint) {
+              paint = mesh.material.clone() as THREE.MeshStandardMaterial;
+              paint.color.setScalar(satin ? 1.85 : 1.42);
+              if (satin) detail?.apply(paint, true);
+              facadePaint.set(mesh.material, paint);
+              materials.add(paint);
+            }
+            mesh.material = paint;
+          } else if (mesh.castShadow || satin) {
             // Keep the baked shop signs and tinted glass readable under the
             // trees. Materials are shared across all batches of a given finish.
             if (streamed) mesh.material.color.setScalar(satin ? 1.78 : 1.28);
