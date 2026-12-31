@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
-  LIKMI_STOP, PASUPATI_TURN, queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
+  DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING, DAGO_SIDE_STREETS, DAGO_WEST_LOTS,
+  getBandungRoadZoneLabel, LIKMI_STOP, PASUPATI_TURN,
+  queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
 import { resolveCarMovement3Circle, resolveMotorcycleMovementObb } from './DrivableCarController';
 import { signalSetback } from './cityTrafficSignals';
-import { getCourtyardGroundY } from './labLayout';
+import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
+import { getBandungElevationDeltaY } from './bandungElevationProfile';
 
 type Point = { x: number; z: number };
 function onLane(seg: BandungRoadSegment, along: number, left: number): Point {
@@ -197,5 +200,114 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     });
     drive(arc);
     drive(arc.reverse());
+  });
+});
+
+describe('West Juanda from Taman Dago to the Ganesa turn', () => {
+  const local = (lot: typeof DAGO_PARK, u: number, back: number) => {
+    const c = Math.cos(lot.rotY), s = Math.sin(lot.rotY);
+    return { x: lot.front.x + u * c - back * s, z: lot.front.z - u * s - back * c };
+  };
+  const hit = ({ x, z }: Point) => queryBandungCollidersNear(x, z, .5).find(col =>
+    x >= col.minX && x <= col.maxX && z >= col.minZ && z <= col.maxZ);
+  const surface = ({ x, z }: Point) => queryBandungRoadSurface(x, z);
+
+  it('continues past the parking lot in photo order and faces the BCA corner across Juanda', () => {
+    const ordered = [DAGO_PARK, ...DAGO_GANESHA_LOTS.slice().reverse()];
+    expect(ordered.map(lot => lot.id)).toEqual([
+      'taman-dago', 'dago-79', 'morning-dew', 'dago-83', 'kartika-sari', 'golden-dago',
+      'dolarasia', 'seng-utara', 'seng-selatan', 'sman1-dago', 'kantor-95', 'rogers',
+      'dago-99', 'dago-101', 'villa-ganesha', 'jl-ganesha',
+    ]);
+    let end = DAGO_WEST_LOTS.at(-1)!;
+    for (const lot of [...DAGO_GANESHA_LOTS, DAGO_PARK]) {
+      expect(lot.station - lot.parcel.width / 2, lot.id).toBeCloseTo(end.station + end.parcel.width / 2);
+      end = lot;
+      if (!lot.title) continue;
+      const landmark = BANDUNG_LANDMARKS.find(mark => mark.id === lot.id);
+      expect(landmark).toMatchObject(lot.entrance);
+      expect(hit(lot.entrance), lot.title).toBeUndefined();
+    }
+    const bank = DAGO_PASUPATI_LOTS.find(l => l.id === 'taman-pasupati')!;
+    expect(bank.segment).toBe(DAGO_PARK.segment);
+    expect(Math.cos(bank.rotY - DAGO_PARK.rotY)).toBeCloseTo(-1);
+    const dx = bank.front.x - DAGO_PARK.front.x, dz = bank.front.z - DAGO_PARK.front.z;
+    expect(Math.abs(dx * bank.segment.dirZ - dz * bank.segment.dirX)).toBeCloseTo(27.4);
+    expect(Math.abs(bank.station - DAGO_PARK.station)).toBeLessThan(18);
+    expect(getBandungRoadZoneLabel(DAGO_PARK.front.x, DAGO_PARK.front.z)).toBe('TAMAN DAGO');
+  });
+
+  it('keeps the compass court open, with nine solid granite spheres and four freestanding letters', () => {
+    const plaza = DAGO_PARK.plaza!;
+    for (let i = 0; i <= 20; i++) {
+      const p = local(DAGO_PARK, -.97, -3 + i * .52);
+      expect(hit(p), JSON.stringify(p)).toBeUndefined();
+    }
+    const spheres = DAGO_PARK.solids.filter(s => s.width > .58 && s.width < .6 && s.depth === s.width);
+    const letters = DAGO_PARK.solids.filter(s => s.width === 1.26 && s.depth === .63);
+    expect(spheres).toHaveLength(9);
+    expect(letters).toHaveLength(4);
+    const center = local(DAGO_PARK, 0, plaza.y);
+    expect(hit(center)).toBeUndefined();
+    for (const s of [...spheres, ...letters]) {
+      expect(hit({ x: s.cx, z: s.cz })?.id).toContain('col-' + s.id + '-');
+      if (spheres.includes(s)) expect(Math.hypot(s.cx - center.x, s.cz - center.z)).toBeCloseTo(3.877, 2);
+    }
+  });
+
+  it('walks up each curved step, both straight returns, and the driveway beside SMAN 1', () => {
+    const height = ({ x, z }: Point) =>
+      getCourtyardGroundY(x, z) - getBandungElevationDeltaY(x, z) - COURTYARD_UPPER_Y - .08;
+    const plaza = DAGO_PARK.plaza!;
+    expect(height(local(DAGO_PARK, 0, -.31))).toBeCloseTo(0);
+    expect(height(local(DAGO_PARK, 0, .48))).toBeCloseTo(plaza.base);
+    expect(height(local(DAGO_PARK, 7.4, .48))).toBeCloseTo(0);
+    for (let i = 0; i <= 4; ++i) {
+      const v = plaza.y + (i - .5) * plaza.run;
+      const target = plaza.base + i * plaza.rise;
+      expect(height(local(DAGO_PARK, 0, plaza.first + v))).toBeCloseTo(target);
+      for (const side of [-1, 1]) expect(height(local(DAGO_PARK, side * 12, v))).toBeCloseTo(target);
+    }
+    const office = DAGO_GANESHA_LOTS.find(lot => lot.ramp)!;
+    const { left, right, start, landing, low, high } = office.ramp!;
+    for (let k = 1; k <= 10; k++) {
+      const p = local(office, (left + right) / 2, start + (landing - start) * k / 10);
+      expect(hit(p)).toBeUndefined();
+      expect(height(p)).toBeCloseTo(low + (high - low) * k / 10);
+    }
+  });
+
+  it('keeps car and motorbike access through the school gate with real railings on either side', () => {
+    const school = DAGO_GANESHA_LOTS.find(lot => lot.id === 'sman1-dago')!;
+    expect(getBandungRoadZoneLabel(school.entrance.x, school.entrance.z)).toBe(school.title.toUpperCase());
+    expect(DAGO_SCHOOL_CROSSING).toBeGreaterThan(14);
+    expect(school.crossing).toBeGreaterThan(school.station);
+    expect(hit(local(school, -32, .26))?.id).toContain('col-juanda-sman1-dago-');
+    expect(hit(local(school, 0, .26))?.id).toContain('col-juanda-sman1-dago-');
+    for (const u of [-18, 36.721]) {
+      const path = Array.from({ length: 28 }, (_, i) => local(school, u, -7 + i * .5));
+      drive(path);
+      drive(path.reverse());
+    }
+  });
+
+  it('follows the flared kerb into Jl. Ganesa and leaves clear room in both directions', () => {
+    const lane = DAGO_SIDE_STREETS.find(lot => lot.id === 'jl-ganesha')!;
+    const { radius, edge } = lane.junction!;
+    for (const sign of [-1, 1]) {
+      for (const t of [.2, .5, .8, 1.2]) {
+        const v = edge - radius * Math.sin(t);
+        const r = lane.width / 2 + radius * (1 - Math.cos(t));
+        expect(surface(local(lane, sign * (r - .08), v)).onRoad).toBe(true);
+        expect(surface(local(lane, sign * (r + .08), v)).onSidewalk).toBe(true);
+      }
+      const path = Array.from({ length: 26 }, (_, i) => {
+        const t = i / 25, s = 1 - t;
+        return local(lane, -sign * (1.79 + 7.7 * s * s), -7.622 + 7.65 * t * t);
+      });
+      for (let v = .46; v <= 48; v += .5) path.push(local(lane, -sign * 1.79, v));
+      for (const p of path) expect(surface(p).onRoad, JSON.stringify(p)).toBe(true);
+      drive(sign > 0 ? path : path.reverse());
+    }
   });
 });

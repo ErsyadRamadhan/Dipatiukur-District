@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { DAGO_BORROMEUS_LOTS, DAGO_LOTS, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
-import type { DagoStrip } from './dagoLayout';
+import { DAGO_BORROMEUS_LOTS, DAGO_GANESHA_LOTS, DAGO_LOTS, DAGO_PARK, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { isDagoWest, type DagoStrip } from './dagoLayout';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
@@ -11,11 +11,13 @@ import { loadIndomaretSign } from './IndomaretSign';
 import { fitFrontage, frontageJoints } from './frontageJoints';
 
 export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-Juanda', detail?: ReturnType<typeof createDagoSurfaceDetail>) {
-  const west = model === 'Dago-Barat';
-  const streamed = model === 'Dago-Borromeus' || model === 'Dago-Pasupati';
+  const west = isDagoWest(model);
+  const streamed = model !== 'Dago-Juanda' && model !== 'Dago-Barat';
   const [lots, name] = ({
     'Dago-Juanda': [DAGO_LOTS, 'Juanda • Simpang Dago – Teuku Umar'],
     'Dago-Barat': [DAGO_WEST_LOTS, 'Juanda Barat'],
+    'Dago-Ganesha': [DAGO_GANESHA_LOTS, 'Juanda • Ganesa – Taman Dago'],
+    'Dago-Taman': [[DAGO_PARK], 'Taman Dago'],
     'Dago-Borromeus': [DAGO_BORROMEUS_LOTS, 'Juanda • Borromeus – Hasanudin'],
     'Dago-Pasupati': [DAGO_PASUPATI_LOTS, 'Juanda • Hasanudin – Pasupati'],
   } as const)[model];
@@ -162,7 +164,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
         console.warn(model, error);
       });
   }
-  // Defer the two long southern strips until the player approaches from any street.
+  // Defer the southern strips until the player approaches from any street.
   if (!streamed) loadStrip();
   function updateVisibility(player: { x: number; z: number }, distance: number) {
     let changed = false;

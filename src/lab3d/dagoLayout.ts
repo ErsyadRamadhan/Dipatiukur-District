@@ -2,6 +2,8 @@ import westPlan from './dagoWestLots.json';
 import eastPlan from './dagoLots.json';
 import hospitalPlan from './dagoBorromeusLots.json';
 import pasupatiPlan from './dagoPasupatiLots.json';
+import ganeshaPlan from './dagoGaneshaLots.json';
+import tamanPlan from './dagoTamanLots.json';
 import shoeShop from './dagoShoeShop.json';
 import type { BandungRoadSegment } from './BandungRoadNetwork';
 
@@ -9,12 +11,16 @@ import type { BandungRoadSegment } from './BandungRoadNetwork';
 // parcel keeps vertical walls straight even at the bend beside the campus.
 const plans = {
   'Dago-Juanda': eastPlan, 'Dago-Barat': westPlan,
+  'Dago-Ganesha': ganeshaPlan, 'Dago-Taman': tamanPlan,
   'Dago-Borromeus': hospitalPlan, 'Dago-Pasupati': pasupatiPlan,
 };
 export type DagoStrip = keyof typeof plans;
 
+export const isDagoWest = (strip: DagoStrip) =>
+  strip === 'Dago-Barat' || strip === 'Dago-Ganesha' || strip === 'Dago-Taman';
+
 export function getDagoLots(segments: readonly BandungRoadSegment[], strip: DagoStrip = 'Dago-Juanda') {
-  const west = strip === 'Dago-Barat';
+  const west = isDagoWest(strip);
   const plan = plans[strip];
   const sign = west ? -1 : 1;
   const road = segments.filter(s => s.roadId === 'ir-h-juanda');
@@ -25,6 +31,10 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     solids: number[][]; crowns?: number[][];
     cars?: { x: number; back: number; length: number; color: string; yaw?: number }[];
     buildings?: (typeof hospitalPlan.lots[number]['buildings'][number] & { yaw?: number })[];
+    plaza?: typeof tamanPlan.lots[number]['plaza'];
+    ramp?: typeof ganeshaPlan.lots[number]['ramp'];
+    junction?: typeof ganeshaPlan.lots[number]['junction'];
+    crossing?: number;
     kerb?: number[][]; offset?: number; turn?: number[][]; busBay?: number[];
   };
   const lots: Parcel[] = plan === eastPlan ? [...eastPlan.lots, shoeShop] : plan.lots;
@@ -49,6 +59,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
       entrance: point(lot.entry, lot.id === shoeShop.id ? shoeShop.entryBack : -1.75),
       parcel: rect(0, (lot.offset ?? 0) + lot.depth / 2, lot.end - lot.start, lot.depth),
       turn: lot.turn?.map(([at, back]) => ({ ...point(at - station, back), along: at - start })),
+      plaza: lot.plaza, ramp: lot.ramp, junction: lot.junction, crossing: lot.crossing,
       busBay: lot.busBay?.map(at => at - start),
       kerb: lot.kerb?.map(([at, back]) => ({ along: at - start, edge: plan.front + back })),
       cars: (lot.cars ?? []).map(car => ({

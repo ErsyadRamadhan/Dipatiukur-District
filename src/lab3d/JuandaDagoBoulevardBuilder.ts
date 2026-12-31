@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
-import { BANDUNG_NODES, DAGO_SCHOOL_CROSSING, JUANDA_GAPURA_LAYOUT, LIKMI_STOP, PASUPATI_TURN, type BandungNodeId } from './BandungRoadNetwork';
+import {
+  BANDUNG_NODES, DAGO_CROSSINGS, DAGO_PARK, DAGO_SIDE_STREETS, JUANDA_GAPURA_LAYOUT,
+  LIKMI_STOP, PASUPATI_TURN, type BandungNodeId,
+} from './BandungRoadNetwork';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface JuandaDagoBoulevardOptions {
@@ -55,9 +58,8 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegBasis 
  *  - Continuous black-and-white curbed median w/ terracotta paver deck, ornate Bandung
  *    double-scroll heritage lamps (w/ red flower baskets) & concrete median shrub planters
  *  - Green painted bicycle lanes (`jalur sepeda`) on both outer lanes
- *  - Tall columnar Cemara / Bandung cypress trees lining both sidewalks
- *  - Direction sign by RS Santo Borromeus, SMA Negeri 1 Bandung + red ZoSS school zone
- *    & corrugated construction fence. Dago-Pasupati.blend supplies the viaduct.
+ *  - Direction sign by RS Santo Borromeus, hospital crossing and SMAN 1 ZoSS
+ *  - The Blender strips supply both frontages, trees, street signs and viaduct.
  */
 export function buildJuandaDagoBoulevard(
   options: JuandaDagoBoulevardOptions
@@ -100,15 +102,6 @@ export function buildJuandaDagoBoulevard(
   const terracottaPaverMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x8f5d47, roughness: 0.86, metalness: 0.04 })
   );
-  const rustZincMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x87543a, roughness: 0.86, metalness: 0.04 })
-  );
-  const trunkBarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x574738, roughness: 0.86, metalness: 0.04 })
-  );
-  const foliageDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x245025, roughness: 0.86, metalness: 0.04 })
-  );
   const foliageLightMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x437a2c, roughness: 0.86, metalness: 0.04 })
   );
@@ -124,25 +117,20 @@ export function buildJuandaDagoBoulevard(
       roughness: 0.3,
     })
   );
-  // Tier E: Flush road markings (same polygonOffset -> 1 merged draw call)
+  // The green patch sits below the white bike glyph. A depth bias on the
+  // patch would obscure the glyph as the camera drops to rider height.
   const bikeLaneGreenMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x2e7d52,
       roughness: 0.86,
       metalness: 0.02,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
     })
   );
   const zossRedPaintMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xb83735,
+      color: 0xad413c,
       roughness: 0.86,
-      metalness: 0.02,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      metalness: 0.04,
     })
   );
 
@@ -163,24 +151,6 @@ export function buildJuandaDagoBoulevard(
     ctx.fillText('↑  CIKAPAYANG / MERDEKA', 22, 48);
     ctx.fillText('←  DIPATI UKUR / UNPAD', 22, 92);
     ctx.fillText('→  TAMANSARI / CIHAMPELAS', 22, 134);
-  });
-
-  const sman1SignTile = signAtlas.addTile(320, 144, (ctx, w, h) => {
-    ctx.fillStyle = '#1e3a8a';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 7;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 30px Arial Black, Arial, sans-serif';
-    ctx.fillText('SMA NEGERI 1', w * 0.5, 58);
-    ctx.font = '800 24px Arial, sans-serif';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText('BANDUNG', w * 0.5, 96);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '700 13px Arial, sans-serif';
-    ctx.fillText('JL. IR. H. JUANDA NO. 93', w * 0.5, 124);
   });
 
   // =========================================================================
@@ -261,7 +231,6 @@ export function buildJuandaDagoBoulevard(
   const lampGlobeGeo = trackGeo(new THREE.SphereGeometry(0.2, 8, 6));
   const planterPotGeo = trackGeo(new THREE.CylinderGeometry(0.38, 0.28, 0.56, 8));
   const shrubGeo = trackGeo(new THREE.DodecahedronGeometry(0.42, 0));
-  const cemaraConeGeo = trackGeo(new THREE.ConeGeometry(1.0, 2.8, 7));
 
   const addHeritageLamp = (parent: THREE.Object3D, basis: SegBasis, sAlong: number) => {
     const lg = new THREE.Group();
@@ -307,23 +276,8 @@ export function buildJuandaDagoBoulevard(
     parent.add(bush);
   };
 
-  const addCemaraTree = (parent: THREE.Object3D, x: number, z: number, height: number) => {
-    const trunkH = height * 0.34;
-    addCyl(parent, 0.12, 0.2, trunkH, 7, x, sidewalkY + trunkH * 0.5, z, trunkBarkMat);
-    for (let t = 0; t < 4; t += 1) {
-      const frac = t / 3;
-      const r = (1.6 - frac * 0.92) * (height / 14.0);
-      const cy = sidewalkY + height * (0.36 + frac * 0.54);
-      const cone = new THREE.Mesh(cemaraConeGeo, t % 2 === 0 ? foliageDarkMat : foliageLightMat);
-      cone.position.set(x, cy, z);
-      cone.scale.set(r, (height * 0.27) / 2.8, r);
-      cone.receiveShadow = true;
-      parent.add(cone);
-    }
-  };
-
   // =========================================================================
-  // 1. CONTINUOUS BOULEVARD SPINE (MEDIAN, BIKE LANES, HERITAGE LAMPS, CEMARA)
+  // 1. CONTINUOUS BOULEVARD SPINE (MEDIAN, BIKE LANES, HERITAGE LAMPS)
   // =========================================================================
   const juandaNodeChain: BandungNodeId[] = [
     'SIMPANG_DAGO',
@@ -375,13 +329,12 @@ export function buildJuandaDagoBoulevard(
       addBox(segGroup, 0.12, 0.19, actualStep * 0.96, 0.4, 0.095, cz, mat);
     }
 
+    const crossing = DAGO_CROSSINGS.find(c => c.segment.fromNodeId === juandaNodeChain[segIdx]);
     for (const side of [-1, 1]) {
-      if (segIdx >= 4 && side < 0) {
-        addBox(segGroup, 1.15, .012, spanLen, side * (DU_BOULEVARD.half - .85), .012, 0, bikeLaneGreenMat);
-        continue;
-      }
       const active = (s: number, margin: number) => {
-        if (side < 0) return true;
+        if (crossing && Math.abs(s - crossing.along) < (side < 0 ? crossing.westHalf : crossing.half) + margin) return false;
+        if (side < 0) return !DAGO_SIDE_STREETS.some(lane =>
+          lane.segment.fromNodeId === juandaNodeChain[segIdx] && Math.abs(s - lane.along) < lane.mouthWidth / 2 + margin);
         if (juandaNodeChain[segIdx] === PASUPATI_TURN.segment.fromNodeId && s + margin >= PASUPATI_TURN.start - 3.2) return false;
         if (juandaNodeChain[segIdx] !== LIKMI_STOP.segment.fromNodeId) return true;
         const [start, end] = LIKMI_STOP.busBay!;
@@ -422,16 +375,12 @@ export function buildJuandaDagoBoulevard(
       }
     }
 
-    // The Blender parcels already include east-side planting to the viaduct.
-    if (segIdx < 4) continue;
-    for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
-      const hW = 13.5 + ((segIdx * 7 + Math.floor(s)) % 4) * 1.1;
-      addCemaraTree(
-        targetZone,
-        basis.ax + basis.tx * s - basis.rx * 10.6,
-        basis.az + basis.tz * s - basis.rz * 10.6,
-        hW
-      );
+    if (juandaNodeChain[segIdx] === DAGO_PARK.segment.fromNodeId) {
+      for (const delta of [-13.65, -9.6, -5.55, 2.55, 6.6, 10.65]) {
+        const s = DAGO_PARK.along + delta;
+        const phase = (s - startS - 14) % (lampStep / 2);
+        if (s < endS - 1 && phase > 1 && phase < lampStep / 2 - 1) addMedianPlanter(targetZone, basis, s);
+      }
     }
   }
 
@@ -456,44 +405,23 @@ export function buildJuandaDagoBoulevard(
     addSignPlane(g, 4.05, 1.62, 7.62, 5.45, -.09, greenDirectionSignTile, Math.PI);
   }
 
-  // --- 2D. SMA Negeri 1 Bandung (`SMAN 1`), Red ZoSS School Crossing & Corrugated Fence (Video 02:26-02:42 / frame_140) ---
-  {
-    const b = bases[5]; // JUANDA_BORROMEUS -> JUANDA_HASANUDIN
-    const s = DAGO_SCHOOL_CROSSING;
+  // Separate the hospital zebra from the red ZoSS in front of the school.
+  for (const { id, segment, along: s, half, westHalf } of DAGO_CROSSINGS) {
+    if (id === 'pasupati') continue; // Rendered on the curved ribbon at the junction.
+    const b = bases[juandaNodeChain.indexOf(segment.fromNodeId)];
     const g = new THREE.Group();
-    g.name = 'Sman1BandungAndZossCrossing';
+    g.name = id === 'sman1' ? 'Sman1BandungAndZossCrossing' : 'BorromeusCrossing';
     g.position.set(b.ax + b.tx * s, roadY, b.az + b.tz * s);
     g.rotation.y = b.rotY;
     zoneSouth.add(g);
-
-    // ZoSS paint on the school carriageway. The crossing continues to the
-    // signal beside the hospital access without covering its cycle lane.
-    addBox(g, DU_BOULEVARD.half - 1, 0.012, 9.5, -DU_BOULEVARD.half / 2 - .3, 0.015, 0, zossRedPaintMat);
+    if (id === 'sman1') {
+      addBox(g, DU_BOULEVARD.half - 1, .012, 2 * westHalf, -DU_BOULEVARD.half / 2 - .3, .015, 0, zossRedPaintMat);
+    }
     for (let sx = -8.05; sx <= 8.06; sx += 1.15) {
-      if (Math.abs(sx) < 0.75) continue;
-      addBox(g, 0.52, 0.014, 3.0, sx, 0.02, 0, crispWhiteMat);
-    }
-
-    // West sidewalk: Iconic blue `SMA NEGERI 1 BANDUNG` sign on pole (frame_140!)
-    addCyl(g, 0.07, 0.09, 4.8, 8, -11.30, 2.4, -2.5, darkCharcoalMat, true);
-    addBox(g, 0.18, 1.48, 3.2, -11.30, 4.15, -2.5, darkCharcoalMat, true);
-    addSignPlane(g, 3.08, 1.38, -11.19, 4.15, -2.5, sman1SignTile, -Math.PI / 2);
-    addSignPlane(g, 3.08, 1.38, -11.41, 4.15, -2.5, sman1SignTile, Math.PI / 2);
-
-    // Leave the One Eighty driveway open between the school and the zinc fence.
-    addBox(g, 0.35, 0.95, 18.5, -13.30, 0.55, -9.75, crispWhiteMat, true);
-    for (let pz = -18.5; pz <= -1; pz += 3.5) {
-      addBox(g, 0.52, 2.35, 0.52, -13.30, 1.25, pz, crispWhiteMat, true);
-    }
-    addBox(g, 0.1, 1.15, 18, -13.30, 1.62, -9.75, darkCharcoalMat);
-
-    // Adjacent weathered rust-orange corrugated zinc construction fence South of SMAN 1 (Video 02:30-02:42!)
-    addBox(g, 0.14, 2.6, 36.0, -13.30, 1.38, 25.0, rustZincMat, true);
-    for (let fz = 9.0; fz <= 41.0; fz += 4.0) {
-      addBox(g, 0.22, 2.68, 0.14, -13.22, 1.4, fz, concreteDarkMat);
+      if (Math.abs(sx) < .75) continue;
+      addBox(g, .52, .008, 2 * half, sx, .03, 0, crispWhiteMat);
     }
   }
-
 
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();

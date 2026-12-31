@@ -5,6 +5,7 @@ import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
 import {
+  getDagoGroundOffset,
   getMonjuGroundOffset,
   isOnMonjuMound,
   queryBandungCollidersNear,
@@ -377,7 +378,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const roadSurf = queryBandungRoadSurface(x, z);
     if (roadSurf.onRoad) return COURTYARD_UPPER_Y + elevDelta;
     // Monumen Perjuangan: stepped mound with two stair flights up to the 6m plaza
-    return COURTYARD_UPPER_Y + 0.08 + elevDelta + ithbStepHeight(x, z) + getMonjuGroundOffset(x, z);
+    return COURTYARD_UPPER_Y + 0.08 + elevDelta + ithbStepHeight(x, z) +
+      getMonjuGroundOffset(x, z) + getDagoGroundOffset(x, z);
   }
 
   // The driveway crosses the gap in the DU curb, levels out on the sidewalk,

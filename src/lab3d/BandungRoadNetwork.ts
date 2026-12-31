@@ -1030,7 +1030,17 @@ export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfac
     if (back < -6.7 || back > lane.parcel.depth - .5) continue;
     const dist = Math.abs(dx * lane.cos - dz * lane.sin);
     if (dist > lane.parcel.width / 2) continue;
-    const onRoad = dist <= lane.width / 2;
+    let half = lane.width / 2;
+    if (lane.junction && back < lane.junction.edge) {
+      const { edge, radius } = lane.junction;
+      if (back < edge - radius) {
+        // The entire approach is part of the main carriageway.
+        if (dist > half) continue;
+      } else {
+        half += radius - Math.sqrt(Math.max(0, radius ** 2 - (edge - back) ** 2));
+      }
+    }
+    const onRoad = dist <= half;
     return { onRoad, onSidewalk: !onRoad, roadId: lane.id, roadName: lane.title, distToCenter: dist };
   }
   const cx = Math.floor(x / SPATIAL_CELL);
@@ -1930,19 +1940,65 @@ export function insideDagoShoeShop(x: number, z: number): boolean {
 export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
 export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
 export const DAGO_PASUPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Pasupati');
+export const DAGO_GANESHA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Ganesha');
+export const DAGO_PARK = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Taman')[0];
 export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS);
 export const LIKMI_STOP = DAGO_PASUPATI_LOTS.find(lot => lot.busBay)!;
-const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS];
+const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS, ...DAGO_GANESHA_LOTS, DAGO_PARK];
 const borromeusGate = DAGO_BORROMEUS_LOTS.find(lot => lot.id === 'borromeus-masuk')!;
 const MAJOR_LANDMARKS = buildMajorLandmarks(borromeusGate.entrance);
-export const DAGO_SCHOOL_CROSSING = borromeusGate.along - 4.92;
+export const DAGO_HOSPITAL_CROSSING = borromeusGate.along - 4.92;
+// The school straddles the Hasanudin bend. Its sign lies on the
+// next road segment, so convert its absolute chainage on that segment.
+const school = DAGO_GANESHA_LOTS.find(lot => lot.id === 'sman1-dago')!;
+const southFence = DAGO_GANESHA_LOTS.find(lot => lot.id === 'seng-selatan')!;
+export const DAGO_SCHOOL_CROSSING = southFence.along + school.crossing! - southFence.station;
+
+// Shared by the asphalt paint, cycle lane and zebra meshes. Only the school
+// side of Juanda has a red ZoSS extending beyond the white stripes.
+export const DAGO_CROSSINGS = [
+  { id: 'borromeus', segment: borromeusGate.segment, along: DAGO_HOSPITAL_CROSSING, half: 1.5, westHalf: 1.5 },
+  { id: 'sman1', segment: southFence.segment, along: DAGO_SCHOOL_CROSSING, half: 1.5, westHalf: 4.75 },
+  { id: 'pasupati', segment: PASUPATI_TURN.segment,
+    along: PASUPATI_TURN.segment.length - PASUPATI_TURN.stopDistance + 2.28, half: 1.36, westHalf: 1.36 },
+] as const;
+
+const incline = DAGO_GANESHA_LOTS.find(lot => lot.ramp)!;
+const ramp = incline.ramp!;
+const rampCos = Math.cos(incline.rotY), rampSin = Math.sin(incline.rotY);
+const parkCos = Math.cos(DAGO_PARK.rotY), parkSin = Math.sin(DAGO_PARK.rotY);
+const plaza = DAGO_PARK.plaza!;
+
+// Local X follows the west frontage northwards. Local Y runs into the lot.
+// The four curved steps flatten out to straight returns on either side.
+export function getDagoGroundOffset(x: number, z: number) {
+  const dx = x - DAGO_PARK.front.x, dz = z - DAGO_PARK.front.z;
+  if (dx * dx + dz * dz < plaza.halfWidth ** 2 + plaza.back ** 2) {
+    const u = dx * parkCos - dz * parkSin;
+    const v = -dx * parkSin - dz * parkCos;
+    if (v < 0 || Math.abs(u) > plaza.halfWidth || v > plaza.back) return 0;
+    const radial = Math.hypot(u, v - plaza.y);
+    if (v < plaza.apron && radial > plaza.radius) return 0;
+    const distance = Math.min(v - plaza.y, radial - plaza.first);
+    const level = Math.max(0, Math.min(plaza.tiers, 1 + Math.floor(distance / plaza.run)));
+    return plaza.base + level * plaza.rise;
+  }
+  const rx = x - incline.front.x, rz = z - incline.front.z;
+  const u = rx * rampCos - rz * rampSin;
+  if (u < ramp.left || u > ramp.right) return 0;
+  const v = -rx * rampSin - rz * rampCos;
+  if (v < ramp.start || v > ramp.end) return 0;
+  const progress = Math.min(1, (v - ramp.start) / (ramp.landing - ramp.start));
+  return ramp.low + (ramp.high - ramp.low) * progress;
+}
 // World and vehicle surfaces share the kerb profiles on both sides of Hasanudin.
 export const DAGO_INSET_KERBS = southLots.flatMap(({ segment, kerb }) =>
   kerb ? [{ segment, profile: kerb, start: kerb[0].along, end: kerb[kerb.length - 1].along }] : []);
 // Short westbound streets in the Blender strip end at the edge of the model.
-export const DAGO_SIDE_STREETS = DAGO_WEST_LOTS.flatMap(lot => {
-  const width = lot.id === 'dayang-sumbi' ? 8.4 : lot.id === 'jl-ix' ? 6 : 0;
-  return width ? [{ ...lot, width, cos: Math.cos(lot.rotY), sin: Math.sin(lot.rotY) }] : [];
+export const DAGO_SIDE_STREETS = [...DAGO_WEST_LOTS, ...DAGO_GANESHA_LOTS].flatMap(lot => {
+  const width = lot.junction?.width ?? (lot.id === 'dayang-sumbi' ? 8.4 : lot.id === 'jl-ix' ? 6 : 0);
+  const mouthWidth = width + 2 * (lot.junction?.radius ?? 0);
+  return width ? [{ ...lot, width, mouthWidth, cos: Math.cos(lot.rotY), sin: Math.sin(lot.rotY) }] : [];
 });
 const dagoSites = [...DAGO_LOTS, ...DAGO_WEST_LOTS, ...southLots];
 const dagoParcels = dagoSites.map(lot => lot.parcel);
@@ -2041,7 +2097,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       out.push({
         ...building, source: 'BLENDER',
         kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' :
-          lot.id === 'likmi' || lot.id === 'eduplex' ? 'CAMPUS' : 'RUKO',
+          ['likmi', 'eduplex', 'sman1-dago'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
       });
     }
   }
@@ -2475,9 +2531,9 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
 
 const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance }): BandungLandmarkSpec => ({
   id, title, ...entrance, label: title.slice(0, 2).toUpperCase(), subtitle: 'Jl. Ir. H. Juanda',
-  category: ['pascasarjana', 'likmi', 'eduplex'].includes(id) ? 'KAMPUS' :
+  category: ['pascasarjana', 'likmi', 'eduplex', 'sman1-dago'].includes(id) ? 'KAMPUS' :
     ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan',
-      'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano'].includes(id) ? 'KULINER' : 'LAYANAN',
+      'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano', 'kartika-sari'].includes(id) ? 'KULINER' : 'LAYANAN',
 }));
 
 export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [...MAJOR_LANDMARKS, ...districtLandmarks, ...dagoLandmarks];
@@ -3580,21 +3636,11 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushJuandaLocal(seg0, `col-juanda-sw-angkot-${idx}`, sPos, 11.4, 1.35);
       }
 
-      // 14E. Seg 5 (`JUANDA_BORROMEUS -> JUANDA_HASANUDIN`): SMA Negeri 1 Bandung fence & zinc fence
+      // The plan supplies the school, both fences, trees and flyover piers.
       const seg5 = makeJuandaBasis('JUANDA_BORROMEUS', 'JUANDA_HASANUDIN');
       pushJuandaLocal(seg5, 'col-juanda-borromeus-gantry-pole', 92, 10.16, .15);
-      const smanS = DAGO_SCHOOL_CROSSING;
-      pushJuandaLocal(seg5, 'col-juanda-sman1-sign', smanS - 2.5, -11.3, 0.32);
-      for (let idx = 0; idx < 6; idx += 1) {
-        pushJuandaLocal(seg5, `col-juanda-sman1-fence-${idx}`, smanS - 18.5 + idx * 3.5, -13.3, 0.65);
-      }
-      for (let idx = 0; idx < 9; idx += 1) {
-        pushJuandaLocal(seg5, `col-juanda-sman1-zinc-${idx}`, smanS + 9.0 + idx * 4.0, -13.3, 0.65);
-      }
 
-      // Pier bases come directly from the same plan as the Blender deck.
-
-      // 14G. Jl. Ir. H. Juanda Continuous Raised Central Median Islands, Heritage Lamps & Cemara Tree Trunks
+      // Raised central medians along Jl. Ir. H. Juanda
       const juandaNodeChain: BandungNodeId[] = [
         'SIMPANG_DAGO',
         'JUANDA_KAMPUS',
@@ -3617,11 +3663,6 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         for (let mi = 0; mi <= mCount; mi += 1) {
           const ms = startS + (mi / mCount) * (endS - startS);
           pushJuandaLocal(b, `col-juanda-median-${segIdx}-${mi}`, ms, 0, 0.42, true);
-        }
-        // The Blender lots include their own east-side trees through Pasupati.
-        if (segIdx < 4) continue;
-        for (let s = startS + 10.0; s < endS - 6.0; s += 24.0) {
-          pushJuandaLocal(b, `col-juanda-cemara-w-${segIdx}-${Math.round(s)}`, s, -10.6, 0.28);
         }
       }
     }
@@ -3755,6 +3796,17 @@ export function queryBandungCollidersNear(x: number, z: number, pad = 24): Bandu
  * Returns the live Bandung street or district label for HUD telemetry outside the existing UNIKOM corridor.
  */
 export function getBandungRoadZoneLabel(x: number, z: number): string | null {
+  // Identify the actual west-side entrance before applying the wider
+  // junction and hospital proximity labels on the opposite side of the road.
+  for (const site of [DAGO_PARK, school]) {
+    const dx = x - site.front.x, dz = z - site.front.z;
+    if (Math.abs(dx) > 68 || Math.abs(dz) > 68) continue;
+    const c = Math.cos(site.rotY), s = Math.sin(site.rotY);
+    const back = -dx * s - dz * c;
+    if (back >= -4.2 && back <= site.parcel.depth && Math.abs(dx * c - dz * s) < site.parcel.width / 2) {
+      return site.title.toUpperCase();
+    }
+  }
   // Check major landmark proximity first
   for (const lm of MAJOR_LANDMARKS) {
     const dist = Math.hypot(x - lm.x, z - lm.z);

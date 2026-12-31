@@ -409,7 +409,7 @@ describe('Zero-Invisible-Collider World Audit', () => {
       'col-juanda-spbu-0',
       'col-juanda-toyota-0',
       'col-juanda-borromeus-wall-0',
-      'col-juanda-sman1-fence-0',
+      'col-juanda-sman1-dago-15-0',
       'col-juanda-pasupati-pier-0',
     ];
 
@@ -454,7 +454,7 @@ describe('Zero-Invisible-Collider World Audit', () => {
     expect(elevatedRes.x).toBeLessThan(sambal.minX);
 
     // High-speed anti-tunneling check: car & motorcycle leaping 2.8m in a single frame across a thin SMAN 1 fence
-    const fence = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-juanda-sman1-fence-0')!;
+    const fence = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-juanda-sman1-dago-15-0')!;
     const fz = (fence.minZ + fence.maxZ) * 0.5;
     const startApproachX = fence.minX - 1.4;
     const farSideTargetX = fence.maxX + 1.4;

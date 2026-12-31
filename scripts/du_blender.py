@@ -109,7 +109,7 @@ def graphic(name, y, points, color):
          [tuple(range(len(points))) if area > 0 else tuple(reversed(range(len(points))))], color)
 
 
-def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, resolution=1, finish='Matte'):
+def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, resolution=1, finish='Matte', closed=False):
     # Convert lettering to editable outlines so the blend does not require external fonts.
     if font not in fonts:
         fonts[font] = bpy.data.fonts.load('C:/Windows/Fonts/' + font)
@@ -118,8 +118,8 @@ def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, re
     curve.font = fonts[font]
     curve.shear = shear
     curve.extrude = depth/2
-    curve.resolution_u = 3 if depth else resolution
-    curve.fill_mode = 'FRONT'
+    curve.resolution_u = max(3, resolution) if depth else resolution
+    curve.fill_mode = 'BOTH' if closed else 'FRONT'
     obj = bpy.data.objects.new(word, curve)
     collection.objects.link(obj)
     bpy.context.view_layer.update()

@@ -20,6 +20,7 @@ import {
   snapPointToRoadSegment,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  DAGO_CROSSINGS,
   DAGO_INSET_KERBS,
   PASUPATI_TURN,
   DAGO_SIDE_STREETS,
@@ -1016,6 +1017,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       const steepApproach = sekeloa || road.id === 'sekeloa-up' || road.id === 'sekeloa-down';
       const path = gradeSamples(BANDUNG_ROAD_PATHS.paths.get(seg)!, gateway || steepApproach ? 2 : 4);
       const hw = seg.halfWidth;
+      const westStreets = DAGO_SIDE_STREETS.filter(lane => lane.segment === seg);
+      const crossing = DAGO_CROSSINGS.find(c => c.segment === seg);
       const boulevard = isDuBoulevard(seg);
       const taper = isDuSouthTaper(seg);
       const fork = road.id === 'dipati-ukur-south' && (nA.id === 'DU_BEBEK_ALI' || nB.id === 'DU_BEBEK_ALI');
@@ -1101,8 +1104,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
               .filter(span => span.endM > span.startM);
           }
           if (side === 1 && road.id === 'ir-h-juanda') {
-            const cuts = DAGO_SIDE_STREETS.filter(lane => lane.segment === seg)
-              .map(lane => ({ at: lane.along, width: lane.width, ramp: false }));
+            const cuts = westStreets.map(lane => ({ at: lane.along, width: lane.mouthWidth, ramp: false }));
             const station = DAGO_WEST_LOTS.find(lot => lot.id === 'spbu' && lot.segment === seg);
             if (station) {
               cuts.push({ at: station.along + 12, width: 8, ramp: true },
@@ -1189,8 +1191,22 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
         if (!atPertamina && !fork && !sekeloa && (doubleYellow || dashed || road.width >= 7)) {
           const inner = hw - (doubleYellow ? .35 : dashed ? .28 : .26);
           const outer = hw - (doubleYellow ? .2 : dashed ? .16 : .15);
-          whiteLineParts.push(buildSegmentRibbonGeo(marked, inner, outer, markY, 8),
-            buildSegmentRibbonGeo(marked, -outer, -inner, markY, 8));
+          // Break the curb stripe at the same tangencies as the sidewalk,
+          // including the flared corners at the Ganesa turn.
+          let west = [{ start: trimA, end: len - trimB }];
+          for (const { along, mouthWidth } of westStreets) {
+            west = west.flatMap(({ start, end }) => [
+              { start, end: Math.min(end, along - mouthWidth / 2) },
+              { start: Math.max(start, along + mouthWidth / 2), end },
+            ].filter(p => p.end > p.start));
+          }
+          for (const { start, end } of west) {
+            const piece = westStreets.length ? pathSlice(marked, start, end) : marked;
+            whiteLineParts.push(buildSegmentRibbonGeo(piece, inner, outer, markY, 8));
+          }
+          const east = seg === PASUPATI_TURN.segment
+            ? pathSlice(marked, trimA, Math.min(len - trimB, PASUPATI_TURN.start)) : marked;
+          whiteLineParts.push(buildSegmentRibbonGeo(east, -outer, -inner, markY, 8));
         }
         if (boulevard || dashed || (doubleYellow && road.width >= 11)) {
           // Carry the dash pattern around a bend, including split dashes at the seam.
@@ -1208,6 +1224,10 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
             if (boulevard && from < 74 && to > 56) continue;
             const part = pathSlice(taper ? asphaltPath : path, from, to);
             for (const lane of lanes) {
+              if (crossing) {
+                const clearance = lane > 0 ? crossing.westHalf : crossing.half;
+                if (from < crossing.along + clearance && to > crossing.along - clearance) continue;
+              }
               whiteLineParts.push(buildSegmentRibbonGeo(part, lane - halfPaint, lane + halfPaint, markY, 4));
             }
           }
@@ -1261,9 +1281,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
 
   // North approach at BCA. Keep the median exposed and align the stripes
   // with the stop bar used by the traffic simulation.
-  const { segment, stopDistance } = PASUPATI_TURN;
-  const zebra = pathSlice(BANDUNG_ROAD_PATHS.paths.get(segment)!, segment.length - stopDistance + .92,
-    segment.length - stopDistance + 3.64);
+  const { segment, along, half } = DAGO_CROSSINGS.find(c => c.id === 'pasupati')!;
+  const zebra = pathSlice(BANDUNG_ROAD_PATHS.paths.get(segment)!, along - half, along + half);
   for (const side of [-1, 1]) for (let k = 0; k < 9; k++) {
     const start = side * (1.04 + k * .983);
     whiteLineParts.push(buildSegmentRibbonGeo(zebra, start - .225, start + .225, ROAD_Y + .023, 4));
@@ -2215,6 +2234,8 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Barat', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Borromeus', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Pasupati', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Taman', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Ganesha', dagoDetail),
     buildDagoShoeShop(SIDEWALK_Y, dagoDetail),
   ];
   const particleAnchors = DAGO_WEST_LOTS.filter((_, index) => index % 2 === 0).map(({ entrance }) =>

@@ -80,9 +80,12 @@ def building(key,x,y,w,d,h,color,roof=None):
     box(key,x,y+d/2,h/2-.12,w,d,h+.24,color)
 
 
-def local_plan():
+def local_plan(*, local=False):
     # The game uses offsets from each parcel centre. The .blend stays in metres.
     for lot in lots:
+        # West-facing strips are drawn around each parcel's own origin.
+        if local:
+            continue
         mid = (lot['start']+lot['end'])/2
         for item in lot['solids'] + lot.get('crowns',[]):
             item[0] = round(item[0]-mid,3)
@@ -329,10 +332,10 @@ def bake_ao(mesh, colors):
     return attr
 
 
-def export_street(name, eye, target, lens=33, distance=40):
+def export_street(name, eye, target, lens=33, distance=40, *, local=False):
     export('Dago-'+name,'Juanda',eye,target,lens,distance,
            by_section=True,bake=bake_ao)
-    plan=local_plan()
+    plan=local_plan(local=local)
     data=',\n'.join('  '+json.dumps(lot,ensure_ascii=False) for lot in plan['lots'])
     (ROOT/f'src/lab3d/dago{name}Lots.json').write_text(
         '{"front": '+str(plan['front'])+', "lots": [\n'+data+'\n]}\n',encoding='utf-8')

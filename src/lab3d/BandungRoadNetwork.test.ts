@@ -1992,9 +1992,9 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(shoeShopProximity(point(-5, 19), false).show).toBe(true);
   });
 
-  it('keeps both west side streets and the two fuel station approaches open', () => {
+  it('keeps all three west side streets and the two fuel station approaches open', () => {
     const station = DAGO_WEST_LOTS.find(lot => lot.id === 'spbu')!;
-    expect(DAGO_SIDE_STREETS.map(l => l.id)).toEqual(['dayang-sumbi', 'jl-ix']);
+    expect(DAGO_SIDE_STREETS.map(l => l.id)).toEqual(['dayang-sumbi', 'jl-ix', 'jl-ganesha']);
     for (const lot of [...DAGO_SIDE_STREETS, station]) {
       const c = Math.cos(lot.rotY), s = Math.sin(lot.rotY);
       const fuel = lot === station;

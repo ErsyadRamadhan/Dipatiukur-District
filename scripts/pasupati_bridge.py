@@ -373,11 +373,6 @@ def shade_tree(x,d,h):
 def backdrop():
     # South of the limit of the playable road, the tree line and roofscape
     # continue the view through the span. No extra driveable streets or POIs.
-    for i,x in enumerate([1478.81,1486.07,1493.48,1499.88,1506.02,1511.53,1518.03]):
-        d=-13.94+.73*cos(i)
-        tree(x,d-front,11.612+1.66*sin(i))
-        if i%2==0:
-            leaves(x,d-front,3.47,1.672,1.81)
     for s in [-1,1]:
         for i,x in enumerate([1544.91,1554.66,1564.48,1574.36]):
             d=s*11.97-.086*(x-CROSS)
@@ -385,10 +380,8 @@ def backdrop():
             block(x,d-front,.045,3.166,1.159,.202,'685c4d')
             for dx in [-.979,0,.979]:
                 leaves(x+dx,d-front,.421,.676,.361)
-        for i,x in enumerate([1515.85,1545.721,1554.92,1560.26,1571.9]):
+        for i,x in enumerate([1545.721,1554.92,1560.26,1571.9],1):
             d=s*(34.147+3.26*cos(i*2.78))
-            if s==1 and x<1520:
-                continue  # Dipati Ukur descends diagonally here.
             shade_tree(x,d,12.892+1.93*cos(x))
         for d in [44.982,53.628,62.321,71.774]:
             shade_tree(1547.248+2.28*sin(d),d*s,12.5+2.15*cos(d))

@@ -33,6 +33,8 @@ import { closestFloor, inForklik } from '../../lab3d/forklikFloors';
 import {
   BANDUNG_DUMMY_BUILDINGS,
   DAGO_SHOE_SHOP,
+  DAGO_PARK,
+  DAGO_SIDE_STREETS,
   BANDUNG_LANDMARKS,
   BANDUNG_NODES,
   SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_RADIUS,
@@ -807,6 +809,33 @@ function drawLabWorldLayer(
     ctx.fill();
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // West Juanda side streets and the compass plaza opposite BCA Dago.
+  for (const lane of DAGO_SIDE_STREETS) {
+    if (cull && Math.hypot(lane.front.x - cull.x, lane.front.z - cull.z) > cull.radius + lane.parcel.depth + 8) continue;
+    ctx.save();
+    ctx.translate(lane.front.x, lane.front.z);
+    ctx.rotate(-lane.rotY);
+    ctx.fillStyle = '#424649';
+    ctx.fillRect(-lane.width / 2, -lane.parcel.depth, lane.width, lane.parcel.depth + 6.7);
+    ctx.restore();
+  }
+  const park = DAGO_PARK;
+  if (!cull || Math.hypot(park.front.x - cull.x, park.front.z - cull.z) <= cull.radius + 44) {
+    const plaza = park.plaza!;
+    ctx.save();
+    ctx.translate(park.front.x, park.front.z);
+    ctx.rotate(-park.rotY);
+    ctx.fillStyle = '#1a4038';
+    ctx.fillRect(-park.parcel.width / 2, -park.parcel.depth, park.parcel.width, park.parcel.depth);
+    ctx.beginPath();
+    ctx.arc(0, -plaza.y, plaza.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#42474a';
+    ctx.fill();
+    ctx.strokeStyle = '#81938d';
+    ctx.lineWidth = .75;
     ctx.stroke();
     ctx.restore();
   }

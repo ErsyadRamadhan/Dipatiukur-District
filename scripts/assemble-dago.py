@@ -46,11 +46,37 @@ def read_plan(name):
     return json.loads((DATA/name).read_text(encoding='utf8'))
 
 
+def fit_edges(lot, lots, pivot, vertices):
+    """Meet the next parcel on the angle bisector, like frontageJoints.ts."""
+    mid = (lot['start'] + lot['end']) / 2
+    road = frame(mid)
+    inverse = road.inverted()
+    for key, other_key in [('start', 'end'), ('end', 'start')]:
+        edge = lot[key]
+        neighbor = next((p for p in lots if p[other_key] == edge), None)
+        if not neighbor:
+            continue
+        other = frame((neighbor['start']+neighbor['end'])/2)
+        if other == road:
+            continue
+        origin = Vector((edge,0,0))
+        translation = ((other @ origin) - (road @ origin)) / 2
+        normal = road.to_3x3().col[1]
+        turn = (normal+other.to_3x3().col[1]).normalized()-normal
+        # The half of the lot opposite this seam stays fixed.
+        for v in vertices:
+            local = inverse @ (v + pivot)
+            weight = (local.x - mid) / (edge - mid)
+            if weight > 0:
+                v += (translation + turn*local.y) * min(1,weight)
+
+
 def collect(name, lots):
     """Read each file once. Keep disconnected mesh islands editable per lot."""
     print('Reading',name,flush=True)
     bpy.ops.wm.open_mainfile(filepath=str(ROOT/(name+'.blend')),load_ui=False)
     shoe = name=='Dago-Sepatu'
+    west = name in ('Dago-Barat','Dago-Taman','Dago-Ganesha')
     parcels = {p['id']:p for p in lots}
     result = {}
     for collection in bpy.data.collections:
@@ -59,6 +85,10 @@ def collect(name, lots):
         lot = lots[0] if shoe else parcels[collection.name]
         centre = (lot['start']+lot['end'])/2
         transform = frame(centre)
+        if west:
+            transform = transform @ Matrix.Rotation(pi,4,'Z')
+        if collection.name == 'jl-ganesha':
+            transform = transform @ Matrix.Translation((0,0,-.10))
         if shoe:
             transform = transform @ Matrix.Translation((centre,FRONT,0))
         pivot = frame(centre) @ Vector((centre,0,0))
@@ -86,13 +116,17 @@ def collect(name, lots):
             verts.extend(placement@v.co-pivot for v in obj.data.vertices)
             faces.extend(tuple(offset+i for i in f.vertices) for f in obj.data.polygons)
             colors.extend([obj.active_material.name]*len(obj.data.polygons))
+        if not shoe:
+            fit_edges(lot,lots,pivot,verts)
         result[collection.name] = pivot,verts,faces,colors,crowns
     assert len(result)==(2 if shoe else len(parcels)), name
     for lot in lots:
         s = (lot['start']+lot['end'])/2
         for car in lot.get('cars',[]):
             z = -.08 if car['back'] < -4.2 else .019
-            slots.append((frame(s) @ Matrix.Translation((s+car['x'],FRONT+car['back'],z))
+            orientation = Matrix.Rotation(pi if west else 0,4,'Z')
+            at = (-s if west else s)+car['x']
+            slots.append((frame(s) @ orientation @ Matrix.Translation((at,FRONT+car['back'],z))
                           @ Matrix.Rotation(car.get('yaw',0),4,'Z'),car['color'],car['length']))
     return result
 
@@ -163,8 +197,9 @@ def cars(filename,body,credit):
 def vehicles():
     credit = bpy.data.texts.new('Kredit aset')
     credit.write('Dago dari Toko Sepatu sampai Pasupati\n\n'
-                 'Geser linimasa ke frame 1–19 untuk mengganti kamera. Tekan F12 untuk merender.\n'
+                 'Geser linimasa ke frame 1–40 untuk mengganti kamera. Tekan F12 untuk merender.\n'
                  'BCA Dago terlihat di frame 15, iklan Caffino di frame 16 dan denah atap di frame 19.\n'
+                 'Taman Dago ada di frame 20–23. Susuri sisi barat ke Jl. Ganesa di frame 24–37.\n'
                  'Gambar LED dari pengguna dikemas di dalam berkas Blender.\n'
                  'Satuan meter. Ukuran fasad dan jarak diperkirakan dari foto dan jalan dalam game.\n'
                  'Tanah dibuat rata untuk memeriksa bangunan. Di game, jalan mengikuti elevasi peta.\n'
@@ -242,19 +277,36 @@ def bike(x,y):
     stroke((-.312,-.263),(-.129,-.263))
 
 
-def street(stop_bar, bus):
+def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
     section('Tapak • Bandung')
     box('Tanah',495,900,-.484,913,1324,.608,'64704a')
     asphalt = ASPHALT
+    street_centre = (lane['start'] + lane['end'])/2
+    corner = lane['junction']['width']/2 + lane['junction']['radius']
     for i,(a,b,angle,origin) in enumerate(ROAD):
         section('Jalan Juanda %d'%(i+1),origin=origin,angle=angle)
         left = max(755,a+14)
         right = b-14
         box('Aspal',(a+b)/2,0,-.17-i*.0003,b-a+.62,19,.18,asphalt)
-        box('Trotoar',(a+b)/2,-10.65,-.077,b-a,2.3,.16,'a49c90')
+        # The straight school frontage continues past the Hasanudin bend. Run
+        # the asphalt below the outer curb until it rejoins the next parcel.
+        if i:
+            box('Bahu',a+19.5,-10.12,-.173,40.3,1.69,.173,asphalt)
         if not i:
+            box('Trotoar',(a+788)/2,-10.65,-.077,788-a,2.3,.16,'a49c90')
             box('Trotoar toko',766,11.6,-.073,22,4.2,.15,'a49c90')
         box('Median',(left+right)/2,0,.011,right-left,.66,.178,'a85f48')
+        # Cut-outs at the side street and the two pedestrian crossings.
+        if i == 3:
+            from dago_kit import crown_mesh
+            from du_blender import pos
+            for x in (1489.5,1493.55,1497.6,1505.7,1509.75,1513.8):
+                tube('Pot',(x,0,.102),(x,0,.713),.283,'756e62',12,r2=.409)
+                tube('Bibir',(x,0,.674),(x,0,.747),.431,'888274',12)
+                shrub=bpy.data.objects.new('Perdu median',crown_mesh)
+                shrub.location=pos(x,0,.81)
+                shrub.scale=(.427,.421,.314)
+                bpy.data.collections['Jalan Juanda 4'].objects.link(shrub)
         for sign in [-1,1]:
             n = int((right-left)/.915)
             w = (right-left)/n
@@ -262,17 +314,34 @@ def street(stop_bar, bus):
                 box('Kanstin',left+(j+.5)*w,.397*sign,.017,w,.143,.18,WHITE if j%2 else BLACK)
             for j in range(int((right-left)/6)):
                 x = left+1.75+6*j
+                if abs(x-school_crossing)<(6.34 if sign<0 else 3.12) or abs(x-hospital_crossing)<3.12:
+                    continue
                 if x+1.58<stop_bar-.5:
                     stripe(x,4.33*sign,3.15,.121)
             for j in range(int((right-left)/2.8)):
                 x = left+.7+2.8*j
+                if abs(x-hospital_crossing)<2.21 or abs(x-school_crossing)<2.21:
+                    continue
+                if sign<0 and (abs(x-street_centre)<corner+.7 or abs(x-school_crossing)<5.45):
+                    continue
                 if x<stop_bar-1 and (sign<0 or not bus[0]-.82 < x < bus[1]+.82):
                     stripe(x,7.98*sign,1.38,.106)
             for j in range(int((right-left)/22)):
                 x = left+8+j*22
+                if abs(x-hospital_crossing)<2.72 or abs(x-school_crossing)<2.72:
+                    continue
+                if sign<0 and (abs(x-street_centre)<corner+1.2 or abs(x-school_crossing)<5.96):
+                    continue
                 if x<stop_bar-10 and (sign<0 or not bus[0]-1.28 < x < bus[1]+1.28):
                     stripe(x,8.653*sign,2.4,1.12,-.078,'468064')
                     bike(x,8.653*sign)
+        if i in (1,2):
+            at = school_crossing if i==2 else hospital_crossing
+            if i==2:
+                stripe(at,-5.051,9.5,8.523,-.076,'9f403e')
+            for s in (-1,1):
+                for j in range(7):
+                    stripe(at,s*(1.154+j*1.15),3.0,.52,-.071)
     stripe(stop_bar-2.14,8.653,2.4,1.12,-.078,'468064')
     bike(stop_bar-2.14,8.653)
     section('Hasanudin',origin=frame(1095)@Vector((1095.246,0,0)),angle=ROAD[1][2]+pi/2+.092)
@@ -348,8 +417,6 @@ def context():
                 bush.scale=(1.82,1.54,1.166+.33*cos(j+u))
                 foliage.objects.link(bush)
 
-    section('Latar • jalan seberang',origin=ROAD[-1][3],angle=ROAD[-1][2])
-    backdrop(1430,-31.7,8)
     # Cross-street buildings set back from Dipati Ukur.
     section('Latar • Dipati Ukur',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]+DU_ANGLE)
     backdrop(82.62,20.61,6)
@@ -388,17 +455,11 @@ def context():
             box('Tanaman',x,y,2.01,.94,9.87,.851,'48512f')
             for j in range(3):
                 box('Tiang pagar',x-.21,y+3.29*(j-1),.97,.344,.361,2.37,'54504a')
-    # Tree screens close the views beyond the photographed properties.
-    for side in [-1,1]:
-        for x in range(1286,1445,9):
-            if side==-1 or x<1398:
-                angsana(x,side*(15.1 if side<0 else 62.63)+1.89*cos(x),12.6+1.8*cos(1.8*x))
-        for x in range(1427,1473,7):
-            angsana(x,side*(25.1 if side<0 else 56.31)+1.9*cos(x),13.5+2.1*sin(1.8*x))
-    for x in range(1446,1520,8):
-        angsana(x,-15.9+1.94*cos(x),11.2+1.79*sin(x))
-    for i in range(8):
-        angsana(1513.63+1.38*cos(i),-19.217-7.11*i,12.143+1.927*sin(i))
+    # The west side now has its own buildings, pines and forecourts.
+    for x in range(1286,1398,9):
+        angsana(x,62.63+1.89*cos(x),12.6+1.8*cos(1.8*x))
+    for x in range(1427,1473,7):
+        angsana(x,56.31+1.9*cos(x),13.5+2.1*sin(1.8*x))
     for sign in [-1,1]:
         for i in range(11):
             angsana(1554+3.11*cos(i),sign*(18+5.565*i),13.7+1.561*sin(2.435*i))
@@ -432,15 +493,47 @@ def context():
     for i in range(6):
         angsana(750.35+.92*sin(i),16.89+5.26*i,11.548+1.314*sin(i*1.381))
 
+    for i,(a,b,angle,origin) in enumerate(ROAD):
+        section('Latar barat %d'%(i+1),origin=origin,angle=angle)
+        start=max(a,881)
+        for x in range(int(start)+3,int(b),8):
+            angsana(x,-65.2+2.18*cos(x),13.9+1.992*sin(2.87*x))
+        backdrop(start+5.77,-79.047,int((b-start)/10.65))
+    section('Pepohonan • Ganesa',origin=ROAD[0][3],angle=ROAD[0][2])
+    # Low canopy behind the end of the accessible part of Jl. Ganesa.
+    for i in range(9):
+        angsana(861.04+6.938*i,-58.281+2.773*sin(i),12.51+2.233*cos(i))
+    for i in range(4):
+        angsana(867.437, -37.883-5.085*i, 14.21+1.058*sin(i))
+    section('Latar • Juanda utara',origin=ROAD[0][3],angle=ROAD[0][2])
+    box('Jalan',702.02,0,-.18,64.18,19,.179,ASPHALT)
+    for s in (-1,1):
+        for i in range(12):
+            angsana(676+6.99*i,s*(12.5+1.91*sin(i)),14.35+2.76*cos(1.56*i))
+    for i in range(7):
+        angsana(666+3.28*cos(i),-18.4+6.17*i,18.33+2.45*sin(i))
     # The traffic layer is independently hideable for checking road widths.
     for x,y,yaw,k,color,h in [
+        (845.34,5.88,pi/2,4.32,'d5d8d7',-.081),
+        (857.17,-2.52,-pi/2,4.15,'303436',-.081),
+        (942.54,5.91,pi/2,4.19,'7f9897',-.081),
+        (1015.37,-6.113,-pi/2,4.26,'272a30',-.081),
+        (1053.42,5.95,pi/2,4.38,'525453',-.081),
+        (1076.6,-2.36,-pi/2,4.14,'27282d',-.081),
+        (1082.59,2.61,pi/2,4.16,'a83427',-.081),
+        (1089.4,-6.123,-pi/2,4.58,'e5e6de',-.081),
+        (1141.7,2.44,pi/2,4.17,'deddd8',-.081),
+        (1237.11,-5.85,-pi/2,4.11,'23292c',-.081),
+        (1309.78,-2.458,-pi/2,4.31,'cedcd9',-.081),
+        (1365.12,2.65,pi/2,4.33,'cedad8',-.081),
+        (1451.28,-6.06,-pi/2,4.03,'eeeeea',-.081),
         (1496.82,6.17,pi/2,4.53,'202832',-.082),
         (1504.21,2.64,pi/2,4.55,'e7e5dc',-.082),
         (1512.47,6.45,pi/2,4.31,'252a32',-.082),
         (1525.55,3.06,pi/2,4.09,'70aece',-.082),
         (1535.34,6.19,pi/2,4.34,'d9d7cc',-.082),
         (1544.98,1.54,pi/2-.087,4.29,'3d414a',-.082),
-        (1502.24,-6.563,-pi/2,4.36,'46494c',-.082),
+        (1482.54,-6.563,-pi/2,4.36,'46494c',-.082),
         (1517.11,-2.52,-pi/2,4.17,'e4e5df',-.082),
         (1538.41,-6.417,-pi/2,4.265,'2b3537',-.082),
         (1533.261,16.33,0,4.138,'e3e5e6',8.24),
@@ -497,32 +590,51 @@ def cameras():
         ('15 • BCA',1455.46,-1.24,2.48,1462.4,23.7,6.81,21),
         ('16 • Taman',eye_x,eye_y,2.45,LED_X,screen_y,3.257,15.6),
         ('17 • Pasupati',1478.526,6.285,2.673,1531.56,4.07,4.146,24),
-        ('18 • Simpang',1494.81,-14.39,31.64,1511.57,12.61,1.14,22)
+        ('18 • Simpang',1494.81,-14.39,31.64,1511.57,12.61,1.14,22),
+        ('19 • Denah BCA',1479.35,28.48,82,1479.35,28.48,0,0),
+        ('20 • Taman Dago',1502.81,3.624,2.612,1503.38,-20.23,3.79,20),
+        ('21 • Pos Dago',1499.06,-2.71,2.38,1492.23,-17.81,3.55,24),
+        ('22 • Taman dan Pasupati',1492.75,1.035,2.716,1513.19,-10.58,3.036,18),
+        ('23 • Plaza DAGO',1506.25,-7.45,2.81,1503.4,-24.59,2.136,29),
+        ('24 • Dago 79',1472.13,.88,2.55,1471.12,-15.41,2.69,18),
+        ('25 • Bolu Susu Lembang dan Morning Dew',1433.236,-3.136,2.53,1427.825,-27.16,3.227,24),
+        ('26 • Warung dan gerobak',1403.12,-.66,2.55,1398.72,-15.211,2.491,22),
+        ('27 • Gerbang 83',1384.185,-1.832,2.642,1373.31,-19.7,3.345,23),
+        ('28 • Kartika Sari',1349.417,1.226,2.741,1345.41,-27.631,4.378,19),
+        ('29 • Golden dan Dolarasia',1295.58,1.131,2.669,1289.91,-19.432,3.567,17),
+        ('30 • Cheesecuit',1271.63,-1.881,2.623,1257.26,-16.28,2.686,24),
+        ('31 • Pagar seng',1188.397,1.212,2.783,1177.041,-16.838,3.028,19),
+        ('32 • SMAN 1 Bandung',1104.03,4.814,2.651,1103.04,-26.78,4.613,18.75),
+        ('33 • Menara dan palem',1034.99,4.355,2.877,1024.89,-25.443,9.892,18.5),
+        ('34 • Roger’s',997.171,-2.95,2.594,999.341,-22.639,6.513,21.4),
+        ('35 • Dago 99',979.11,.189,2.503,974.768,-21.887,4.883,23),
+        ('36 • Dago 101',948.52,1.917,2.776,946.946,-23.23,4.484,24),
+        ('37 • Belokan Ganesa',896.46,-4.277,2.61,887.95,-18.903,2.319,19),
+        ('38 • Zona sekolah',1135.15,-5.738,2.612,1115.312,-13.224,3.456,20),
+        ('39 • Rumah sudut',918.483,-1.177,2.774,911.271,-19.635,3.237,21.6),
+        ('40 • Taman dan BCA',1536.41,17.93,41.5,1494.71,3.331,4.02,21),
     ]
     group = bpy.data.collections.new('Kamera • pilih penanda di linimasa')
     scene.collection.children.link(group)
-    scene.frame_end = len(shots)+1
+    scene.frame_end = len(shots)
     for i,(name,x,y,h,u,v,k,lens) in enumerate(shots,1):
         cam = bpy.data.objects.new(name,bpy.data.cameras.new(name))
         group.objects.link(cam)
         cam.location = frame(x) @ Vector((x,y,h))
         target = frame(u) @ Vector((u,v,k))
         cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
-        cam.data.lens = lens
+        if lens:
+            cam.data.lens = lens
+        else:
+            # North-up aerial view, with Jl. Dago along the left edge.
+            cam.data.type = 'ORTHO'
+            cam.data.ortho_scale = 118
+            cam.rotation_euler.z = ROAD[-1][2]+pi/2+.04
         cam.data.clip_end = 1250
         scene.timeline_markers.new(name,frame=i).camera = cam
-        if i==17:
+        if i==20:
             scene.camera = cam
-    # Match the north-up roof reference, with Jl. Dago along the left edge.
-    name = '19 • Denah BCA'
-    plan = bpy.data.objects.new(name,bpy.data.cameras.new(name))
-    group.objects.link(plan)
-    plan.data.type = 'ORTHO'
-    plan.data.ortho_scale = 118
-    plan.location = frame(1479) @ Vector((1479.35,28.48,82))
-    plan.rotation_euler.z = ROAD[-1][2]+pi/2+.04
-    scene.timeline_markers.new(name,frame=scene.frame_end).camera = plan
-    scene.frame_set(17)
+    scene.frame_set(20)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=='VIEW_3D':
@@ -531,7 +643,7 @@ def cameras():
                 space.shading.color_type = 'TEXTURE'
                 space.shading.show_cavity = True
                 space.overlay.show_overlays = False
-                space.region_3d.view_location = frame(1531) @ Vector((1531,4,4.5))
+                space.region_3d.view_location = frame(1503) @ Vector((1503,-20,2.8))
                 space.region_3d.view_distance = 33
                 space.region_3d.view_rotation = scene.camera.rotation_euler.to_quaternion()
                 space.region_3d.view_perspective = 'CAMERA'
@@ -584,18 +696,25 @@ def save(path):
 if __name__=='__main__':
     output = Path(sys.argv[sys.argv.index('--')+1]).resolve()
     if output.suffix.lower()!='.blend' or output.stem.lower() in (
-            'dago-borromeus','dago-sepatu','dago-pasupati','bandung-trees'):
+            'dago-borromeus','dago-sepatu','dago-pasupati','dago-taman','dago-ganesha','dago-barat','bandung-trees'):
         raise ValueError("Choose a separate .blend file for the assembled corridor")
     hospital = read_plan('dagoBorromeusLots.json')['lots']
     pasupati = read_plan('dagoPasupatiLots.json')['lots']
+    west = read_plan('dagoGaneshaLots.json')['lots']
+    parking = [p for p in read_plan('dagoWestLots.json')['lots'] if p['start']>=788]
     stop = next(p['turn'][0][0] for p in pasupati if 'turn' in p)-3.7
     bay = next(p['busBay'] for p in pasupati if 'busBay' in p)
     assemble({
         'Toko Sepatu': collect('Dago-Sepatu',[read_plan('dagoShoeShop.json')]),
         'Borromeus': collect('Dago-Borromeus',hospital),
         'Pasupati': collect('Dago-Pasupati',pasupati),
+        'Utara Ganesa': collect('Dago-Barat',parking),
+        'Ganesa – Dago 79': collect('Dago-Ganesha',west),
+        'Taman Dago': collect('Dago-Taman',read_plan('dagoTamanLots.json')['lots']),
     })
-    street(stop,bay)
+    gate = next(lot for lot in hospital if lot['id']=='borromeus-masuk')
+    school_crossing = next(p['crossing'] for p in west if 'crossing' in p)
+    street(stop,bay,(gate['start']+gate['end'])/2-4.92,school_crossing,west[0])
     parked_count = len(slots)
     context()
     asphalt_texture()
