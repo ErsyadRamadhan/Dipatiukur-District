@@ -1,6 +1,6 @@
-"""Classrooms and covered link. Local (U,V) is (X,-Y) before placement at Juanda."""
+"""Classrooms and covered link, in parking-aligned game X/Z metres."""
 from math import atan2, pi
-from kamdag_layout import BOARDS, BRIDGE, LEFT, RETURN, RIGHT, ROOFS, STAIR, solid
+from kamdag_layout import BOARDS, BRIDGE, LANDING, LEFT, RIGHT, ROOFS, STAIR, WC, solid
 from du_blender import CUBE
 from dago_kit import box, letters, panel, part, pos, row, section, tube
 from juanda_street import facing
@@ -72,10 +72,11 @@ def wall(plan, name, u1, u2, v1, v2, *, rail=False):
 def staircase(plan):
     section('KamdagBridge')
     a,b,left,right=STAIR
-    run=(b-a)/18
-    for i in range(18):
+    steps=15
+    run=(b-a)/steps
+    for i in range(steps):
         x=a+i*run
-        h=UP*(i+1)/18
+        h=UP*(i+1)/steps
         slab('Anak tangga',x,x+run+.006,left,right,-.41,h-.026,'c0b8a7')
         slab('Ubin tangga',x-.014,x+run,left,right,h-.026,h,TILE)
         slab('Karet tangga',x,x+.032,left+.04,right-.04,h,h+.008,'505054')
@@ -89,15 +90,19 @@ def staircase(plan):
             solid(plan,'stair-rail-'+str(n),a,b,z-.08,z+.08,upper=upper)
     # Block the underside on L1. The overhead passage is beside the stair.
     solid(plan,'stair-soffit',b-.14,b,left,right)
+    slab('Bordes',*LANDING,UP-.29,UP,TILE)
     slab('Jembatan kelas',*BRIDGE,UP-.29,UP,TILE)
-    for x in (round(BRIDGE[0]+.10,2),round(BRIDGE[1]-.10,2)):
-        wall(plan,'bridge-'+str(x),x-.1,x+.1,10,12.8,rail=True)
-        for z in (9.94,12.93):
+    # Only the inside rail stops at the head of the stair.
+    wall(plan,'bridge-front',BRIDGE[0],BRIDGE[0]+.2,right,RIGHT[2],rail=True)
+    wall(plan,'bridge-back',BRIDGE[1]-.2,BRIDGE[1],LEFT[3],RIGHT[2],rail=True)
+    wall(plan,'landing-return',b,b+.2,LEFT[3],left,rail=True)
+    for x in (24.53,27.47):
+        for z in (LEFT[3],RIGHT[2]):
             box('Pilar penghubung',x,-z,3.38,.205,.211,6.81,WHITE)
             box('Kaki pilar',x,-z,.38,.214,.223,.766,NAVY)
             solid(plan,f'bridge-{x}-{z}',x-.107,x+.107,z-.112,z+.112)
-    for x in (-8.31,-6.39):
-        box('Lampu lorong',x,-11.403,UP-.309,.425,.39,.039,'fff3db','Lights')
+    for z in (49.218,51.598,53.633):
+        box('Lampu lorong',25.76,-z,UP-.309,.425,.39,.039,'fff3db','Lights')
 
 
 def facade(plan, start, end, z, doors, side):
@@ -169,7 +174,8 @@ def classroom(plan,code,x,z,du,dv):
         box('Daun meja',-1.25,-1.35,.797,1.307,.717,.076,'c78f61')
         box('Laptop',-1.25,-1.35,.857,.4,.285,.036,DARK)
         box('Layar laptop',-1.25,-1.457,.982,.405,.032,.254,DARK,lean=(0,-.057))
-        for d in (3.05,4.7,6.35):
+        rows = (2.7,4.12,5.55) if code < 203 else (3.05,4.7,6.35)
+        for d in rows:
             for u in (-1.15,1.15):
                 box('Meja',u,-d,.746,1.321,.623,.069,'c99562')
                 box('Ambalan',u,-d+.244,.578,1.267,.066,.279,'9e6945')
@@ -191,18 +197,19 @@ def classroom(plan,code,x,z,du,dv):
 
 def restroom(plan):
     section('KelasL2Wc')
-    slab('Ubin WC',-11.91,-8.38,14.713,19.582,UP,UP+.016,'c6d9de')
-    slab('Bilik',-10.21,-10.09,17.534,19.57,UP,UP+2.107,'b9cdd3')
-    solid(plan,'wc-divider',-10.21,-10.09,17.534,19.57,upper=True)
-    for x in (-11.04,-9.28):
-        box('Kloset',x,-18.86,UP+.214,.462,.648,.414,WHITE)
-        box('Tangki',x,-19.27,UP+.536,.482,.224,.62,WHITE)
-        tube('Dudukan',(x,-18.76,UP+.423),(x,-18.76,UP+.46),.221,'bbc8c8',14)
-        solid(plan,'wc-'+str(x),x-.24,x+.24,18.47,19.45,upper=True)
-    box('Wastafel',-11.619,-16.16,UP+.451,.584,1.715,.825,WHITE)
-    solid(plan,'wc-vanity',-11.91,-11.32,15.3,17.02,upper=True)
-    box('Cermin',-11.865,-16.16,UP+1.501,.065,1.413,.969,METAL,'Satin')
-    box('Lampu',-10.1,-17.22,UP+HIGH-.061,1.164,.421,.064,'fffaf4','Lights')
+    slab('Ubin WC',23.0,29.69,57.49,66.98,UP,UP+.016,'c6d9de')
+    slab('Bilik',26.28,26.4,64.72,66.98,UP,UP+2.107,'b9cdd3')
+    solid(plan,'wc-divider',26.28,26.4,64.72,66.98,upper=True)
+    for x in (24.65,28.05):
+        box('Kloset',x,-66.14,UP+.214,.462,.648,.414,WHITE)
+        box('Tangki',x,-66.55,UP+.536,.482,.224,.62,WHITE)
+        tube('Dudukan',(x,-66.04,UP+.423),(x,-66.04,UP+.46),.221,'bbc8c8',14)
+        solid(plan,'wc-'+str(x),x-.24,x+.24,65.75,66.73,upper=True)
+    box('Wastafel',23.29,-60.76,UP+.451,.584,1.715,.825,WHITE)
+    solid(plan,'wc-vanity',23,23.59,59.9,61.62,upper=True)
+    box('Cermin',23.035,-60.76,UP+1.501,.065,1.413,.969,METAL,'Satin')
+    for z in (60.1,64.6):
+        box('Lampu',26.33,-z,UP+HIGH-.061,1.164,.421,.064,'fffaf4','Lights')
 
 
 def upstairs_tiles(bounds):
@@ -226,50 +233,49 @@ def roof():
         slab('Atap seng',a+.035,b-.035,c+.034,d-.034,top,top+.042,shade)
         for v in row((c+d)/2,d-c,round((d-c)/.611)):
             slab('Lipatan seng',a+.053,b-.053,v-.013,v+.013,top+.04,top+.065,'979795')
-    for x1,x2,z1,z2 in [(-14.67,-3.78,2.1,2.22),(-1.32,-1.19,12.87,19.75),
-                        (3.53,20.13,11.72,11.84),(11.64,11.77,3.23,19.7)]:
-        slab('Sambungan',x1,x2,z1,z2,h+.3,h+.367,'918d85')
+    for a,b,c,d in (LEFT,RIGHT):
+        x=(a+b)/2
+        slab('Sambungan',x-.06,x+.06,c+.03,d-.03,h+.29,h+.354,'918d85')
 
 
 def upper_floor(plan):
     staircase(plan)
+    plan['decks']=[LEFT,LANDING,BRIDGE,RIGHT]
     section('KelasL2LeftTeras')
     a,b,c,d=LEFT
-    plan['decks']=[LEFT,RETURN,BRIDGE,(RIGHT[0],9,12.8,19.8)]
-    # Full opening from the parking level to the head of the stairs.
-    upstairs_tiles((a,b,c,STAIR[2]))
-    upstairs_tiles((STAIR[1],b,STAIR[2],STAIR[3]))
-    upstairs_tiles((a,b,STAIR[3],d))
-    upstairs_tiles(RETURN)
+    upstairs_tiles(LEFT)
     wall(plan,'outer-left',a,b,c,c+.2)
-    wall(plan,'partition-201',-9.31,-9.13,c+.2,5.22)
-    end_wall(plan,a+.1,c+.2,5.22,-pi/2)
-    end_wall(plan,b-.1,c+.2,5.22,pi/2)
-    facade(plan,a,b,5.22,[(-11.96,'201'),(-6.49,'202')],1)
-    for name,x1,x2,z1,z2 in [
-        ('landing',a,a+.19,5.27,7.55), ('post',a,a+.19,9.45,10.4),
-        ('west',a,-9.1,10.2,10.4), ('east',-5.6,b,9.8,10),
-        ('garden',b-.19,b,5.27,10)]:
-        wall(plan,name,x1,x2,z1,z2,rail=True)
-    for u in (-14.58,-12.02,-3.86):
-        box('Tiang kiri',u,-9.833,UP+1.576,.179,.171,3.16,WHITE)
-    awning(-3.75,1.01,9.38,pi/2,UP+HIGH-.011,.84)
+    wall(plan,'partition-201',30.1,30.3,c+.2,44.707)
+    end_wall(plan,a+.1,c+.2,44.707,-pi/2)
+    end_wall(plan,b-.1,c+.2,44.707,pi/2)
+    facade(plan,a,b,44.707,[(27.2,'201'),(33,'202')],1)
+    for x in (a,b-.19):
+        wall(plan,'left-'+str(x),x,x+.19,44.81,d,rail=True)
+    wall(plan,'balcony-left',BRIDGE[1],b,d-.19,d,rail=True)
+    for u in (24.53,30.62,33.21,35.87):
+        box('Tiang kiri',u,-47.48,UP+1.576,.179,.171,3.16,WHITE)
+    awning(b,41.01,7.98,pi/2,UP+HIGH-.011,.84)
 
     section('KelasL2RightTeras')
-    a,b,c,d=plan['decks'][-1]
-    upstairs_tiles((a,b,c,d))
+    a,b,c,d=RIGHT
+    upstairs_tiles(RIGHT)
     wall(plan,'outer-right',a,b,d-.21,d)
-    wall(plan,'right-start',a,a+.19,c,d-.21)
     wall(plan,'right-end',b-.21,b,c,d-.21)
-    for i,u in enumerate((-8.3,.3)):
-        wall(plan,'partition-right-'+str(i),u-.1,u+.1,14.59,d-.21)
-    facade(plan,a,b,14.6,[(-10.13,'WC LANTAI 2'),(-.79,'203'),(1.384,'204')],-1)
-    for k,(u,w) in enumerate([(a,-9.1),(-5.6,3.4)]):
+    for i,u in enumerate((WC[1],37.5)):
+        wall(plan,'partition-right-'+str(i),u-.1,u+.1,57.378,d-.21)
+    facade(plan,a,b,57.378,[(27,'WC LANTAI 2'),(33.65,'203'),(41.35,'204')],-1)
+    # A recessed balcony and clerestory keep the long WC face legible at DU.
+    wall(plan,'right-start',a,a+.19,57.378,d-.21)
+    wall(plan,'wc-balcony',a,a+.19,c,57.378,rail=True)
+    for z in (59.42,62.22,65.02):
+        with facing(a-.026,-z,UP+2.288,-pi/2):
+            window(2.056,.715,4,glass='839499',transom=False)
+    for k,(u,w) in enumerate([(a,BRIDGE[0]),(BRIDGE[1],42.5)]):
         wall(plan,'portico-'+str(k),u,w,c,c+.191,rail=True)
-    wall(plan,'codelabs',3.4,b,c,c+.2)
-    for u in (-11.95,-4.98,-2.187,1.099,3.257):
-        box('Tiang teras',u,-13.011,UP+1.587,.159,.177,3.18,WHITE)
-    awning(-1.021,12.8,8.763,pi,UP+HIGH+.036,1.025)
+    wall(plan,'codelabs',42.5,b,c,c+.2)
+    for u in (22.91,30.167,34.631,38.981,42.353):
+        box('Tiang teras',u,-54.897,UP+1.587,.159,.177,3.18,WHITE)
+    awning(36.21,c,12.38,pi,UP+HIGH+.036,1.53)
     restroom(plan)
     for code,board in BOARDS.items():
         classroom(plan,code,*board)

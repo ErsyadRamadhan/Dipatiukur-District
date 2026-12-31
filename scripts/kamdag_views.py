@@ -1,26 +1,23 @@
-"""Camera marks in plan coordinates, shared with the assembled street."""
+"""Campus eye and target in simulator X,Z and height over the L1 terrace."""
 from math import pi
-from kamdag_layout import ANGLE, world
 
-SHOTS = [
-    ('Halaman Kamdag',-.271,4.795,1.64,-1.817,14.92,3.179,15.412),
-    ('Parkir motor',.553,10.91,1.556,-.234,-2.465,2.124,17.81),
-    ('Animation Studio',-4.645,10.619,1.579,-5.945,14.935,1.649,17.811),
-    ('Bawah jembatan',.106,11.429,1.626,-8.981,11.591,2.539,16.682),
-    ('Lorong teduh',1.561,-.241,1.594,11.959,.197,1.652,18.976),
-    ('Papan dari dalam',21.661,.315,.954,28.24,-.158,2.395,15.278),
-    ('Keluar ke Dago',28.294,0,.856,36.236,.078,.75,18.179),
-    ('Selasar kelas',-7.412,6.433,5.241,-7.278,13.5,5.089,16.523),
-    ('Ruang kelas 201',-11.953,4.743,5.216,-12.051,-2.861,4.862,18.241),
-    ('Ruang kelas 204',.982,17.243,5.229,8.532,17.141,4.789,18.514),
-    ('Jalur Kamdag',-27.4,6.242,27.491,2.86,6.467,.931,19.373),
-    ('Denah dari parkir ke Dago',9.7,7.3,76,9.7,7.3,0,0),
+VIEWS = [
+    ('Halaman Kamdag',38.109,46.867,1.646,36.723,55.78,3.144,15.313),
+    ('Parkir motor',39.137,50.875,1.591,39.47,38.848,1.86,16.827),
+    ('Animation Studio',34.401,52.007,1.572,32.273,57.357,1.616,18.451),
+    ('Bawah jembatan',40.034,51.309,1.607,24.195,51.772,2.536,17.672),
+    ('Lorong teduh',41.117,44.117,1.63,51.289,48.971,1.501,18.664),
+    ('Papan dari dalam',56.212,51.117,1.04,63.092,54.529,2.47,15.278),
+    ('Keluar ke Dago',62.048,53.883,.861,70.98,58.033,.637,17.985),
+    ('Selasar kelas',26.264,48.267,5.233,26.078,56.759,5.157,16.546),
+    ('Ruang kelas 201',27.351,44.159,5.217,27.1,37.695,4.853,18.211),
+    ('Ruang kelas 204',41.583,57.864,5.231,40.93,65.457,4.758,18.511),
+    ('Dari parkiran DU',6.35,52.03,2.164,24.8,52.03,3.34,19.43),
+    ('Denah dari parkir ke Dago',47.4,51.75,76,47.4,51.75,0,0),
 ]
-VIEWS = [(name,*world(u,v),h,*world(p,q),k,lens) for name,u,v,h,p,q,k,lens in SHOTS]
 
 
 def set_plan_camera(cam):
-    # Keep the exit at the top in the same orientation as the reference.
     cam.data.type='ORTHO'
     cam.data.ortho_scale=111
-    cam.rotation_euler=(0,0,-pi/2-ANGLE)
+    cam.rotation_euler=(0,0,-pi/2)

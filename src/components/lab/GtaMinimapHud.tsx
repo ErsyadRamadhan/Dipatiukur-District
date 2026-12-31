@@ -31,7 +31,7 @@ import {
 } from '../../lab3d/labLayout';
 import kamdagPlan from '../../lab3d/kamdagPlan.json';
 import {
-  isOnKamdagDeck, kamdagCodeLabs, kamdagParking, kamdagStairs, toKamdag,
+  isOnKamdagDeck, kamdagCodeLabs, kamdagParking, kamdagStairs, onKamdagLane, onKamdagPaving,
 } from '../../lab3d/kamdagLayout';
 import { closestFloor, inForklik } from '../../lab3d/forklikFloors';
 import {
@@ -698,16 +698,12 @@ export function getMinimapZoneLabel(
   if (x >= -20.5 && x <= -12.8 && z >= 11.8 && z <= 24.6) {
     return 'GEDUNG HITS RADIO 103.9';
   }
-  const { u, v } = toKamdag(x, z);
-  if (y >= 4.2 && isOnKamdagDeck(u, v)) {
-    if (u < -8.3 && v > 14.6) return 'WC LANTAI 2 · KAMPUS DAGO';
+  if (y >= 4.2 && isOnKamdagDeck(x, z)) {
+    if (x < kamdagPlan.wc[1] && z > 57.38) return 'WC LANTAI 2 · KAMPUS DAGO';
     return 'KELAS L2 · PASCA SARJANA';
   }
-  if (u >= 4.6 && u <= kamdagPlan.gate + 1.8 && Math.abs(v) < 3.8) {
-    return 'KAMDAG · PINTU JL. DAGO';
-  }
-  if (u >= -3.75 && u < 4.6 && v >= -3.8 && v < 13) return 'KAMDAG · PARKIR MOTOR';
-  if (u >= -16 && u < -3.75 && v > 9.5 && v < 12.8) return 'KAMDAG · PARKIR MOTOR';
+  if (x >= kamdagPlan.ramp.start && onKamdagLane(x, z, 3.8)) return 'KAMDAG · PINTU JL. DAGO';
+  if (onKamdagPaving(x, z)) return 'KAMDAG · PARKIR MOTOR';
   if (x >= -26.0 && x <= 46.0 && z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z && z <= 68.0) {
     return 'LAPANG PARKIR · KAMPUS DAGO';
   }
@@ -1274,8 +1270,6 @@ function drawLabWorldLayer(
   // Solid roof silhouette with two recesses at the bridge and a stepped
   // CodeLabs facade. The lighter passage runs at ground level below it.
   ctx.save();
-  ctx.translate(kamdagPlan.origin[0], kamdagPlan.origin[1]);
-  ctx.rotate(kamdagPlan.angle);
   ctx.fillStyle = '#35373a';
   for (const [u1, u2, v1, v2] of kamdagPlan.roofs) {
     ctx.fillRect(u1, v1, u2 - u1, v2 - v1);

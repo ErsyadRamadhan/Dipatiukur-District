@@ -90,6 +90,66 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     stopTimer();
   });
 
+  it('changes both layers every 2 seconds, wraps around and restarts the wait after Space', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<GtaLoadingScreen progress={getFixedLoadingStage(0)} />);
+    const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    const expectSlide = (index: number) => {
+      const slide = GTA_LOADING_SLIDES[index];
+      expect(screen.getByTestId('gta-loading-bg-active')).toHaveAttribute('src', slide.bgImage);
+      expect(screen.getByTestId('gta-loading-char-active')).toHaveAttribute('src', slide.charImage);
+    };
+
+    advance(1999);
+    expectSlide(0);
+    advance(1);
+    expectSlide(1);
+    advance(1000);
+    rerender(<GtaLoadingScreen progress={getFixedLoadingStage(3000)} />);
+    advance(1000);
+    expectSlide(2);
+    advance(500);
+    fireEvent.keyDown(window, { code: 'Space' });
+    expectSlide(3);
+    advance(1999);
+    expectSlide(3);
+    advance(1);
+    expectSlide(4);
+    advance(2000);
+    expectSlide(0);
+    rerender(<GtaLoadingScreen progress={getFixedLoadingStage(5000)} />);
+    advance(2000);
+    expect(screen.queryByTestId('scene-loading-overlay')).not.toBeInTheDocument();
+  });
+
+  it('schedules a continuous two-second rotation even while scene setup blocks JS timers', () => {
+    vi.useFakeTimers();
+    const original = HTMLElement.prototype.animate;
+    const animations = GTA_LOADING_SLIDES.slice(1).map(() => ({ startTime: 0, cancel: vi.fn() }));
+    let index = 0;
+    const animate = vi.fn(() => animations[index++] as unknown as Animation);
+    HTMLElement.prototype.animate = animate;
+    try {
+      const { unmount } = render(<GtaLoadingScreen progress={getFixedLoadingStage(0)} />);
+      expect(animate).toHaveBeenCalledTimes(animations.length);
+      animations.forEach((_, i) => {
+        expect(animate).toHaveBeenNthCalledWith(i + 1, [
+          { opacity: 1, easing: 'step-end' },
+          { opacity: 0, offset: 1 / GTA_LOADING_SLIDES.length },
+          { opacity: 0 },
+        ], { duration: 2000 * GTA_LOADING_SLIDES.length, delay: (i + 1) * 2000, iterations: Infinity });
+      });
+      act(() => { vi.advanceTimersByTime(750); });
+      fireEvent.keyDown(window, { code: 'Space' });
+      for (const animation of animations) expect(animation.startTime).toBe(performance.now() - 2000);
+      unmount();
+      for (const animation of animations) expect(animation.cancel).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) HTMLElement.prototype.animate = original;
+      else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    }
+  });
+
   it('keeps the bottom bar, numeric label and accessible progress in sync without descriptions', () => {
     render(
       <GtaLoadingScreen

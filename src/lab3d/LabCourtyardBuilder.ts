@@ -75,7 +75,7 @@ import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildKamdag } from './Kamdag';
 import kamdagPlan from './kamdagPlan.json';
-import { kamdagNorthWallZ, kamdagPoint, kamdagYaw, wcOffset } from './kamdagLayout';
+import { wcEndZ, wcOffset } from './kamdagLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -2154,12 +2154,11 @@ export function buildLabCourtyard(
     addBox(backEastGroup, 1.5, 1.15, 0.08, ax, 4.8, 7.52, darkAluMat);
     addBox(backEastGroup, 1.38, 1.02, 0.04, ax, 4.8, 7.55, darkWindowGlassMat);
   }
-  // Meet the oblique facade at the east corner of the backdrop. Its west
-  // corner then sits within the 20 cm exterior wall, clear of the classroom.
+  // Finish the backdrop at the outside wall of room 201.
   const backdropX = 25.4 + E;
   const backdropWidth = .4;
   const backdropStart = tembokMinZ - 1;
-  const backdropEnd = kamdagNorthWallZ(backdropX + backdropWidth / 2);
+  const backdropEnd = kamdagPlan.roofs[0][2];
   addBox(backEastGroup, backdropWidth, 6.4, backdropEnd - backdropStart, backdropX, 3.2,
     (backdropEnd + backdropStart) / 2, weatheredGrayWallMat, false, true);
   // Green plastic trash bin + black garbage bags neatly tucked beside shifted TEMBOK
@@ -2202,9 +2201,12 @@ export function buildLabCourtyard(
   // 2) Central aisle & WC front terrace strip starting right past the 3.2m flat landing (worldX: 17.2..20.4, localZ: 14.8..42.0)
   addBox(unikomBldgGroup, 3.2, 0.16, 27.2, 18.8 - E, 0.08, 28.4, concreteMat, false, true);
 
-  // The short return meets the oblique classroom wing at the ramp landing.
-  addBox(unikomBldgGroup, 4.29, 0.92, 0.34, 19.995, 0.46, 11.65, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 4.33, 0.36, 0.36, 19.995, 0.2, 11.65, unikomBlueMat);
+  // Close the return at the left facade without extending into the classroom.
+  const returnEnd = kamdagPlan.roofs[0][0];
+  const returnWidth = returnEnd - 20.45;
+  const returnX = returnEnd - returnWidth / 2 - E;
+  addBox(unikomBldgGroup, returnWidth, 0.92, 0.34, returnX, 0.46, 11.65, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, returnWidth, 0.36, 0.36, returnX, 0.2, 11.65, unikomBlueMat);
 
   // The north wing, lobby, stairs and upper floor share a single Blender model.
   // L1 restroom doors and fittings stay here because they have their own controls.
@@ -2230,9 +2232,7 @@ export function buildLabCourtyard(
   // The WC module stays interactive underneath the end of the right wing.
   const restroomGroup = new THREE.Group();
   restroomGroup.name = 'UnikomRestroomWing';
-  const wcOrigin = kamdagPoint(wcOffset.u, wcOffset.v);
-  restroomGroup.position.set(wcOrigin.x - E, 0, wcOrigin.z - S - EWZ);
-  restroomGroup.rotation.y = kamdagYaw;
+  restroomGroup.position.set(wcOffset.x - E, 0, wcOffset.z - S - EWZ);
   const wcDoorPivots: THREE.Group[] = [];
   const wcDoorAngles = [0, 0, 0, 0];
 
@@ -2337,10 +2337,12 @@ export function buildLabCourtyard(
     })
   );
 
-  // Back wall and fascia fit the 3.68 x 7 m footprint defined in the plan.
-  addBox(restroomGroup, 3.68, 0.84, 7, 21.94, 3.2, 33, weatheredWhiteMat, true, true);
-  addBox(restroomGroup, 0.9, 2.62, 7, 23.33, 1.47, 33, weatheredWhiteMat, true, true);
-  const wcSouthEndLen = .32;
+  // Extend the fascia and the core all the way to the DU boundary.
+  const wcLength = wcEndZ - 29.5;
+  const wcMid = (wcEndZ + 29.5) / 2;
+  addBox(restroomGroup, 7, 0.84, wcLength, 23.7, 3.2, wcMid, weatheredWhiteMat, true, true);
+  addBox(restroomGroup, 4.32, 2.62, wcLength, 25.04, 1.47, wcMid, weatheredWhiteMat, true, true);
+  const wcSouthEndLen = wcEndZ - 36.18;
   addBox(restroomGroup, 2.68, 2.62, 0.72, 21.54, 1.47, 29.86, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 0.08, 0.56, 0.74, 20.16, 0.44, 29.86, unikomBlueMat);
   addBox(restroomGroup, 2.68, 2.62, wcSouthEndLen, 21.54, 1.47, 36.18 + wcSouthEndLen * 0.5, weatheredWhiteMat, true, true);
@@ -2377,16 +2379,15 @@ export function buildLabCourtyard(
   // Subtle shared interior fill light illuminating all 4 WC stalls cleanly when opened
   // Mounted on root group (outside kampusInnerGroup) so culling Kampus Dago never mutates NUM_POINT_LIGHTS!
   const wcInteriorLight = new THREE.PointLight(0xfff6e5, 1.35, 7.5, 1.8);
-  const wcCenter = kamdagPoint(wcOffset.u + 21.6, wcOffset.v + 33.2);
-  wcInteriorLight.position.set(wcCenter.x, COURTYARD_PARKING_Y + 2.45, wcCenter.z);
+  wcInteriorLight.position.set(wcOffset.x + 21.6, COURTYARD_PARKING_Y + 2.45, wcOffset.z + 33.2);
   group.add(wcInteriorLight);
 
   // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
   const wcCanopy = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.35, 0.06, 6.92)),
+    trackGeo(new THREE.BoxGeometry(1.35, 0.06, wcLength - .08)),
     mintCanopyMat
   );
-  wcCanopy.position.set(19.55, 2.98, 33);
+  wcCanopy.position.set(19.55, 2.98, wcMid);
   wcCanopy.rotation.z = 0.12;
   restroomGroup.add(wcCanopy);
 
@@ -2886,11 +2887,14 @@ export function buildLabCourtyard(
   const southWallGroup = new THREE.Group();
   southWallGroup.name = 'SouthTallConcreteWall';
   southWallGroup.position.set(0, COURTYARD_PARKING_Y, P);
+  // Stop at the WC facade. Continuing across the lot would cut through L2.
+  const wallLength = kamdagPlan.wc[0] + 31;
+  const wallCenter = kamdagPlan.wc[0] - wallLength / 2;
   // Lower aged cream/ochre concrete retaining plinth (y: 0 .. 2.65m, Photos 2, 5, 7, 10)
-  addBox(southWallGroup, 58.0 + E, 2.65, 0.55, -2.0 + E * 0.5, 1.325, 39.55, tallConcreteLowerMat, true, true);
-  addBox(southWallGroup, 58.1 + E, 0.16, 0.64, -2.0 + E * 0.5, 2.68, 39.55, concreteMat, false, true);
+  addBox(southWallGroup, wallLength, 2.65, 0.55, wallCenter, 1.325, 39.55, tallConcreteLowerMat, true, true);
+  addBox(southWallGroup, wallLength, 0.16, 0.64, wallCenter, 2.68, 39.55, concreteMat, false, true);
   // Towering weathered raw gray concrete neighbor wall rising up to y = 8.8m (Photos 1, 2, 5, 7, 10!)
-  addBox(southWallGroup, 58.0 + E, 6.15, 0.6, -2.0 + E * 0.5, 5.78, 39.7, tallConcreteUpperMat, true, true);
+  addBox(southWallGroup, wallLength, 6.15, 0.6, wallCenter, 5.78, 39.7, tallConcreteUpperMat, true, true);
   // Subtle vertical expansion joints along the tall gray concrete wall
   for (let wx = -26; wx <= 22; wx += 6) {
     addBox(southWallGroup, 0.14, 6.1, 0.08, wx, 5.75, 39.38, darkPlinthMat);
@@ -4159,8 +4163,8 @@ export function buildLabCourtyard(
   group.add(kampusInnerGroup);
 
   // Preserve the campus silhouette and ground whenever the detailed courtyard is culled.
-  const distantCampusBlocks: [number, number, number, number, number, number, number, number?][] = [
-    // X, Y, Z, width, height, depth, colour, optional Y rotation
+  const distantCampusBlocks: [number, number, number, number, number, number, number][] = [
+    // X, Y, Z, width, height, depth, colour
     [11, -.22, 29.5, 78, .4, 113, 0x868377],
     [lotCenterX, COURTYARD_PARKING_Y / 2, lotCenterZ, lotWidth, COURTYARD_PARKING_Y, southHexDepth, 0x928f84],
     [-3, .24, 19, 49, .5, 36, 0xb5afa1],
@@ -4176,12 +4180,11 @@ export function buildLabCourtyard(
   // Keep the same stepped silhouette in the single distant draw call. The
   // bridge starts on L2, leaving the parking aisle open at street level.
   const eaves = COURTYARD_L2_FLOOR_Y + 3.16;
-  for (const [u1, u2, v1, v2] of kamdagPlan.roofs) {
-    const { x, z } = kamdagPoint((u1 + u2) / 2, (v1 + v2) / 2);
-    const bridge = u2 < 0 && v1 < kamdagPlan.aisle && v2 > kamdagPlan.aisle;
-    const base = bridge ? COURTYARD_L2_FLOOR_Y - .26 : 0;
+  for (const [i, [x1, x2, z1, z2]] of kamdagPlan.roofs.entries()) {
+    const x = (x1 + x2) / 2, z = (z1 + z2) / 2;
+    const base = kamdagPlan.overhead.includes(i) ? COURTYARD_L2_FLOOR_Y - .26 : 0;
     const block = (bottom: number, top: number, color: number) =>
-      distantCampusBlocks.push([x, (bottom + top) / 2, z, u2 - u1, top - bottom, v2 - v1, color, kamdagYaw]);
+      distantCampusBlocks.push([x, (bottom + top) / 2, z, x2 - x1, top - bottom, z2 - z1, color]);
     block(base, COURTYARD_L2_FLOOR_Y, 0xece8dc);
     block(COURTYARD_L2_FLOOR_Y, COURTYARD_L2_FLOOR_Y + .8, 0x356cab);
     block(COURTYARD_L2_FLOOR_Y + .8, eaves, 0xeeeae1);
@@ -4192,9 +4195,8 @@ export function buildLabCourtyard(
   distantCampus.name = 'KampusDagoExterior';
   distantCampus.visible = false;
   distantCampus.receiveShadow = true;
-  distantCampusBlocks.forEach(([x, y, z, w, h, d, color, yaw], i) => {
+  distantCampusBlocks.forEach(([x, y, z, w, h, d, color], i) => {
     const matrix = new THREE.Matrix4().makeScale(w, h, d);
-    if (yaw) matrix.premultiply(new THREE.Matrix4().makeRotationY(yaw));
     distantCampus.setMatrixAt(i, matrix.setPosition(x, y, z));
     distantCampus.setColorAt(i, new THREE.Color(color));
   });

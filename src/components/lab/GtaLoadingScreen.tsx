@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLabStore, type SceneLoadProgress } from '../../store/useLabStore';
 
 export const GTA_LOADING_THEME_URL = '/audio/sfx/gta_loading_theme.mp3';
@@ -113,24 +113,106 @@ export function startFixedIntroLoadingTimer(
   };
 }
 
+// Decoding and building the 3D world can occupy the main thread for several
+// seconds. Schedule opacity on the compositor so the artwork can keep moving.
+const SLIDE_MS = 2_000;
+
+function LoadingArtwork({ finished }: { finished: boolean }) {
+  const stack = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    if (finished) return;
+    const frames = Array.from(stack.current!.children) as HTMLElement[];
+    const duration = frames.length * SLIDE_MS;
+    let start = performance.now();
+    let disposed = false;
+    let timer: number;
+    const ready = new Set([0]);
+    const animations: Animation[] = [];
+
+    const current = () => Math.floor((performance.now() - start) / SLIDE_MS) % frames.length;
+    // Keep the DOM selection in sync, including on browsers without Web Animations.
+    const tick = () => {
+      const index = current();
+      if (ready.has(index)) setActive(index);
+      timer = window.setTimeout(tick, SLIDE_MS - ((performance.now() - start) % SLIDE_MS));
+    };
+    const next = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+          e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      const index = (current() + 1) % frames.length;
+      start = performance.now() - index * SLIDE_MS;
+      for (const animation of animations) animation.startTime = start;
+      window.clearTimeout(timer);
+      tick();
+    };
+
+    // The initial HTML splash stays underneath any pair still downloading.
+    frames.forEach((frame, i) => {
+      if (i === 0) return;
+      const showWhenReady = () => {
+        if (disposed) return;
+        ready.add(i);
+        if (current() === i) setActive(i);
+        if (!frame.animate) return;
+        const animation = frame.animate([
+          { opacity: 1, easing: 'step-end' },
+          { opacity: 0, offset: SLIDE_MS / duration },
+          { opacity: 0 },
+        ], { duration, delay: i * SLIDE_MS, iterations: Infinity });
+        animation.startTime = start;
+        animations.push(animation);
+      };
+      const images = Array.from(frame.querySelectorAll('img'));
+      if (images.every(image => image.complete && image.naturalWidth) ||
+          typeof Image.prototype.decode !== 'function') {
+        showWhenReady();
+        return;
+      }
+      Promise.all(images.map(image => image.decode()))
+        .then(showWhenReady).catch(() => { /* Keep the initial artwork available on errors. */ });
+    });
+    tick();
+    window.addEventListener('keydown', next);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', next);
+      animations.forEach(animation => animation.cancel());
+    };
+  }, [finished]);
+
+  return (
+    <div ref={stack} aria-hidden="true">
+      {GTA_LOADING_SLIDES.map((slide, i) => (
+        <div key={slide.id} className="du-art" data-scene={slide.id}
+          style={{ opacity: i === 0 || i === active ? 1 : 0 }}>
+          <div className="du-frame">
+            <img src={slide.bgImage} width={1024} height={576} alt=""
+              data-testid={i === active ? 'gta-loading-bg-active' : undefined} draggable={false} />
+          </div>
+          <img className="du-character" src={slide.charImage} alt=""
+            width={slide.charSize[0]} height={slide.charSize[1]}
+            data-testid={i === active ? 'gta-loading-char-active' : undefined} draggable={false} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export interface GtaLoadingScreenProps {
   progress: SceneLoadProgress;
 }
 
 export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
-  // The initial slide matches the static splash already painted by index.html.
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [visibleIndex, setVisibleIndex] = useState(0);
   const [fadingOut, setFadingOut] = useState(false);
   const [mounted, setMounted] = useState(!progress.ready);
   const globalMuted = useLabStore((s) => s.audioMuted);
   const globalVolume = useLabStore((s) => s.audioVolume);
   const [musicMuted, setMusicMuted] = useState(globalMuted);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  const cycleNextSlide = useCallback(() => {
-    setSlideIndex((prev) => (prev + 1) % GTA_LOADING_SLIDES.length);
-  }, []);
 
   useEffect(() => {
     if (!progress.ready) {
@@ -149,46 +231,15 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   useEffect(() => {
     if (!mounted || progress.ready) return;
-    const id = window.setTimeout(cycleNextSlide, 4200);
-    return () => window.clearTimeout(id);
-  }, [mounted, progress.ready, slideIndex, cycleNextSlide]);
-
-  // Keep the current artwork intact until both layers of the next one are ready.
-  // A late image must never block entry or replace a newer selection.
-  useEffect(() => {
-    if (!mounted || progress.ready || slideIndex === visibleIndex) return;
-    if (typeof Image.prototype.decode !== 'function') {
-      setVisibleIndex(slideIndex);
-      return;
-    }
-    let current = true;
-    const slide = GTA_LOADING_SLIDES[slideIndex];
-    const layers = [slide.bgImage, slide.charImage].map(src => {
-      const image = new Image();
-      image.src = src;
-      return image.decode();
-    });
-    Promise.all(layers).then(() => {
-      if (current) setVisibleIndex(slideIndex);
-    }).catch(() => { /* Leave the last complete pair on screen. */ });
-    return () => { current = false; };
-  }, [mounted, progress.ready, slideIndex, visibleIndex]);
-
-  // Keyboard shortcuts while loading: M = toggle loading theme music, Space = next art slide
-  useEffect(() => {
-    if (!mounted || progress.ready) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.code === 'KeyM') {
         setMusicMuted((prev) => !prev);
-      } else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
-        e.preventDefault();
-        cycleNextSlide();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mounted, progress.ready, cycleNextSlide]);
+  }, [mounted, progress.ready]);
 
   // Open-source CC0 chill hip-hop loading theme playback (jsdom & autoplay safe)
   useEffect(() => {
@@ -243,22 +294,13 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   if (!mounted) return null;
 
-  const activeSlide = GTA_LOADING_SLIDES[visibleIndex];
   const clampedPercent = Math.max(5, Math.min(100, Math.round(progress.percent)));
 
   return (
     <div className="du-load" data-testid="scene-loading-overlay" inert={fadingOut}
       role="progressbar" aria-label="Memuat Dipatiukur District"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampedPercent}>
-      <div key={activeSlide.id} className="du-art" data-scene={activeSlide.id} aria-hidden="true">
-        <div className="du-frame">
-          <img src={activeSlide.bgImage} width={1024} height={576} alt=""
-            data-testid="gta-loading-bg-active" draggable={false} />
-        </div>
-        <img className="du-character" src={activeSlide.charImage} alt=""
-          width={activeSlide.charSize[0]} height={activeSlide.charSize[1]}
-          data-testid="gta-loading-char-active" draggable={false} />
-      </div>
+      <LoadingArtwork finished={progress.ready} />
       <img className="du-load-logo" src="/images/brand/dipatiukur-district-logo.png"
         alt="Dipatiukur District" width={436} height={218} data-testid="gta-loading-brand-logo"
         draggable={false} />

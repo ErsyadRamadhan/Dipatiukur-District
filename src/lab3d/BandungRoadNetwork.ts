@@ -1,6 +1,5 @@
 import { getDagoLots, pasupatiTurn } from './dagoLayout';
-import kamdagPlan from './kamdagPlan.json';
-import { kamdagParking, kamdagPoint, toKamdag } from './kamdagLayout';
+import { kamdagExit, kamdagLanePoint, kamdagParking, kamdagTurn, onKamdagLane } from './kamdagLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -3927,13 +3926,11 @@ const gateOffset = (depth: number) => ({
   x: pascaGate.entrance.x - Math.sin(pascaGate.rotY) * depth,
   z: pascaGate.entrance.z - Math.cos(pascaGate.rotY) * depth,
 });
-const parkingJunction = { x: 18.7, z: 46.6 };
+const parkingJunction = { x: 18.7, z: 51.4 };
 export const KAMDAG_PASSAGE: readonly BandungPoint2D[] = [
   { x: -32.8, z: 47.6 }, { x: -12, z: 47.6 }, { x: 2, z: 48.05 },
-  { x: 14, z: 51.23 }, { x: parkingJunction.x, z: 51.4 }, parkingJunction,
-  kamdagParking, kamdagPoint(-4, kamdagPlan.aisle), kamdagPoint(0, kamdagPlan.aisle),
-  kamdagPoint(0, 0), kamdagPoint(5, 0), kamdagPoint(15, 0),
-  gateOffset(12), gateOffset(5.62), pascaGate.entrance,
+  { x: 14, z: 51.23 }, parkingJunction, kamdagParking, kamdagTurn, kamdagExit,
+  kamdagLanePoint(5), kamdagLanePoint(15), gateOffset(12), gateOffset(5.62), pascaGate.entrance,
 ];
 const juandaGate = gateOffset(-11.95);
 const duGate = { x: -41.5, z: 47.6 };
@@ -3941,8 +3938,7 @@ const passage = [duGate, ...KAMDAG_PASSAGE, juandaGate];
 
 function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
   if (x <= 46) return x >= -27 && z >= -15 && z <= 68;
-  const { u, v } = toKamdag(x, z);
-  return u <= kamdagPlan.gate + 1.8 && Math.abs(v) < 3.2;
+  return onKamdagLane(x, z);
 }
 
 // The lab and blue stairs meet the main passage at the same junction.
@@ -3959,8 +3955,7 @@ function campusApproach(p: BandungPoint2D): BandungPoint2D[] {
   return [...points, parkingJunction];
 }
 
-// World X reverses twice in the courtyard. Order each endpoint by its
-// projection onto the polyline so neither turn gets cut on the return trip.
+// Order endpoints along the complete path, including the cross aisle where X is constant.
 function passageStation(p: BandungPoint2D): number {
   let best = Infinity, station = 0;
   for (let i = 1; i < passage.length; i++) {

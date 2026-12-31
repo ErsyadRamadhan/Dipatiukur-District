@@ -14,8 +14,7 @@ from dago_kit import ROOT, box, disc, export, graphic, letters, panel, row, sect
 from juanda_street import bake_ao, facing
 from kamdag_classrooms import (BLUE, CREAM, DARK, HIGH, METAL, NAVY, TILE, UP, WHITE, WOOD,
                                louvres, slab, upper_floor, window)
-from kamdag_layout import (ANGLE, BOARDS, CODELABS, LEFT, ORIGIN, RAMP, local, site_plan,
-                           solid, world)
+from kamdag_layout import BOARDS, CODELABS, RAMP, RIGHT, WC, site_plan, solid
 from kamdag_yard import ground, yard
 
 plan=site_plan()
@@ -35,7 +34,7 @@ def column(x,z):
 
 def studio():
     # Faceted blue entrance, three original poster miniatures and inset monitor.
-    with facing(-6.013,-14.923,.06,pi):
+    with facing(32.287,-57.227,.06,pi):
         panel('Dinding studio',0,0,1.658,4.807,3.353,'393d48')
         graphic('Kaca biru',-.012,[(-2.39,0),(-1.335,0),(-.411,1.371),(-1.382,3.294),
                                  (-2.39,3.294)],'143865')
@@ -63,26 +62,26 @@ def studio():
             box('Rak',-2.015,-.471,h,.779,.444,.037,'705743')
             for x in (-2.24,-2.09,-1.946,-1.812):
                 box('Sepatu',x,-.491,h+.078,.102,.257,.112,CREAM if x<-2 else DARK)
-    solid(plan,'rack',-4.417,-3.607,14.23,15.01)
+    solid(plan,'rack',33.885,34.693,56.531,57.346)
 
 
 def lobby():
     section('KamdagLobby')
-    slab('Sayap lobi',-8.42,3.4,15,19.8,-2.08,UP-.26)
-    solid(plan,'lobby',-8.42,3.4,14.89,19.8)
-    slab('Serambi',-8.42,3.4,12.79,15,-2.08,.063,TILE)
-    slab('Bibir teras',-8.42,3.4,12.73,12.86,-.01,.066,'b77d5b')
-    slab('Pita kantor',-3.61,3.4,14.945,15.004,.063,.842,NAVY)
-    slab('Pita belakang',-8.422,3.4,19.799,19.84,-.023,.841,NAVY)
-    slab('Lis',-8.45,3.4,12.77,12.89,UP-.381,UP-.282,'dbd7c5')
-    for x in (-4.97,-3.382,.686,3.135):
-        column(x,13.129)
-        box('Lampu kanopi',x,-14.037,UP-.283,.186,.186,.067,'fffaf1','Lights')
-    for x in (1.365,2.704):
-        with facing(x,-14.904,1.681,pi):
-            window(1.135,1.744,3,WOOD,'283b41',False)
+    slab('Sayap lobi',29.799,45.194,57.304,67.2,-2.08,UP-.259)
+    solid(plan,'lobby',29.796,45.214,57.204,67.2)
+    slab('Serambi',29.798,45.214,54.659,57.328,-2.08,.063,TILE)
+    slab('Bibir teras',29.798,45.214,54.587,54.715,-.01,.066,'b77d5b')
+    slab('Pita kantor',34.692,45.21,57.247,57.305,.063,.842,NAVY)
+    slab('Pita selatan',29.8,45.2,67.197,67.24,-.001,.84,NAVY)
+    slab('Lis',29.8,45.234,54.557,54.792,UP-.381,UP-.282,'dbd7c5')
+    for x in (30.167,34.631,38.981,42.353):
+        column(x,54.993)
+        box('Lampu kanopi',x,-56.089,UP-.283,.186,.186,.067,'fffaf1','Lights')
+    for x in (39.82,43.174):
+        with facing(x,-57.187,1.681,pi):
+            window(1.473,1.744,3,WOOD,'283b41',False)
             louvres(0,-.048,1.22)
-    with facing(-1.342,-14.916,.065,pi):
+    with facing(36.877,-57.219,.065,pi):
         panel('Lobi',0,0,1.331,3.168,2.672,'334345','Satin')
         for u in row(0,3.124,4):
             panel('Kaca pintu',u,-.012,1.104,.758,2.178,'4f5d56' if abs(u)>.7 else '344446','Satin')
@@ -98,69 +97,62 @@ def lobby():
         disc('Lingkaran',-1.894,-.095,1.918,.124,.126,NAVY)
         letters('UNIKOM',-1.894,-.101,1.671,.393,.074,WHITE)
     studio()
-    for x in (-3.4,.657):
-        box('Alas kerucut',x,-12.32,.054,.401,.403,.068,'50382e')
+    for x in (35.124,39.192):
+        box('Alas kerucut',x,-53.827,.054,.401,.403,.068,'50382e')
         for h,t,c in ((.081,.384,'de6e35'),(.384,.504,WHITE),(.504,.679,'da5a2b')):
-            tube('Kerucut',(x,-12.32,h),(x,-12.32,t),.17-h*.215,c,12,r2=.17-t*.215)
-        solid(plan,'cone-'+str(x),x-.177,x+.177,12.14,12.5)
+            tube('Kerucut',(x,-53.827,h),(x,-53.827,t),.17-h*.215,c,12,r2=.17-t*.215)
+        solid(plan,'cone-'+str(x),x-.168,x+.168,53.658,53.994)
 
 
 def north_wing():
     section('KamdagNorth')
-    a,b,c,_=LEFT
-    slab('Sayap kelas',a,b,c,7.39,-2.08,UP-.26)
-    solid(plan,'north-wing',a-.053,b+.063,c,7.396)
-    slab('Pita bawah',a-.048,a,c,7.392,-.037,.765,NAVY)
-    slab('Pita parkiran',b,b+.056,c,7.39,-.018,.759,NAVY)
-    slab('Pita lorong',-10.52,b,7.383,7.44,-.018,.772,NAVY)
-    for z in (-1.921,1.426,4.583):
-        with facing(a-.034,-z,1.787,-pi/2):
-            window(2.67,1.776,4)
-        with facing(b+.038,-z,1.741,pi/2):
-            window(2.916,1.744,5,glass='828574')
-    with facing(a-.051,-6.641,2.33,-pi/2):
-        box('Petunjuk kelas',0,0,0,1.358,.1,.421,NAVY)
-        letters('KELAS L2',0,-.057,.003,1.041,.167,WHITE)
-    with facing(a-.052,-1.453,2.989,-pi/2):
+    # The corridor below the bridge stays open between the L1 stair and the WC wing.
+    slab('Ruang bawah',24.402,36.044,36.789,47.579,-2.081,UP-.26)
+    slab('Pita bawah',24.344,24.41,36.792,47.595,-.037,.762,NAVY)
+    slab('Pita bawah',24.346,36.069,47.567,47.627,-.04,.764,NAVY)
+    slab('Pita bawah',36.042,36.092,39.831,47.624,-.021,.764,NAVY)
+    solid(plan,'north-wing',24.32,36.094,36.774,47.647)
+    for z in (38.39,41.48,44.554):
+        with facing(24.366,-z,1.787,-pi/2):
+            window(2.661,1.776,4)
+    with facing(24.321,-46.829,2.518,-pi/2):
+        box('Petunjuk kelas',0,0,0,1.167,.1,.42,NAVY)
+        letters('KELAS L2',0,-.057,.003,.967,.161,WHITE)
+    with facing(24.312,-41.46,2.989,-pi/2):
         box('Papan',0,0,0,4.433,.08,.504,NAVY)
         letters('KAMPUS DAGO   /   KELAS',0,-.056,.011,3.915,.214,WHITE)
-    for x in (-8.719,-5.447):
-        with facing(x,-7.419,1.774,0):
-            window(2.931,1.746,4)
-    for u in (-10.37,-3.905):
-        box('Pilar bawah',u,-9.816,1.7,.269,.287,3.406,WHITE)
-        box('Kaki biru',u,-9.816,.38,.279,.296,.776,NAVY)
-        solid(plan,'pier-'+str(u),u-.139,u+.139,9.666,9.967)
+    for x in (26.384,29.761,33.707):
+        with facing(x,-47.617,1.774,0):
+            window(2.932,1.746,4)
+    for z in (41.666,45.317):
+        with facing(36.077,-z,1.797,pi/2):
+            window(3.224,1.772,5)
 
 
 def codelabs():
-    # Each setback is a real corner. The upper 204 classroom cuts into the
-    # back of the first three blocks, so it cannot share a solid box with L1.
     section('KamdagCodeLabs')
     for i,(a,b,c,d) in enumerate(CODELABS):
         solid(plan,'code-'+str(i),a,b,c,d)
-        slab('CodeLabs L1',a,b,c,d,-1.14,UP-.26)
-        if a<9:
-            slab('CodeLabs L2',a,min(b,9),c,12.8,UP-.26,UP+HIGH)
-        if b>9:
-            slab('CodeLabs L2',max(a,9),b,c,d,UP-.26,UP+HIGH)
-        for h,t in [(-1.05,.742),(3.146,3.941)]:
-            if h<0:
-                t+=ground(a)
+        slab('CodeLabs',a,b,c,d,-1.14,UP+HIGH)
+        for h,t in [(-1.05,.742+ground(a)),(3.146,3.941)]:
             slab('Pita samping',a,b,c-.046,c,h,t,BLUE)
-            if i<3:
-                stop=CODELABS[i-1][2] if i else 12.8
-                slab('Pita halaman',a-.062,a,c,stop,h,t,NAVY)
-    for u,va,vb in [(3.4,7.2,12.8),(4.65,4.9,7.2),(7.22,3.15,4.9)]:
-        for level in (1.792,5.239):
-            with facing(u-.039,-(va+vb)/2,level,-pi/2):
-                window(vb-va-.568,1.72,5 if u==3.4 else 2,glass='706e5d')
-    for u in (8.984,12.371,15.877):
-        for level in (1.789+ground(u),5.326):
-            with facing(u,-3.11,level,pi):
-                window(2.944,1.71,5,glass='767462')
-    for x in (10.63,14.041):
-        with facing(x,-3.076,3.7,pi):
+            if i==0:
+                slab('Pita halaman',a-.062,a,c,RIGHT[2],h,t,NAVY)
+            elif c<CODELABS[i-1][2]:
+                slab('Pita halaman',a-.062,a,c,CODELABS[i-1][2],h,t,NAVY)
+            else:
+                slab('Pita balik',a,a+.04,CODELABS[i-1][2],c,h,t,NAVY)
+        for level in (1.792+ground(a),5.239):
+            with facing((a+b)/2,-c+.055,level,pi):
+                window(b-a-.38,1.73,4 if b-a>3 else 2,glass='767462')
+            if not i:
+                with facing(a-.048,-(c+RIGHT[2])/2,level,-pi/2):
+                    window(RIGHT[2]-c-.65,1.72,5,glass='706e5d')
+    with facing(CODELABS[0][0]-.093,-52.234,3.073,-pi/2):
+        box('Plakat CodeLabs',0,0,0,3.833,.125,.579,NAVY)
+        letters('UNIKOM  CodeLabs',0,-.072,.016,3.275,.286,WHITE)
+    for x,z in [(47.24,50.84),(50.45,52.96)]:
+        with facing(x,-z,3.7,pi):
             box('Unit AC',0,-.24,0,.794,.445,.54,'c8c8c3')
             for u in row(-.082,.532,11):
                 panel('Kisi',u,-.469,0,.017,.454,DARK)
@@ -168,32 +160,9 @@ def codelabs():
                 box('Braket',u,-.208,-.302,.046,.55,.063,METAL)
             tube('Saluran',(.388,-.208,.013),(.635,-.208,.013),.024,CREAM,6)
             tube('Saluran',(.635,-.208,.013),(.635,-.208,-.833),.024,CREAM,6)
-    with facing(3.315,-9.997,3.073,-pi/2):
-        box('Plakat CodeLabs',0,0,0,3.833,.125,.579,NAVY)
-        letters('UNIKOM  CodeLabs',0,-.072,.016,3.275,.286,WHITE)
-    for u in (4,5.9,7.9,10.2,13.35,16.5,19):
-        for h in (1.699,5.233):
-            with facing(u,-19.843,h,0):
-                window(1.426 if u<8 else 2.118,1.663,3)
-    # The foot of this side wall closes against the back of the ATM gallery.
-    slab('Dinding servis',17.598,20.2,3.15,6.505,-1.025,UP-.71,'e3e0d6')
-    solid(plan,'utility',17.6,20.2,3.15,6.5)
-
-
-def place_site():
-    """Bake the campus orientation into both the editable scene and GLB."""
-    from du_blender import parts
-    rotation=Matrix.Rotation(-ANGLE,4,'Z')
-    for obj,_ in parts:
-        obj.data.transform(rotation)
-        x,z=world(obj.location.x,-obj.location.y)
-        obj.location=(x,-z,obj.location.z)
-    # The instanced leaf sprays have linked data and aren't batched in the GLB.
-    for obj in bpy.data.collections['KamdagTrees'].objects:
-        if obj.name.startswith('Leaf sprays'):
-            x,z=world(obj.location.x,-obj.location.y)
-            obj.location=(x,-z,obj.location.z)
-            obj.rotation_euler.z-=ANGLE
+    for x in (31.6,35.23,39.16,42.83,47.1):
+        with facing(x,-67.245,1.75,0):
+            window(2.419,1.663,4)
 
 
 def context():
@@ -204,15 +173,21 @@ def context():
     section('KamdagContext')
     slab('Teras barat',17.2,29.8,36.81,67.156,-2.061,0,TILE)
     slab('Lahan parkir',-24.8,17.2,36.811,67.156,-2.061,-.16,'a7a193')
-    with facing(ORIGIN[0],-ORIGIN[1],0,-ANGLE):
-        slab('WC lantai dasar',-12.1,-8.42,12.8,19.8,-2.064,3.362)
-        slab('Pita WC',-12.147,-12.1,12.801,19.798,0,.769,NAVY)
-    for v in (14.15,15.45,17.55,18.85):
-        x,z=world(-12.159,v)
-        with facing(x,-z,1.181,-pi/2-ANGLE):
-            box('Pintu WC',0,0,0,.85,.103,2.355,CREAM)
-            panel('Panel',0,-.056,0,.786,2.21,'9baab5')
-            letters('WC',0,-.061,.491,.392,.175,WHITE)
+    slab('Batas parkir',-24.8,WC[0],66.475,67.025,-2.064,2.49,'b7a68e')
+    slab('Tutup batas',-24.8,WC[0],66.43,67.07,2.49,2.6,'b6b5aa')
+    slab('Dinding tetangga',-24.8,WC[0],66.6,67.2,2.6,8.69,'928e86')
+    slab('WC lantai dasar',*WC,-2.064,3.362)
+    slab('Pita WC',WC[0]-.049,WC[0],WC[2],WC[3],0,.769,NAVY)
+    slab('Kanopi WC',21.475,WC[0],54.74,67.16,2.78,2.836,'78a7a7','Satin')
+    for i,z in enumerate((56.05,57.35,59.45,60.75)):
+        with facing(WC[0]-.08,-z,1.181,-pi/2):
+            box('Kusen WC',0,0,0,.9,.103,2.355,'39322d')
+            panel('Pintu WC',0,-.056,0,.817,2.282,'473c35')
+            panel('Tanda WC',0,-.061,.526,.19,.184,'264e94' if i<2 else 'c38b28')
+            letters('WC',0,-.065,.529,.128,.058,WHITE)
+            for j in range(5):
+                panel('Kisi pintu',0,-.061,-.974+.042*j,.561,.018,DARK)
+            box('Gagang',.301,-.106,-.133,.158,.05,.032,METAL,'Satin')
     # Context belongs to the .blend only. No repeated walls or roadway in GLB.
     del parts[count:]
     with bpy.data.libraries.load(str(ROOT/'Dago-Juanda.blend')) as (src,dst):
@@ -253,10 +228,10 @@ def lighting():
         obj.location=(x,-z,h)
         group.objects.link(obj)
     for x,z,du,dv in BOARDS.values():
-        diffuser(*world(x+du*4,z+dv*4),UP+2.94,158,3.84,4.18)
-    for x in (-5.81,-1.3,2.142):
-        diffuser(*world(x,13.889),3.24,44,3.17,1.42)
-    diffuser(*world(-7.388,11.4),3.199,33,2.12,3.29)
+        diffuser(x+du*4,z+dv*4,UP+2.94,158,3.84,4.18)
+    for x in (32.26,36.87,40.82):
+        diffuser(x,56.08,3.24,44,3.17,1.42)
+    diffuser(25.76,51.56,3.199,33,2.12,3.29)
 
 
 def surface(mesh,colors):
@@ -266,7 +241,7 @@ def surface(mesh,colors):
         x,y,h=vertex.co
         if h>.03 or h<-.79:
             continue
-        u,v=local(x,-y)
+        u,v=x,-y
         shade=1
         for key,u1,u2,v1,v2 in plan['solids']:
             du=max(0,u1-u,u-u2)
@@ -305,7 +280,6 @@ if __name__=='__main__':
     codelabs()
     upper_floor(plan)
     yard(plan)
-    place_site()
     context()
     lighting()
     _,x,z,h,u,v,t,lens=cameras()

@@ -2,7 +2,7 @@ import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './
 import { JACKAL, jackalSurface } from './jackalLayout';
 import kamdagPlan from './kamdagPlan.json';
 import {
-  inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, siteCollider, toKamdag, wcCollider,
+  inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, type KamdagBox, onKamdagPaving, wcCollider, wcEndZ,
 } from './kamdagLayout';
 import { HITS, grade, hitsPassageY } from './hitsRadioLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
@@ -244,13 +244,13 @@ export function isInsideLabRoom(x: number, z: number): boolean {
 }
 
 export function isOnCourtyardBlueStairs(x: number, z: number): boolean {
-  const { u, v } = toKamdag(x, z);
-  return inKamdagRect(u, v, kamdagPlan.stairs, .08);
+  return inKamdagRect(x, z, kamdagPlan.stairs, .08);
 }
 
 export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
-  const { u, v } = toKamdag(x, z);
-  return isOnKamdagDeck(u, v);
+  // Use the upper colliders before the player's radius reaches the solid
+  // underside of the landing. Ground height still follows the individual steps.
+  return isOnCourtyardBlueStairs(x, z) || isOnKamdagDeck(x, z);
 }
 
 /**
@@ -265,16 +265,15 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return COURTYARD_RESTROOM_TERRACE_Y - apron.drop * (apron.end - x) / (apron.end - apron.start);
   }
   if (x >= 17 && x < 76 && z >= 30 && z <= 72) {
-    const { u, v } = toKamdag(x, z);
-    const { stairs, ramp, paving } = kamdagPlan;
-    if (inKamdagRect(u, v, stairs, .08)) {
-      const t = Math.max(0, Math.min(1, (u - stairs[0]) / (stairs[1] - stairs[0])));
+    const { stairs, ramp } = kamdagPlan;
+    if (inKamdagRect(x, z, stairs, .08)) {
+      const t = Math.max(0, Math.min(1, (x - stairs[0]) / (stairs[1] - stairs[0])));
       return COURTYARD_RESTROOM_TERRACE_Y + t * (COURTYARD_L2_FLOOR_Y - COURTYARD_RESTROOM_TERRACE_Y);
     }
     // Both levels occupy the same footprint above the motorcycle passage.
-    if (currentGroundY >= 3 && isOnKamdagDeck(u, v)) return COURTYARD_L2_FLOOR_Y;
-    if (paving.some(rect => inKamdagRect(u, v, rect, .02)) || isOnKamdagDeck(u, v)) {
-      const t = Math.max(0, Math.min(1, (u - ramp.start) / (ramp.end - ramp.start)));
+    if (currentGroundY >= 3 && isOnKamdagDeck(x, z)) return COURTYARD_L2_FLOOR_Y;
+    if (onKamdagPaving(x, z) || isOnKamdagDeck(x, z)) {
+      const t = Math.max(0, Math.min(1, (x - ramp.start) / (ramp.end - ramp.start)));
       return COURTYARD_RESTROOM_TERRACE_Y - ramp.drop * t;
     }
   }
@@ -940,7 +939,7 @@ export function getWorkstationSlot(pcId: WorkstationId): WorkstationSlot {
 
 export interface AabbCollider2D {
   /** For rotated surfaces, min/max bound the box for the broad phase only. */
-  obb?: ReturnType<typeof siteCollider>['obb'];
+  obb?: KamdagBox;
   id: string;
   minX: number;
   maxX: number;
@@ -1028,7 +1027,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
   { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
   { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
-  { id: 'courtyard-kelas-north-wall', minX: 20.45, maxX: 24.74, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.3, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.35 },
+  { id: 'courtyard-kelas-north-wall', minX: 20.45, maxX: kamdagPlan.roofs[0][0], minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.3, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.35 },
   { id: 'luar-lab-east-bikes', minX: 18.2, maxX: 20.4, minZ: 10.8, maxZ: 19.8 },
   // 3 LUAR LAB tree-ring concrete benches in the denah 2+1 triangle formation
   { id: 'tree-bench-east', minX: 3.4, maxX: 5.8, minZ: 13.6, maxZ: 16.0 },
@@ -1499,15 +1498,15 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: lz - 0.2,
     maxZ: lz + 0.2,
   })),
-  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: kamdagPlan.wc[0], minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // The two rear scooters end before the relocated foot of the stair.
+  // The two rear scooters end before the foot of the stair.
   { id: 'courtyard-east-breezeway-bike', minX: 20.4, maxX: 22.3, minZ: 39.95, maxZ: 42.45 },
   { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  wcCollider('east-back', 22.85, 23.78, 29.5, 36.5),
+  wcCollider('east-back', 22.85, 27.2, 29.5, wcEndZ),
   wcCollider('north-end', 20.1, 22.9, 29.5, 30.22),
-  wcCollider('south-end', 20.1, 22.9, 36.18, 36.5),
+  wcCollider('south-end', 20.1, 22.9, 36.18, wcEndZ),
   ...COURTYARD_WC_STALLS.flatMap((stall, i) => {
     const previous = COURTYARD_WC_STALLS[i - 1];
     const start = previous ? previous.doorZ + previous.doorHalfWidth : stall.minZ;

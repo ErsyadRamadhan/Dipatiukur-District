@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
-import { kamdagPoint } from './kamdagLayout';
 import { buildBetuahVenue } from './BetuahBuilder';
 import {
   BETUAH_ORIGIN,
@@ -183,15 +182,20 @@ describe('Zero-Invisible-Collider World Audit', () => {
     const campus = buildLabCourtyard(scene, { loadExternalModels: false });
     try {
       scene.updateMatrixWorld(true);
-      for (const u of [-11.96, -6.49]) {
-        const { x, z } = kamdagPoint(u - 2, -2.2);
-        const end = kamdagPoint(u + 2, -2.2);
+      for (const centre of [27.3, 33.1]) {
         const ray = new THREE.Raycaster(
-          new THREE.Vector3(x, COURTYARD_L2_FLOOR_Y + .4, z),
-          new THREE.Vector3(end.x - x, 0, end.z - z).normalize(), 0, 4,
+          new THREE.Vector3(centre - 2, COURTYARD_L2_FLOOR_Y + .4, 38.42),
+          new THREE.Vector3(1, 0, 0), 0, 4,
         );
         const hits = ray.intersectObject(campus.group, true);
         expect(hits.map(hit => hit.object.name)).toEqual([]);
+      }
+      // The DU perimeter should end at the WC facade, outside the upstairs stalls.
+      for (const x of [24.65, 28.05]) {
+        const ray = new THREE.Raycaster(
+          new THREE.Vector3(x, COURTYARD_L2_FLOOR_Y + .4, 64.5), new THREE.Vector3(0, 0, 1), 0, 2.48,
+        );
+        expect(ray.intersectObject(campus.group, true)).toHaveLength(0);
       }
     } finally {
       campus.dispose();

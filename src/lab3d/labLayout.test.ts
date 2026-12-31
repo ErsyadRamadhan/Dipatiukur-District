@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { kamdagPoint, toKamdag, wcOffset } from './kamdagLayout';
+import { wcOffset } from './kamdagLayout';
 import kamdagPlan from './kamdagPlan.json';
 import {
   RENDER_DISTANCE_DEFAULT,
@@ -876,24 +876,24 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(centralBikeAisle.z).toBeCloseTo(15.5 + S + EWZ);
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
 
-    // Move along the local normal of each hinged door, in both states.
+    // All four doors face the parking lot along -X, with no change in Z.
     for (const stall of COURTYARD_WC_STALLS) {
-      const v = wcOffset.v + stall.doorZ;
-      const walk = (u1: number, u2: number, open: boolean) => {
-        const a = kamdagPoint(u1, v), b = kamdagPoint(u2, v);
+      const z = wcOffset.z + stall.doorZ;
+      const walk = (x1: number, x2: number, open: boolean) => {
         const doors = [false, false, false, false];
         doors[stall.index] = open;
-        const p = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, doors, COURTYARD_RESTROOM_TERRACE_Y);
-        return toKamdag(p.x, p.z);
+        return resolvePlayerMovement(x1, z, x2, z, PLAYER_RADIUS, LAB_COLLIDERS, true, doors, COURTYARD_RESTROOM_TERRACE_Y);
       };
-      expect(walk(-12.85, -11.95, false).u).toBeLessThanOrEqual(-12.1 - PLAYER_RADIUS + .001);
-      const inside = walk(-12.85, -10.8, true);
-      expect(inside.u).toBeCloseTo(-10.8);
-      expect(inside.v).toBeCloseTo(v);
-      const floor = kamdagPoint(inside.u, inside.v);
-      expect(getCourtyardGroundY(floor.x, floor.z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
-      expect(walk(-10.8, -8.8, true).u).toBeLessThanOrEqual(-9.35 - PLAYER_RADIUS + .001);
+      expect(walk(22, 22.95, false).x).toBeLessThanOrEqual(22.8 - PLAYER_RADIUS + .001);
+      const inside = walk(22, 24.1, true);
+      expect(inside.x).toBeCloseTo(24.1);
+      expect(inside.z).toBeCloseTo(z);
+      expect(getCourtyardGroundY(inside.x, z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+      expect(walk(24.1, 26, true).x).toBeLessThanOrEqual(25.45 - PLAYER_RADIUS + .001);
     }
+    // No open strip between the last door and the south parking wall.
+    expect(resolvePlayerMovement(22, 65.45, 23.2, 65.45, PLAYER_RADIUS, LAB_COLLIDERS, true,
+      [], COURTYARD_RESTROOM_TERRACE_Y).x).toBeLessThan(22.8);
 
     // Verify all 4 door pivots, hitboxes, interiors, and smooth hinge swing animation
     const scene = new THREE.Scene();
@@ -902,9 +902,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     for (let i = 0; i < 4; i += 1) {
       const pivot = courtyard.group.getObjectByName(`CourtyardWcDoorPivot-${i}`)!;
       const center = pivot.localToWorld(new THREE.Vector3(0, 0, .435));
-      const local = toKamdag(center.x, center.z);
-      expect(local.u).toBeCloseTo(-12.02);
-      expect(local.v).toBeCloseTo(wcOffset.v + COURTYARD_WC_STALLS[i].doorZ);
+      expect(center.x).toBeCloseTo(22.78);
+      expect(center.z).toBeCloseTo(25.2 + COURTYARD_WC_STALLS[i].doorZ);
       expect(courtyard.group.getObjectByName(`CourtyardWcInterior-${i}`)).toBeDefined();
       expect(
         courtyard.interactables.find((o) => o.userData?.part === `COURTYARD_WC_DOOR_${i}`)
@@ -934,27 +933,22 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
   it('connects the blue stairs to both L2 classroom wings and blocks the open sides of the bridge', () => {
     const [bottom, top, left, right] = kamdagPlan.stairs;
-    const ground = (u: number, v: number, y: number) => {
-      const p = kamdagPoint(u, v);
-      return getCourtyardGroundY(p.x, p.z, y);
-    };
+    const ground = getCourtyardGroundY;
     const mid = (left + right) / 2;
     expect(ground(bottom, mid, 1.34)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y);
     expect(ground((bottom + top) / 2, mid, 2.2)).toBeCloseTo((COURTYARD_L2_FLOOR_Y + COURTYARD_RESTROOM_TERRACE_Y) / 2);
     expect(ground(top, mid, 3.2)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
 
     // The bridge, WC and all four room thresholds use the upper collider set.
-    for (const [u, v1, v2] of [[-7.3, 8.5, 13.8], [-11.96, 6.4, 4.8], [-6.49, 6.4, 4.8],
-      [-10.13, 13.8, 16], [-.79, 13.8, 17.2], [1.384, 13.8, 17.2]]) {
-      const a = kamdagPoint(u, v1), b = kamdagPoint(u, v2);
-      const p = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
-      expect(p.x).toBeCloseTo(b.x);
-      expect(p.z).toBeCloseTo(b.z);
-      expect(ground(u, v2, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
+    for (const [x, z1, z2] of [[25.8, 49.1, 56], [27.2, 46.1, 44.1], [33, 46.1, 44.1],
+      [27, 56, 59], [33.65, 56, 59], [41.35, 56, 59]]) {
+      const p = resolvePlayerMovement(x, z1, x, z2, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
+      expect(p.x).toBeCloseTo(x);
+      expect(p.z).toBeCloseTo(z2);
+      expect(ground(x, z2, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
     }
-    const a = kamdagPoint(-7, 11.55), b = kamdagPoint(-5.55, 11.55);
-    const rail = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
-    expect(toKamdag(rail.x, rail.z).u).toBeLessThanOrEqual(-5.8 - PLAYER_RADIUS + .001);
+    const rail = resolvePlayerMovement(26, 52.15, 27.8, 52.15, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
+    expect(rail.x).toBeLessThanOrEqual(27.4 - PLAYER_RADIUS + .001);
   });
 
   it('supports the Hits Radio studio, Fotokopi and Kios Kopi, the campus NPCs and the Dipati Ukur sidewalk', () => {
@@ -1480,21 +1474,17 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     ).toBeGreaterThan(-85.8 + sx);
   });
 
-  it('keeps rotated furniture solid and the L2 aisles open in both Kamdag wings', () => {
+  it('keeps furniture solid and the L2 aisles open in both Kamdag wings', () => {
     const wcClosed = [false, false, false, false] as const;
-    // Both classroom orientations have a clear aisle between the desks.
-    const upperMove = (u: number, v: number, du: number, dv: number) => {
-      const a = kamdagPoint(u, v), b = kamdagPoint(u + du, v + dv);
-      const next = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, COURTYARD_L2_FLOOR_Y);
-      return toKamdag(next.x, next.z);
-    };
-    expect(upperMove(-11.96, -2.25, -1.25, 0).u).toBeGreaterThan(-12.56);
-    expect(upperMove(-11.96, -.55, -1.15, 0).u).toBeGreaterThan(-12.45);
-    expect(upperMove(-11.96, 4.6, 0, -5.15).v).toBeCloseTo(-.55);
-    expect(upperMove(-5.14, 17.2, 0, 1.15).v).toBeLessThan(17.70);
-    expect(upperMove(-.79, 17.2, -4.35, 0).u).toBeCloseTo(-5.14);
-    expect(upperMove(-10.5, 16, -1.1, 0).u).toBeGreaterThan(-11.32);
-    expect(upperMove(-10.8, 18, .65, 0).u).toBeLessThan(-10.21);
+    const upperMove = (x: number, z: number, dx: number, dz: number) =>
+      resolvePlayerMovement(x, z, x + dx, z + dz, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, COURTYARD_L2_FLOOR_Y);
+    expect(upperMove(27.3, 38.37, -1.25, 0).x).toBeGreaterThan(26.7);
+    expect(upperMove(27.3, 39.72, -1.15, 0).x).toBeGreaterThan(26.81);
+    expect(upperMove(27.3, 44.45, 0, -4.73).z).toBeCloseTo(39.72);
+    expect(upperMove(33.65, 63.93, 1.15, 0).x).toBeLessThan(34.15);
+    expect(upperMove(33.65, 58, 0, 5.93).z).toBeCloseTo(63.93);
+    expect(upperMove(24.55, 60.76, -1.1, 0).x).toBeGreaterThan(23.59);
+    expect(upperMove(25.69, 65, .65, 0).x).toBeLessThan(26.28);
   });
 
   it('keeps courtyard props, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {

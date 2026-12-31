@@ -5,7 +5,6 @@ import { buildLabCourtyard } from './LabCourtyardBuilder';
 import { batchStaticMeshes } from './scenePerfUtils';
 import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
-import { kamdagPoint } from './kamdagLayout';
 
 describe('culling and batching performance regressions', () => {
   it('keeps KampusDagoInnerCullZone and UnikommartInteriorGlbAssets culled on Jl. Dipati Ukur after async warmup', { timeout: 20000 }, () => {
@@ -45,13 +44,12 @@ describe('culling and batching performance regressions', () => {
       // The low-detail silhouette must preserve the two open notches beside
       // the bridge and the stepped setback of the CodeLabs wing.
       kampusExterior.updateWorldMatrix(true, false);
-      const covered = (u: number, v: number) => {
-        const { x, z } = kamdagPoint(u, v);
+      const covered = (x: number, z: number) => {
         const ray = new THREE.Raycaster(new THREE.Vector3(x, 12, z), new THREE.Vector3(0, -1, 0), 0, 6);
         return ray.intersectObject(kampusExterior).length > 0;
       };
-      expect([-11, -7, -5].map(u => covered(u, 11.55))).toEqual([false, true, false]);
-      expect([4, 6, 10, 19].map(u => covered(u, 5.5))).toEqual([false, true, true, false]);
+      expect([22, 25, 29].map(x => covered(x, 52.15))).toEqual([false, true, false]);
+      expect([41, 43, 44, 47].map(x => covered(x, 50.4))).toEqual([false, true, true, false]);
 
       // Subsequent normal frame at (-40.9, -101.3) must keep KampusDagoInnerCullZone & Unikommart interior culled
       courtyard.update(
