@@ -34,6 +34,7 @@ ASPHALT = '535456'
 DU_ANGLE = atan2(.825841928,-.563901685)
 WHITE, BLACK = 'e8e5d7','23282a'
 slots = []
+prints = []
 
 
 def frame(s):
@@ -69,6 +70,18 @@ def collect(name, lots):
             if obj.data.name.startswith('Angsana crown'):
                 crowns.append(placement)
                 continue
+            # Flat artwork carries UVs and its own packed texture. Keep it out
+            # of the colour-only parcel batch so the LED remains re-texturable.
+            if obj.active_material.name.startswith('Print '):
+                nodes = obj.active_material.node_tree.nodes
+                image = next(node.image for node in nodes if node.type=='TEX_IMAGE')
+                shader = nodes['Principled BSDF'].inputs
+                strength = shader['Emission Strength'].default_value if shader['Emission Color'].is_linked else 0
+                layer = obj.data.uv_layers.active.data
+                prints.append((collection.name,obj.name,Path(image.filepath).name,
+                               [placement @ obj.data.vertices[loop.vertex_index].co for loop in obj.data.loops],
+                               [tuple(layer[loop.index].uv) for loop in obj.data.loops],strength))
+                continue
             offset = len(verts)
             verts.extend(placement@v.co-pivot for v in obj.data.vertices)
             faces.extend(tuple(offset+i for i in f.vertices) for f in obj.data.polygons)
@@ -87,7 +100,7 @@ def collect(name, lots):
 def assemble(strips):
     # du_blender starts a fresh metric scene, so only import it after collecting.
     global scene, box, paint, section, tube
-    from du_blender import scene, box, paint, section, tube
+    from du_blender import artwork, scene, box, paint, section, tube
     from dago_kit import crown_mesh
     for name,parcels in strips.items():
         group = bpy.data.collections.new('Koridor • '+name)
@@ -112,6 +125,12 @@ def assemble(strips):
                 leaves.parent = obj
                 leaves.matrix_basis = Matrix.Translation(-pivot) @ matrix
                 group.objects.link(leaves)
+    if prints:
+        section('Iklan • LED dan spanduk')
+    for title,name,filename,vertices,uv,strength in prints:
+        screen = artwork(name,filename,vertices,uv,emission=strength)
+        screen.parent = bpy.data.objects[title]
+        screen.matrix_parent_inverse = Matrix.Translation(-screen.parent.location)
 
 
 def cars(filename,body,credit):
@@ -144,7 +163,9 @@ def cars(filename,body,credit):
 def vehicles():
     credit = bpy.data.texts.new('Kredit aset')
     credit.write('Dago dari Toko Sepatu sampai Pasupati\n\n'
-                 'Geser linimasa ke frame 1–18 untuk mengganti kamera. Tekan F12 untuk merender.\n'
+                 'Geser linimasa ke frame 1–19 untuk mengganti kamera. Tekan F12 untuk merender.\n'
+                 'BCA Dago terlihat di frame 15, iklan Caffino di frame 16 dan denah atap di frame 19.\n'
+                 'Gambar LED dari pengguna dikemas di dalam berkas Blender.\n'
                  'Satuan meter. Ukuran fasad dan jarak diperkirakan dari foto dan jalan dalam game.\n'
                  'Tanah dibuat rata untuk memeriksa bangunan. Di game, jalan mengikuti elevasi peta.\n'
                  'Koleksi Parkir, Lalu lintas, serta Latar dapat disembunyikan di Outliner.\n\n')
@@ -395,7 +416,7 @@ def context():
             angsana(x+3.553,y-sign*6.506,10.447+.76*sin(x))
         for x in [1543.2,1559.868,1574.21,1587.11,1602]:
             angsana(x,sign*(12.253+.953*sin(x))-.086*(x-1531.586),11.276+.98*cos(x))
-    for x,y in [(1486.29,44.2),(1489.37,42.853),
+    for x,y in [(1486.29,48.2),(1489.37,44.853),
                 (1418.884,24.85),(1449.126,31.563),(1451.16,37.483)]:
         angsana(x,y,12.461+sin(x)*1.68)
 
@@ -454,6 +475,10 @@ def asphalt_texture():
 
 
 def cameras():
+    from pasupati_bridge import BCA_YAW, LED_X, LED_Y
+    # Keep the street-level view on the same axis as the screen and bank logo.
+    screen_y = FRONT + LED_Y
+    eye_x,eye_y = LED_X+10.7*sin(BCA_YAW),screen_y-10.7*cos(BCA_YAW)
     shots = [
         ('01 • Toko Sepatu',766,-2,2.24,766,20,2.98,24),
         ('02 • Donatello',896.17,-4,2.48,897,22,3.92,24),
@@ -469,14 +494,14 @@ def cameras():
         ('12 • Samsung',1367.84,.23,2.05,1365,17,4.06,24),
         ('13 • Jabarano',1402.46,-1.36,2.07,1405.98,19,3.85,24),
         ('14 • East Indies',1434.12,-.36,2.43,1434,21,4.79,24),
-        ('15 • BCA',1458.43,2.74,2.48,1463,19,5.39,21),
-        ('16 • Taman',1512.42,11.81,2.45,1499,17.46,4.09,22),
+        ('15 • BCA',1455.46,-1.24,2.48,1462.4,23.7,6.81,21),
+        ('16 • Taman',eye_x,eye_y,2.45,LED_X,screen_y,3.257,15.6),
         ('17 • Pasupati',1478.526,6.285,2.673,1531.56,4.07,4.146,24),
         ('18 • Simpang',1494.81,-14.39,31.64,1511.57,12.61,1.14,22)
     ]
     group = bpy.data.collections.new('Kamera • pilih penanda di linimasa')
     scene.collection.children.link(group)
-    scene.frame_end = len(shots)
+    scene.frame_end = len(shots)+1
     for i,(name,x,y,h,u,v,k,lens) in enumerate(shots,1):
         cam = bpy.data.objects.new(name,bpy.data.cameras.new(name))
         group.objects.link(cam)
@@ -488,6 +513,15 @@ def cameras():
         scene.timeline_markers.new(name,frame=i).camera = cam
         if i==17:
             scene.camera = cam
+    # Match the north-up roof reference, with Jl. Dago along the left edge.
+    name = '19 • Denah BCA'
+    plan = bpy.data.objects.new(name,bpy.data.cameras.new(name))
+    group.objects.link(plan)
+    plan.data.type = 'ORTHO'
+    plan.data.ortho_scale = 118
+    plan.location = frame(1479) @ Vector((1479.35,28.48,82))
+    plan.rotation_euler.z = ROAD[-1][2]+pi/2+.04
+    scene.timeline_markers.new(name,frame=scene.frame_end).camera = plan
     scene.frame_set(17)
     for screen in bpy.data.screens:
         for area in screen.areas:

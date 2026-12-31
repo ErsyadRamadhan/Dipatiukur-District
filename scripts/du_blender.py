@@ -136,19 +136,29 @@ def letters(word, x, y, z, w, h, color, font='arialbd.ttf', depth=0, shear=0, re
 
 
 
-def artwork(name, filename, vertices, uv):
+def artwork(name, filename, vertices, uv, *, emission=0):
     # Preserve the supplied artwork verbatim and clip the sign by its mesh.
     obj = part(name, vertices, [tuple(range(len(vertices)))], 'ffffff', 'Print')
-    mat = obj.active_material
+    # Keep each sign's mapping and illumination independent of other prints.
+    mat = obj.active_material.copy()
+    obj.data.materials[0] = mat
     node = mat.node_tree.nodes.new('ShaderNodeTexImage')
-    node.image = bpy.data.images.load(str(ROOT / 'scripts/du-signs' / filename))
-    node.image.pack()
+    node.image = bpy.data.images.load(str(ROOT / 'scripts/du-signs' / filename), check_existing=True)
+    if not node.image.packed_file:
+        node.image.pack()
     bs = mat.node_tree.nodes.get('Principled BSDF')
-    mat.node_tree.links.new(node.outputs['Color'], bs.inputs['Base Color'])
+    if emission:
+        bs.inputs['Base Color'].default_value = (0,0,0,1)
+        bs.inputs['Specular IOR Level'].default_value = 0
+        bs.inputs['Emission Strength'].default_value = emission
+        mat.node_tree.links.new(node.outputs['Color'], bs.inputs['Emission Color'])
+    else:
+        mat.node_tree.links.new(node.outputs['Color'], bs.inputs['Base Color'])
     layer = obj.data.uv_layers.new(name='UVMap')
     for loop in obj.data.loops:
         layer.data[loop.index].uv = uv[loop.vertex_index]
     textured.append(obj)
+    return obj
 
 
 def mapped_batches(materials, prefix):

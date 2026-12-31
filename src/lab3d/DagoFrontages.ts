@@ -63,7 +63,11 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
     canopy = undefined;
     transforms = undefined;
     geometries.forEach(geo => geo.dispose());
-    materials.forEach(mat => { mat.map?.dispose(); mat.dispose(); });
+    materials.forEach(mat => {
+      mat.map?.dispose();
+      if (mat.emissiveMap !== mat.map) mat.emissiveMap?.dispose();
+      mat.dispose();
+    });
     geometries.clear();
     materials.clear();
   }
@@ -90,7 +94,8 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
           if (disposed) continue;
           const root = targets.get(mesh.name.slice(0, mesh.name.lastIndexOf('-')));
           if (!root) throw new Error('Unmapped Dago mesh ' + mesh.name);
-          mesh.receiveShadow = true;
+          // Keep the self-lit screen legible under the trees, including at dusk.
+          mesh.receiveShadow = !mesh.material.emissiveMap;
           mesh.castShadow = mesh.name.endsWith('-Matte');
           // Window glazing and polished trim share the Satin batch.
           const satin = mesh.name.endsWith('-Satin');

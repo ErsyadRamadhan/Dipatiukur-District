@@ -1,13 +1,23 @@
 """Pasupati approach, corner garden and viaduct at Juanda–Dipati Ukur."""
-from math import acos, ceil, cos, pi, sin, tau
+from math import acos, atan2, ceil, cos, hypot, pi, sin, tau
 from dago_kit import (A, B, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc, front,
                       graphic, label, leaves, letters, lots, panel, part, plant, pos, roof, row,
                       shade, solid, tree, tube)
+from du_blender import artwork
 from juanda_street import ball, bench, dark_glass, facing, plot, strip, walk, wall
 
 # Chainage of the Juanda junction and the direction of incoming Dipati Ukur.
 CROSS = 1531.586
 DU_X, DU_Y = .563901685, -.825841928
+
+# Both faces use the same heading. The screen sits on the outward normal
+# through the centre of the bank's corner facade, inside the planted curve.
+BCA_LEFT, BCA_X, BCA_Y, BCA_DEPTH = 1452.86, 1480.39, 10.752, 14.65
+BCA_WIDTH, BCA_YAW = 15.32, pi/3
+BCA_CX = BCA_X + cos(BCA_YAW)*BCA_WIDTH/2
+BCA_CY = BCA_Y + sin(BCA_YAW)*BCA_WIDTH/2
+LED_X = 1499.05
+LED_Y = BCA_CY - (LED_X-BCA_CX)*cos(BCA_YAW)/sin(BCA_YAW)
 STONE = '9a9992'
 IRON = '383e40'
 BLACK = '202329'
@@ -26,87 +36,33 @@ def rounded(x,y,z,w,h,r,c):
 
 
 def coffee_billboard():
-    # A version of the iced coffee panel drawn entirely in editable outlines.
-    for w,h,y,c in [(8.75,4.861,-.213,'495156'),(8.55,4.659,-.228,'b7c0c2'),
-                    (8.25,4.327,-.241,'49515a'),(8.039,4.091,-.26,'1265a6')]:
-        rounded(0,y,4.644,w,h,.358,c)
-    panel('Gradasi',0,-.27,3.474,8.01,1.731,'2888c5')
-    for i,word in enumerate(['REFRESHING','ICE','COFFEE']):
-        w=[2.945,1.008,2.127][i]
-        letters(word,-3.811+w/2,-.294,6.067-.547*i,w,.481,'fffceb','arialnb.ttf',finish='Satin')
-    for u in [-3.181,-1.928]:
-        rounded(u,-.314,3.363,1.065,1.401,.074,BLUE if u<-3 else '118a8a')
-        letters('CAFFINO',u,-.341,3.659,.939,.237,W,'arialnb.ttf')
-        disc('Cangkir',u,-.344,2.986,.376,.287,'a66240',16)
-        disc('Susu',u,-.354,3.066,.243,.173,'f3c78d',10)
-    # Illustrated portrait and a translucent ice effect, without a photo texture.
-    disc('Rambut',.137,-.354,4.669,1.327,1.827,'242431',28)
-    disc('Leher',.572,-.366,3.692,.546,.774,'ce8469',18)
-    graphic('Baju',-.383,[(-1.347,2.625),(-.892,3.064),(.277,3.745),(.821,3.627),
-            (1.554,4.036),(1.974,3.56),(2.082,2.625)],'f7edf0')
-    graphic('Kerah',-.395,[(-.146,3.524),(.476,3.255),(.946,3.846),(1.261,3.834),
-            (.674,2.912)],'d1d5e5')
-    face=[(-.694,5.194),(-.41,5.444),(-.17,5.674),(.345,5.083),(.778,4.87),
-          (.658,4.378),(.114,3.953),(-.227,3.947),(-.618,4.347),(-.764,4.674)]
-    graphic('Potret',-.411,face,'efb299')
-    for u in [-.537,.058]:
-        disc('Mata',u,-.427,4.901+u*.141,.098,.043,'463330',8)
-        tube('Alis',(u-.138,-.43,5.006+u*.141),(u+.085,-.43,5.082+u*.141),.027,'664336',5)
-    graphic('Senyum',-.433,[(-.486,4.376),(-.019,4.497),(-.154,4.288),(-.306,4.266)],'a63539')
-    graphic('Senyum',-.444,[(-.454,4.379),(-.068,4.46),(-.164,4.367),(-.331,4.324)],W)
-    disc('Anting',.706,-.47,4.533,.087,.087,'fff3c2')
-    graphic('Kopi',-.503,[(1.524,2.627),(1.276,5.63),(3.786,5.63),(3.552,2.627)],'a95c3a')
-    for i in range(9):
-        u=1.652+.677*(i%3)+.076*sin(i*2)
-        z=5.297+.215*(i//3)
-        rounded(u,-.52-.01*i,z,.673,.545,.124,('df9d67','ce7751','f7b576','a85c39')[i%4])
-    disc('Bibir gelas',2.535,-.613,5.953,1.284,.101,'f1c999')
-    for s in [-1,1]:
-        tube('Gelas',(2.532+s*1.26,-.625,5.958),(2.532+s*1.007,-.625,2.628),.021,'eed0b5',4)
-    letters('DELIZIO',2.547,-.643,4.671,.952,.173,CREAM,'calibri.ttf')
-    letters('CAFFINO',2.538,-.646,4.095,1.974,.689,W,'arialnb.ttf',finish='Satin')
-    letters('PASTI RASA KOPINYA',2.54,-.648,3.428,1.69,.149,CREAM,'arialnb.ttf')
+    # The cabinet, rolled aluminium trim and lit face are separate surfaces.
+    for w,h,y,r,c in [(8.75,4.871,-.222,.502,'343e46'), (8.57,4.687,-.242,.431,'a0acb2'),
+                      (8.259,4.367,-.258,.296,'3c4856'), (8.093,4.192,-.271,.201,'182735')]:
+        rounded(0,y,4.644,w,h,r,c)
+    for x in (-3.03,-1.51,0,1.51,3.03):
+        for z in (2.394,6.894):
+            block(x,-.247,z,.018,.011,.149,'596370')
+    # Map the supplied PNG as-is. The narrow border belongs under the bezel.
+    u0,u1,v0,v1=4/598,585/598,8/302,298/302
+    artwork('taman-pasupati-Caffino','caffino-led.png',
+            [pos(u,-.294,4.644+v) for u,v in [(-3.953,-1.976),(3.953,-1.976),
+                                              (3.953,1.976),(-3.953,1.976)]],
+            [(u0,v0),(u1,v0),(u1,v1),(u0,v1)],emission=1.12)
 
 
 def banner(x,y,h,w,i,angle):
-    # Two large orange/blue placards and smaller flyers on the planted island.
+    # Both signs share the original photograph. Each quad reads just its printed area.
+    corners=[[(111,505),(341,496),(320,133),(89,149)],[(494,541),(766,512),(762,97),(498,63)]]
     with facing(x,y,0,angle):
         for u in [-w/2,w/2]:
             block(u,0,(h+.546)/2,.064,.083,h+.657,M)
-        block(0,0,.427+h/2,w,.083,h,'df6f33' if i==0 else '344977')
-        if i==0:
-            for j,words in enumerate([('PANGAN','MURAH'),('KERJA','GAMPANG'),('SEHAT','MUDAH')]):
-                u=(j-1)*w*.308
-                for k,t in enumerate(words):
-                    label(t,u,-.07,h-.167*k,w*.266,.131,CREAM,'arialnb.ttf')
-            disc('Jas',-.086,-.072,1.029,.818,.618,CREAM)
-            disc('Potret',-.056,-.089,1.691,.454,.615,'b57757')
-            rounded(-.049,-.108,2.151,.953,.418,.067,K)
-            for u in [-.231,.124]:
-                disc('Kacamata',u,-.129,1.758,.161,.12,BLACK,12)
-                disc('Kacamata',u,-.145,1.758,.13,.083,'b38a6a',12)
-            panel('Nama',0,-.203,.79,w*.903,.509,CREAM)
-            panel('Nomor',-.694,-.222,.79,.396,.48,A)
-            label('2',-.688,-.249,.789,.217,.35,BLACK)
-            label('DR. H. HARU',.186,-.236,.837,w*.573,.162,BLACK,'arialnb.ttf')
-            label('SUANDHARU',.182,-.232,.664,w*.532,.104,N)
-        else:
-            panel('Kertas',0,-.061,2.661,w*.932,2.751,'cacfe4')
-            panel('Judul',0,-.079,h+.121,w*.913,.316,'ba544d')
-            label('SURAT SUARA PEMILIHAN UMUM',0,-.101,h+.115,w*.805,.142,W,'arialnb.ttf')
-            for j,t in enumerate(['BANDUNG & CIMAHI','PARTAI NASDEM','NAMA CALON LAIN',
-                                  'NAMA CALON LAIN','3   BOYKE LUTHFIANA','WARNA BIRU!']):
-                z=h-.317-j*.331
-                block(0,-.096,z-.152,w*.891,.017,.023,N)
-                label(t,0,-.12,z,w*(.758 if j in [1,4] else .621),.183 if j not in [2,3] else .108,N,'arialnb.ttf')
-            disc('Jas',.578,-.131,1.073,.552,.637,'29304a')
-            disc('Potret',.586,-.14,1.697,.258,.346,'aa7663')
-            panel('Kertas',-.464,-.13,1.148,.61,.772,'e6e7db')
-            panel('Kertas',-.464,-.147,1.276,.544,.283,R)
-            label('DPRD   JAWA BARAT',0,-.165,.555,w*.878,.185,'fac36b', 'arialnb.ttf')
+        block(0,0,.427+h/2,w,.083,h,'b2532d' if i==0 else '344977')
+        artwork('taman-pasupati-Spanduk'+str(i+1),'pasupati-spanduk.png',
+                [pos(u,-.053,.427+v) for u,v in [(-w/2,0),(w/2,0),(w/2,h),(-w/2,h)]],
+                [(u/822,1-v/642) for u,v in corners[i]])
     # The supports follow the diagonal on the island, leaving the kerb clear.
-    for u in [-w*.33,0,w*.33]:
-        solid(x+cos(angle)*u,y+sin(angle)*u,.749,.731)
+    solid(x,y,w+.063,.127,angle)
 
 
 def bca_corner():
@@ -118,6 +74,10 @@ def bca_corner():
     cy=r-4.2
     def arc(t,radius=r):
         return start+sin(t)*radius,cy-cos(t)*radius
+    def guide(t):
+        # Bend the tactile strip around the east end of the planting bed.
+        m=max(0,min(1,(t-1.013)/.699))
+        return r-3.125+.892*m*m*(3-2*m)
     curve=[arc(theta*i/32) for i in range(33)]
     plot('taman-pasupati',1488.457,corner,depth=21,pavement=False)
     # The same vertices lower the sidewalk and cut the two straight curb meshes.
@@ -127,78 +87,148 @@ def bca_corner():
     solid(start-1.7,9.82-front,.16,.16)
     for t in [-.098,0,.098]:
         strip('Pemandu',1488.457,start,-1.075+t,.09,.023,'dbaf5f')
-    strip('Taman',1488.457,start,0,cy,.013,'968d77')
+    strip('Pelataran',1488.457,start,0,cy,.009,'908b7e')
     for i,(a,b) in enumerate(zip(curve,curve[1:])):
         t,u=theta*i/32,theta*(i+1)/32
         tube('Kanstin',(*a,-.045),(*b,-.045),.107,D if i%2 else W,6)
         part('Aspal',[pos(*p,-.066) for p in [a,(corner+.16,-4.301),b]],[(0,1,2)],'545456')
-        for ri,ro,z,c in [(.002,r-4.211,.024,'716953'),(r-4.211,r-1.59,.014,'a49d92'),
+        for ri,ro,z,c in [(.002,r-5.229,.009,'908b7e'),(r-5.229,r-1.59,.014,'a49d92'),
                           (r-1.59,r-.23,.136,'67783c'),(r-.23,r,.011,'9e9788')]:
             pts=[pos(*arc(v,d),z) for v,d in [(t,ri),(t,ro),(u,ro),(u,ri)]]
             part('Pelataran taman',pts,[(0,1,2,3)],c)
         for v in [r-1.59,r-.23]:
             tube('Lis taman',(*arc(t,v),.096),(*arc(u,v),.096),.076,'837f6b',5)
-        if i not in range(9,13):
-            tube('Jalur pemandu',(*arc(t,r-3.16),.026),(*arc(u,r-3.16),.026),.121,'d8ab62',4)
-        if i%3!=0:
-            px,py=arc(t,r-.933)
-            leaves(px,py,.383,.746,.37)
+        for d in (-.101,0,.101):
+            pts=[pos(*arc(v,guide(v)+d+k),.024) for v,k in [(t,-.046),(t,.046),(u,.046),(u,-.046)]]
+            part('Jalur pemandu',pts,[(0,1,2,3)],'d8ab62')
+        for ring in [r-4.467,r-3.701,r-2.935,r-2.179]:
+            tube('Nat ubin',(*arc(t,ring),.012),(*arc(u,ring),.012),.009,'847f75',4)
+        if i%2==0:
+            tube('Nat ubin',(*arc(t,r-5.225),.011),(*arc(t,r-1.593),.011),.011,'837f6b',4)
+        for j in (0,1):
+            v=t+(u-t)*(.26+.5*j)
+            px,py=arc(v,r-.931+.142*sin(4*i+j))
+            leaves(px,py,.306+.061*cos(15*v),.431+.063*cos(i+j),.258+.064*sin(i+j))
         if i%3==0:
-            plant(*arc(t,r-.99),.696,.081,False)
+            plant(*arc(t,r-.97),.617,.102,False)
     # Close the pocket at the far end of the arc against the cross street.
     qx,qy=curve[-1]
+    guide_offset=(r-guide(theta))/(-DU_Y)
     for i in range(14):
         y=qy+i
         xa=qx+i*DU_X/DU_Y
         xb=xa+DU_X/DU_Y
         tube('Kanstin',(xa,y,-.042),(xb,y+1,-.042),.101,W if i%2==0 else D,6)
-        pts=[pos(u,v,.014) for u,v in [(1488.457,y),(xa,y),(xb,y+1),(1488.457,y+1)]]
-        part('Jalur timur',pts,[(0,1,2,3)],'9d978b')
-        tube('Jalur pemandu',(xa-3.769,y,.023),(xb-3.769,y+1,.023),.091,'d9a957',4)
-    part('Halaman',[pos(u,v,.012) for u,v in [(1488.457,cy),(start,cy),(qx,qy),(1488.457,qy)]],
-         [(0,1,2,3)],'6a6e4c')
+        for x1,x2,x3,x4,h,c in [(1488.457,xa-5.031,xb-5.031,1488.457,.009,'918c81'),
+                                (xa-5.031,xa,xb,xb-5.031,.014,'9d978b')]:
+            pts=[pos(u,v,h) for u,v in [(x1,y),(x2,y),(x3,y+1),(x4,y+1)]]
+            part('Jalur timur',pts,[(0,1,2,3)],c)
+        for d in (-.108,0,.108):
+            pts=[pos(u-guide_offset-.294*min(4,v-qy)+d+off,v,.024)
+                 for u,v,off in [(xa,y,-.05),(xa,y,.05),(xb,y+1,.05),(xb,y+1,-.05)]]
+            part('Jalur pemandu',pts,[(0,1,2,3)],'d9a957')
+    part('Halaman',[pos(u,v,.009) for u,v in [(1488.457,cy),(start,cy),(qx,qy),(1488.457,qy)]],
+         [(0,1,2,3)],'908b7e')
     wall(1488.457,1492.97,.314)
     for u in row(1490.807,4.495,7):
         leaves(u,.398,1.417,.674,.679)
-    # Ad panel faces southwest, backed by a ventilation grille.
-    bx,by=arc(1.016,5.17)
-    with facing(bx,by,0,1.016):
+    bx,by=LED_X,LED_Y
+    with facing(bx,by,0,BCA_YAW):
         box('Caisson',0,0,4.659,8.416,.429,4.567,IRON)
         for i in range(25):
             block(0,.24,2.534+i*.178,8.248,.103,.069,'788180')
         for u in row(0,8.282,5):
             block(u,.342,4.67,.111,.11,4.456,D)
         for s in [-1,1]:
-            box('Béquille',s*1.645,0,1.449,.244,.446,2.31,'b8b8af',lean=(s*1.427,0))
-        graphic('Socle',-.156,[(-.956,.271),(.956,.271),(2.276,2.386),(-2.276,2.386)],'636b70')
+            box('Béquille',s*1.645,0,1.325,.247,.477,2.129,'abb8c2',lean=(s*1.427,0))
+        foot=[(-.956,.271),(.956,.271),(2.286,2.349),(-2.286,2.349)]
+        part('Panel kaki',[pos(u,v,z) for v in (-.172,.172) for u,z in foot],
+             [(0,1,2,3),(7,6,5,4)]+[(i,i+4,4+(i+1)%4,(i+1)%4) for i in range(4)],'495665')
         block(0,0,.325,2.194,1.116,.662,'6a726f')
+        block(0,-.226,.671,2.35,.073,.097,'c3cccd')
         coffee_billboard()
-    solid(bx,by,2.162,2.23)
-    # Wrought iron leaves on the low stone bed at the foot of the billboard.
-    for i in range(20):
-        a=i*theta/20
-        b=(i+1)*theta/20
-        p,q=arc(a,7.872),arc(b,7.872)
-        for z in [.201,.965]:
-            tube('Pagar tanaman',(*p,z),(*q,z),.038,BLACK,5)
-        tube('Tiang',(*p,.172),(*p,1.046),.043,K,6)
-        tube('Silang',(*p,.231),(*q,.962),.018,BLACK,4)
-        tube('Silang',(*q,.231),(*p,.962),.018,BLACK,4)
+    solid(bx,by,2.35,1.116,BCA_YAW)
+    # An oval stone bed aligned to the screen, inside the larger street radius.
+    # Lay out the ironwork by arc length, keeping the foreshortened ends dense.
+    def led_point(u,n):
+        return bx+cos(BCA_YAW)*u+sin(BCA_YAW)*n,by+sin(BCA_YAW)*u-cos(BCA_YAW)*n
+    def border(t,k=1):
+        return led_point(5.59*k*sin(t),2.12*k*cos(t)-.31)
+    rim=[border(i*tau/48) for i in range(48)]
+    part('Tanah taman',[pos(*p,.219) for p in rim],[tuple(range(len(rim)))],'584939')
+    for i,(p,q) in enumerate(zip(rim,rim[1:]+rim[:1])):
+        dx,dy=q[0]-p[0],q[1]-p[1]
+        with facing((p[0]+q[0])/2,(p[1]+q[1])/2,0,atan2(dy,dx)):
+            block(0,0,.124,hypot(dx,dy)+.015,.148,.245,'8d9187' if i%2 else '95988d')
+            block(0,0,.245,hypot(dx,dy)+.014,.158,.048,IRON)
+        t=tau*i/48
+        leaves(*border(t,.766),.55+.068*cos(t*9),.651,.414)
+        if i%3==0:
+            plant(*border(t,.672),1.094,.219,False)
         if i%2==0:
-            plant(*arc(a,7.554),1.245,.077,False)
-            solid(*arc(a,7.679),1.161,1.261)
+            x2,y2=rim[(i+2)%len(rim)]
+            solid((p[0]+x2)/2,(p[1]+y2)/2,hypot(x2-p[0],y2-p[1])+.04,.238,
+                  atan2(y2-p[1],x2-p[0]))
+    # Each leaf has a pointed top, alternating black veins and silver inserts.
+    angles=[-1.768,-1.453,-1.184,-.965,-.781,-.617,-.461,-.305,-.153,0]
+    angles.extend(-t for t in reversed(angles[:-1]))
+    for i,(a,b) in enumerate(zip(angles,angles[1:])):
+        p,q=border(a),border(b)
+        dx,dy=q[0]-p[0],q[1]-p[1]
+        width=hypot(dx,dy)
+        with facing((p[0]+q[0])/2,(p[1]+q[1])/2,0,atan2(dy,dx)):
+            block(0,-.012,.289,width+.023,.05,.055,BLACK)
+            block(-width/2,0,.606,.044,.054,.664,BLACK)
+            for s in [-1,1]:
+                tube('Pucuk',(width*.5*s,0,.929),(0,0,1.117),.022,BLACK,5)
+                for j in range(3):
+                    h=.334+j*.17
+                    if i%3==0:
+                        graphic('Daun perak',-.021,[(width*s*u,h+v) for u,v in
+                                [(.035,0),(.166,.164),(.431,.24),(.328,.089),(.156,.028)]],'b7bbae')
+                    else:
+                        tube('Urat',(0,0,h),(width*.5*s,0,h+.228),.017,BLACK,4)
+            tube('Batang',(0,0,.278),(0,0,1.115),.021,BLACK,5)
+    # Clipped hedge separates the lower parking court from the sign garden.
+    wall_offset=-3.742
+    with facing(*led_point(0,wall_offset),0,BCA_YAW):
+        block(0,0,.352,13.305,.345,.712,'5d6057')
+        block(0,0,.718,13.384,.424,.095,'868572')
+        block(0,0,1.123,13.135,.631,.812,'2e4c2d')
+        for u in [-6.39,-4.24,4.24,6.39]:
+            block(u,0,.965,.444,.597,1.937,'8b887f')
+            block(u,0,1.855,.538,.701,.134,'4f4f48')
+            tube('Tutup',(u,0,1.921),(u,0,2.117),.417,IRON,4,r2=.162)
+            tube('Bola lampu',(u,0,2.113),(u,0,2.334),.171,CREAM,10)
+    solid(*led_point(0,wall_offset),13.38,.688,BCA_YAW)
+    for i,u in enumerate(row(0,13.24,16)):
+        leaves(*led_point(u,wall_offset),1.425,.752,.565+.124*sin(i*3))
+    for side in (-1,1):
+        p=led_point(6.248*side,wall_offset+.334)
+        tree(*p,8.174)
+        leaves(*p,4.489,1.985,1.889)
+        for i in range(5):
+            leaves(*led_point((5.656+.389*i)*side,wall_offset+.754),1.639,.93,.949)
+    for u,v,h in [(1493.117,1.372,1.781),(1493.475,2.84,1.964),(1493.721,4.279,1.715)]:
+        leaves(u,v,1.058,1.152,h*.612)
     # Billboard cluster by the left turn and the .bdg mark in the pocket park.
-    banner(1502.75,12.843,2.869,2.141,0,1.756)
-    banner(1501.906,15.567,3.741,2.591,1,2.097)
+    banner(1499.36,18.69,3.093,2.045,0,2.065)
+    banner(1497.8,21.34,3.855,2.477,1,2.168)
+    for j in range(9):
+        u=1500.34-.372*j
+        v=17.71+.545*j
+        leaves(u,v,.212,.455,.242)
+        if j%2==0:
+            plant(u,v,.557,.038,False)
     for i,t in enumerate('.bdg'):
-        with facing(1494.861-.677*i,14.482+1.011*i,.042,2.168):
+        with facing(1496.75-.677*i,18.61+1.011*i,.042,2.168):
             block(0,0,1.354,1.133,.322,2.743,'cb682f')
             label(t,0,-.189,1.671,.62,.991 if i else .581,CREAM)
             for z in [.234,.458,.689]:
                 block(0,-.166,z,1.124,.081,.102,N)
-    solid(1493.889,15.971,2.689,4.096)
-    for x,y,h in [(1490.063,4.89,10.7),(1490.474,11.094,13.539),(1490.261,22.483,14.237),
-                  (1497.345,13.76,11.119),(1495.531,22.63,11.547)]:
+    solid(1495.734,20.127,4.786,.343,2.168)
+    for x,y,h in [(1489.3,3.5,11.119),(1493.37,2.84,13.539),
+                  (1492.5,21.2,14.237),(1494.74,23.47,11.547)]:
         tree(x,y,h)
         leaves(x,y,h*.663,3.641,2.842)
     bench(1491.045,-2.452)

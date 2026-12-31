@@ -5,7 +5,7 @@
 Pack the exported GLB with gltfpack 1.3 -kn -km -noq -c -ce ext for production.
 The editable scene, road furniture, collision plan and HUD share one station axis.
 """
-from math import cos, sin, pi, tau, ceil
+from math import atan2, cos, hypot, sin, pi, tau, ceil
 from pathlib import Path
 import sys
 
@@ -16,7 +16,8 @@ from dago_kit import (A, B, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, d
 from juanda_street import (ball, bed, bench, bikes, building, cable, cone, court, dark_glass,
                            export_street, facing, inset_kerb, palm, parked, parking, plot, strip,
                            terrace, tiled_gable, walk, wall)
-from pasupati_bridge import bca_corner, viaduct
+from pasupati_bridge import (BCA_CX, BCA_CY, BCA_DEPTH, BCA_LEFT, BCA_WIDTH, BCA_X, BCA_Y,
+                             BCA_YAW, bca_corner, viaduct)
 
 ICE = 'f4f5f0'
 IVORY = 'efe9dc'
@@ -1122,51 +1123,127 @@ def bca_logo(x,y,z,k=1):
     letters('BCA',x+3.587*k,y-.062,z,k*4.58,k*1.597,B,'arialbi.ttf',.054,finish='Satin')
 
 
+def bca_shell():
+    # The long roof follows Dago. The second wing turns towards the junction,
+    # with a clipped east end and a valley at the back of the main ridge.
+    edge=(BCA_X+BCA_WIDTH*cos(BCA_YAW), BCA_Y+BCA_WIDTH*sin(BCA_YAW))
+    plan=[(BCA_LEFT,BCA_Y), (BCA_X,BCA_Y), edge, (1482.97,32.348),
+          (1472.05,BCA_Y+BCA_DEPTH), (BCA_LEFT,BCA_Y+BCA_DEPTH)]
+    n=len(plan)
+    sides=[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    def extrusion(name,points,low,high,c):
+        part(name,[pos(x,y,z) for z in (low,high) for x,y in points],
+             [tuple(reversed(range(n))),tuple(range(n,2*n))]+sides,c)
+    extrusion('BCA Juanda',plan,-.24,17.08,'c4ccc9')
+    # The game and HUD use rotated rectangles for the two wings. Keep the
+    # diagonal face on its own heading to leave the parking apron accessible.
+    for i,d,key in [(0,BCA_DEPTH,'bca-juanda'),(1,7.3,'bca-finance'),
+                    (2,6.4,'bca-timur'),(3,5.31,'bca-belakang')]:
+        a,b=plan[i],plan[i+1]
+        angle=atan2(b[1]-a[1],b[0]-a[0])
+        lots[-1]['buildings'].append(dict(id=key,x=(a[0]+b[0]-sin(angle)*d)/2,
+            back=round((a[1]+b[1]+cos(angle)*d)/2,3),width=round(hypot(b[0]-a[0],b[1]-a[1]),3),
+            yaw=round(angle,6),depth=d,height=17.08,color='c4ccc9',roof='4d5056'))
+    # Narrow glazed storeys and joint lines wrap around the end walls.
+    for i in [2,3,4,5]:
+        a,b=plan[i],plan[(i+1)%n]
+        width=hypot(b[0]-a[0],b[1]-a[1])
+        with facing((a[0]+b[0])/2,(a[1]+b[1])/2,0,atan2(b[1]-a[1],b[0]-a[0])):
+            for u in row(0,width,ceil(width/1.51)):
+                block(u,-.063,8.58,width/ceil(width/1.51)-.024,.145,16.998,'d1dada')
+            for z in [4.92,8.553,13.923,16.879]:
+                block(0,-.147,z,width,.032,.034,'a2adae')
+            if i!=5:
+                for z in [2.187,6.997,11.47]:
+                    dark_glass(0,-.15,z,width-1.513,2.468,ceil(width/2),STEEL)
+    # A recessed clerestory below a dark six-sided hip roof.
+    inset=[(1453.63,11.56),(1479.9,11.56),(1487.12,24.03),
+           (1482.71,31.21),(1472.29,24.6),(1453.63,24.6)]
+    extrusion('Kaca atap',inset,17.075,17.949,G)
+    eaves=[(1453.08,10.99),(1480.255,10.99),(1487.77,24.015),
+           (1482.9,32.02),(1472.115,25.17),(1453.08,25.17)]
+    extrusion('Talang metal',eaves,17.895,18.056,'4c545a')
+    roof_pts=[(*p,18.05) for p in eaves]+[(1459.39,18.08,19.482),
+              (1475.416,18.08,19.482),(BCA_CX-1.841*sin(BCA_YAW),BCA_CY+1.841*cos(BCA_YAW),20.145)]
+    for j,face in enumerate([(0,1,7,6),(1,8,7),(1,2,8),(2,3,8),(3,4,8),(4,7,8),(4,5,6,7),(5,0,6)]):
+        part('Atap BCA',[pos(*roof_pts[i]) for i in face],[tuple(range(len(face)))],
+             ['393f48','30353d','414944','3a4149'][j%4])
+    for i,j in [(0,6),(1,7),(1,8),(2,8),(3,8),(4,8),(4,7),(5,6),(6,7),(7,8)]:
+        tube('Nok',roof_pts[i],roof_pts[j],.062,'72777e',6)
+
+
 def bca():
-    site('bca-juanda',1449.75,1488.457,'BCA Dago',1458.775,32)
-    x=1469.099
-    building('bca-juanda',x,12.328,31.512,16.65,17.08,'c4ccc9')
+    site('bca-juanda',1449.75,1488.457,'BCA Dago',1458.775,33)
+    x=(BCA_LEFT+BCA_X)/2
+    length=BCA_X-BCA_LEFT
+    y=BCA_Y
+    bca_shell()
     building('bca-atm',1452.658,1.189,4.452,4.283,2.908,'e4ded3')
-    # Aluminium cladding wraps the building. The side logo can be seen across the junction.
-    for u in row(x,31.386,20):
-        block(u,12.251,15.494,1.552,.184,3.196,'dfe4e5')
-        for h in [14.49,16.121]:
-            block(u,12.134,h,1.562,.075,.021,'a7afae')
+    # On the diagonal wing, the emblem is centred on the LED's viewing axis.
+    with facing(BCA_CX,BCA_CY,0,BCA_YAW):
+        for u in row(0,BCA_WIDTH,10):
+            block(u,-.065,8.51,BCA_WIDTH/10-.022,.148,17.126,'e1e7e7')
+        for z in [4.827,8.86,13.546,16.985]:
+            block(0,-.145,z,BCA_WIDTH,.028,.048,'8c969a')
+        for z,h in [(2.392,4.382),(6.838,3.118),(11.321,3.613)]:
+            dark_glass(0,-.164,z,12.286,h,8,'77898d')
+            block(0,-.304,z-h/2,12.639,.448,.193,'a5afb1')
+        for side in (-1,1):
+            block(side*7.441,-.227,8.482,.38,.488,17.177,'c3ccce')
+            block(side*6.232,-.228,6.689,.247,.433,13.48,'b4bfc1')
+        for u in row(0,13.093,6):
+            block(u,.528,17.493,.072,.095,.804,STEEL)
+        for u in row(0,12.29,4):
+            block(u,.26,17.132,.107,.981,.097,'838987')
+        bca_logo(-2.424,-.212,15.322)
+        block(0,-1.145,4.555,10.326,2.731,.418,'d9dfe1')
+        block(0,-2.517,4.586,10.339,.112,.206,'778891')
+        for side in (-1,1):
+            tube('Kolom',(side*4.612,-2.194,.038),(side*4.612,-2.194,4.398),.185,STEEL,12)
+    for side in (-1,1):
+        solid(BCA_CX+side*4.612*cos(BCA_YAW)+2.194*sin(BCA_YAW),
+              BCA_CY+side*4.612*sin(BCA_YAW)-2.194*cos(BCA_YAW),.37,.37)
+    # The silver facade, projecting garage canopy and ATM face Jl. Dago.
+    for u in row(x,length,18):
+        block(u,y-.071,15.478,length/18-.023,.18,3.213,'dfe4e5')
+    for h in [14.49,16.121]:
+        block(x,y-.18,h,length,.067,.027,'a7afae')
     for s in [-1,1]:
         for i in range(3):
-            block(x+s*(15.025-i*1.573),12.14,9.303,1.549,.449,9.224,'d9e1e3')
+            block(x+s*(length/2-.62-i*1.24),y-.188,9.317,1.215,.449,9.221,'d9e1e3')
         for j in range(6):
-            block(x+s*13.472,11.898,5.038+j*1.629,4.684,.042,.023,'959fa2')
-        for v in row(20.652,16.509,10):
-            block(x+s*15.736,v,8.544,.431,1.617,17.077,'d1dada')
-        for z in [4.923,8.553,13.923]:
-            block(x+s*15.964,20.652,z,.032,16.571,.034,'a2adae')
-    for v in [13.207,21.507,27.901]:
-        tube('Pipa', (1453.04,v,.109),(1453.04,v,17.186),.061,'878f94',6)
+            block(x+s*(length/2-1.86),y-.423,5.038+j*1.629,3.716,.042,.023,'959fa2')
+    for v in [11.537,18.115,24.918]:
+        tube('Pipa',(1452.657,v,.109),(1452.657,v,17.186),.061,'878f94',6)
         for z in [2.118,6.439,11.632,15.799]:
-            block(1453.089,v,z,.198,.219,.098,'717779')
-    with facing(x+15.998,20.817,0,pi/2):
-        bca_logo(-3.706,-.026,15.434,1.195)
-        dark_glass(0,-.013,10.77,12.316,4.307,7,S)
-        dark_glass(0,-.013,5.474,12.316,3.411,7,S)
-    block(x,21.271,17.423,27.479,13.245,.802,G)
-    block(x,21.271,17.94,29.647,14.876,.268,STEEL)
-    dark_glass(x,12.237,2.414,29.711,4.676,14,G)
+            block(1452.685,v,z,.201,.219,.098,'717779')
+    dark_glass(x,y-.081,2.414,length-.45,4.676,14,G)
     for z in [4.996,9.474]:
-        dark_glass(x,12.288,z+2.71,22.416,3.405,9,'667983')
-        for u in row(x,22.132,9):
-            panel('Pantulan langit',u,12.212,z+3.297,2.402,1.741,'658aa2','Satin')
-            block(u,12.128,z+2.417,1.218,.074,1.492,'53748b')
-            panel('Ventilasi',u,12.063,z+2.417,1.132,1.39,'7893a7','Satin')
-        for u in row(x,22.457,4):
-            block(u,11.987,z+2.781,.349,.571,3.314,'cecebd')
-        block(x,11.465,z,22.539,2.025,1.115,'a7aeae')
+        dark_glass(x,y-.04,z+2.71,20.214,3.405,9,'667983')
+        for u in row(x,20.064,9):
+            panel('Pantulan langit',u,y-.116,z+3.297,2.158,1.741,'658aa2','Satin')
+            block(u,y-.2,z+2.417,1.218,.074,1.492,'53748b')
+            panel('Ventilasi',u,y-.265,z+2.417,1.132,1.39,'7893a7','Satin')
+        for u in row(x,20.223,4):
+            block(u,y-.341,z+2.781,.349,.571,3.314,'cecebd')
+        block(x,y-.863,z,20.297,2.025,1.115,'a7aeae')
         for j in range(5):
-            block(x,10.356,z-.429+.285*j,22.639,.245,.218,'d6dedd')
-        for u in row(x,22.437,5):
-            block(u,10.219,z+.168,.058,.077,1.454,'849098')
-    block(1457.234,10.286,4.878,8.559,4.148,2.119,'dae1e1')
-    block(1457.236,10.296,3.785,8.57,4.219,.127,'666d6e')
+            block(x,y-1.972,z-.429+.285*j,20.411,.245,.218,'d6dedd')
+        for u in row(x,20.4,5):
+            block(u,y-2.109,z+.168,.058,.077,1.454,'849098')
+    # Recessed garage portal and a barred shutter behind the five blue diamonds.
+    block(1457.234,10.494,1.841,7.997,.199,3.782,'171c1d')
+    for u in [1453.538,1461.009]:
+        block(u,9.776,1.806,.41,1.683,3.696,'656861')
+        block(u,8.897,1.811,.486,.106,3.648,'8b8b82')
+    for z in (.259,.528,.798,1.063,1.338,1.616,1.876,2.146):
+        block(1457.234,10.372,z,7.012,.047,.022,'34393c')
+    block(1457.234,10.184,2.891,7.152,.456,1.235,'b5bcba')
+    block(1457.234,9.92,2.283,7.17,.089,.095,'595e60')
+    disc('Garasi',1457.234,9.934,2.618,.177,.177,R)
+    block(1457.234,9.909,2.618,.226,.023,.065,ICE)
+    block(1457.234,9.486,4.878,8.559,2.548,2.119,'dae1e1')
+    block(1457.236,9.496,3.785,8.57,2.619,.127,'666d6e')
     for u in row(1457.24,7.968,5):
         block(u,8.161,5.294,.938,.117,.922,'919995')
         block(u,8.071,5.294,.862,.092,.831,ICE)
@@ -1205,7 +1282,7 @@ def bca():
     wall(1462.278,1488.457,.314)
     hedge(1475.36,.473,26.173,.796,1.09)
     for i,u in enumerate(row(1475.36,25.817,24)):
-        leaves(u,.488,1.62+.054*sin(3*i),.687,.413)
+        leaves(u,.317,1.761+.054*sin(3*i),.793,.489)
     for i,u in enumerate(row(1475.339,26.177,8)):
         block(u,.139,1.361,.303,.314,.732,SLATE)
         block(u,-.038,1.362,.167,.064,.551,'d4c2a1')
@@ -1225,6 +1302,14 @@ def bca():
         if i in [1,5]:
             continue
         parked(u,5.348+.115*sin(i),['283037','d1d4d3','c2beb3','852824','f7f4ed'][i%5],.019*cos(i))
+    # The second row turns with the bank behind the planted island.
+    px,py=1490.375,14.117
+    with facing(px,py,0,BCA_YAW):
+        parking(0,0,4,2.487,4.49)
+    for i,u in enumerate(row(0,9.948,4)):
+        if i!=1:
+            parked(px+cos(BCA_YAW)*u,py+sin(BCA_YAW)*u,
+                   ['464e60','fafafa','e1e2dc','ba9674'][i],BCA_YAW,4.18)
     for u,h in [(1464.175,8.67),(1466.914,8.116),(1474.137,10.081),(1481.845,12.916),(1486.271,12.173)]:
         tree(u,1.94,h)
     shade(1452.077,11.761)

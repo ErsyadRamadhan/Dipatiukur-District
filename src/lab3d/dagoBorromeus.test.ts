@@ -133,6 +133,28 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     }
   });
 
+  it('aligns the LED pedestal with the BCA corner and leaves the ATM driveway accessible', () => {
+    const bank = lots.find(l => l.id === 'bca-juanda')!;
+    const garden = lots.find(l => l.id === 'taman-pasupati')!;
+    const wing = bank.buildings.find(b => b.id === 'bca-finance')!;
+    const base = garden.solids.find(s => s.width > 2 && s.depth > 1)!;
+    expect(wing.rotY - bank.rotY).toBeCloseTo(Math.PI / 3, 5);
+    expect(base.rotY).toBeCloseTo(wing.rotY, 5);
+    const dx = base.cx - wing.cx, dz = base.cz - wing.cz;
+    const along = dx * Math.cos(wing.rotY) - dz * Math.sin(wing.rotY);
+    const outward = dx * Math.sin(wing.rotY) + dz * Math.cos(wing.rotY) - wing.depth / 2;
+    expect(Math.abs(along)).toBeLessThan(.01);
+    expect(outward).toBeGreaterThan(15);
+    expect(surface({ x: base.cx, z: base.cz }).onRoad).toBe(false);
+    expect(queryBandungCollidersNear(base.cx, base.cz, 1).some(c => c.id.startsWith('col-' + base.id + '-'))).toBe(true);
+    const path = Array.from({ length: 27 }, (_, i) => ({
+      x: bank.entrance.x - bank.segment.normX * (i * .5 - 5.5),
+      z: bank.entrance.z - bank.segment.normZ * (i * .5 - 5.5),
+    }));
+    drive(path);
+    drive(path.reverse());
+  });
+
   it('keeps columns and parked-vehicle access out of both travel lanes from Hasanudin to the flyover', () => {
     for (const s of [LIKMI_STOP.segment, segment]) {
       for (const offset of [3.15, 6.65, -3.15, -6.65]) {

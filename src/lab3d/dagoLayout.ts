@@ -24,7 +24,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     id: string; title: string; start: number; end: number; depth: number; entry: number;
     solids: number[][]; crowns?: number[][];
     cars?: { x: number; back: number; length: number; color: string; yaw?: number }[];
-    buildings?: typeof hospitalPlan.lots[number]['buildings'];
+    buildings?: (typeof hospitalPlan.lots[number]['buildings'][number] & { yaw?: number })[];
     kerb?: number[][]; offset?: number; turn?: number[][]; busBay?: number[];
   };
   const lots: Parcel[] = plan === eastPlan ? [...eastPlan.lots, shoeShop] : plan.lots;
@@ -37,9 +37,9 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
       x: ax + dirX * (station - start + sign * across) + sign * dirZ * (plan.front + back),
       z: az + dirZ * (station - start + sign * across) - sign * dirX * (plan.front + back),
     });
-    const rect = (across: number, back: number, width: number, depth: number) => {
+    const rect = (across: number, back: number, width: number, depth: number, yaw = 0) => {
       const { x, z } = point(across, back);
-      return { cx: x, cz: z, width, depth, rotY };
+      return { cx: x, cz: z, width, depth, rotY: rotY + yaw };
     };
     return {
       id: lot.id, title: lot.title, station, rotY,
@@ -59,12 +59,12 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
         ...point(across, back), height, radius, vertical, yaw: rotY + yaw,
       })),
       buildings: (lot.buildings ?? []).map(b => ({
-        ...rect(b.x, b.back, b.width, b.depth), id: b.id, height: b.height,
+        ...rect(b.x, b.back, b.width, b.depth, b.yaw), id: b.id, height: b.height,
         colorHex: parseInt(b.color, 16), roofHex: parseInt(b.roof || b.color, 16),
         roofStyle: b.roof ? 'HIPPED' as const : 'FLAT' as const,
       })),
-      solids: lot.solids.map(([a, b, w, d], i) => ({
-        ...rect(a, b, w, d), id: 'juanda-' + lot.id + (i ? '-' + i : ''),
+      solids: lot.solids.map(([a, b, w, d, yaw], i) => ({
+        ...rect(a, b, w, d, yaw), id: 'juanda-' + lot.id + (i ? '-' + i : ''),
       })),
     };
   });

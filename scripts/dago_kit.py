@@ -20,8 +20,11 @@ def row(x, w, n):
 def block(x,y,z,w,d,h,c):
     box('Detail',x,y,z,w,d,h,c)
 
-def solid(x,y,w,d):
-    lots[-1]['solids'].append([round(v,3) for v in (x,y,w,d)])
+def solid(x,y,w,d,yaw=0):
+    footprint=[round(v,3) for v in (x,y,w,d)]
+    if yaw:
+        footprint.append(round(yaw,6))
+    lots[-1]['solids'].append(footprint)
 
 def mass(x,y,w,h,c,depth=12):
     box('Structure',x,y+depth/2,h/2-.15,w,depth,h+.3,c)
