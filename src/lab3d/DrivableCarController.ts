@@ -712,13 +712,10 @@ export function resolveCarMovement3Circle(
         ) {
           continue;
         }
-        const res = resolveCarObbVsAabb(
-          { x: boxX, z: boxZ, yaw, halfWidth, halfLength },
-          c.minX,
-          c.maxX,
-          c.minZ,
-          c.maxZ
-        );
+        const bodyBox = { x: boxX, z: boxZ, yaw, halfWidth, halfLength };
+        const res = c.obb
+          ? resolveCarObbVsObb(bodyBox, c.obb)
+          : resolveCarObbVsAabb(bodyBox, c.minX, c.maxX, c.minZ, c.maxZ);
         if (res.hit) {
           blocked = true;
           stepBlocked = true;
@@ -813,13 +810,10 @@ export function resolveMotorcycleMovementObb(
         ) {
           continue;
         }
-        const res = resolveCarObbVsAabb(
-          { x: curX, z: curZ, yaw, halfWidth, halfLength },
-          c.minX,
-          c.maxX,
-          c.minZ,
-          c.maxZ
-        );
+        const bodyBox = { x: curX, z: curZ, yaw, halfWidth, halfLength };
+        const res = c.obb
+          ? resolveCarObbVsObb(bodyBox, c.obb)
+          : resolveCarObbVsAabb(bodyBox, c.minX, c.maxX, c.minZ, c.maxZ);
         if (res.hit) {
           blocked = true;
           stepBlocked = true;

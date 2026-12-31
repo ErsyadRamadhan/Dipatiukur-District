@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { kamdagPoint, toKamdag, wcOffset } from './kamdagLayout';
+import kamdagPlan from './kamdagPlan.json';
 import {
   RENDER_DISTANCE_DEFAULT,
   RENDER_DISTANCE_MAX,
@@ -33,7 +35,6 @@ import {
   COURTYARD_EAST_BUILDING_OFFSET,
   COURTYARD_EAST_WING_Z_OFFSET,
   COURTYARD_L2_FLOOR_Y,
-  COURTYARD_BLUE_STAIR_BOUNDS,
   COURTYARD_EAST_RAMP_MIN_Z,
   COURTYARD_SOUTH_RAMP_MAX_Z,
   COURTYARD_PARKING_Y,
@@ -863,78 +864,47 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
   it('builds 4 interactive UNIKOM Courtyard WC stalls with hinged open/close doors and dynamic stall collision', () => {
     const S = COURTYARD_SOUTH_OFFSET;
-    const E = COURTYARD_EAST_BUILDING_OFFSET;
     const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
     // Player can walk through breezeway (z=27.2+S+EWZ) onto the Restroom Wing walkway (x=18.8)
     const breezeway = resolvePlayerMovement(14.5, 27.2 + S + EWZ, 18.8, 27.2 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(breezeway).toEqual({ x: 18.8, z: 27.2 + S + EWZ });
+    expect(breezeway.x).toBeCloseTo(18.8);
+    expect(breezeway.z).toBeCloseTo(27.2 + S + EWZ);
 
     // Player can walk freely down the widened empty central motorcycle aisle between left scooters & shifted UNIKOM classroom wing
     const centralBikeAisle = resolvePlayerMovement(19.0, 24.0 + S + EWZ, 19.0, 15.5 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(centralBikeAisle).toEqual({ x: 19.0, z: 15.5 + S + EWZ });
+    expect(centralBikeAisle.x).toBeCloseTo(19);
+    expect(centralBikeAisle.z).toBeCloseTo(15.5 + S + EWZ);
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
 
-    const wc0Z = COURTYARD_WC_STALLS[0].doorZ;
-    const frontOfWc0 = resolvePlayerMovement(18.8, 27.2 + S + EWZ, 18.8, wc0Z, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(frontOfWc0).toEqual({ x: 18.8, z: wc0Z });
-    expect(getCourtyardGroundY(18.8, wc0Z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
-
-    // Closed WC door blocks walking through the shifted doorway threshold (x = 20.18 + E)
-    const blockedClosed = resolvePlayerMovement(
-      19.5 + E,
-      wc0Z,
-      20.2 + E,
-      wc0Z,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false]
-    );
-    expect(blockedClosed.x).toBe(19.5 + E);
-
-    // Opening WC Pria 1 lets player walk straight through the doorway & inside the WC stall, while back wall remains solid
-    const throughDoorWc0 = resolvePlayerMovement(
-      19.5 + E,
-      wc0Z,
-      20.2 + E,
-      wc0Z,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [true, false, false, false]
-    );
-    expect(throughDoorWc0.x).toBe(20.2 + E);
-    const insideWc0 = resolvePlayerMovement(
-      20.2 + E,
-      wc0Z,
-      21.4 + E,
-      wc0Z,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [true, false, false, false]
-    );
-    expect(insideWc0.x).toBe(21.4 + E);
-    expect(getCourtyardGroundY(21.4 + E, wc0Z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
-
-    const blockedBackWall = resolvePlayerMovement(
-      21.4 + E,
-      wc0Z,
-      23.2 + E,
-      wc0Z,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [true, false, false, false]
-    );
-    expect(blockedBackWall.x).toBe(21.4 + E);
+    // Move along the local normal of each hinged door, in both states.
+    for (const stall of COURTYARD_WC_STALLS) {
+      const v = wcOffset.v + stall.doorZ;
+      const walk = (u1: number, u2: number, open: boolean) => {
+        const a = kamdagPoint(u1, v), b = kamdagPoint(u2, v);
+        const doors = [false, false, false, false];
+        doors[stall.index] = open;
+        const p = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, doors, COURTYARD_RESTROOM_TERRACE_Y);
+        return toKamdag(p.x, p.z);
+      };
+      expect(walk(-12.85, -11.95, false).u).toBeLessThanOrEqual(-12.1 - PLAYER_RADIUS + .001);
+      const inside = walk(-12.85, -10.8, true);
+      expect(inside.u).toBeCloseTo(-10.8);
+      expect(inside.v).toBeCloseTo(v);
+      const floor = kamdagPoint(inside.u, inside.v);
+      expect(getCourtyardGroundY(floor.x, floor.z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+      expect(walk(-10.8, -8.8, true).u).toBeLessThanOrEqual(-9.35 - PLAYER_RADIUS + .001);
+    }
 
     // Verify all 4 door pivots, hitboxes, interiors, and smooth hinge swing animation
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
     expect(COURTYARD_WC_STALLS).toHaveLength(4);
     for (let i = 0; i < 4; i += 1) {
-      expect(courtyard.group.getObjectByName(`CourtyardWcDoorPivot-${i}`)).toBeDefined();
+      const pivot = courtyard.group.getObjectByName(`CourtyardWcDoorPivot-${i}`)!;
+      const center = pivot.localToWorld(new THREE.Vector3(0, 0, .435));
+      const local = toKamdag(center.x, center.z);
+      expect(local.u).toBeCloseTo(-12.02);
+      expect(local.v).toBeCloseTo(wcOffset.v + COURTYARD_WC_STALLS[i].doorZ);
       expect(courtyard.group.getObjectByName(`CourtyardWcInterior-${i}`)).toBeDefined();
       expect(
         courtyard.interactables.find((o) => o.userData?.part === `COURTYARD_WC_DOOR_${i}`)
@@ -962,150 +932,38 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     courtyard.dispose();
   });
 
-  it('supports climbable blue stairs into Pasca Sarjana L2 classroom, enterable Hits Radio 103.9 FM studio, open Lorong Fotokopi/Kios Kopi, living NPCs/traffic, and expanded Dipati Ukur sidewalk', () => {
-    const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
-    // 1. Climbable blue stairs -> L2 skybridge -> L2 Classroom / Sekretariat Legislatif UNIKOM
-    const stairMidZ = (COURTYARD_BLUE_STAIR_BOUNDS.minZ + COURTYARD_BLUE_STAIR_BOUNDS.maxZ) * 0.5;
-    const stairBottomY = getCourtyardGroundY(COURTYARD_BLUE_STAIR_BOUNDS.minX, stairMidZ, 1.34);
-    const stairMidY = getCourtyardGroundY(
-      (COURTYARD_BLUE_STAIR_BOUNDS.minX + COURTYARD_BLUE_STAIR_BOUNDS.maxX) * 0.5,
-      stairMidZ,
-      1.34
-    );
-    const stairTopY = getCourtyardGroundY(COURTYARD_BLUE_STAIR_BOUNDS.maxX, stairMidZ, 3.2);
-    expect(stairBottomY).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 2);
-    expect(stairMidY).toBeGreaterThan(2.5);
-    expect(stairTopY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+  it('connects the blue stairs to both L2 classroom wings and blocks the open sides of the bridge', () => {
+    const [bottom, top, left, right] = kamdagPlan.stairs;
+    const ground = (u: number, v: number, y: number) => {
+      const p = kamdagPoint(u, v);
+      return getCourtyardGroundY(p.x, p.z, y);
+    };
+    const mid = (left + right) / 2;
+    expect(ground(bottom, mid, 1.34)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y);
+    expect(ground((bottom + top) / 2, mid, 2.2)).toBeCloseTo((COURTYARD_L2_FLOOR_Y + COURTYARD_RESTROOM_TERRACE_Y) / 2);
+    expect(ground(top, mid, 3.2)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
 
-    // Walking onto L2 skybridge & through South doorway into Left TERAS + KELAS 201 / KELAS 202
-    const skybridgeY = getCourtyardGroundY(26.0, 47.5 + R, COURTYARD_L2_FLOOR_Y);
-    expect(skybridgeY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-    const enterLeftTeras = resolvePlayerMovement(
-      25.9,
-      45.2 + R,
-      25.9,
-      43.2 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterLeftTeras).toEqual({ x: 25.9, z: 43.2 + R });
-    const enterKelas201 = resolvePlayerMovement(
-      27.2,
-      43.0 + R,
-      27.2,
-      38.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterKelas201).toEqual({ x: 27.2, z: 38.0 + R });
-    expect(getCourtyardGroundY(27.2, 38.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    // The bridge, WC and all four room thresholds use the upper collider set.
+    for (const [u, v1, v2] of [[-7.3, 8.5, 13.8], [-11.96, 6.4, 4.8], [-6.49, 6.4, 4.8],
+      [-10.13, 13.8, 16], [-.79, 13.8, 17.2], [1.384, 13.8, 17.2]]) {
+      const a = kamdagPoint(u, v1), b = kamdagPoint(u, v2);
+      const p = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
+      expect(p.x).toBeCloseTo(b.x);
+      expect(p.z).toBeCloseTo(b.z);
+      expect(ground(u, v2, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
+    }
+    const a = kamdagPoint(-7, 11.55), b = kamdagPoint(-5.55, 11.55);
+    const rail = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
+    expect(toKamdag(rail.x, rail.z).u).toBeLessThanOrEqual(-5.8 - PLAYER_RADIUS + .001);
+  });
 
-    const walkLeftTerasTo202 = resolvePlayerMovement(
-      27.2,
-      43.0 + R,
-      33.0,
-      43.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(walkLeftTerasTo202).toEqual({ x: 33.0, z: 43.0 + R });
-    const enterKelas202 = resolvePlayerMovement(
-      33.0,
-      43.0 + R,
-      33.0,
-      38.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterKelas202).toEqual({ x: 33.0, z: 38.0 + R });
-    expect(getCourtyardGroundY(33.0, 38.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-
-    // Walking South across Skybridge -> Right TERAS -> WC L2, KELAS 203, & KELAS 204
-    const enterRightTeras = resolvePlayerMovement(
-      25.9,
-      48.0 + R,
-      27.0,
-      52.8 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterRightTeras).toEqual({ x: 27.0, z: 52.8 + R });
-    const enterL2Wc = resolvePlayerMovement(
-      27.0,
-      52.8 + R,
-      27.0,
-      58.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterL2Wc).toEqual({ x: 27.0, z: 58.0 + R });
-    expect(getCourtyardGroundY(27.0, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-
-    const enterKelas203 = resolvePlayerMovement(
-      33.65,
-      52.8 + R,
-      33.65,
-      58.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterKelas203).toEqual({ x: 33.65, z: 58.0 + R });
-    expect(getCourtyardGroundY(33.65, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-
-    const enterKelas204 = resolvePlayerMovement(
-      41.35,
-      52.8 + R,
-      41.35,
-      58.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(enterKelas204).toEqual({ x: 41.35, z: 58.0 + R });
-    expect(getCourtyardGroundY(41.35, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-
-    // L2 skybridge East parapet prevents falling off into inner atrium
-    const blockedL2Rail = resolvePlayerMovement(
-      26.8,
-      48.0 + R,
-      27.9,
-      48.0 + R,
-      PLAYER_RADIUS,
-      LAB_COLLIDERS,
-      true,
-      [false, false, false, false],
-      COURTYARD_L2_FLOOR_Y
-    );
-    expect(blockedL2Rail.x).toBe(26.8);
-
-    // 2. Enterable Gedung Hits Radio 103.9 FM Studio through East doorway (z = 18.2), seamlessly connected South into Pos Satpam room
+  it('supports the Hits Radio studio, Fotokopi and Kios Kopi, the campus NPCs and the Dipati Ukur sidewalk', () => {
     const enterRadioStudio = resolvePlayerMovement(-12.2, 18.2, -14.5, 18.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(enterRadioStudio).toEqual({ x: -14.5, z: 18.2 });
+    expect(enterRadioStudio.x).toBeCloseTo(-14.5, 6);
+    expect(enterRadioStudio.z).toBeCloseTo(18.2, 6);
     const intoUnifiedSatpam = resolvePlayerMovement(-16.0, 22.0, -16.0, 27.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(intoUnifiedSatpam).toEqual({ x: -16.0, z: 27.5 });
+    expect(intoUnifiedSatpam.x).toBeCloseTo(-16, 6);
+    expect(intoUnifiedSatpam.z).toBeCloseTo(27.5, 6);
     const blockedSatpamSouthWall = resolvePlayerMovement(-16.0, 30.8, -16.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedSatpamSouthWall.z).toBe(30.8);
     expect(computeHitsRadioProximity(-16.0, 18.2, true, false)).toBe(1.0);
@@ -1116,7 +974,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const walkToKios = resolvePlayerMovement(-8.9, 6.0, -8.9, 2.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(walkToKios).toEqual({ x: -8.9, z: 2.0 });
     const blockedKiosCounter = resolvePlayerMovement(-8.9, 1.2, -8.9, -0.4, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedKiosCounter.z).toBe(1.2);
+    // Swept movement can advance up to one substep from the counter face.
+    expect(blockedKiosCounter.z).toBeGreaterThanOrEqual(.08 + PLAYER_RADIUS);
+    expect(blockedKiosCounter.z).toBeLessThan(.08 + PLAYER_RADIUS + .18);
 
     // 4. Verify 3D scene nodes & interactables for living world + all 3 courtyard expansions
     const scene = new THREE.Scene();
@@ -1620,8 +1480,24 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     ).toBeGreaterThan(-85.8 + sx);
   });
 
-  it('keeps courtyard props, L2 classroom furniture, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {
+  it('keeps rotated furniture solid and the L2 aisles open in both Kamdag wings', () => {
     const wcClosed = [false, false, false, false] as const;
+    // Both classroom orientations have a clear aisle between the desks.
+    const upperMove = (u: number, v: number, du: number, dv: number) => {
+      const a = kamdagPoint(u, v), b = kamdagPoint(u + du, v + dv);
+      const next = resolvePlayerMovement(a.x, a.z, b.x, b.z, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, COURTYARD_L2_FLOOR_Y);
+      return toKamdag(next.x, next.z);
+    };
+    expect(upperMove(-11.96, -2.25, -1.25, 0).u).toBeGreaterThan(-12.56);
+    expect(upperMove(-11.96, -.55, -1.15, 0).u).toBeGreaterThan(-12.45);
+    expect(upperMove(-11.96, 4.6, 0, -5.15).v).toBeCloseTo(-.55);
+    expect(upperMove(-5.14, 17.2, 0, 1.15).v).toBeLessThan(17.70);
+    expect(upperMove(-.79, 17.2, -4.35, 0).u).toBeCloseTo(-5.14);
+    expect(upperMove(-10.5, 16, -1.1, 0).u).toBeGreaterThan(-11.32);
+    expect(upperMove(-10.8, 18, .65, 0).u).toBeLessThan(-10.21);
+  });
+
+  it('keeps courtyard props, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {
     const S = COURTYARD_SOUTH_OFFSET;
     const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
     const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
@@ -1639,34 +1515,6 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(
       resolvePlayerMovement(-15.7, 23.6 + S, -15.7, 24.45 + S, PLAYER_RADIUS, LAB_COLLIDERS, true).z
     ).toBe(23.6 + S);
-
-    // 2. L2 Pasca Sarjana Classrooms 201-204 podiums & desks solid; center aisle clear; L2 WC vanity & divider solid
-    const l2Y = COURTYARD_L2_FLOOR_Y;
-    // Room 201 podium at (26.05, 35.07 + R) and left student desk at (26.15, 36.77 + R)
-    expect(
-      resolvePlayerMovement(27.3, 35.07 + R, 26.05, 35.07 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
-    ).toBe(27.3);
-    expect(
-      resolvePlayerMovement(27.3, 36.77 + R, 26.15, 36.77 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
-    ).toBe(27.3);
-    // Room 201 center aisle (x = 27.3) remains walkable from corridor entry through desks
-    expect(
-      resolvePlayerMovement(27.3, 40.8 + R, 27.3, 36.5 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y)
-    ).toEqual({ x: 27.3, z: 36.5 + R });
-    // Room 203 student desk at (32.5, 59.33 + R) blocked; center aisle (33.65) clear
-    expect(
-      resolvePlayerMovement(33.65, 59.33 + R, 32.5, 59.33 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
-    ).toBe(33.65);
-    expect(
-      resolvePlayerMovement(33.65, 55.2 + R, 33.65, 59.8 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y)
-    ).toEqual({ x: 33.65, z: 59.8 + R });
-    // L2 WC washbasin vanity & cubicle divider
-    expect(
-      resolvePlayerMovement(26.0, 57.5 + R, 24.9, 57.5 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
-    ).toBe(26.0);
-    expect(
-      resolvePlayerMovement(26.4, 61.0 + R, 27.05, 61.0 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
-    ).toBe(26.4);
 
     // 3. UNIKOM SPG Parking Lot: black MPV, guard booth, dark garage
     expect(

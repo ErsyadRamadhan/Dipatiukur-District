@@ -29,6 +29,10 @@ import {
   UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from '../../lab3d/labLayout';
+import kamdagPlan from '../../lab3d/kamdagPlan.json';
+import {
+  isOnKamdagDeck, kamdagCodeLabs, kamdagParking, kamdagStairs, toKamdag,
+} from '../../lab3d/kamdagLayout';
 import { closestFloor, inForklik } from '../../lab3d/forklikFloors';
 import {
   BANDUNG_BUILDING_FOOTPRINTS,
@@ -290,8 +294,7 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   },
   {
     id: 'kampus-kelas',
-    x: 20.4,
-    z: 49.05,
+    ...kamdagStairs,
     label: 'K',
     color: CATEGORY_VISUALS.KAMPUS.color,
     shape: CATEGORY_VISUALS.KAMPUS.shape,
@@ -303,8 +306,7 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   },
   {
     id: 'kamdag',
-    x: 37.6,
-    z: 51.15,
+    ...kamdagParking,
     label: 'K',
     color: CATEGORY_VISUALS.KAMPUS.color,
     shape: CATEGORY_VISUALS.KAMPUS.shape,
@@ -312,6 +314,18 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     tint: '#60a5fa',
     title: 'Kamdag UNIKOM',
     subtitle: 'Parkir motor dan pintu keluar Jl. Dago',
+    category: 'KAMPUS',
+  },
+  {
+    id: 'kamdag-codelabs',
+    ...kamdagCodeLabs,
+    label: 'C',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
+    sprite: 'radar_office',
+    tint: '#60a5fa',
+    title: 'UNIKOM CodeLabs',
+    subtitle: 'Halaman dalam Kampus Dago',
     category: 'KAMPUS',
   },
   {
@@ -684,21 +698,16 @@ export function getMinimapZoneLabel(
   if (x >= -20.5 && x <= -12.8 && z >= 11.8 && z <= 24.6) {
     return 'GEDUNG HITS RADIO 103.9';
   }
-  if (y >= 4.2 && x >= 22.8 && x <= 46.0 && z >= 28.0 && z <= 70.0) {
-    if (
-      x >= 24.2 &&
-      x <= 29.9 &&
-      z >= 54.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z &&
-      z <= 62.8 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z
-    ) {
-      return 'WC LANTAI 2 · KAMPUS DAGO';
-    }
+  const { u, v } = toKamdag(x, z);
+  if (y >= 4.2 && isOnKamdagDeck(u, v)) {
+    if (u < -8.3 && v > 14.6) return 'WC LANTAI 2 · KAMPUS DAGO';
     return 'KELAS L2 · PASCA SARJANA';
   }
-  if (x >= 46 && x <= 72.6 && Math.abs(z - (58.84 + (x - 72.63) * .464)) < 4.8) {
+  if (u >= 4.6 && u <= kamdagPlan.gate + 1.8 && Math.abs(v) < 3.8) {
     return 'KAMDAG · PINTU JL. DAGO';
   }
-  if (x >= 27.5 && x < 46 && z >= 39.8 && z < 57.3) return 'KAMDAG · PARKIR MOTOR';
+  if (u >= -3.75 && u < 4.6 && v >= -3.8 && v < 13) return 'KAMDAG · PARKIR MOTOR';
+  if (u >= -16 && u < -3.75 && v > 9.5 && v < 12.8) return 'KAMDAG · PARKIR MOTOR';
   if (x >= -26.0 && x <= 46.0 && z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z && z <= 68.0) {
     return 'LAPANG PARKIR · KAMPUS DAGO';
   }
@@ -711,7 +720,7 @@ export function getMinimapZoneLabel(
 }
 
 const LAB_MAP_BLIPS: readonly RadarBlip[] = [
-  ...LAB_LEGEND_ITEMS.filter(item => item.id === DAGO_SHOE_SHOP.id),
+  ...LAB_LEGEND_ITEMS.filter(item => item.id === DAGO_SHOE_SHOP.id || item.id === 'kamdag-codelabs'),
   ...FUEL_STOPS,
   { x: 0, z: 0, label: 'PC', color: CATEGORY_VISUALS.KAMPUS.color, shape: 'square', sprite: 'radar_laptop', tint: '#60a5fa', clampToEdge: true },
   { x: -11.4, z: 32.8, label: 'B', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond', sprite: 'radar_bat_club_property', tint: '#6ee5b5' },
@@ -1262,19 +1271,28 @@ function drawLabWorldLayer(
   drawWorldBuilding(ctx, -16.8, 25.2, -13.0, 31.8, '#233b3e'); // Pos Satpam
   drawWorldBuilding(ctx, -23.2, -13.4, -15.8, 3.6, '#3a3c3f'); // Unikommart
   drawWorldBuilding(ctx, -25.0, 3.6, -23.3, 10.4, '#2a2d28'); // HIMA Pergola
-  drawWorldBuilding(ctx, 24.4, 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 36.0, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#35373a');
-  drawWorldBuilding(ctx, 23.45, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 27.6, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
-  drawWorldBuilding(ctx, 24.2, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 45.2, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#35373a');
-  drawWorldBuilding(ctx, 22.8, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 29.8, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
-
-  drawWorldBuilding(ctx, 36, 34.8, 48.1, 39.85, '#35373a');
-  // The light strip passes beneath the skybridge and out between both booths.
+  // Solid roof silhouette with two recesses at the bridge and a stepped
+  // CodeLabs facade. The lighter passage runs at ground level below it.
   ctx.save();
-  ctx.strokeStyle = '#839994';
+  ctx.translate(kamdagPlan.origin[0], kamdagPlan.origin[1]);
+  ctx.rotate(kamdagPlan.angle);
+  ctx.fillStyle = '#35373a';
+  for (const [u1, u2, v1, v2] of kamdagPlan.roofs) {
+    ctx.fillRect(u1, v1, u2 - u1, v2 - v1);
+  }
+  const [u1, u2, v1, v2] = kamdagPlan.stairs;
+  ctx.fillStyle = '#608aba';
+  ctx.fillRect(u1, v1, u2 - u1, v2 - v1);
+  ctx.restore();
+  ctx.save();
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 3.1;
   ctx.beginPath();
   KAMDAG_PASSAGE.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.z) : ctx.lineTo(p.x, p.z));
+  ctx.strokeStyle = '#839994';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.strokeStyle = '#43b9ea';
+  ctx.lineWidth = .65;
   ctx.stroke();
   ctx.restore();
 

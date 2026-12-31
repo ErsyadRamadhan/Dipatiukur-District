@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { COURTYARD_L2_FLOOR_Y, COURTYARD_RESTROOM_TERRACE_Y } from './labLayout';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import plan from './kamdagPlan.json';
+import { kamdagPoint, kamdagYaw } from './kamdagLayout';
 
 // Approximate the diffuse light from the Blender ceiling panels, including at
 // night. Keep the vertex colours and baked contact shadows, and avoid adding
@@ -21,14 +22,15 @@ function withCeilingLight(source: THREE.MeshStandardMaterial) {
         #include <emissivemap_fragment>
         float height = vRoomPos.y - classFloor;
         float light;
+        // Project onto V so the row of lamps follows each rotated wing.
+        vec2 delta = vRoomPos.xz - vec2(${plan.origin[0]}, ${plan.origin[1]});
+        float v = dot(delta, vec2(${-Math.sin(plan.angle)}, ${Math.cos(plan.angle)}));
         if (height > -0.1) {
-          // Both sets of classrooms face the central walkway.
-          float toAisle = abs(vRoomPos.z - 51.2);
-          float room = smoothstep(5.5, 7.2, toAisle);
+          float room = 1.0 - smoothstep(4.6, 5.5, v) + smoothstep(14.2, 15.1, v);
           float ceiling = 1.0 - smoothstep(3.16, 3.26, height);
           light = (0.08 + 0.24 * room) * ceiling;
         } else {
-          float toPortico = abs(vRoomPos.z - 56.1);
+          float toPortico = abs(v - 13.94);
           light = 0.19 * (1.0 - smoothstep(0.45, 2.1, toPortico));
         }
         totalEmissiveRadiance += diffuseColor.rgb * light * vec3(1.0, 0.96, 0.89);
@@ -37,7 +39,7 @@ function withCeilingLight(source: THREE.MeshStandardMaterial) {
   return lit;
 }
 
-/** The GLB and its interaction plan use world X/Z, with zero at the L1 paving. */
+/** The GLB uses world X/Z. Interaction anchors use the same frame as the floor plan. */
 export function buildKamdag(loadExternalModels: boolean) {
   const group = new THREE.Group();
   group.name = 'PascaSarjanaCourtyardWing';
@@ -64,13 +66,16 @@ export function buildKamdag(loadExternalModels: boolean) {
   // keep sitting, camera orientation and multiplayer occupancy per chair.
   const target = new THREE.BoxGeometry(.48, .55, .46);
   const invisible = new THREE.MeshBasicMaterial({ visible: false });
-  const interactables = plan.seats.map(([room, x, z, sign], i) => {
+  const interactables = plan.seats.map(([room, u, v, du, dv], i) => {
+    const { x, z } = kamdagPoint(u, v);
+    const yaw = Math.atan2(du, dv) + kamdagYaw;
     const seat = new THREE.Mesh(target, invisible);
     seat.name = 'KelasL2Chair-' + i;
     seat.position.set(x, COURTYARD_L2_FLOOR_Y - group.position.y + .64, z);
+    seat.rotation.y = yaw;
     seat.userData = {
       part: 'COURTYARD_KELAS_SEAT',
-      seatPose: { x, y: COURTYARD_L2_FLOOR_Y + 1.24, z, yaw: sign === 1 ? 0 : Math.PI, floor: 2 },
+      seatPose: { x, y: COURTYARD_L2_FLOOR_Y + 1.24, z, yaw, floor: 2 },
     };
     section('KelasL2Room' + room).add(seat);
     return seat;
@@ -133,9 +138,10 @@ export function buildKamdag(loadExternalModels: boolean) {
     canopy.name = 'Kamdag-Angsana';
     canopy.castShadow = canopy.receiveShadow = true;
     const dummy = new THREE.Object3D();
-    plan.crowns.forEach(([x, z, h, radius, vertical, yaw], i) => {
+    plan.crowns.forEach(([u, v, h, radius, vertical, yaw], i) => {
+      const { x, z } = kamdagPoint(u, v);
       dummy.position.set(x, h, z);
-      dummy.rotation.y = yaw;
+      dummy.rotation.y = yaw + kamdagYaw;
       dummy.scale.set(radius, vertical, radius);
       dummy.updateMatrix();
       canopy!.setMatrixAt(i, dummy.matrix);

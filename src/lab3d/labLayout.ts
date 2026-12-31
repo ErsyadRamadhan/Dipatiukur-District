@@ -1,6 +1,9 @@
 import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './tomoroFrontage';
 import { JACKAL, jackalSurface } from './jackalLayout';
 import kamdagPlan from './kamdagPlan.json';
+import {
+  inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, siteCollider, toKamdag, wcCollider,
+} from './kamdagLayout';
 import { HITS, grade, hitsPassageY } from './hitsRadioLayout';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
@@ -8,7 +11,6 @@ import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistr
 import {
   getDagoGroundOffset,
   getMonjuGroundOffset,
-  isOnMonjuMound,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
   SIMPANG_DAGO_MCD_ACCESS,
@@ -199,26 +201,6 @@ export const LAB_VERANDA_STAIR_BOUNDS = {
 } as const;
 export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_PARKING_Y + 0.16;
 export const COURTYARD_L2_FLOOR_Y = COURTYARD_PARKING_Y + 3.79;
-export const COURTYARD_BLUE_STAIR_BOUNDS = {
-  minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, // 21.40 (bottom stair mouth on terrace)
-  maxX: 21.55 + COURTYARD_EAST_BUILDING_OFFSET, // 24.15 (top step onto L2 skybridge)
-  minZ: 22.9 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 46.10
-  maxZ: 24.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 48.00
-} as const;
-export const COURTYARD_L2_WALK_BOUNDS = {
-  skybridgeMinX: 23.45,
-  skybridgeMaxX: 27.6,
-  skybridgeMinZ: 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-  skybridgeMaxZ: 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-  leftWingMinX: 24.4,
-  leftWingMaxX: 36.0,
-  leftWingMinZ: 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-  leftWingMaxZ: 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-  rightWingMinX: 24.2,
-  rightWingMaxX: 45.2,
-  rightWingMinZ: 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-  rightWingMaxZ: 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
-} as const;
 export const COURTYARD_EAST_RAMP_MIN_X = 15.8;
 export const COURTYARD_EAST_RAMP_MAX_X = 20.4;
 export const COURTYARD_SOUTH_RAMP_MIN_Z =
@@ -236,68 +218,18 @@ export interface CourtyardWcStallSpec {
   label: string;
   gender: 'MALE' | 'FEMALE';
   toiletStyle: 'SIT' | 'SQUAT';
-  doorX: number;
+  /** Door and interior coordinates in the hinged WC module's own frame. */
   doorZ: number;
   doorHalfWidth: number;
   minZ: number;
   maxZ: number;
-  interiorMinX: number;
-  interiorMaxX: number;
 }
 
 export const COURTYARD_WC_STALLS: readonly CourtyardWcStallSpec[] = [
-  {
-    index: 0,
-    label: 'WC Pria 1',
-    gender: 'MALE',
-    toiletStyle: 'SIT',
-    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
-    doorZ: 30.85 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    doorHalfWidth: 0.45,
-    minZ: 30.22 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    maxZ: 31.46 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
-    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
-  },
-  {
-    index: 1,
-    label: 'WC Pria 2',
-    gender: 'MALE',
-    toiletStyle: 'SQUAT',
-    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
-    doorZ: 32.15 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    doorHalfWidth: 0.45,
-    minZ: 31.54 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    maxZ: 33.16 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
-    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
-  },
-  {
-    index: 2,
-    label: 'WC Wanita 1',
-    gender: 'FEMALE',
-    toiletStyle: 'SIT',
-    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
-    doorZ: 34.25 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    doorHalfWidth: 0.45,
-    minZ: 33.24 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    maxZ: 34.86 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
-    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
-  },
-  {
-    index: 3,
-    label: 'WC Wanita 2',
-    gender: 'FEMALE',
-    toiletStyle: 'SQUAT',
-    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
-    doorZ: 35.55 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    doorHalfWidth: 0.45,
-    minZ: 34.94 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    maxZ: 36.18 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
-    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
-    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
-  },
+  { index: 0, label: 'WC Pria 1', gender: 'MALE', toiletStyle: 'SIT', doorZ: 30.85, doorHalfWidth: .45, minZ: 30.22, maxZ: 31.46 },
+  { index: 1, label: 'WC Pria 2', gender: 'MALE', toiletStyle: 'SQUAT', doorZ: 32.15, doorHalfWidth: .45, minZ: 31.54, maxZ: 33.16 },
+  { index: 2, label: 'WC Wanita 1', gender: 'FEMALE', toiletStyle: 'SIT', doorZ: 34.25, doorHalfWidth: .45, minZ: 33.24, maxZ: 34.86 },
+  { index: 3, label: 'WC Wanita 2', gender: 'FEMALE', toiletStyle: 'SQUAT', doorZ: 35.55, doorHalfWidth: .45, minZ: 34.94, maxZ: 36.18 },
 ];
 
 /**
@@ -311,39 +243,14 @@ export function isInsideLabRoom(x: number, z: number): boolean {
   );
 }
 
-/**
- * Returns true if (x, z) lies inside the climbable blue staircase linking L1 terrace to L2 skybridge.
- */
 export function isOnCourtyardBlueStairs(x: number, z: number): boolean {
-  return (
-    x >= COURTYARD_BLUE_STAIR_BOUNDS.minX - 0.15 &&
-    x <= COURTYARD_BLUE_STAIR_BOUNDS.maxX + 0.15 &&
-    z >= COURTYARD_BLUE_STAIR_BOUNDS.minZ - 0.08 &&
-    z <= COURTYARD_BLUE_STAIR_BOUNDS.maxZ + 0.08
-  );
+  const { u, v } = toKamdag(x, z);
+  return inKamdagRect(u, v, kamdagPlan.stairs, .08);
 }
 
-/**
- * Returns true if (x, z) lies on the L2 skybridge deck, Left Wing (Left TERAS + KELAS 201/202),
- * or Right Wing (Right TERAS + WC L2 + KELAS 203/204).
- */
 export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
-  const onSkybridge =
-    x >= COURTYARD_L2_WALK_BOUNDS.skybridgeMinX - 0.1 &&
-    x <= COURTYARD_L2_WALK_BOUNDS.skybridgeMaxX + 0.1 &&
-    z >= COURTYARD_L2_WALK_BOUNDS.skybridgeMinZ - 0.1 &&
-    z <= COURTYARD_L2_WALK_BOUNDS.skybridgeMaxZ + 0.1;
-  const inLeftWing =
-    x >= COURTYARD_L2_WALK_BOUNDS.leftWingMinX - 0.1 &&
-    x <= COURTYARD_L2_WALK_BOUNDS.leftWingMaxX + 0.1 &&
-    z >= COURTYARD_L2_WALK_BOUNDS.leftWingMinZ - 0.1 &&
-    z <= COURTYARD_L2_WALK_BOUNDS.leftWingMaxZ + 0.1;
-  const inRightWing =
-    x >= COURTYARD_L2_WALK_BOUNDS.rightWingMinX - 0.1 &&
-    x <= COURTYARD_L2_WALK_BOUNDS.rightWingMaxX + 0.1 &&
-    z >= COURTYARD_L2_WALK_BOUNDS.rightWingMinZ - 0.1 &&
-    z <= COURTYARD_L2_WALK_BOUNDS.rightWingMaxZ + 0.1;
-  return onSkybridge || inLeftWing || inRightWing;
+  const { u, v } = toKamdag(x, z);
+  return isOnKamdagDeck(u, v);
 }
 
 /**
@@ -357,9 +264,19 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   if (x >= apron.start && x <= apron.end && z >= apron.minZ && z <= apron.maxZ) {
     return COURTYARD_RESTROOM_TERRACE_Y - apron.drop * (apron.end - x) / (apron.end - apron.start);
   }
-  const ramp = kamdagPlan.ramp;
-  if (x >= ramp.start && x <= ramp.end && z >= ramp.minZ && z <= ramp.maxZ) {
-    return COURTYARD_RESTROOM_TERRACE_Y - ramp.drop * (x - ramp.start) / (ramp.end - ramp.start);
+  if (x >= 17 && x < 76 && z >= 30 && z <= 72) {
+    const { u, v } = toKamdag(x, z);
+    const { stairs, ramp, paving } = kamdagPlan;
+    if (inKamdagRect(u, v, stairs, .08)) {
+      const t = Math.max(0, Math.min(1, (u - stairs[0]) / (stairs[1] - stairs[0])));
+      return COURTYARD_RESTROOM_TERRACE_Y + t * (COURTYARD_L2_FLOOR_Y - COURTYARD_RESTROOM_TERRACE_Y);
+    }
+    // Both levels occupy the same footprint above the motorcycle passage.
+    if (currentGroundY >= 3 && isOnKamdagDeck(u, v)) return COURTYARD_L2_FLOOR_Y;
+    if (paving.some(rect => inKamdagRect(u, v, rect, .02)) || isOnKamdagDeck(u, v)) {
+      const t = Math.max(0, Math.min(1, (u - ramp.start) / (ramp.end - ramp.start)));
+      return COURTYARD_RESTROOM_TERRACE_Y - ramp.drop * t;
+    }
   }
   if (z >= -89.4 && z <= -63.8 && x >= -29.6 + DIPATI_UKUR_SHIFT_X && x <= -8.2 + DIPATI_UKUR_SHIFT_X)
     return COURTYARD_UPPER_Y + .08;
@@ -722,19 +639,6 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return LAB_FLOOR_Y;
   }
 
-  // Enter the stairs from the west. Someone passing under the top steps on
-  // the way out to Dago must stay on L1.
-  if (isOnCourtyardBlueStairs(x, z) && (currentGroundY >= 3 || x < COURTYARD_BLUE_STAIR_BOUNDS.maxX - 1)) {
-    const span = COURTYARD_BLUE_STAIR_BOUNDS.maxX - COURTYARD_BLUE_STAIR_BOUNDS.minX;
-    const t = Math.max(0, Math.min(1, (x - COURTYARD_BLUE_STAIR_BOUNDS.minX) / span));
-    return COURTYARD_RESTROOM_TERRACE_Y + t * (COURTYARD_L2_FLOOR_Y - COURTYARD_RESTROOM_TERRACE_Y);
-  }
-
-  // L2 Pasca Sarjana Skybridge & Enterable Classroom (only active once player climbed above y = 3.0m)
-  if (currentGroundY >= 3.0 && isOnCourtyardL2Footprint(x, z)) {
-    return COURTYARD_L2_FLOOR_Y;
-  }
-
   // Raised concrete terrace along Kelas, central motorcycle aisle (starting after tanjakan top landing), breezeway & WC (+0.16m step)
   if (
     (x >= 20.4 && z >= COURTYARD_SOUTH_RAMP_MAX_Z - 0.1) ||
@@ -1035,6 +939,8 @@ export function getWorkstationSlot(pcId: WorkstationId): WorkstationSlot {
 }
 
 export interface AabbCollider2D {
+  /** For rotated surfaces, min/max bound the box for the broad phase only. */
+  obb?: ReturnType<typeof siteCollider>['obb'];
   id: string;
   minX: number;
   maxX: number;
@@ -1122,7 +1028,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
   { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
   { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
-  { id: 'courtyard-kelas-north-wall', minX: 20.45, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.3, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.35 },
+  { id: 'courtyard-kelas-north-wall', minX: 20.45, maxX: 24.74, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.3, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.35 },
   { id: 'luar-lab-east-bikes', minX: 18.2, maxX: 20.4, minZ: 10.8, maxZ: 19.8 },
   // 3 LUAR LAB tree-ring concrete benches in the denah 2+1 triangle formation
   { id: 'tree-bench-east', minX: 3.4, maxX: 5.8, minZ: 13.6, maxZ: 16.0 },
@@ -1577,7 +1483,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Colonial South Villa main masonry body behind East front fence (x = -21.8..-11.6, z = 63.7+KZ..77.5+KZ; keeps z < 63.7+KZ courtyard parking clear!)
   { id: 'dipati-east-south-villa-core', minX: -21.8, maxX: -11.6, minZ: 63.7 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 77.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // L1 wings, veranda, trees and parked bikes leave a through route to the Juanda booths.
-  ...kamdagPlan.solids,
+  ...kamdagGround,
   // East sidewalk PJU streetlamps & utility pole trunks along Straight Dipati Ukur corridor (x=-31.82 / -30.55 + DIPATI_UKUR_SHIFT_X)
   ...([-270.0, -246.0, -222.0, -174.0, -162.5, -124.4, -113.4, -89.5, -60.0, -32.0, -18.0, -8.5, 22.0, 54.0, 82.0] as const).map((pz, idx) => ({
     id: `dipati-east-util-pole-${idx}`,
@@ -1596,119 +1502,27 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Blue staircase side parapets guiding player cleanly up the 15 steps into L2 skybridge
-  { id: 'courtyard-blue-stair-parapet-n', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 22.68 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.98 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-blue-stair-parapet-s', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 24.72 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 25.02 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Limit headroom below the rising stair. Upstairs uses separate colliders.
-  { id: 'kamdag-stair-soffit', minX: COURTYARD_BLUE_STAIR_BOUNDS.maxX - 1.16,
-    maxX: COURTYARD_BLUE_STAIR_BOUNDS.maxX - 1, minZ: COURTYARD_BLUE_STAIR_BOUNDS.minZ,
-    maxZ: COURTYARD_BLUE_STAIR_BOUNDS.maxZ },
-  // Rear terrace scooter parked beside breezeway stairs
-  { id: 'courtyard-east-breezeway-bike', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 19.8 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 21.25 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Only the north wall of the WC wing is solid here. The rest is open below the bridge.
-  { id: 'courtyard-wc-north-end', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 29.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 30.22 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Restroom front parked scooter row — leaves spacious walkway x: 17.45..22.7 clear & stops before SE L-corner!
+  // The two rear scooters end before the relocated foot of the stair.
+  { id: 'courtyard-east-breezeway-bike', minX: 20.4, maxX: 22.3, minZ: 39.95, maxZ: 42.45 },
   { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Restroom Wing back & south structural walls (extended cleanly to expanded South wall)
-  { id: 'courtyard-wc-east-back', minX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 29.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  { id: 'courtyard-wc-south-end', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 36.18 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // Front wall piers between the 4 WC doorways
-  { id: 'courtyard-wc-pier-0', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 30.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-pier-1', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 31.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 31.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-pier-2', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 32.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 33.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-pier-3', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 35.1 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-pier-4', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 36.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 36.25 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Interior partition walls separating the 4 WC stalls
-  { id: 'courtyard-wc-div-01', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 31.46 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 31.54 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-div-12', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 33.16 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 33.24 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  { id: 'courtyard-wc-div-23', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 34.86 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.94 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  wcCollider('east-back', 22.85, 23.78, 29.5, 36.5),
+  wcCollider('north-end', 20.1, 22.9, 29.5, 30.22),
+  wcCollider('south-end', 20.1, 22.9, 36.18, 36.5),
+  ...COURTYARD_WC_STALLS.flatMap((stall, i) => {
+    const previous = COURTYARD_WC_STALLS[i - 1];
+    const start = previous ? previous.doorZ + previous.doorHalfWidth : stall.minZ;
+    const piers = [wcCollider('pier-' + i, 20.1, 20.28, start, stall.doorZ - stall.doorHalfWidth)];
+    if (i) piers.push(wcCollider('div-' + (i - 1) + i, 20.1, 22.9, stall.minZ - .08, stall.minZ));
+    return piers;
+  }),
+  wcCollider('pier-4', 20.1, 20.28, 36, 36.18),
 ];
 
 export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_WC_STALLS.map(
-  (stall) => ({
-    id: `courtyard-wc-door-${stall.index}`,
-    minX: stall.doorX - 0.08,
-    maxX: stall.doorX + 0.08,
-    minZ: stall.doorZ - stall.doorHalfWidth,
-    maxZ: stall.doorZ + stall.doorHalfWidth,
-  })
+  ({ index, doorZ, doorHalfWidth }) => wcCollider('door-' + index, 20.1, 20.26, doorZ - doorHalfWidth, doorZ + doorHalfWidth)
 );
 
-function buildL2ClassroomFurnitureColliders(
-  roomCode: string,
-  centerX: number,
-  frontWallZ: number,
-  dir: 1 | -1
-): AabbCollider2D[] {
-  const r = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
-  const podiumX = centerX - dir * 1.25;
-  const podiumZ = frontWallZ + dir * 1.35 + r;
-  const list: AabbCollider2D[] = [
-    {
-      id: `l2-room-${roomCode}-podium`,
-      minX: podiumX - 0.625,
-      maxX: podiumX + 0.625,
-      minZ: podiumZ - 0.34,
-      maxZ: podiumZ + 0.34,
-    },
-  ];
-  const deskCols = [centerX - 1.15, centerX + 1.15] as const;
-  const deskOffsets = [3.05, 4.7, 6.35] as const;
-  let idx = 1;
-  for (const dOff of deskOffsets) {
-    const rz = frontWallZ + dir * dOff + r;
-    for (const cx of deskCols) {
-      list.push({
-        id: `l2-room-${roomCode}-desk-${idx}`,
-        minX: cx - 0.66,
-        maxX: cx + 0.66,
-        minZ: rz - 0.31,
-        maxZ: rz + 0.31,
-      });
-      idx += 1;
-    }
-  }
-  return list;
-}
-
-// Dedicated L2 H-shaped Pasca Sarjana Skybridge & 5 Enterable Rooms colliders (active when player groundY >= 3.0m)
-export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = [
-  // Skybridge West & East blue safety parapets + stairhead parapets
-  { id: 'l2-skybridge-west-rail', minX: 23.1, maxX: 23.52, minZ: 46.82 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 51.55 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-stair-parapet-n', minX: 21.2, maxX: 24.0, minZ: 44.62 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 44.96 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-stair-parapet-s', minX: 21.2, maxX: 24.0, minZ: 46.76 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 47.06 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-skybridge-east-rail', minX: 27.42, maxX: 27.85, minZ: 44.32 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 51.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  // Left Wing outer perimeter, Left TERAS South rail east of bridge, partition & corridor doorways (KELAS 201 & 202)
-  { id: 'l2-left-wall-north', minX: 24.2, maxX: 36.2, minZ: 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 33.86 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-wall-west', minX: 24.2, maxX: 24.64, minZ: 33.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 44.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-wall-east', minX: 35.8, maxX: 36.2, minZ: 33.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 44.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-teras-south-rail', minX: 27.55, maxX: 36.1, minZ: 44.2 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 44.56 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-partition', minX: 30.05, maxX: 30.35, minZ: 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 41.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-corridor-w1', minX: 24.4, maxX: 26.4, minZ: 41.36 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 41.72 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-corridor-w2', minX: 28.0, maxX: 32.2, minZ: 41.36 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 41.72 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-left-corridor-w3', minX: 33.8, maxX: 36.0, minZ: 41.36 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 41.72 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  // Right Wing outer perimeter, Right TERAS North rail east of bridge, partitions & corridor doorways (WC, KELAS 203 & 204)
-  { id: 'l2-right-wall-south', minX: 24.0, maxX: 45.4, minZ: 62.38 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.82 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-wall-west', minX: 24.0, maxX: 24.45, minZ: 51.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.8 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-wall-east', minX: 45.0, maxX: 45.4, minZ: 51.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.8 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-teras-north-rail', minX: 27.55, maxX: 45.3, minZ: 51.36 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 51.72 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-partition-wc', minX: 29.65, maxX: 29.95, minZ: 54.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-partition-203', minX: 37.35, maxX: 37.65, minZ: 54.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-corridor-n1', minX: 24.2, maxX: 26.2, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-corridor-n2', minX: 27.8, maxX: 32.85, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-corridor-n3', minX: 34.45, maxX: 40.55, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-right-corridor-n4', minX: 42.15, maxX: 45.2, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  // L2 Classrooms 201-204 lecturer podiums & student desks (center aisle & clickable chair approach left clear)
-  ...buildL2ClassroomFurnitureColliders('201', 27.3, 33.72, 1),
-  ...buildL2ClassroomFurnitureColliders('202', 33.1, 33.72, 1),
-  ...buildL2ClassroomFurnitureColliders('203', 33.65, 62.38, -1),
-  ...buildL2ClassroomFurnitureColliders('204', 41.35, 62.38, -1),
-  // L2 WC interior cubicle divider, toilets, and ceramic washbasin vanity
-  { id: 'l2-wc-cubicle-divider', minX: 27.02, maxX: 27.18, minZ: 60.2 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-wc-toilet-west', minX: 25.55, maxX: 26.05, minZ: 61.35 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.25 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-wc-toilet-east', minX: 28.15, maxX: 28.65, minZ: 61.35 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.25 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'l2-wc-vanity', minX: 24.6, maxX: 25.2, minZ: 56.45 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 58.55 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-];
+export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = kamdagUpstairs;
 
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   // Room interior perimeter walls (10.4m x 14.8m classroom)
@@ -1826,7 +1640,14 @@ function colliderPenetration(x: number, z: number, radius: number, c: AabbCollid
   if (ox <= 0) return 0;
   const oz = Math.min(z + radius - c.minZ, c.maxZ - (z - radius));
   if (oz <= 0) return 0;
-  return Math.min(ox, oz);
+  const box = c.obb;
+  if (!box) return Math.min(ox, oz);
+  const dx = x - box.x, dz = z - box.z;
+  const localX = dx * box.axisX + dz * box.axisZ;
+  const localZ = dz * box.axisX - dx * box.axisZ;
+  return Math.max(0, Math.min(
+    box.halfWidth + radius - Math.abs(localX), box.halfLength + radius - Math.abs(localZ)
+  ));
 }
 
 function intersectsAny(
@@ -1836,15 +1657,7 @@ function intersectsAny(
   colliders: readonly AabbCollider2D[]
 ): boolean {
   for (let i = 0; i < colliders.length; i += 1) {
-    const c = colliders[i];
-    if (
-      x + radius > c.minX &&
-      x - radius < c.maxX &&
-      z + radius > c.minZ &&
-      z - radius < c.maxZ
-    ) {
-      return true;
-    }
+    if (colliderPenetration(x, z, radius, colliders[i]) > 0) return true;
   }
   return false;
 }
@@ -1894,15 +1707,7 @@ function getActiveCollidersForGround(
       : currentGroundY >= swY + 4.2 && currentGroundY < swY + 6.2
         ? KOST_NSP_L2_COLLIDERS
         : KOST_NSP_STAIR_COLLIDERS
-    : // The lab's upper-floor collider set ONLY applies inside Kampus Dago L2 skybridge bounds;
-      // raised terrain/platforms anywhere else in Bandung (e.g., Monju mound, car roofs) keep full city colliders.
-      colliders === LAB_COLLIDERS &&
-        currentGroundY >= 3.0 &&
-        currentX >= -18.0 &&
-        currentX <= 56.0 &&
-        currentZ >= 12.0 &&
-        currentZ <= 78.0 &&
-        !isOnMonjuMound(currentX, currentZ)
+    : colliders === LAB_COLLIDERS && currentGroundY >= 3 && isOnCourtyardL2Footprint(currentX, currentZ)
       ? LAB_COURTYARD_L2_COLLIDERS
       : colliders === LAB_COLLIDERS && inUnikomBasement
         ? LAB_BASEMENT_COLLIDERS

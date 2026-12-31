@@ -204,7 +204,7 @@ def vehicles():
                  'BCA Dago terlihat di frame 15, iklan Caffino di frame 16 dan denah atap di frame 19.\n'
                  'Taman Dago ada di frame 20–23. Susuri sisi barat ke Jl. Ganesa di frame 24–37.\n'
                  'Susuri sisi Ganesa sampai ASTA di frame 41–49 dan kios sampai UNIKOM di frame 50–58.\n'
-                 'Frame 59–69 menampilkan parkiran Kamdag, pintu keluar, dan ruang kelas.\n'
+                 'Frame 59–69 menampilkan Kamdag dan ruang kelas. Frame 70 memperlihatkan denah menuju Jl. Dago.\n'
                  'Tekstur LED dari pengguna dan lambang UNIKOM dari proyek dikemas di dalam berkas.\n'
                  'Satuan meter. Ukuran fasad dan jarak diperkirakan dari foto dan jalan dalam game.\n'
                  'Tanah dibuat rata untuk memeriksa bangunan. Di game, jalan mengikuti elevasi peta.\n'
@@ -737,7 +737,7 @@ def cameras():
         ('57 • Pos UNIKOM',110.13,7.36,2.278,110.547,18.959,4.298,21.545),
         ('58 • Gapura Djuanda',116.687,4.111,2.47,97.661,13.219,4.235,19.535),
     ]
-    from kamdag_views import VIEWS
+    from kamdag_views import VIEWS, set_plan_camera
     campus_first = len(shots)+1
     shots.extend((f'{i:02d} • {label}',x,-z,h+TERRACE,u,-v,k+TERRACE,lens)
                  for i,(label,x,z,h,u,v,k,lens) in enumerate(VIEWS,campus_first))
@@ -756,6 +756,8 @@ def cameras():
         cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
         if lens:
             cam.data.lens = lens
+        elif i >= campus_first:
+            set_plan_camera(cam)
         else:
             # North-up aerial view, with Jl. Dago along the left edge.
             cam.data.type = 'ORTHO'
@@ -779,7 +781,6 @@ def cameras():
                 space.region_3d.view_distance = (focus-scene.camera.location).length
                 space.region_3d.view_rotation = scene.camera.rotation_euler.to_quaternion()
                 space.region_3d.view_perspective = 'CAMERA'
-
 
 def save(path):
     scene.world = bpy.data.worlds.new('Langit')

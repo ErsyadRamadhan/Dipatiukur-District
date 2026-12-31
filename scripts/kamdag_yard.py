@@ -1,15 +1,15 @@
 """Paving, parked scooters and shade between the Kamdag bridge and Jl. Juanda."""
-from math import cos, pi, sin, sqrt, tau
+from math import atan, cos, pi, sin, sqrt, tau
+from mathutils import Matrix
 from random import Random
-
+import du_blender as model
 from dago_kit import box, graphic, leaves, letters, lots, panel, part, pos, section, tube
 from du_blender import CUBE
 from juanda_street import facing
-from kamdag_classrooms import BLUE, DARK, METAL, NAVY, WHITE, slab
+from kamdag_classrooms import BLUE, CREAM, DARK, METAL, NAVY, WHITE, slab
 
-# This is the only change of level between the Kamdag terrace and the flat
-# Juanda sidewalk. The game reads the same ramp from the exported plan.
-RAMP = dict(start=45.22, end=56.8, minZ=39.81, maxZ=58.46, drop=.8)
+from kamdag_layout import RAMP, GATE, local, solid
+
 CONCRETE = ['b6ac99','a79e90','b3aa9b','ada597','b6b0a0','bab2a2','aa9f8c']
 
 
@@ -17,23 +17,22 @@ def ground(x):
     return -RAMP['drop']*min(1,max(0,(x-RAMP['start'])/(RAMP['end']-RAMP['start'])))
 
 
-def solid(plan,name,x1,x2,z1,z2):
-    assert x2>x1 and z2>z1
-    plan['solids'].append(dict(id='kamdag-'+name, minX=round(x1,3),maxX=round(x2,3),
-                               minZ=round(z1,3),maxZ=round(z2,3)))
-
-
-def paving():
-    # Adjacent convex pieces of the exercise yard, ramp and diagonal driveway.
-    # Shared points split exactly at the two ends of the grade.
-    zones=[
-        [(23.45,47.6),(36,47.6),(36,54.7),(23.45,54.7)],
-        [(36,39.81),(45.22,39.81),(45.22,54.7),(36,54.7)],
-        [(45.22,39.81),(48.11,39.81),(48.11,44.227),(45.22,44.227)],
-        [(45.22,44.227),(48.11,44.227),(55.2,53.982),(53.18,58.34),(45.22,58.34)],
-        [(48.11,44.227),(56.8,48.26),(56.8,54.724),(55.2,53.982)],
-        [(56.8,48.26),(73.838,56.164),(71.387,61.51),(56.8,54.724)],
+def paving(plan):
+    # Break at the two ends of the slope so each hexagon stays on the surface.
+    zones=plan['paving']=[
+        [-15.95,-12.1,10.32,13.33],
+        [-12.1,-10.5,10.34,12.8],
+        [-10.5,-3.75,7.39,12.8],
+        [-3.75,3.4,-3.8,12.8],
+        [3.4,4.6,-3.8,7.2],
+        [4.6,4.65,-3.8,7.2],
+        [4.65,7.22,-3.8,4.9],
+        [7.22,9.63,-3.8,3.15],
+        [9.63,17.4,-3.08,3.15],
+        [17.4,20.2,-3.08,3.15],
+        [20.2,GATE,-3.08,2.948],
     ]
+    zones=[[(a,c),(b,c),(b,d),(a,d)] for a,b,c,d in zones]
     def clip(verts,a,b):
         def side(p):
             return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -101,7 +100,12 @@ def shell(name,slices,c,n=10,finish='Satin'):
 def scooter(x,z,yaw,i):
     c=['23282f','943639','181c23','e1dcca','52565b','24252b','304f6d','21232a','bbb9ac'][i%9]
     tyre,steel,trim='1b1b1e','888782','35363a'
-    with facing(x,-z,ground(x)+.02,yaw):
+    with facing(x,-z,ground(x)+.018,yaw):
+        # Rotate the entire scooter around the site's cross-slope axis.
+        # Both tyres touch the same plane, including diagonally parked bikes.
+        if RAMP['start'] < x < RAMP['end']:
+            slope=Matrix.Rotation(atan(RAMP['drop']/(RAMP['end']-RAMP['start'])),3,'Y')
+            model.u,model.v,model.up = (slope @ axis for axis in (model.u,model.v,model.up))
         for t in (-.621,.621):
             tube('Ban',(-.073,t,.251),(.073,t,.251),.25,tyre,16)
             tube('Pelek',(-.077,t,.251),(.077,t,.251),.156,steel,12,'Satin')
@@ -163,27 +167,35 @@ def scooter(x,z,yaw,i):
 
 def motorcycle_rows(plan):
     section('KamdagParking')
-    # Bike noses face the walls. There is a continuous lane below the bridge
-    # and an unobstructed cross aisle at the lobby doors and the shaded exit.
+    # Park parallel to the cross aisle on both sides. The path makes a
+    # left, then a right into the side lane before the ATM and guard booths.
     index=0
-    for n,x,z,side in [(4,28.655,48.613,0),(3,33.9,48.586,0),(6,28.252,53.584,pi),
-                       (2,33.152,53.526,pi),(5,40.496,53.552,pi),
-                       (9,36.735,40.884,0),(8,37.162,45.945,pi),
-                       (6,37.559,47.908,0),(3,49.206,55.632,pi)]:
-        end=x+(n-1)*.889
+    for n,u,v,angle in [
+        (5,-8.37,8.51,0), (3,-8.12,13.93,pi),
+        (14,-2.703,-2.794,pi/2), (4,2.274,7.803,-pi/2),
+        (4,3.511,3.721,-pi/2), (2,6.262,2.119,-pi/2),
+        (4,8.351,2.064,0), (5,11.774,-1.946,pi),
+        (3,-1.432,-2.713,0), (2,1.531,-2.725,0),
+    ]:
+        along=angle in (0,pi)
+        du,dv=(.878,0) if along else (0,.878)
         for j in range(n):
-            u=x+j*.889
-            scooter(u,z+.048*sin(index*1.33),side+.24+.093*cos(index),index)
+            x,z=u+j*du,v+j*dv
+            scooter(x,z+.041*sin(index*1.33),angle+.183+.086*cos(index),index)
             index+=1
-        solid(plan,'bikes-'+str(index),x-.389,end+.389,z-.876,z+.876)
+        a,b=(.417,.897) if along else (.897,.417)
+        solid(plan,'bikes-'+str(index),u-a,u+du*(n-1)+a,v-b,v+dv*(n-1)+b)
     plan['bikes']=index
 
 
 def shade_trees(plan):
     section('KamdagTrees')
     lots.append(dict(id='KamdagTrees'))
-    for k,(x,z,h,w) in enumerate([(32.42,48.52,6.18,3.46),(45.611,42.086,5.399,3.611),
-                                  (46.727,46.639,4.019,3.051),(50.089,46.791,4.737,2.987)]):
+    for k,(x,z,h,w) in enumerate([(-2.572,10.462,6.108,2.149),
+                                  (5.697,-2.241,4.281,2.939),
+                                  (10.129,-2.303,5.319,3.301),
+                                  (16.972,-2.204,4.584,2.876),
+                                  (13.615,2.285,5.032,2.474)]):
         level=ground(x)
         shade='564339' if k==0 else '675442'
         for j in range(5):
@@ -203,46 +215,64 @@ def shade_trees(plan):
         leaves(x,-z,level+h,w,w*.702)
         leaves(x+.412,-z+.191,level+h*1.201,w*.676,w*.768)
     plan['crowns']=[[x,-y,h,r,v,a] for x,y,h,r,v,a in lots.pop()['crowns']]
+    # Tie the new rear corner to the DU parking wall. Leave a walkway
+    # in front of every WC door and close the drop behind the terrace.
+    slab('Batas teras',-9.21,-8.93,19.78,30.7,-2.061,1.27,CREAM)
+    slab('Pita pembatas',-9.238,-9.21,19.8,30.7,-.08,.52,NAVY)
+    slab('Penutup pagar',-9.26,-8.88,19.8,30.7,1.27,1.363,'acaea9')
+    solid(plan,'rear-wall',-9.238,-8.93,19.8,30.7)
+
+def motor_arrow(x,v,h,angle,word):
+    with facing(x,-v,h,angle,flat=True):
+        graphic('Arah',0,[(-.157,-.28),(.157,-.28),(.157,.124),(.432,.124),
+                          (0,.584),(-.432,.124),(-.157,.124)],'dfc278')
+        letters(word,0,-.004,-.586,1.158,.224,'e8d79c')
 
 
 def yard(plan):
     section('KamdagGround')
-    paving()
-    # The passage rises 16 cm from the original parking deck over a short apron.
+    paving(plan)
+    # The DU deck is aligned to Dipati Ukur. Convert its apron into site space.
     ramp=plan['apron']=dict(start=15.91,end=17.2,minZ=49.81,maxZ=53.494,drop=.16)
-    pts=[pos(x,-z,h+(slope if top else 0)) for top,h in [(False,-.36),(True,.002)]
-         for x,z,slope in [(ramp['start'],ramp['maxZ'],-ramp['drop']),
-                            (ramp['end'],ramp['maxZ'],0),(ramp['end'],ramp['minZ'],0),
-                            (ramp['start'],ramp['minZ'],-ramp['drop'])]]
+    pts=[]
+    for top,h in [(False,-.36),(True,.002)]:
+        for x,z,slope in [(ramp['start'],ramp['maxZ'],-ramp['drop']),
+                          (ramp['end'],ramp['maxZ'],0),
+                          (ramp['end'],ramp['minZ'],0),
+                          (ramp['start'],ramp['minZ'],-ramp['drop'])]:
+            u,v=local(x,z)
+            pts.append(pos(u,-v,h+(slope if top else 0)))
     part('Ambang parkir',pts,CUBE,'aba799')
-    # Tall stained white garden wall, stepping down to the Juanda boundary.
-    slab('Dinding ujung',47.996,48.194,34.783,44.315,-.458,5.943,'c9c8c1')
-    slab('Pita dinding',47.983,48.216,39.78,44.284,-.485,.66,BLUE)
-    slab('Lis beton',47.973,48.249,34.769,44.354,5.921,6.049,'969287')
-    solid(plan,'end-wall',47.976,48.205,34.758,44.315)
+    # The weathered wall opposite the studio stops exactly at the existing
+    # Juanda parcel wall. It never crosses the path to the booths.
+    slab('Dinding ujung',-3.78,9.728,-3.804,-3.583,-1.022,5.944,'c9c8c1')
+    slab('Pita dinding',-3.78,9.728,-3.59,-3.56,-.488,.653,BLUE)
+    slab('Lis beton',-3.809,9.756,-3.833,-3.551,5.943,6.056,'969287')
+    solid(plan,'end-wall',-3.78,9.73,-3.81,-3.56)
+    slab('Sambungan',9.603,9.752,-3.772,-2.868,-.998,1.402,CREAM)
+    solid(plan,'wall-return',9.603,9.752,-3.772,-2.868)
     rng=Random(5)
-    for i in range(41):
-        z=rng.uniform(39.847,44.167)
+    for i in range(84):
+        u=rng.uniform(-3.59,9.49)
         h=rng.uniform(.08,1.042)
-        box('Jejak hujan',47.991,-z,5.905-h/2,.012,rng.uniform(.017,.112),h,
+        box('Jejak hujan',u,3.579,5.914-h/2,rng.uniform(.017,.112),.012,h,
             rng.choice(['aba99e','bcbbb1','b2b2aa']))
     for j in range(3):
         for k in range(2):
-            box('Roster',47.984,-42.811-j*.163,4.241+k*.134,.03,.123,.088,DARK)
-    # Return wall screens the service area beside the studio. Join to the
-    # back of the bank just before the drive bends out to the street.
-    slab('Pembatas',45.183,53.204,58.246,58.429,-.946,2.057,'dfdcd2')
-    slab('Pita',45.182,53.201,58.222,58.251,-.946,.37,NAVY)
-    solid(plan,'service',45.194,53.194,58.223,58.434)
-    # Direction plate on the wall beside the trees, facing the incoming riders.
-    with facing(47.951,-43.267,1.913,-pi/2):
-        box('Petunjuk keluar',0,0,0,1.531,.057,.397,NAVY)
-        letters('JL. DAGO',-.1,-.037,.008,.973,.162,WHITE)
-        graphic('Panah',-.041,[(.452,-.037),(.559,-.037),(.559,-.092),(.682,0),
-                                (.558,.092),(.558,.037),(.452,.037)],'f5d36c')
-    with facing(41.251,-51.219,.026,-pi/2,flat=True):
-        graphic('Arah',0,[(-.23,-.28),(.23,-.28),(.23,.116),(.499,.116),
-                         (0,.616),(-.499,.116),(-.23,.116)],'dfce88')
-        letters('KELUAR',0,-.003,-.538,1.178,.223,'f0dc9c')
+            box('Roster',-.46+j*.163,3.562,4.241+k*.134,.123,.03,.088,DARK)
+    # Visible cues for both changes of direction.
+    with facing(3.315,-11.981,1.829,-pi/2):
+        box('Petunjuk',0,0,0,1.366,.077,.411,NAVY)
+        letters('KELUAR',.11,-.043,0,.846,.156,WHITE)
+        graphic('Kiri',-.045,[(-.338,-.042),(-.465,-.042),(-.465,-.093),
+                (-.598,0),(-.465,.093),(-.465,.042),(-.338,.042)],'f5d36c')
+    with facing(.204,3.534,2.206,0):
+        box('Petunjuk',0,0,0,2.017,.08,.53,NAVY)
+        letters('JL. DAGO',-.171,-.045,.009,1.297,.224,WHITE)
+        graphic('Kanan',-.047,[(.603,-.044),(.737,-.044),(.737,-.113),(.897,0),
+                (.737,.113),(.737,.044),(.603,.044)],'f5d36c')
+    motor_arrow(-6.839,11.51,.026,-pi/2,'KELUAR')
+    motor_arrow(0,6.46,.026,0,'KELUAR')
+    motor_arrow(2.904,0,.026,-pi/2,'DAGO')
     motorcycle_rows(plan)
     shade_trees(plan)

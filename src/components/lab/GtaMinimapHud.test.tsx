@@ -8,6 +8,7 @@ import {
   UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from '../../lab3d/labLayout';
+import { kamdagParking, kamdagPoint } from '../../lab3d/kamdagLayout';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
 import { GTA_BLIP_SPRITE_IDS, getGtaBlipUrl } from './gtaBlipSprites';
@@ -53,6 +54,21 @@ describe('GtaMinimapHud', () => {
     expect(getMinimapZoneLabel('LAB', -14.63, 2.84, -73.88, 1, false)).toBe('FORKLIK · L1');
     expect(getMinimapZoneLabel('LAB', -14.63, 11.78, -73.88, 1, false)).toBe('FORKLIK BILIAR · L3');
     expect(getMinimapZoneLabel('LAB', -14.63, 16.33, -73.88, 1, false)).toBe('FORKLIK BILIAR · L4');
+  });
+
+  it('distinguishes the Kamdag bridge, parking, upstairs WC and exit to Dago', () => {
+    const zone = (u: number, v: number, y: number) => {
+      const { x, z } = kamdagPoint(u, v);
+      return getMinimapZoneLabel('LAB', x, y, z, 1, false);
+    };
+    expect(zone(-7.35, 11.55, 3.64)).toBe('KAMDAG · PARKIR MOTOR');
+    expect(zone(-7.35, 11.55, 7.27)).toBe('KELAS L2 · PASCA SARJANA');
+    expect(zone(-10, 16.4, 7.27)).toBe('WC LANTAI 2 · KAMPUS DAGO');
+    expect(zone(24, 0, 2.84)).toBe('KAMDAG · PINTU JL. DAGO');
+    const { x, z } = kamdagPoint(38.05, 0);
+    const route = computeGpsRoutePoints(kamdagParking.x, kamdagParking.z, x, z);
+    expect(route).toContainEqual(kamdagPoint(0, 11.55));
+    expect(route).toContainEqual(kamdagPoint(0, 0));
   });
 
   it('detects dynamic UNIKOM, Unikommart, Hits Radio, Dipati Ukur, and Betuah zone labels', () => {

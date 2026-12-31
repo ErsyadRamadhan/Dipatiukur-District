@@ -20,6 +20,9 @@ import {
 } from './betuahLayout';
 import {
   COURTYARD_UPPER_Y,
+  COURTYARD_L2_FLOOR_Y,
+  LAB_COURTYARD_L2_COLLIDERS,
+  isOnCourtyardL2Footprint,
   COURTYARD_WC_DOOR_COLLIDERS,
   DIPATI_UKUR_SHIFT_X,
   KOST_NSP_L2_COLLIDERS,
@@ -148,6 +151,9 @@ const BETUAH_CLUB_INTERIOR_WALLS: readonly AabbCollider2D[] = [
 ];
 
 // Pre-filtered camera-blocking colliders computed once at module load (avoids per-frame string checks)
+const KAMDAG_UPPER_CAMERA_COLLIDERS = LAB_COURTYARD_L2_COLLIDERS.filter(
+  c => !c.id.startsWith('l2-room-') && !c.id.startsWith('l2-wc-')
+);
 const LAB_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_COLLIDERS.filter(
   (c) => !isLowFurnitureCollider(c.id)
 );
@@ -184,10 +190,18 @@ export function intersectSegmentAabb2D(
   box: AabbCollider2D,
   pad: number
 ): number {
-  const minX = box.minX - pad;
-  const maxX = box.maxX + pad;
-  const minZ = box.minZ - pad;
-  const maxZ = box.maxZ + pad;
+  const b = box.obb;
+  if (b) {
+    const rx = ox - b.x, rz = oz - b.z, worldDX = dx;
+    ox = rx * b.axisX + rz * b.axisZ;
+    oz = rz * b.axisX - rx * b.axisZ;
+    dx = worldDX * b.axisX + dz * b.axisZ;
+    dz = dz * b.axisX - worldDX * b.axisZ;
+  }
+  const minX = (b ? -b.halfWidth : box.minX) - pad;
+  const maxX = (b ? b.halfWidth : box.maxX) + pad;
+  const minZ = (b ? -b.halfLength : box.minZ) - pad;
+  const maxZ = (b ? b.halfLength : box.maxZ) + pad;
 
   // Skip if origin itself is inside the padded slab
   if (ox >= minX && ox <= maxX && oz >= minZ && oz <= maxZ) {
@@ -499,7 +513,8 @@ export class ThirdPersonCameraController {
         !inUnikomBasement &&
         anchorFeetY >= KOST_NSP_SW_Y + 1.2 &&
         isInKostNspFootprintSx(ox - DIPATI_UKUR_SHIFT_X, oz);
-      const baseColliders = inUnikomBasement
+      const onKamdagL2 = anchorFeetY >= 3 && isOnCourtyardL2Footprint(ox, oz);
+      const baseColliders = onKamdagL2 ? KAMDAG_UPPER_CAMERA_COLLIDERS : inUnikomBasement
         ? LAB_BASEMENT_CAMERA_COLLIDERS
         : inKostNspUpper
           ? anchorFeetY >= KOST_NSP_SW_Y + 7.6
@@ -521,7 +536,7 @@ export class ThirdPersonCameraController {
         );
         if (hitT < bestT) bestT = hitT;
       }
-      if (!inUnikomBasement && !inKostNspUpper) {
+      if (!inUnikomBasement && !inKostNspUpper && !onKamdagL2) {
         // Also respect closed UNIKOM Courtyard WC doors
         for (let i = 0; i < COURTYARD_WC_DOOR_COLLIDERS.length; i += 1) {
           if (ctx.courtyardWcDoorsOpen[i]) continue;
@@ -583,8 +598,12 @@ export class ThirdPersonCameraController {
         }
       }
 
-      // Ground/Tanjakan/Basement/Kost upper-floor clearance sample along the ray
-      const sampleRefGroundY = inUnikomBasement ? oy - 1.5 : inKostNspUpper ? anchorFeetY : 0;
+      if (dy > 0 && isOnCourtyardL2Footprint(ox, oz)) {
+        const ceiling = COURTYARD_L2_FLOOR_Y + (onKamdagL2 ? 3.15 : -.28) - CAMERA_CEILING_CLEARANCE;
+        if (oy < ceiling && ty > ceiling) bestT = Math.min(bestT, (ceiling - oy) / dy);
+      }
+      // Sample the same level as the anchor, including on the bridge.
+      const sampleRefGroundY = inUnikomBasement ? oy - 1.5 : inKostNspUpper || onKamdagL2 ? anchorFeetY : 0;
       for (let s = 1; s <= 4; s += 1) {
         const frac = (s / 4) * bestT;
         const sx = ox + dx * frac;

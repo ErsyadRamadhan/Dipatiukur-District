@@ -1,4 +1,6 @@
 import { getDagoLots, pasupatiTurn } from './dagoLayout';
+import kamdagPlan from './kamdagPlan.json';
+import { kamdagParking, kamdagPoint, toKamdag } from './kamdagLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -3925,43 +3927,65 @@ const gateOffset = (depth: number) => ({
   x: pascaGate.entrance.x - Math.sin(pascaGate.rotY) * depth,
   z: pascaGate.entrance.z - Math.cos(pascaGate.rotY) * depth,
 });
+const parkingJunction = { x: 18.7, z: 46.6 };
 export const KAMDAG_PASSAGE: readonly BandungPoint2D[] = [
   { x: -32.8, z: 47.6 }, { x: -12, z: 47.6 }, { x: 2, z: 48.05 },
-  { x: 14, z: 51.23 }, { x: 23.6, z: 51.64 }, { x: 27.5, z: 51.15 },
-  { x: 40, z: 51.15 }, { x: 46, z: 50.5 }, { x: 50, z: 49.89 },
-  gateOffset(23), gateOffset(12), gateOffset(5.62), pascaGate.entrance,
+  { x: 14, z: 51.23 }, { x: parkingJunction.x, z: 51.4 }, parkingJunction,
+  kamdagParking, kamdagPoint(-4, kamdagPlan.aisle), kamdagPoint(0, kamdagPlan.aisle),
+  kamdagPoint(0, 0), kamdagPoint(5, 0), kamdagPoint(15, 0),
+  gateOffset(12), gateOffset(5.62), pascaGate.entrance,
 ];
 const juandaGate = gateOffset(-11.95);
+const duGate = { x: -41.5, z: 47.6 };
+const passage = [duGate, ...KAMDAG_PASSAGE, juandaGate];
 
 function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
   if (x <= 46) return x >= -27 && z >= -15 && z <= 68;
-  if (x > juandaGate.x) return false;
-  const along = (x - pascaGate.entrance.x) * Math.cos(pascaGate.rotY)
-    - (z - pascaGate.entrance.z) * Math.sin(pascaGate.rotY);
-  return Math.abs(along) < 3.2 || (x < 51 && z > 44 && z < 58);
+  const { u, v } = toKamdag(x, z);
+  return u <= kamdagPlan.gate + 1.8 && Math.abs(v) < 3.2;
 }
 
-// Join the aisle south of the stair parapet. The lab reaches this same aisle
-// via the east ramp, between the scooter racks and the classroom stairs.
+// The lab and blue stairs meet the main passage at the same junction.
 function campusApproach(p: BandungPoint2D): BandungPoint2D[] {
-  if (p.x >= 17.6 && p.x < 21.2 && p.z >= 39.8 && p.z < 50.9)
-    return [{ x: p.x, z: 51.4 }];
-  if (p.x < -27 || p.x > 21.2 || p.z >= 39.8) return [];
+  if (p.z >= parkingJunction.z || p.x > 21.2 || p.x < -27) return [];
+  if (p.z >= 39.8) return p.x < 17.6 ? [] : [{ x: parkingJunction.x, z: p.z }, parkingJunction];
   const points: BandungPoint2D[] = [];
   if (p.z < 7.7) points.push({ x: -3.75, z: 6.8 }, { x: -3.75, z: 8.7 });
   if (p.z < 10.6) points.push({ x: -5.5, z: 8.9 }, { x: -5.5, z: 11.5 });
   if (p.x < 0 && p.z < 15.3) points.push({ x: -2, z: 15.3 });
   if (p.x < 0 && p.z < 21.7) points.push({ x: -2, z: 21.7 });
   if (p.z < 27.3) points.push({ x: 18.1, z: Math.max(21.7, p.z) });
-  return [...points, { x: 18.7, z: 38.5 }, { x: 18.7, z: 51.4 }];
+  if (p.z < 38.5) points.push({ x: parkingJunction.x, z: 38.5 });
+  return [...points, parkingJunction];
+}
+
+// World X reverses twice in the courtyard. Order each endpoint by its
+// projection onto the polyline so neither turn gets cut on the return trip.
+function passageStation(p: BandungPoint2D): number {
+  let best = Infinity, station = 0;
+  for (let i = 1; i < passage.length; i++) {
+    const a = passage[i - 1], b = passage[i];
+    const hit = pointToSegmentDistSq(p.x, p.z, a.x, a.z, b.x, b.z);
+    if (hit.distSq < best) {
+      station = i - 1 + hit.t;
+      best = hit.distSq;
+    }
+  }
+  return station;
 }
 
 function passageBends(from: BandungPoint2D, to: BandungPoint2D): BandungPoint2D[] {
   const start = campusApproach(from);
   const end = campusApproach(to);
-  const a = start.at(-1)?.x ?? from.x;
-  const b = end.at(-1)?.x ?? to.x;
-  const bends = KAMDAG_PASSAGE.filter(p => p.x > Math.min(a, b) && p.x < Math.max(a, b));
+  if (start.length && end.length) {
+    const low = Math.min(from.z, to.z), high = Math.max(from.z, to.z);
+    const viaRamp = (from.z <= to.z ? start : end).filter(p => p.z > low && p.z < high);
+    if (high > 39.8) viaRamp.push({ x: parkingJunction.x, z: high });
+    return from.z <= to.z ? viaRamp : viaRamp.reverse();
+  }
+  const a = passageStation(start.at(-1) ?? from);
+  const b = passageStation(end.at(-1) ?? to);
+  const bends = passage.filter((_, i) => i > Math.min(a, b) && i < Math.max(a, b));
   return [...start, ...(b < a ? bends.reverse() : bends), ...end.reverse()];
 }
 
@@ -3978,13 +4002,11 @@ export function findShortestRoadRoute(
 ): BandungPoint2D[] {
   const start = { x: startX, z: startZ };
   const goal = { x: goalX, z: goalZ };
-  const roadX = -41.5;
-  const gateZ = 47.6;
-  const duGate = { x: roadX, z: gateZ };
+  const { x: roadX, z: gateZ } = duGate;
   const startInKampus = isInsideKampusDagoCourtyard(startX, startZ);
   const goalInKampus = isInsideKampusDagoCourtyard(goalX, goalZ);
 
-  if (startInKampus && goalInKampus && Math.max(startX, goalX) >= 20 &&
+  if (startInKampus && goalInKampus && Math.max(startX, goalX) >= 17.6 &&
       (Math.max(startZ, goalZ) > 40 || Math.max(startX, goalX) >= 46)) {
     return [start, ...passageBends(start, goal), goal];
   }

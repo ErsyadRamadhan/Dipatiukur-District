@@ -73,6 +73,7 @@ import type {
 import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildKamdag } from './Kamdag';
+import { kamdagPoint, kamdagYaw, wcOffset } from './kamdagLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -2195,9 +2196,9 @@ export function buildLabCourtyard(
   // 2) Central aisle & WC front terrace strip starting right past the 3.2m flat landing (worldX: 17.2..20.4, localZ: 14.8..42.0)
   addBox(unikomBldgGroup, 3.2, 0.16, 27.2, 18.8 - E, 0.08, 28.4, concreteMat, false, true);
 
-  // Short low white-and-UNIKOM-blue North wing wall bridging shifted TEMBOK (x = 20.6) cleanly to flush L1/L2 wing (localX = 21.8)
-  addBox(unikomBldgGroup, 4.0, 0.92, 0.34, 19.85, 0.46, 11.65, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 4.04, 0.36, 0.36, 19.85, 0.2, 11.65, unikomBlueMat);
+  // The short return meets the oblique classroom wing at the ramp landing.
+  addBox(unikomBldgGroup, 4.29, 0.92, 0.34, 19.995, 0.46, 11.65, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 4.33, 0.36, 0.36, 19.995, 0.2, 11.65, unikomBlueMat);
 
   // The north wing, lobby, stairs and upper floor share a single Blender model.
   // L1 restroom doors and fittings stay here because they have their own controls.
@@ -2220,9 +2221,12 @@ export function buildLabCourtyard(
   };
   makeTrafficCone(unikomBldgGroup, 15.85 - E, 0.015, 27.85);
 
-  // SOUTH RESTROOM / TOILET ANNEX (Z: 29.5 .. 39.2, 4 interactive hinged WC stalls!)
+  // The WC module stays interactive underneath the end of the right wing.
   const restroomGroup = new THREE.Group();
   restroomGroup.name = 'UnikomRestroomWing';
+  const wcOrigin = kamdagPoint(wcOffset.u, wcOffset.v);
+  restroomGroup.position.set(wcOrigin.x - E, 0, wcOrigin.z - S - EWZ);
+  restroomGroup.rotation.y = kamdagYaw;
   const wcDoorPivots: THREE.Group[] = [];
   const wcDoorAngles = [0, 0, 0, 0];
 
@@ -2327,21 +2331,14 @@ export function buildLabCourtyard(
     })
   );
 
-  // Structural L1 shell capping above all 4 ground-floor WC stalls (leaves L2 Right TERAS & L2 WC open above y = 3.79)
-  // 1) L1 ceiling fascia band above WC doorways (y: 2.78 .. 3.62)
-  addBox(restroomGroup, 7.0, 0.84, 9.7, 23.7, 3.2, 34.35, weatheredWhiteMat, true, true);
-  // 2) Solid East back core behind stalls (x: 22.88 .. 27.2, y: 0.16 .. 2.78)
-  addBox(restroomGroup, 4.32, 2.62, 9.7, 25.04, 1.47, 34.35, weatheredWhiteMat, true, true);
-  // 3) Solid North end block (z: 29.5 .. 30.22) & South end block reaching cleanly into South concrete wall (local z = 42.0 -> southZone 57.0)
-  const wcSouthEndLen = Math.max(3.02, 42.0 - 36.18);
-  const wcSouthBackExtra = Math.max(0.5, 42.0 - 39.2);
+  // Back wall and fascia fit the 3.68 x 7 m footprint defined in the plan.
+  addBox(restroomGroup, 3.68, 0.84, 7, 21.94, 3.2, 33, weatheredWhiteMat, true, true);
+  addBox(restroomGroup, 0.9, 2.62, 7, 23.33, 1.47, 33, weatheredWhiteMat, true, true);
+  const wcSouthEndLen = .32;
   addBox(restroomGroup, 2.68, 2.62, 0.72, 21.54, 1.47, 29.86, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 0.08, 0.56, 0.74, 20.16, 0.44, 29.86, unikomBlueMat);
   addBox(restroomGroup, 2.68, 2.62, wcSouthEndLen, 21.54, 1.47, 36.18 + wcSouthEndLen * 0.5, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 0.08, 0.56, wcSouthEndLen + 0.02, 20.16, 0.44, 36.18 + wcSouthEndLen * 0.5, unikomBlueMat);
-  // Extend L1 ceiling trim cleanly over the extended South-East wall
-  addBox(restroomGroup, 7.0, 0.84, wcSouthBackExtra, 23.7, 3.2, 39.2 + wcSouthBackExtra * 0.5, weatheredWhiteMat, true, true);
-  addBox(restroomGroup, 4.32, 2.62, wcSouthBackExtra, 25.04, 1.47, 39.2 + wcSouthBackExtra * 0.5, weatheredWhiteMat, true, true);
 
   // 4) Front West wall lintel header above doorways (y: 2.46 .. 2.78) & 5 solid vertical piers between doors
   addBox(restroomGroup, 0.16, 0.32, 5.98, 20.2, 2.62, 33.2, weatheredWhiteMat, true, true);
@@ -2374,23 +2371,22 @@ export function buildLabCourtyard(
   // Subtle shared interior fill light illuminating all 4 WC stalls cleanly when opened
   // Mounted on root group (outside kampusInnerGroup) so culling Kampus Dago never mutates NUM_POINT_LIGHTS!
   const wcInteriorLight = new THREE.PointLight(0xfff6e5, 1.35, 7.5, 1.8);
-  wcInteriorLight.position.set(21.6 + E, COURTYARD_PARKING_Y + 2.45, 33.2 + S + EWZ);
+  const wcCenter = kamdagPoint(wcOffset.u + 21.6, wcOffset.v + 33.2);
+  wcInteriorLight.position.set(wcCenter.x, COURTYARD_PARKING_Y + 2.45, wcCenter.z);
   group.add(wcInteriorLight);
 
   // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
   const wcCanopy = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.35, 0.06, 8.8)),
+    trackGeo(new THREE.BoxGeometry(1.35, 0.06, 6.92)),
     mintCanopyMat
   );
-  wcCanopy.position.set(19.55, 2.98, 33.8);
+  wcCanopy.position.set(19.55, 2.98, 33);
   wcCanopy.rotation.z = 0.12;
   restroomGroup.add(wcCanopy);
 
   // 6) Build all 4 hinged WC doors + realistic toilet / bak mandi interiors!
   for (const stall of COURTYARD_WC_STALLS) {
-    const dz = stall.doorZ - S - EWZ;
-    const localMinZ = stall.minZ - S - EWZ;
-    const localMaxZ = stall.maxZ - S - EWZ;
+    const { doorZ: dz, minZ: localMinZ, maxZ: localMaxZ } = stall;
     const stallCenterZ = (localMinZ + localMaxZ) * 0.5;
     const doorW = stall.doorHalfWidth * 2 - 0.03; // 0.87m leaf inside 0.90m frame
     const doorH = 2.26;
@@ -2403,7 +2399,7 @@ export function buildLabCourtyard(
     // Hinged door pivot at North jamb (rotates +Y inward East into the WC stall!)
     const doorPivot = new THREE.Group();
     doorPivot.name = `CourtyardWcDoorPivot-${stall.index}`;
-    doorPivot.position.set(stall.doorX - E, 0.185, dz - doorW * 0.5);
+    doorPivot.position.set(20.18, 0.185, dz - doorW * 0.5);
 
     // Main dark charcoal door leaf
     addBox(doorPivot, 0.045, doorH, doorW, 0, doorH * 0.5, doorW * 0.5, restroomDoorMat, true, true);
@@ -3930,36 +3926,6 @@ export function buildLabCourtyard(
       steerAngle: -0.22,
       archetype: 'MATIC',
       bodyHex: 0x1e293b,
-      optional: true,
-    },
-    {
-      x: 18.75 + E,
-      y: 0.01,
-      z: 18.4 + S + EWZ,
-      rotY: -1.52,
-      steerAngle: -0.18,
-      archetype: 'SCOOPY_RETRO',
-      bodyHex: 0xfef3c7,
-      optional: true,
-    },
-    {
-      x: 18.75 + E,
-      y: 0.01,
-      z: 20.0 + S + EWZ,
-      rotY: -1.55,
-      steerAngle: -0.2,
-      archetype: 'MATIC',
-      bodyHex: 0x334155,
-      optional: true,
-    },
-    {
-      x: 18.75 + E,
-      y: 0.01,
-      z: 21.85 + S + EWZ,
-      rotY: -1.62,
-      steerAngle: -0.22,
-      archetype: 'MATIC',
-      bodyHex: 0x1f2937,
       optional: true,
     },
     // WC Restroom Wing front row (stops cleanly before the South-East yellow L-corner!)
