@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
-  DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING, DAGO_SIDE_STREETS, DAGO_WEST_LOTS,
+  BANDUNG_BUILDING_FOOTPRINTS, DAGO_LOTS, DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING,
+  DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
   getBandungRoadZoneLabel, LIKMI_STOP, PASUPATI_TURN,
   queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
@@ -28,6 +29,72 @@ function drive(route: Point[]) {
     expect(car.blocked || bike.blocked, 'Blocked at ' + JSON.stringify(b)).toBe(false);
   }
 }
+
+describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
+  const byId = (id: string) => [...DAGO_LOTS, ...DAGO_WEST_LOTS].find(l => l.id === id)!;
+  const fresh = byId('indomaret-fresh');
+  const campus = byId('pascasarjana');
+  const point = (lot: typeof fresh, x: number, back: number) => ({
+    x: lot.front.x + x * Math.cos(lot.rotY) - back * Math.sin(lot.rotY),
+    z: lot.front.z - x * Math.sin(lot.rotY) - back * Math.cos(lot.rotY),
+  });
+
+  it('meets the Ganesa turn, then follows the west-side photo order to ASTA', () => {
+    const west = DAGO_WEST_LOTS.slice(-9).reverse();
+    expect(west.map(l => l.id)).toEqual([
+      'sudut-ganesa', 'seabank', 'gudang-ganesa', 'renovasi-ganesa', 'dago-seng',
+      'dago-parking', 'dago115', 'dago117', 'asta',
+    ]);
+    const turn = DAGO_GANESHA_LOTS[0];
+    expect(west[0].station + west[0].parcel.width / 2).toBeCloseTo(turn.station - turn.parcel.width / 2);
+    expect(byId('seabank').title).toBe('SeaBank Dago');
+    expect(byId('asta').title).toBe('ASTA Toko Bahan Kue');
+  });
+
+  it('matches the north-side plots and map, with the main arch in front of no. 162', () => {
+    expect(DAGO_LOTS.slice(0, 4).map(l => l.id)).toEqual(['trans', 'indomaret-fresh', 'pascasarjana', 'dago158']);
+    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(10);
+    for (const lot of [byId('trans'), fresh, campus, byId('seabank'), byId('asta')]) {
+      expect(lot.buildings.length).toBeGreaterThan(0);
+      for (const b of lot.buildings) {
+        const footprint = BANDUNG_BUILDING_FOOTPRINTS.filter(f => f.id === b.id);
+        expect(footprint).toHaveLength(1);
+        expect(footprint[0]).toMatchObject({ ...b, source: 'BLENDER' });
+      }
+      expect(BANDUNG_LANDMARKS.find(l => l.id === lot.id)).toMatchObject(lot.entrance);
+    }
+    expect(fresh.cars).toHaveLength(5);
+    expect(campus.cars).toHaveLength(1);
+  });
+
+  it('allows SUVs and motorbikes to turn behind Fresh and leave on the UNIKOM side', () => {
+    const path: Point[] = [];
+    const add = (x: number, back: number) => path.push(point(fresh, x, back));
+    for (let i = -18; i <= 47; i++) add(-11.46, i / 2);
+    // Both rear corners follow a 5 m turning radius.
+    for (const sign of [-1, 1]) {
+      for (let i = 1; i <= 20; i++) {
+        const angle = (sign < 0 ? i : 20 - i) * Math.PI / 40;
+        add(sign * (6.46 + 5 * Math.cos(angle)), 23.5 + 5 * Math.sin(angle));
+      }
+      if (sign < 0) for (let i = 1; i <= 26; i++) add(-6.46 + i * 12.92 / 26, 28.5);
+    }
+    for (let i = 46; i >= -18; i--) add(11.46, i / 2);
+    drive(path);
+  });
+
+  it('keeps the booms, gates and street furniture clear of the access lanes', () => {
+    for (const [id, x, depth] of [
+      ['pascasarjana', 12.28, 17], ['seabank', .67, 4.2], ['asta', 1.24, 10],
+      ['dago-parking', -1.12, 3], ['dago117', -2.91, 4],
+    ] as const) {
+      const lot = byId(id);
+      const path = Array.from({ length: Math.floor((depth + 8) * 2) + 1 }, (_, i) => point(lot, x, i / 2 - 8));
+      drive(path);
+      drive(path.reverse());
+    }
+  });
+});
 
 describe('Dago from Toko Sepatu to Hasanudin', () => {
   const lots = DAGO_BORROMEUS_LOTS;

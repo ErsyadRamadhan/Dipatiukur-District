@@ -1921,11 +1921,12 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(DAGO_WEST_LOTS.filter(l => l.title).map(l => l.id)).toEqual([
       'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'cimb-niaga', 'dayang-sumbi', 'saisan',
       'circle-k', 'jl-ix', 'skin', 'ftl', 'gacoan', 'nike', 'spbu', 'krom', 'toyota', 'dago-panyawangan', 'russ',
-      'adf-outlet', 'asta',
+      'adf-outlet', 'asta', 'seabank',
     ]);
-    const row = DAGO_WEST_LOTS.slice(-7);
+    const row = DAGO_WEST_LOTS.slice(DAGO_WEST_LOTS.findIndex(lot => lot.id === 'russ'));
     expect(row.map(lot => lot.id)).toEqual([
       'russ', 'adf-outlet', 'dago121', 'asta', 'dago117', 'dago115', 'dago-parking',
+      'dago-seng', 'renovasi-ganesa', 'gudang-ganesa', 'seabank', 'sudut-ganesa',
     ]);
     for (let i = 1; i < row.length; i++) {
       expect(row[i].station - row[i - 1].station).toBeCloseTo(

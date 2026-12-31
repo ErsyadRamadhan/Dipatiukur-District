@@ -81,7 +81,7 @@ import {
   makeBuildingOccluder,
   type ViewCullTarget,
 } from './viewCulling';
-import { BANDUNG_DUMMY_BUILDINGS } from './BandungRoadNetwork';
+import { BANDUNG_BUILDING_FOOTPRINTS } from './BandungRoadNetwork';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import {
   evaluateTrafficDensityWave,
@@ -4422,7 +4422,7 @@ export function buildLabCourtyard(
   const ensureViewCullTargets = () => {
     if (viewCullReady) return;
     group.updateMatrixWorld(true);
-    const occluders = BANDUNG_DUMMY_BUILDINGS.map((b) =>
+    const occluders = BANDUNG_BUILDING_FOOTPRINTS.map((b) =>
       makeBuildingOccluder(
         b.cx,
         b.cz,

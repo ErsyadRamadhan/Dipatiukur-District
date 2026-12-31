@@ -31,7 +31,7 @@ import {
 } from '../../lab3d/labLayout';
 import { closestFloor, inForklik } from '../../lab3d/forklikFloors';
 import {
-  BANDUNG_DUMMY_BUILDINGS,
+  BANDUNG_BUILDING_FOOTPRINTS,
   DAGO_SHOE_SHOP,
   DAGO_PARK,
   DAGO_SIDE_STREETS,
@@ -919,8 +919,7 @@ function drawLabWorldLayer(
   ctx.fillRect(-shop.parcel.width / 2, -shop.parcel.depth, shop.parcel.width, shop.parcel.depth - 7);
   ctx.strokeRect(-shop.parcel.width / 2, -shop.parcel.depth, shop.parcel.width, shop.parcel.depth - 7);
   ctx.restore();
-  for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
-    const b = BANDUNG_DUMMY_BUILDINGS[i];
+  for (const b of BANDUNG_BUILDING_FOOTPRINTS) {
     if (
       cull &&
       (Math.abs(b.cx - cull.x) > cull.radius + b.width ||

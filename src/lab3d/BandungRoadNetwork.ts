@@ -67,11 +67,11 @@ export const JUANDA_GAPURA_LAYOUT = {
   vehicleSpring: 5.02 * gateScale, vehicleCrown: 7.13 * gateScale,
   // Station, lateral offset (+east), height. Keep the first two shop signs clear.
   cypress: [
-    [25, 10.6, 14.5], [35.5, 10.8, 16], [45.5, 11.2, 15.2], [52, 10.8, 13.8],
+    // The east-side trees from the kiosk to UNIKOM are part of Dago-Juanda.
+    [25, 10.6, 14.5],
     [20.6, -11.4, 13.5], [42, -11.2, 15.8], [59.2, -11.4, 14.6],
   ],
-  shadeTrees: [[62, -12.6], [61, 12.8], [74, -12.3], [84, 13.4], [86, -13.4],
-    [97, -12.8], [98, 14.4], [110, -12.6], [112, 12.8]],
+  shadeTrees: [[62, -12.6], [74, -12.3], [86, -13.4], [97, -12.8], [110, -12.6]],
 } as const;
 
 // ============================================================================
@@ -2456,6 +2456,16 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   return out.filter((building) => !storefrontLots.some((lot) => overlapsDipatiUkurStorefront(building, lot)));
 })();
 
+// The northern storefronts sit in the hand-built district reserved from
+// procedural infill. Share their real footprints with physics, culling and GPS.
+export const BANDUNG_BUILDING_FOOTPRINTS: readonly BandungDummyBuilding[] = [
+  ...BANDUNG_DUMMY_BUILDINGS,
+  ...[...DAGO_LOTS, ...DAGO_WEST_LOTS].flatMap(lot =>
+    lot.buildings.map((b): BandungDummyBuilding => ({
+      ...b, source: 'BLENDER', kind: lot.id === 'pascasarjana' ? 'CAMPUS' : 'RUKO',
+    }))),
+];
+
 export const DISTRICT_DRIVEWAYS: readonly BorromeusCompoundZone[] = districtDriveways;
 
 // Recessed infill between separate rectangular footprints around a bend.
@@ -2806,7 +2816,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
 
   // Cover each rotated rectangle with contiguous horizontal strips. The
   // previous grid of inset squares left walkable gaps in long, narrow houses.
-  const solids = BANDUNG_DUMMY_BUILDINGS.map(({id, cx, cz, width, depth, rotY}) =>
+  const solids = BANDUNG_BUILDING_FOOTPRINTS.map(({id, cx, cz, width, depth, rotY}) =>
     ({id, cx, cz, width, depth, rotY}));
   solids.push(...BANDUNG_FRONTAGE_LINKS);
   for (const lot of dagoSites) solids.push(...lot.solids);

@@ -7,84 +7,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from dago_kit import *
 
-# 01–09. Existing green angkot lay-by ends just before the two shuttle offices.
-lot('trans',35,56,'WB Trans',12)
-for x,c,name in [(-5.2,R,'WB TRANS'),(4.4,B,'MS TRANS')]:
-    mass(x,6.5,9,3.95,W,5.4)
-    panes(x,6.5,1.54,8.6,2.91,6,1,c)
-    block(x,5.94,3,9.14,1.32,.16,K)
-    board(name,x,5.27,3.6,8.95,1.15,c)
-    block(x,5.18,3.08,8.95,.046,.11,'f48428')
-for x in [-2,1.1]:
-    car(x,.51,W,True)
-hedge(-8,1,4)
-tree(-9,3,7)
-
-lot('indomaret-fresh',56,84,'Indomaret Fresh Drive Thru',18)
-mass(0,10,20,8.6,W,7.9)
-panes(0,10,1.94,19.25,3.52,12,2,K)
-for i,x in enumerate(row(0,17,13)):
-    panel('Promo',x,9.81,1.49,.92,1.34,[R,A,B,W][i%4])
-    panel('Price',x,9.80,1.6,.78,.25,W)
-block(0,9.01,3.95,20.6,2.64,.34,K)
-for i,c in enumerate([A,R,B]):
-    block(0,7.67,3.86+.108*i,20.55,.045,.104,c)
-for i,x in enumerate(row(0,20,85)):
-    block(x,9.93,6.43,.223,.18,4.48,['b87b4b','92603e','ad7243'][i%3])
-block(-1.85,9.53,6.42,14.4,.76,3.96,K)
-panes(-1.85,9.12,6.42,13.77,3.34,8,1,D)
-for x in row(-1.85,13,5):
-    block(x,8.92,7.63,1.69,.04,.058,'fff2cb')
-def indo(x,y,z):
-    block(x,y,z,5.25,.31,2.01,B)
-    for i,c in enumerate([A,R,B]):
-        panel('Bands',x,y-.17,z-.6+i*.60,5.05,.61,c)
-    disc('Badge',x,y-.19,z,2.27,.68,W)
-    label('Indomaret',x,y-.208,z,3.88,.88,B,'BRUSHSCI.TTF')
-indo(6.48,9.01,6.75)
-label('Fresh',7,8.72,5.16,3.37,1.15,'639839','BRUSHSCI.TTF')
-solid(-11.8,.7,.25,.29)
-board('PARKIR GRATIS',10,.64,1.7,3,1.15,R)
-for x in [9,11]:
-    block(x,.67,.67,.09,.09,1.31,K)
-    solid(x,.67,.09,.09)
-for i,x in enumerate(row(0,14,5)):
-    car(x,4.55,[D,W,S,K,W][i])
-    block(x-1.32,6.67,.016,.06,5,.025,W)
-bikes(-3,1.6,8)
-for i,x in enumerate(row(-3,9,15)):
-    block(x,.45,.098,.6,.26,.2,K if i%2 else A)
-
-lot('pascasarjana',84,115,'Pascasarjana UNIKOM',17,11)
-mass(-3.4,8.8,22.7,7.53,H,7.8)
-panes(-3.4,8.8,1.62,21.79,3,12,2,S,True)
-block(-3.4,8.3,3.46,23,1.44,.74,N)
-panes(-10.51,8.8,5.42,7.95,2.17,5,2,S,True)
-for i in range(9):
-    block(-6.08+i*1.7,8.76,5.59,.02,.1,3.24,S)
-block(-3.4,8.49,7.47,23.2,.94,.32,B)
-disc('Seal',-4.68,8.53,5.72,1.03,1.03,A)
-disc('Seal',-4.68,8.51,5.72,.8,.8,N)
-label('U',-4.68,8.49,5.74,.79,1,A)
-label('PASCASARJANA',1.94,8.54,6.29,10.55,.94,N)
-for i,word in enumerate(['PROGRAM DOKTOR','PROGRAM MAGISTER']):
-    label(word,1,8.55,5.32-i*.63,7.67,.46,R)
-block(-3.4,6.6,3.02,22.91,4.47,.15,S)
-for x in [-13,-6,1,7]:
-    block(x,4.74,1.49,.21,.21,3,W)
-    solid(x,4.74,.21,.21)
-mass(10.3,9.6,4,3.84,C,5)
-board('BNI  ATM',10.3,9.39,3.36,4,.82,'ed7824')
-panes(10.3,9.6,1.45,3.6,2.64,3)
-for x in [9,11.4]:
-    disc('Dish',x,10,4.86,1.25,.71,S)
-    tube('Mast',(x,10,3.82),(x,10,5),.06,D)
-hut(13.7,2)
-for x in [8,13]:
-    block(x,2,3.03,.14,.16,6.05,D)
-    solid(x,2,.14,.16)
-board('UNIKOM',10.5,2,5.19,6.54,1.52,B)
-bikes(-9,2.4,9)
+# Northern end of Juanda, between the angkot stop and no. 158.
+from dago_unikom import build_unikom_side
+build_unikom_side()
 
 # 10–15. Houses, courtyard, and the provincial OJK office.
 lot('dago158',115,136)

@@ -7,7 +7,6 @@ import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 import { createOpenSourceCarManager } from './OpenSourceCarLoader';
-import { loadIndomaretSign } from './IndomaretSign';
 import { fitFrontage, frontageJoints } from './frontageJoints';
 
 export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-Juanda', detail?: ReturnType<typeof createDagoSurfaceDetail>) {
@@ -79,14 +78,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
         performance.now() < retryAfter) return;
     retryAfter = Infinity;
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
-      import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', async ({ scene }) => {
-        if (model === 'Dago-Juanda' && !disposed) {
-          const sign = await loadIndomaretSign(58.2, 0, -14.4, 0);
-          if (sign) for (const mesh of [...sign.children]) {
-            mesh.name = 'indomaret-fresh-' + mesh.name;
-            scene.add(mesh);
-          }
-        }
+      import.meta.env.BASE_URL + 'models/street/du/' + model + '.glb', ({ scene }) => {
         // Batch names end with the surface finish. The packed clinic sign
         // retains its local transform while the vertex-colour batches are at zero.
         for (const mesh of [...scene.children]) {
