@@ -30,6 +30,8 @@ for a,b in zip(NODES,NODES[1:]):
     ROAD.append((start,start+v.length,bearing,origin))
     start += v.length
 FRONT = 13.7
+ASPHALT = '535456'
+DU_ANGLE = atan2(.825841928,-.563901685)
 WHITE, BLACK = 'e8e5d7','23282a'
 slots = []
 
@@ -96,6 +98,9 @@ def assemble(strips):
             materials = {key:i for i,key in enumerate(dict.fromkeys(colors))}
             for key in materials:
                 finish,hex_color = key.split()
+                # Continue the road material through the curved inlet at BCA.
+                if title=='taman-pasupati' and hex_color=='545456':
+                    hex_color=ASPHALT
                 mesh.materials.append(paint(hex_color,finish))
             mesh.polygons.foreach_set('material_index',[materials[c] for c in colors])
             mesh.update()
@@ -109,51 +114,100 @@ def assemble(strips):
                 group.objects.link(leaves)
 
 
-def vehicles():
-    # One local Calya mesh, instanced with the paint and heading of each space.
-    # In game the vehicle loader supplies different drivable models.
-    bpy.ops.import_scene.gltf(filepath=str(ROOT/'public/models/vehicles/calya.glb'))
+def cars(filename,body,credit):
+    # Keep each source mesh instanced. The local Suzuki faces in the opposite
+    # direction to the Calya and BMW (see OpenSourceCarLoader).
+    path = ROOT/'public/models/vehicles'/filename
+    if filename!='calya.glb':
+        with path.open('rb') as file:
+            file.seek(12)
+            size = int.from_bytes(file.read(4),'little')
+            file.seek(20)
+            source = json.loads(file.read(size))['asset']['extras']
+        for key in ('title','author','source','license'):
+            credit.write(source[key]+'\n')
+        credit.write('Penyesuaian pada skala, orientasi, warna cat dan kaca.\n\n')
+    bpy.ops.import_scene.gltf(filepath=str(path))
     bpy.context.view_layer.update()
-    originals = list(bpy.context.selected_objects)
-    models = [(o,o.matrix_world.copy()) for o in originals if o.type=='MESH']
+    imported = list(bpy.context.selected_objects)
+    models = [(o,o.matrix_world.copy()) for o in imported if o.type=='MESH']
     bounds = [mat@Vector(p) for o,mat in models for p in o.bound_box]
     low = [min(v[i] for v in bounds) for i in range(3)]
     high = [max(v[i] for v in bounds) for i in range(3)]
-    centre = Matrix.Translation((-(low[0]+high[0])/2,-(low[1]+high[1])/2,-low[2]))
-    group = bpy.data.collections.new('Parkir • contoh Calya')
-    scene.collection.children.link(group)
+    center = Matrix.Translation((-(low[0]+high[0])/2,-(low[1]+high[1])/2,-low[2]))
+    if filename=='car-van.glb':
+        center = Matrix.Rotation(pi,4,'Z') @ center
+    assert any(o.active_material and o.active_material.name==body for o,_ in models)
+    return imported,[(o,center @ mat) for o,mat in models],body,high[1]-low[1]
+
+
+def vehicles():
+    credit = bpy.data.texts.new('Kredit aset')
+    credit.write('Dago dari Toko Sepatu sampai Pasupati\n\n'
+                 'Geser linimasa ke frame 1–18 untuk mengganti kamera. Tekan F12 untuk merender.\n'
+                 'Satuan meter. Ukuran fasad dan jarak diperkirakan dari foto dan jalan dalam game.\n'
+                 'Tanah dibuat rata untuk memeriksa bangunan. Di game, jalan mengikuti elevasi peta.\n'
+                 'Koleksi Parkir, Lalu lintas, serta Latar dapat disembunyikan di Outliner.\n\n')
+    sky_credit = (ROOT/'public/textures/daylight-credits.txt').read_text(encoding='utf8')
+    credit.write(sky_credit.split('\n\n')[0]+'\n\n'+sky_credit.split('\n\n')[-1]+'\n\n')
+    fleet = {
+        'Calya':cars('calya.glb','Ruby',credit),
+        'BMW':cars('car-sedan.glb','BMW_E30_M3_PAINT',credit),
+        'Suzuki':cars('car-van.glb','primary',credit),
+    }
+    parking = bpy.data.collections.new('Parkir • kendaraan')
     traffic = bpy.data.collections.new('Lalu lintas • contoh')
-    scene.collection.children.link(traffic)
+    for group in [parking,traffic]:
+        scene.collection.children.link(group)
     for i,(placement,color,length) in enumerate(slots):
-        if i==parked_count:
-            group=traffic
-        parent = bpy.data.objects.new(('Parkir' if i<parked_count else 'Jalan')+' %02d'%(i+1),None)
+        group = parking if i<parked_count else traffic
+        if length<4.15:
+            name='Calya'
+        elif length>=4.49:
+            name='Suzuki'
+        else:
+            name=('Calya','BMW','Suzuki','Calya','Suzuki')[i%5]
+        _,models,body,original_length = fleet[name]
+        parent = bpy.data.objects.new('%s %02d'%(name,i+1),None)
         parent.empty_display_size = .45
         parent.matrix_world = placement
         group.objects.link(parent)
-        k = length/(high[1]-low[1])
-        resize = Matrix.Diagonal((min(1.1,k),k,k,1))
+        k = length/original_length
+        resize = Matrix.Diagonal((min(1.06,k),k,k,1))
         for src,mat in models:
             car = src.copy()
             car.parent = parent
             car.matrix_parent_inverse = Matrix.Identity(4)
-            car.matrix_basis = resize @ centre @ mat
+            car.matrix_basis = resize @ mat
             for slot in car.material_slots:
-                if slot.material and slot.material.name.startswith('Ruby'):
+                if not slot.material:
+                    continue
+                if slot.material.name==body:
                     slot.link = 'OBJECT'
                     slot.material = paint(color,'Satin')
+                elif slot.material.name in ('glass','glass.001','PaletteMaterial002'):
+                    slot.link = 'OBJECT'
+                    slot.material = paint('25333c','Satin')
             group.objects.link(car)
-    for obj in originals:
-        bpy.data.objects.remove(obj,do_unlink=True)
+    for originals,_,_,_ in fleet.values():
+        for obj in originals:
+            bpy.data.objects.remove(obj,do_unlink=True)
 
 
-def stripe(x,y,length,width,z=-.059,color=WHITE):
-    box('Marka',x,y,z,length,width,.006,color)
+def stripe(x,y,length,width,z=-.078,color=WHITE):
+    # Flat thermoplastic markings must not cast a free-standing shadow.
+    from du_blender import pos,part
+    points = [pos(x+a*length/2,y+b*width/2,z) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+    part('Marka',points,[(0,1,2,3)],color).visible_shadow = False
 
 
 def bike(x,y):
+    from du_blender import pos,part
     def stroke(a,b):
-        tube('Jalur sepeda',(x+a[0],y+a[1],-.047),(x+b[0],y+b[1],-.047),.021,WHITE,5)
+        dx,dy=b[0]-a[0],b[1]-a[1]
+        r=.021/(dx*dx+dy*dy)**.5
+        corners = [(x+u-s*dy*r,y+v+s*dx*r) for (u,v),s in [(a,-1),(b,-1),(b,1),(a,1)]]
+        part('Sepeda',[pos(u,v,-.076) for u,v in corners],[(0,1,2,3)],WHITE).visible_shadow=False
     for u in [-.492,.492]:
         ring = [(u+.282*cos(i*pi/8),.117+.282*sin(i*pi/8)) for i in range(16)]
         for p,q in zip(ring,ring[1:]+ring[:1]):
@@ -170,12 +224,12 @@ def bike(x,y):
 def street(stop_bar, bus):
     section('Tapak • Bandung')
     box('Tanah',495,900,-.484,913,1324,.608,'64704a')
-    asphalt = '535456'
+    asphalt = ASPHALT
     for i,(a,b,angle,origin) in enumerate(ROAD):
         section('Jalan Juanda %d'%(i+1),origin=origin,angle=angle)
         left = max(755,a+14)
         right = b-14
-        box('Aspal',(a+b)/2,0,-.17-i*.002,b-a+.62,19,.18,asphalt)
+        box('Aspal',(a+b)/2,0,-.17-i*.0003,b-a+.62,19,.18,asphalt)
         box('Trotoar',(a+b)/2,-10.65,-.077,b-a,2.3,.16,'a49c90')
         if not i:
             box('Trotoar toko',766,11.6,-.073,22,4.2,.15,'a49c90')
@@ -186,29 +240,37 @@ def street(stop_bar, bus):
             for j in range(n):
                 box('Kanstin',left+(j+.5)*w,.397*sign,.017,w,.143,.18,WHITE if j%2 else BLACK)
             for j in range(int((right-left)/6)):
-                stripe(left+1.75+6*j,4.33*sign,3.15,.121)
+                x = left+1.75+6*j
+                if x+1.58<stop_bar-.5:
+                    stripe(x,4.33*sign,3.15,.121)
             for j in range(int((right-left)/2.8)):
                 x = left+.7+2.8*j
-                if sign<0 or not bus[0]-.82 < x < bus[1]+.82:
+                if x<stop_bar-1 and (sign<0 or not bus[0]-.82 < x < bus[1]+.82):
                     stripe(x,7.98*sign,1.38,.106)
             for j in range(int((right-left)/22)):
                 x = left+8+j*22
-                if sign<0 or not bus[0]-1.28 < x < bus[1]+1.28:
-                    stripe(x,8.653*sign,2.4,1.12,-.061,'468064')
+                if x<stop_bar-10 and (sign<0 or not bus[0]-1.28 < x < bus[1]+1.28):
+                    stripe(x,8.653*sign,2.4,1.12,-.078,'468064')
                     bike(x,8.653*sign)
+    stripe(stop_bar-2.14,8.653,2.4,1.12,-.078,'468064')
+    bike(stop_bar-2.14,8.653)
     section('Hasanudin',origin=frame(1095)@Vector((1095.246,0,0)),angle=ROAD[1][2]+pi/2+.092)
     box('Hasanudin',52.25,0,-.169,86,9.6,.183,asphalt)
     for i in range(11):
-        stripe(12.5,(i-5)*.832,3.1,.436)
-    section('Dipati Ukur',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]+2.17)
+        stripe(12.5,(i-5)*.832,3.1,.436,-.076)
+    section('Dipati Ukur',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]+DU_ANGLE)
     box('Jalan',75,0,-.17,150,12.8,.178,asphalt)
+    for sign in [-1,1]:
+        stripe(92.5,sign*.14,115,.115,color='e4b551')
+        stripe(92.5,sign*6.17,115,.121)
+        box('Trotoar',94.5,sign*7.81,-.077,111,2.82,.16,'a49c90')
     section('Pasupati',origin=ROAD[-1][3],angle=ROAD[-1][2])
     box('Ruas',1532,0,-.201,19.46,156,.213,asphalt)
     box('Simpang',1518,8.83,-.194,28.4,7.2,.198,asphalt)
     for sign in [-1,1]:
         for i in range(9):
             stripe(stop_bar+2.28,sign*(1.04+.983*i),2.72,.45)
-    stripe(stop_bar,4.75,.28,9)
+    stripe(stop_bar,4.88,.28,8.8)
     bar = stop_bar+2
     tube('Tiang',(bar,9.82,0),(bar,9.82,6.25),.106,BLACK,9)
     tube('Lengan',(bar,9.82,5.74),(bar,4.41,5.74),.074,BLACK,8)
@@ -221,7 +283,7 @@ def street(stop_bar, bus):
                  '29d973' if i==1 else '162122',16,'Lights' if i==1 else 'Matte')
     section('Selatan',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]-.086)
     box('Jalan',26.61,0,-.177,53.24,19,.178,asphalt)
-    stripe(32.937,0,40,.151,color='edc14c')
+    stripe(32.937,0,40,.151,-.086,'edc14c')
 
 
 def context():
@@ -245,6 +307,66 @@ def context():
             crown.rotation_euler.z = x+y
             foliage.objects.link(crown)
 
+    # Low, independently hideable scenery behind gaps in the street fronts.
+    # These are silhouettes, not additional surveyed parcels.
+    def backdrop(x,y,n):
+        for i in range(n):
+            u=x+10.65*i
+            h=4.9+1.5*sin(1.294*u)
+            box('Dinding',u,y,h/2-.15,10.61,10.21,h,('d7c9ad','adaba1','c6c2b6')[i%3])
+            box('Atap',u,y,h-.11,11.04,10.83,.21,'5e4540')
+            for j in range(5):
+                box('Genteng',u,y,h+.171+.361*j,10.98-j*1.187,10.782-1.996*j,.385,'845246')
+            for side in (-1,1):
+                for j in range(3):
+                    box('Jendela',u+2.59*(j-1),y+5.151*side,h*.53,1.81,.131,1.97,'3d4d4c')
+            angsana(u+2.4,y-6.3,10.12+2.33*cos(2*i))
+            for j in range(5):
+                bush=bpy.data.objects.new('Pagar hidup',crown_mesh)
+                bush.location=pos(u-4.39+2.19*j,y-6.52,.81)
+                bush.scale=(1.82,1.54,1.166+.33*cos(j+u))
+                foliage.objects.link(bush)
+
+    section('Latar • jalan seberang',origin=ROAD[-1][3],angle=ROAD[-1][2])
+    backdrop(1430,-31.7,8)
+    # Cross-street buildings set back from Dipati Ukur.
+    section('Latar • Dipati Ukur',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]+DU_ANGLE)
+    backdrop(82.62,20.61,6)
+    backdrop(61.32,-23.35,8)
+    for j in range(15):
+        for s in [-1,1]:
+            angsana(52.86+j*6.43,s*(10.94+.92*sin(j)),11.68+1.587*cos(j))
+    section('Latar • Hasanudin',origin=frame(1095)@Vector((1095.246,0,0)),angle=ROAD[1][2]+pi/2+.092)
+    box('Ujung jalan',103.1,0,-.174,16.2,9.6,.179,'535456')
+    for s in [-1,1]:
+        box('Tembok',73.29,9.552*s,.892,56.017,.297,2.188,'aaa799')
+        box('Lis',73.29,9.552*s,1.99,56.017,.382,.201,'5d5f56')
+        box('Trotoar',79,6.86*s,-.095,56.16,4.156,.17,'999387')
+    section('Latar • ujung Hasanudin',origin=frame(1095)@Vector((1095.246,0,0)),angle=ROAD[1][2]+pi+.092)
+    backdrop(-20.82,-115.75,5)
+    section('Latar • taman sisi toko',origin=ROAD[0][3],angle=ROAD[0][2])
+    box('Pagar',747.91,14.721,.692,13.88,.274,1.687,'a59e8d')
+    for i in range(5):
+        angsana(744.81+1.95*i,20+1.35*sin(i),10.97+2.264*sin(i))
+        shrub = bpy.data.objects.new('Pucuk merah',crown_mesh)
+        shrub.location=pos(744.29+2.24*i,15.51,1.929)
+        shrub.scale=(2.342,1.064,1.412)
+        foliage.objects.link(shrub)
+    section('Latar • kolong',origin=ROAD[-1][3],angle=ROAD[-1][2])
+    # The two sides of the cross street remain visible beneath the deck.
+    for s in [-1,1]:
+        for i in range(8):
+            x = 1564.18+5.27*cos(3*i+s)
+            y = s*(32.6+7.71*i)
+            angsana(x,y,11.92+3.21*sin(x))
+            box('Tembok',x+9,y,1.07,.226,8.2,2.54,'a5a28c')
+        for i in range(6):
+            x = 1559.33+2.38*cos(i)
+            y = s*(31.73+8.55*i)
+            box('Pagar kebun',x,y,.81,.281,9.87,2,'6b6b62')
+            box('Tanaman',x,y,2.01,.94,9.87,.851,'48512f')
+            for j in range(3):
+                box('Tiang pagar',x-.21,y+3.29*(j-1),.97,.344,.361,2.37,'54504a')
     # Tree screens close the views beyond the photographed properties.
     for side in [-1,1]:
         for x in range(1286,1445,9):
@@ -273,7 +395,7 @@ def context():
             angsana(x+3.553,y-sign*6.506,10.447+.76*sin(x))
         for x in [1543.2,1559.868,1574.21,1587.11,1602]:
             angsana(x,sign*(12.253+.953*sin(x))-.086*(x-1531.586),11.276+.98*cos(x))
-    for x,y in [(1486.29,33.2),(1490.61,29.483),
+    for x,y in [(1486.29,44.2),(1489.37,42.853),
                 (1418.884,24.85),(1449.126,31.563),(1451.16,37.483)]:
         angsana(x,y,12.461+sin(x)*1.68)
 
@@ -291,13 +413,13 @@ def context():
 
     # The traffic layer is independently hideable for checking road widths.
     for x,y,yaw,k,color,h in [
-        (1496.82,6.17,pi/2,4.141,'202832',-.082),
-        (1504.21,2.64,pi/2,4.37,'e7e5dc',-.082),
-        (1512.47,6.45,pi/2,4.53,'252a32',-.082),
+        (1496.82,6.17,pi/2,4.53,'202832',-.082),
+        (1504.21,2.64,pi/2,4.55,'e7e5dc',-.082),
+        (1512.47,6.45,pi/2,4.31,'252a32',-.082),
         (1525.55,3.06,pi/2,4.09,'70aece',-.082),
         (1535.34,6.19,pi/2,4.34,'d9d7cc',-.082),
         (1544.98,1.54,pi/2-.087,4.29,'3d414a',-.082),
-        (1502.24,-6.563,-pi/2,4.52,'46494c',-.082),
+        (1502.24,-6.563,-pi/2,4.36,'46494c',-.082),
         (1517.11,-2.52,-pi/2,4.17,'e4e5df',-.082),
         (1538.41,-6.417,-pi/2,4.265,'2b3537',-.082),
         (1533.261,16.33,0,4.138,'e3e5e6',8.24),
@@ -311,7 +433,7 @@ def context():
 
 def asphalt_texture():
     # Scale the aggregate in metres across all four road sections.
-    mat = paint('535456','Matte')
+    mat = paint(ASPHALT,'Matte')
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
     coord = nodes.new('ShaderNodeTexCoord')
@@ -349,7 +471,7 @@ def cameras():
         ('14 • East Indies',1434.12,-.36,2.43,1434,21,4.79,24),
         ('15 • BCA',1458.43,2.74,2.48,1463,19,5.39,21),
         ('16 • Taman',1512.42,11.81,2.45,1499,17.46,4.09,22),
-        ('17 • Pasupati',1481.126,6.285,2.673,1531.56,3.07,4.146,25),
+        ('17 • Pasupati',1478.526,6.285,2.673,1531.56,4.07,4.146,24),
         ('18 • Simpang',1494.81,-14.39,31.64,1511.57,12.61,1.14,22)
     ]
     group = bpy.data.collections.new('Kamera • pilih penanda di linimasa')
@@ -383,12 +505,31 @@ def cameras():
 
 def save(path):
     scene.world = bpy.data.worlds.new('Langit')
-    background = scene.world.node_tree.nodes['Background']
-    background.inputs['Color'].default_value = (.614,.763,.941,1)
-    background.inputs['Strength'].default_value = .762
+    # The same packed sky panorama as the game, balanced here for daylight.
+    sky = scene.world.node_tree
+    coord = sky.nodes.new('ShaderNodeTexCoord')
+    rotate = sky.nodes.new('ShaderNodeVectorRotate')
+    rotate.rotation_type = 'Z_AXIS'
+    rotate.inputs['Angle'].default_value = 1.675
+    env = sky.nodes.new('ShaderNodeTexEnvironment')
+    env.image = bpy.data.images.load(str(ROOT/'public/textures/kloofendal-sky-1k.hdr'))
+    env.image.pack()
+    balance = sky.nodes.new('ShaderNodeVectorMath')
+    balance.operation = 'MULTIPLY_ADD'
+    balance.inputs[1].default_value = (2.22,3.18,4.29)
+    balance.inputs[2].default_value = (.092,.113,.151)
+    background = sky.nodes['Background']
+    background.inputs['Strength'].default_value = .93
+    for i,node in enumerate([balance,env,rotate,coord],1):
+        node.location = (-220-293*i,300)
+    sky.links.new(coord.outputs['Generated'],rotate.inputs['Vector'])
+    sky.links.new(rotate.outputs[0],env.inputs['Vector'])
+    sky.links.new(env.outputs['Color'],balance.inputs[0])
+    sky.links.new(balance.outputs[0],background.inputs['Color'])
     sun = bpy.data.objects.new('Matahari',bpy.data.lights.new('Pagi','SUN'))
     scene.collection.objects.link(sun)
-    sun.data.energy = 2.78
+    sun.data.energy = 3.23
+    sun.data.color = (1,.938,.847)
     sun.data.angle = .084
     sun.rotation_euler = Vector((.391,-.628,-1)).to_track_quat('-Z','Y').to_euler()
     scene.render.engine = 'CYCLES'
