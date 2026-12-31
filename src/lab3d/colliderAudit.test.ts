@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
+import { kamdagPoint } from './kamdagLayout';
 import { buildBetuahVenue } from './BetuahBuilder';
 import {
   BETUAH_ORIGIN,
@@ -10,6 +11,7 @@ import {
   BETUAH_WORLD_ROT_Y,
 } from './betuahLayout';
 import {
+  COURTYARD_L2_FLOOR_Y,
   COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
@@ -174,6 +176,28 @@ async function loadKamdagGeometry() {
 }
 
 describe('Zero-Invisible-Collider World Audit', () => {
+  it('keeps the campus backdrop outside the front of Kamdag classrooms 201 and 202', () => {
+    // Only the surrounding campus is loaded. The area in front of the boards
+    // must be empty before the classroom GLB adds its own walls and furniture.
+    const scene = new THREE.Scene();
+    const campus = buildLabCourtyard(scene, { loadExternalModels: false });
+    try {
+      scene.updateMatrixWorld(true);
+      for (const u of [-11.96, -6.49]) {
+        const { x, z } = kamdagPoint(u - 2, -2.2);
+        const end = kamdagPoint(u + 2, -2.2);
+        const ray = new THREE.Raycaster(
+          new THREE.Vector3(x, COURTYARD_L2_FLOOR_Y + .4, z),
+          new THREE.Vector3(end.x - x, 0, end.z - z).normalize(), 0, 4,
+        );
+        const hits = ray.intersectObject(campus.group, true);
+        expect(hits.map(hit => hit.object.name)).toEqual([]);
+      }
+    } finally {
+      campus.dispose();
+    }
+  }, 30_000);
+
   it('matches Kamdag obstacles to visible triangles in the shipped GLB', async () => {
     const campus = await loadKamdagGeometry();
     campus.position.y = COURTYARD_RESTROOM_TERRACE_Y;

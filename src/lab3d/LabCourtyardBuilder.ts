@@ -26,6 +26,7 @@ import {
   COURTYARD_EAST_RAMP_MIN_X,
   COURTYARD_EAST_RAMP_MIN_Z,
   COURTYARD_EAST_WING_Z_OFFSET,
+  COURTYARD_L2_FLOOR_Y,
   COURTYARD_PARKING_EXTRA_DEPTH,
   COURTYARD_PARKING_LEDGE_SHIFT_Z,
   COURTYARD_PARKING_LEDGE_Z,
@@ -73,7 +74,8 @@ import type {
 import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildKamdag } from './Kamdag';
-import { kamdagPoint, kamdagYaw, wcOffset } from './kamdagLayout';
+import kamdagPlan from './kamdagPlan.json';
+import { kamdagNorthWallZ, kamdagPoint, kamdagYaw, wcOffset } from './kamdagLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -2152,10 +2154,14 @@ export function buildLabCourtyard(
     addBox(backEastGroup, 1.5, 1.15, 0.08, ax, 4.8, 7.52, darkAluMat);
     addBox(backEastGroup, 1.38, 1.02, 0.04, ax, 4.8, 7.55, darkWindowGlassMat);
   }
-  // End the high wall at the north facade so it cannot pierce classroom 201.
-  const backdropEnd = COURTYARD_SOUTH_RAMP_MAX_Z - .05;
-  addBox(backEastGroup, .4, 6.4, backdropEnd - tembokMinZ + 1, 25.4 + E, 3.2,
-    (backdropEnd + tembokMinZ - 1) / 2, weatheredGrayWallMat, false, true);
+  // Meet the oblique facade at the east corner of the backdrop. Its west
+  // corner then sits within the 20 cm exterior wall, clear of the classroom.
+  const backdropX = 25.4 + E;
+  const backdropWidth = .4;
+  const backdropStart = tembokMinZ - 1;
+  const backdropEnd = kamdagNorthWallZ(backdropX + backdropWidth / 2);
+  addBox(backEastGroup, backdropWidth, 6.4, backdropEnd - backdropStart, backdropX, 3.2,
+    (backdropEnd + backdropStart) / 2, weatheredGrayWallMat, false, true);
   // Green plastic trash bin + black garbage bags neatly tucked beside shifted TEMBOK
   const greenBin = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 12)),
@@ -4153,8 +4159,8 @@ export function buildLabCourtyard(
   group.add(kampusInnerGroup);
 
   // Preserve the campus silhouette and ground whenever the detailed courtyard is culled.
-  const distantCampusBlocks: [number, number, number, number, number, number, number][] = [
-    // X, Y, Z, width, height, depth, colour
+  const distantCampusBlocks: [number, number, number, number, number, number, number, number?][] = [
+    // X, Y, Z, width, height, depth, colour, optional Y rotation
     [11, -.22, 29.5, 78, .4, 113, 0x868377],
     [lotCenterX, COURTYARD_PARKING_Y / 2, lotCenterZ, lotWidth, COURTYARD_PARKING_Y, southHexDepth, 0x928f84],
     [-3, .24, 19, 49, .5, 36, 0xb5afa1],
@@ -4162,22 +4168,34 @@ export function buildLabCourtyard(
     [1.3, LAB_FLOOR_Y + 3.35, 0, 18.2, .38, 15.45, 0x838785],
     [-1, 2.7, 75, 40, 3.4, 9, 0xe1dcd1],
     [-1, 4.68, 75, 41, .63, 10, 0x984b36],
-    [29, 3.52, 59, 18, 7.1, 12, 0xc4bdb1],
-    [29, 7.32, 59, 19, .54, 13, 0x999890],
-    [24, 3.52, 42, 8, 7.1, 22, 0xece8dc],
-    [24, 7.32, 42, 9, .54, 23, 0xa49e94],
     [36, 3.4, 19, 20, 6.9, 14, 0xd4cec3],
     [36, 7.1, 19, 21, .54, 15, 0x818483],
     [7, 3.8, -6, 28, 7.7, 9, 0xded7cc],
     [7, 7.95, -6, 29, .64, 10, 0x965238],
   ];
+  // Keep the same stepped silhouette in the single distant draw call. The
+  // bridge starts on L2, leaving the parking aisle open at street level.
+  const eaves = COURTYARD_L2_FLOOR_Y + 3.16;
+  for (const [u1, u2, v1, v2] of kamdagPlan.roofs) {
+    const { x, z } = kamdagPoint((u1 + u2) / 2, (v1 + v2) / 2);
+    const bridge = u2 < 0 && v1 < kamdagPlan.aisle && v2 > kamdagPlan.aisle;
+    const base = bridge ? COURTYARD_L2_FLOOR_Y - .26 : 0;
+    const block = (bottom: number, top: number, color: number) =>
+      distantCampusBlocks.push([x, (bottom + top) / 2, z, u2 - u1, top - bottom, v2 - v1, color, kamdagYaw]);
+    block(base, COURTYARD_L2_FLOOR_Y, 0xece8dc);
+    block(COURTYARD_L2_FLOOR_Y, COURTYARD_L2_FLOOR_Y + .8, 0x356cab);
+    block(COURTYARD_L2_FLOOR_Y + .8, eaves, 0xeeeae1);
+    block(eaves, eaves + .30, 0xb6b6b3);
+  }
   const distantCampus = new THREE.InstancedMesh(trackGeo(new THREE.BoxGeometry()),
     trackMat(new THREE.MeshStandardMaterial({ roughness: .94 })), distantCampusBlocks.length);
   distantCampus.name = 'KampusDagoExterior';
   distantCampus.visible = false;
   distantCampus.receiveShadow = true;
-  distantCampusBlocks.forEach(([x, y, z, w, h, d, color], i) => {
-    distantCampus.setMatrixAt(i, new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+  distantCampusBlocks.forEach(([x, y, z, w, h, d, color, yaw], i) => {
+    const matrix = new THREE.Matrix4().makeScale(w, h, d);
+    if (yaw) matrix.premultiply(new THREE.Matrix4().makeRotationY(yaw));
+    distantCampus.setMatrixAt(i, matrix.setPosition(x, y, z));
     distantCampus.setColorAt(i, new THREE.Color(color));
   });
   group.add(distantCampus);

@@ -14,6 +14,13 @@ export function toKamdag(x: number, z: number) {
   return { u: dx * c + dz * s, v: dz * c - dx * s };
 }
 
+// Intersect the existing axis-aligned campus wall with the back of rooms
+// 201–202. This facade shares the first roof panel's minimum V coordinate.
+export function kamdagNorthWallZ(x: number) {
+  const faceV = plan.roofs[0][2];
+  return oz + (faceV + (x - ox) * s) / c;
+}
+
 export const kamdagParking = kamdagPoint(-13.4, plan.aisle);
 export const kamdagStairs = kamdagPoint(plan.stairs[0] - .75, (plan.stairs[2] + plan.stairs[3]) / 2);
 export const kamdagCodeLabs = kamdagPoint(0, 9.8);
