@@ -687,6 +687,20 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
+    // Follow the white approach to the painted fork in Dago-Pasupati.
+    // No centre stripe should continue into the space between the two arms.
+    const { du, duPaintEnd } = PASUPATI_TURN;
+    const approachPaint = (name: string, distance: number, offset: number) => {
+      const x = du.ax + du.dirX * (duPaintEnd + distance) + du.normX * offset;
+      const z = du.az + du.dirZ * (duPaintEnd + distance) + du.normZ * offset;
+      return meshesByName.get(name)!.some(mesh => covers(mesh, x, z));
+    };
+    expect(approachPaint('BandungWhiteMarkingsMesh', -.3, 0)).toBe(true);
+    expect(approachPaint('BandungWhiteMarkingsMesh', .6, 0)).toBe(false);
+    for (const offset of [-.14, .14]) {
+      expect(approachPaint('BandungYellowMarkingsMesh', -1, offset)).toBe(false);
+    }
+
     for (const flatMeshName of [
       'BandungRoadsAsphaltMesh',
       'BandungSidewalksMesh',

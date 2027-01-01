@@ -1184,7 +1184,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
         // Skip painted DOUBLE_YELLOW centerline on DU_UNPAD_NE -> DU_UNPAD_SE (replaced by physical landscaped median!)
         const markY = ROAD_Y + 0.016;
         const duApproach = seg === PASUPATI_TURN.du;
-        const paintEnd = duApproach ? PASUPATI_TURN.duEnd - 8.55 : len - trimB;
+        const paintEnd = duApproach ? PASUPATI_TURN.duPaintEnd : len - trimB;
         const marked = pathSlice(gateway || taper ? asphaltPath : path, trimA, paintEnd);
         if (atPertamina) {
           const at = SPBU_INLET_M - SEKELOA_SOUTH_MOUTH_M;
@@ -1195,9 +1195,12 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           cycleMark.name = 'PertaminaCycleMarking';
           group.add(cycleMark);
         }
-        const doubleYellow = road.dividerStyle === 'DOUBLE_YELLOW' && !boulevard && !atPertamina && (!variableWidth || taper);
+        const doubleYellow = !duApproach && road.dividerStyle === 'DOUBLE_YELLOW' && !boulevard && !atPertamina && (!variableWidth || taper);
         const dashed = fork || atPertamina || road.dividerStyle === 'DASHED_WHITE';
-        if (doubleYellow) {
+        if (duApproach) {
+          // The single line meets the painted V in Dago-Pasupati.glb.
+          whiteLineParts.push(buildSegmentRibbonGeo(marked, -.074, .074, markY, 8));
+        } else if (doubleYellow) {
           yellowLineParts.push(buildSegmentRibbonGeo(marked, -0.22, -0.07, markY, 8),
             buildSegmentRibbonGeo(marked, 0.07, 0.22, markY, 8));
         }

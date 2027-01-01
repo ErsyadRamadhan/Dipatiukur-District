@@ -430,9 +430,10 @@ def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
     # Asphalt under the bevel at CO&CO between the two skew road ribbons.
     box('Sudut CO&CO',junction-3.165,6.317,-.205,7.619,3.689,.207,asphalt)
     box('Jalan',junction/2,0,-.17,junction+1.1,12.8,.178,asphalt)
+    # The Pasupati mesh owns the two arms of the V around the concrete.
+    start=DU_ZERO+next(p['splitTip'] for p in pasupati if 'splitTip' in p)
+    stripe((start+junction)/2,0,junction-start,.148,color='f4ede0')
     for sign in [-1,1]:
-        start=DU_ZERO+8.55
-        stripe((start+junction)/2,sign*.14,junction-start,.115,color='e4b551')
         start=DU_ZERO+(0 if sign>0 else dipati[0]['side']['start'])
         end=DU_END if sign>0 else DU_ZERO+JOIN
         stripe((start+end)/2,sign*6.17,end-start,.121)
@@ -794,7 +795,7 @@ def cameras():
             ('Sudut CO&CO',126.077,-6.86,2.41,119.51,8.72,2.999,19.988),
             ('Mara FM',143.061,10.321,2.482,130.763,17.711,2.873,17.083),
             ('Jl. Kyai Gede Utama',130.0,-3.16,2.327,143.845,15.97,2.691,14.87),
-            ('Dua jalur depan BCA',16.56,-7.46,2.39,-13.6,-6.4,2.472,18.147),
+            ('Dua jalur depan BCA',20.75,-8.74,2.39,-13.6,-8.27,2.54,18.147),
             ('Taman berpagar ITB',-3.94,-7.43,2.39,-3.93,-20,2.677,15.446),
             ('Pintu samping ITB',16.84,-6.57,2.39,17.45,-20.9,2.789,16.99),
             ('Majelis Wali Amanat ITB',42.63,-7.273,2.39,43.775,-25.261,3.535,16.485),

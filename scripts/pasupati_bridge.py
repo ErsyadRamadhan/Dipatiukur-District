@@ -262,7 +262,7 @@ def path_strip(points,width,z,color,kerb=False):
             index+=1
 
 
-def road_dividers(stop):
+def road_dividers(stop, split_tip):
     # Alternating battered precast barriers, with a low foot and a narrow flared head.
     for i,x in enumerate(row(.48,15.54,7)):
         cross=[(-.28,-.082),(.28,-.082),(.28,.057),(.124,.202),(.09,.521),
@@ -275,8 +275,12 @@ def road_dividers(stop):
             block(x+s*.852,-6.4,.526,.123,.178,.012,'b3ad98')
             block(x+s*1.073,-6.4,.392,.014,.118,.088,'eec356')
         solid(x,-6.4,2.153,.546)
+    # One white centre line forks around the concrete. Both arms start
+    # outside the last foot, so the V is paint only and stays drivable.
+    shoulder = 8.985
     for s in (-1,1):
-        block(.315,-6.4+s*.534,-.053,17.34,.113,.009,CREAM)
+        edge = -6.4+s*.534
+        path_strip([(-8.355,edge),(shoulder,edge),(split_tip,-6.4+s*.018)],.113,-.053,CREAM)
         block(stop,-6.4+s*3.403,-.051,.242,5.312,.012,W)
         for d in row(-6.4+s*3.43,5.51,8):
             block(-12.493,d,-.051,2.751,.325,.012,'f5f2e7')
@@ -310,6 +314,7 @@ def traffic_island(base):
     # The through lanes remain clear for two-way traffic. The lower refuge
     # separates the flared left turn from the exit under the second span.
     lot['stopLine']=-10.455
+    lot['splitTip']=12.45
     upper=[(-7.16,-6.4),(-7.61,-6.067),(-12.42,-5.995),(-16.28,-5.672),
            (-20.92,-5.397),(-23.29,-5.47),(-24.59,-5.627),(-25.665,-5.983),
            (-26.038,-6.496)]
@@ -331,7 +336,7 @@ def traffic_island(base):
         path_strip(wedge+wedge[:1],.186,.008,None,True)
         path_strip([(x+.155,y-.24) for x,y in wedge[7:]],.106,-.056,W)
         part('Pemisah belokan',[pos(*p,.077) for p in wedge],[tuple(range(len(wedge)))],'697946')
-        road_dividers(lot['stopLine'])
+        road_dividers(lot['stopLine'],lot['splitTip'])
         for j in range(16):
             leaves(-14.74-j*.671,-6.313+.241*sin(j*.191),.186,.352,.221)
         for j in range(8):

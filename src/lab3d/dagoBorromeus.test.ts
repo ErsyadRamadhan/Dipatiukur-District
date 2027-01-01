@@ -273,6 +273,23 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     }
   });
 
+  it('joins the white line to the painted V before the first solid divider', () => {
+    const refuge = lots.find(l => l.id === 'pulau-du')!;
+    const split = duEnd - PASUPATI_TURN.duPaintEnd;
+    expect(split).toBeCloseTo(refuge.splitTip!);
+    const concrete = refuge.solids.filter(s => s.depth === .546);
+    expect(concrete).toHaveLength(7);
+    const firstEdge = Math.min(...concrete.map(s =>
+      (s.cx - du.ax) * du.dirX + (s.cz - du.az) * du.dirZ - s.width / 2));
+    expect(firstEdge - PASUPATI_TURN.duPaintEnd).toBeGreaterThan(4);
+    for (const side of [-1, 1]) {
+      drive(Array.from({ length: 25 }, (_, i) => {
+        const distance = split + 6 - i * .5;
+        return sidePoint(distance, -6.4 + side * Math.min(3.2, i * .2));
+      }));
+    }
+  });
+
   it('keeps both lanes open alongside the concrete barriers and stops vehicles crossing them', () => {
     for (const d of [-3.2, -9.6]) {
       const lane = Array.from({ length: 41 }, (_, i) => sidePoint(11 - i * .5, d));

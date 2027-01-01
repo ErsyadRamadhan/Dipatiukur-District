@@ -39,7 +39,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     crossing?: number;
     side?: { back: number; angle: number; start: number; end: number; street?: string; curb?: number; returnLength?: number };
     terrace?: { x: number; width: number; steps: number; start: number; top: number; back: number; height: number };
-    kerb?: number[][]; offset?: number; turn?: number[][]; slip?: number[][]; stopLine?: number; busBay?: number[];
+    kerb?: number[][]; offset?: number; turn?: number[][]; slip?: number[][]; stopLine?: number; splitTip?: number; busBay?: number[];
   };
   const lots: Parcel[] = plan === eastPlan ? [...eastPlan.lots, shoeShop] : plan.lots;
   return lots.map(lot => {
@@ -79,7 +79,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
       } : rect(0, (lot.offset ?? 0) + lot.depth / 2, lot.end - lot.start, lot.depth),
       turn: lot.turn?.map(([at, back]) => ({ ...point(at - station, back), along: at - start })),
       slip: lot.slip?.map(([at, back]) => point(at - station, back)),
-      stopLine: lot.stopLine,
+      stopLine: lot.stopLine, splitTip: lot.splitTip,
       plaza: lot.plaza, ramp: lot.ramp, junction: lot.junction, crossing: lot.crossing,
       busBay: lot.busBay?.map(at => at - start),
       kerb: lot.kerb?.map(([at, back]) => ({ along: at - start, edge: plan.front + back })),
@@ -141,6 +141,7 @@ export function pasupatiTurn(
     sideLength, kyaiLength, slipStart: alongDU(slip[0]),
     start: polygon[0].along,
     duEnd: alongDU(end),
+    duPaintEnd: alongDU(end) - island.splitTip!,
     duStopDistance: du.length - alongDU(end) + island.stopLine!,
     stopDistance: segment.length - polygon[0].along + 3.7,
     contains(x: number, z: number) {
