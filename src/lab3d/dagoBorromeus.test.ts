@@ -53,7 +53,7 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
 
   it('matches the north-side plots and map, with the main arch in front of no. 162', () => {
     expect(DAGO_LOTS.slice(0, 4).map(l => l.id)).toEqual(['trans', 'indomaret-fresh', 'pascasarjana', 'dago158']);
-    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(20.5);
+    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(7.5);
     for (const lot of [byId('trans'), fresh, campus, byId('seabank'), byId('asta')]) {
       expect(lot.buildings.length).toBeGreaterThan(0);
       for (const b of lot.buildings) {
@@ -70,16 +70,16 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
   it('allows SUVs and motorbikes to turn behind Fresh and leave on the UNIKOM side', () => {
     const path: Point[] = [];
     const add = (x: number, back: number) => path.push(point(fresh, x, back));
-    for (let i = -18; i <= 47; i++) add(-11.46, i / 2);
+    for (let i = -18; i <= 42; i++) add(-11.46, i / 2);
     // Both rear corners follow a 5 m turning radius.
     for (const sign of [-1, 1]) {
       for (let i = 1; i <= 20; i++) {
         const angle = (sign < 0 ? i : 20 - i) * Math.PI / 40;
-        add(sign * (6.46 + 5 * Math.cos(angle)), 23.5 + 5 * Math.sin(angle));
+        add(sign * (6.46 + 5 * Math.cos(angle)), 21.2 + 5 * Math.sin(angle));
       }
-      if (sign < 0) for (let i = 1; i <= 26; i++) add(-6.46 + i * 12.92 / 26, 28.5);
+      if (sign < 0) for (let i = 1; i <= 26; i++) add(-6.46 + i * 12.92 / 26, 26.2);
     }
-    for (let i = 46; i >= -18; i--) add(11.46, i / 2);
+    for (let i = 42; i >= -18; i--) add(11.46, i / 2);
     drive(path);
   });
 
@@ -223,7 +223,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       'taman-itb', 'halaman-itb', 'mwa-itb', 'dipati-6', 'delapan-padi', 'dipati-10',
       'dipati-12', 'dipati-14', 'dipati-16', 'dipati-18',
     ]);
-    expect(oppositeLength).toBeCloseTo(28.594, 2);
+    expect(oppositeLength).toBeCloseTo(56.785, 2);
     let last: Point | undefined;
     for (const lot of DAGO_DIPATI_LOTS) {
       const { width, rotY } = lot.parcel;
@@ -241,28 +241,41 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     }
   });
 
+  it('aligns the Delapan Padi forecourt and facade with the axis of Kyai Gede Utama', () => {
+    const { kyai } = PASUPATI_TURN;
+    const padi = DAGO_DIPATI_LOTS.find(l => l.id === 'delapan-padi')!;
+    const b = padi.buildings.find(b => b.id === 'delapan-padi')!;
+    const facade = {
+      x: b.cx + Math.sin(b.rotY) * b.depth / 2,
+      z: b.cz + Math.cos(b.rotY) * b.depth / 2,
+    };
+    for (const p of [padi.entrance, facade]) {
+      expect((p.x - kyai.bx) * kyai.normX + (p.z - kyai.bz) * kyai.normZ).toBeCloseTo(0, 2);
+    }
+  });
+
   it('allows SUV and motorbike access into ITB and Delapan Padi while blocking the silver fence', () => {
-    for (const [t, depth] of [[30.193, 8.34], [92.416, 10.39]]) {
+    for (const [t, depth] of [[58.384, 8.34], [118.92, 10.39]]) {
       const path = Array.from({ length: 49 }, (_, i) => sidePoint(t, -5 - (7.8 + depth) * i / 48));
       drive(path);
       drive(path.reverse());
     }
-    const a = sidePoint(42, -15.6);
+    const a = sidePoint(70.191, -15.6);
     let p = a;
     for (let i = 1; i <= 20; ++i) {
-      const { x, z } = sidePoint(42, -15.6 - i * .2);
+      const { x, z } = sidePoint(70.191, -15.6 - i * .2);
       p = resolvePlayerMovement(p.x, p.z, x, z, undefined, undefined, false, [], getCourtyardGroundY(p.x, p.z));
     }
     expect(Math.hypot(p.x - a.x, p.z - a.z)).toBeLessThan(2);
   });
 
-  it('keeps the campaign signs on the divided roadway across from the bank', () => {
+  it('sets both tall billboards beyond the curved ITB curb', () => {
     const island = lots.find(l => l.id === 'pulau-du')!;
-    const signs = island.solids.filter(s => s.depth === .127);
+    const signs = island.solids.filter(s => s.depth === .388);
     expect(signs).toHaveLength(2);
     for (const sign of signs) {
       const lateral = (sign.cx - du.ax) * du.normX + (sign.cz - du.az) * du.normZ;
-      expect(lateral).toBeLessThan(0);
+      expect(lateral).toBeLessThan(-du.halfWidth);
       expect(queryBandungCollidersNear(sign.cx, sign.cz, .45).some(c => c.id.startsWith('col-' + sign.id + '-'))).toBe(true);
     }
     expect(lots.find(l => l.id === 'taman-pasupati')!.solids.filter(s => s.depth === .127)).toHaveLength(0);
@@ -306,15 +319,12 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
   it('takes the left branch past the stop line and under the flyover', () => {
     const stop = signalSetback(du.length, du.toNodeId, du.roadId);
     expect(du.length - stop).toBeCloseTo(duEnd + 10.455);
-    const bends = [[-2,-9.48], [-12,-9.55], [-16.1,-10.16], [-18.7,-11.15],
-      [-21.3,-13.05], [-23.55,-16.48], [-26.24,-20.07], [-28,-22.824],
-      [-30.4,-23.68], [-32.73,-23.961], [-35.62,-23.028], [-38.85,-21.03],
-      [-41.68,-19.612], [-44.968,-19.776], [-48.658,-22.416]];
-    const path = [sidePoint(-2, -9.48)];
-    bends.slice(1).forEach(([t, d], i) => {
-      const [a, b] = bends[i];
-      const count = Math.ceil(Math.hypot(t - a, d - b) / .35);
-      for (let j = 1; j <= count; ++j) path.push(sidePoint(a + (t-a)*j/count, b + (d-b)*j/count));
+    // Follow the outside bend to the side lane parallel to the deck.
+    const { bridge, local } = PASUPATI_TURN;
+    const edge = bridge.along - segment.length - bridge.surapati!.halfWidth;
+    const path = Array.from({ length: 101 }, (_, i) => {
+      const angle = (i / 100 - 1) * 2.542;
+      return local(edge - 6.448 + 9.65 * Math.cos(angle), 30.52 + 9.65 * Math.sin(angle));
     });
     drive(path);
     drive(path.reverse());
@@ -420,7 +430,11 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     }
     for (const s of [du, BANDUNG_ROAD_SEGMENTS.find(r => r.roadId === 'ir-h-juanda-south-cap')!]) {
       for (const offset of [-2.89, 2.89]) {
-        const path = Array.from({ length: 59 }, (_, i) => onLane(s, (s === du ? s.length - 41 : 0) + i * .698, offset));
+        const path = Array.from({ length: 59 }, (_, i) => {
+          const along = (s === du ? s.length - 41 : 0) + i * .698;
+          return s === du && offset > 0 && along > PASUPATI_TURN.slipStart
+            ? PASUPATI_TURN.outboundPose(along, offset) : onLane(s, along, offset);
+        });
         drive(offset > 0 ? path : path.reverse());
       }
     }
@@ -428,7 +442,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
 
   it('uses all twelve physical pier footprints outside the junction and leaves the deck clear underneath', () => {
     const flyover = lots.find(l => l.id === 'pasupati-pier')!;
-    expect(flyover.along).toBeCloseTo(segment.length, 3);
+    expect(flyover.along).toBeCloseTo(segment.length + 13.5, 3);
     const pillars = flyover.solids.filter(s => s.width > 2 && s.depth > 2);
     expect(pillars).toHaveLength(12);
     for (const { cx, cz, id } of pillars) {

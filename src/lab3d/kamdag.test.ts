@@ -59,14 +59,14 @@ describe('Kamdag campus passage', () => {
     const end = kamdagLanePoint(plan.lane.gate);
     expect(campus.entrance.x).toBeCloseTo(end.x + 1.75 * Math.sin(campus.rotY));
     expect(campus.entrance.z).toBeCloseTo(end.z + 1.75 * Math.cos(campus.rotY));
-    // The street models complete the 44 x 30 m envelope drawn on the satellite grid.
-    for (const b of campus.buildings) {
-      expect(b.rotY).toBeCloseTo(Math.PI / 2, 4);
-      expect(b.cx - b.depth / 2).toBeCloseTo(plan.ramp.end, 2);
-    }
+    // The two street wings follow the Juanda curb, while the rear follows DU.
+    for (const b of campus.buildings) expect(b.rotY).toBeCloseTo(campus.rotY, 4);
     const main = campus.buildings.find(b => b.id === 'juanda-pascasarjana-162')!;
-    expect(main.cz + main.width / 2).toBeCloseTo(plan.wc[3], 2);
-    expect(main.cx + main.depth / 2 - plan.roofs[0][0]).toBeGreaterThan(42);
+    const setback = -(main.cx - campus.front.x) * Math.sin(main.rotY)
+      - (main.cz - campus.front.z) * Math.cos(main.rotY) - main.depth / 2;
+    expect(setback).toBeCloseTo(8.913, 2);
+    expect(plan.driveway).toHaveLength(2);
+    expect(plan.archStation).toBeCloseTo(campus.station - 7.5);
     expect(plan.wc[3] - plan.roofs[0][2]).toBeCloseTo(30.4);
   });
 

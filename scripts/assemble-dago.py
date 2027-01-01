@@ -332,23 +332,9 @@ def northern_street():
     box('Jalan lintang',0,0,-.179,16.415,139,.177,ASPHALT)
     for j in range(8):
         stripe(-15.341-j*2.76,0,1.44,.11)
-    # Import the same arch and pier spacing that the simulator uses.
-    before=set(scene.objects)
-    bpy.ops.import_scene.gltf(filepath=str(ROOT/'public/models/street/du/Gapura-Djuanda.glb'))
-    arch = [obj for obj in scene.objects if obj not in before and obj.type=='MESH']
-    assert len(arch)==1
-    obj=arch[0]
-    obj.name='Gapura Djuanda'
-    obj.matrix_world=(frame(89.5) @ Matrix.Translation((89.5,0,-.081))
-                      @ Matrix.Rotation(pi/2,4,'Z') @ Matrix.Scale(1.16,4) @ obj.matrix_world)
-    mat=bpy.data.materials.new('Warna gapura')
-    mat.use_nodes=True
-    shader=mat.node_tree.nodes['Principled BSDF']
-    attr=mat.node_tree.nodes.new('ShaderNodeVertexColor')
-    attr.layer_name=obj.data.color_attributes[0].name
-    mat.node_tree.links.new(attr.outputs['Color'],shader.inputs['Base Color'])
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
+    from kamdag_layout import GATE_AT
+    from kamdag_views import juanda_arch
+    juanda_arch(scene,ROOT,frame(GATE_AT))
 
 
 def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
@@ -451,13 +437,12 @@ def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
     for sign in [-1,1]:
         box('Trotoar',76,sign*(HALF_KYAI+.798),-.076,50,1.602,.162,'81796b')
     section('Pasupati',origin=ROAD[-1][3],angle=ROAD[-1][2])
-    box('Ruas',1532,0,-.201,19.46,156,.213,asphalt)
-    box('Simpang',1518,8.83,-.194,28.4,7.2,.198,asphalt)
+    from pasupati_bridge import DECK, du_point
     for sign in [-1,1]:
         for i in range(9):
             stripe(stop_bar+2.28,sign*(1.04+.983*i),2.72,.45)
     stripe(stop_bar,4.88,.28,8.8)
-    bar = stop_bar+2
+    bar = stop_bar+4.3
     tube('Tiang',(bar,9.82,0),(bar,9.82,6.25),.106,BLACK,9)
     tube('Lengan',(bar,9.82,5.74),(bar,4.41,5.74),.074,BLACK,8)
     for high in [True,False]:
@@ -466,10 +451,21 @@ def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
         for i in [-1,0,1]:
             v,h = (y+i*.384,z) if high else (y,z-i*.384)
             tube('Sinyal',(bar-.382,v,h),(bar-.411,v,h),.152,
-                 '29d973' if i==1 else '162122',16,'Lights' if i==1 else 'Matte')
+                 'e53221' if i==-1 else '162122',16,'Lights' if i==-1 else 'Matte')
+    island=next(lot for lot in pasupati if 'slip' in lot)
+    u,v=du_point(DU_BASE,island['stopLine']-2,-6.4)
+    for name,x,y,yaw in [('DU',u,v+FRONT,DU_ANGLE-pi),('Surapati',DECK-6.5,24.524,pi/2)]:
+        section('Lampu '+name,origin=frame(1531)@Vector((x,y,0)),angle=ROAD[-1][2]+yaw)
+        tube('Tiang',(0,0,0),(0,0,4.07),.081,BLACK,10)
+        box('Kaki',0,0,.165,.337,.337,.343,'84837b')
+        box('APILL',-.187,0,3.31,.34,.48,1.25,BLACK)
+        for j in range(3):
+            z=3.69-j*.38
+            tube('Sinyal',(-.364,0,z),(-.398,0,z),.145,
+                 '29d973' if j==2 else '162122',16,'Lights' if j==2 else 'Matte')
     section('Selatan',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]-.086)
     box('Jalan',26.61,0,-.177,53.24,19,.178,asphalt)
-    stripe(32.937,0,40,.151,-.086,'edc14c')
+    stripe(40.12,0,25.63,.151,-.086,'edc14c')
 
 
 def context():
@@ -521,9 +517,10 @@ def context():
     backdrop(45.41,19.961,4)
     for j in range(9):
         angsana(24.381+j*6.877,9.76+.799*cos(j),11.467+2.437*cos(j*1.88))
-    backdrop(36.448,-21.35,4)
+    from dipati_gardens import PADI_SHIFT
+    backdrop(36.448+PADI_SHIFT,-21.35,4)
     for j in range(8):
-        angsana(31.93+j*6.43,-10.94-.92*sin(j),11.68+1.587*cos(j))
+        angsana(31.93+PADI_SHIFT+j*6.43,-10.94-.92*sin(j),11.68+1.587*cos(j))
     section('Latar • Kyai Gede Utama',origin=turn_origin,angle=ROAD[-1][2]+DU_ANGLE+ANGLE)
     for s in (-1,1):
         for j in range(7):
@@ -567,11 +564,14 @@ def context():
         angsana(x,62.63+1.89*cos(x),12.6+1.8*cos(1.8*x))
     for x in range(1427,1473,7):
         angsana(x,56.31+1.9*cos(x),13.5+2.1*sin(1.8*x))
+    from pasupati_bridge import DECK,CROSS
+    shift=DECK-CROSS
     for sign in [-1,1]:
         for i in range(11):
-            angsana(1554+3.11*cos(i),sign*(18+5.565*i),13.7+1.561*sin(2.435*i))
-        for x in [1550.56,1563.737,1576.32]:
-            y=sign*19.52-.086*(x-1531.586)
+            angsana(1554+shift+3.11*cos(i),sign*(18+5.565*i),13.7+1.561*sin(2.435*i))
+        for at in [1550.56,1563.737,1576.32]:
+            x=at+shift
+            y=sign*19.52-.086*(x-DECK)
             box('Rumah',x,y,3.87,11.3,11.2,8.1,'c9c0af')
             box('Atap',x,y,7.99,11.7,11.6,.3,'674a41')
             for z in [1.96,5.584]:
@@ -582,8 +582,9 @@ def context():
                     box('Pilar',x+d,y-sign*5.758,z,.341,.213,2.48,'e6dcc7')
                 box('Kanopi',x-5.843,y,z+1.316,.886,10.582,.218,'dbd4be')
             angsana(x+3.553,y-sign*6.506,10.447+.76*sin(x))
-        for x in [1543.2,1559.868,1574.21,1587.11,1602]:
-            angsana(x,sign*(12.253+.953*sin(x))-.086*(x-1531.586),11.276+.98*cos(x))
+        for at in [1545.94,1559.868,1574.21,1587.11,1602]:
+            x=at+shift
+            angsana(x,sign*(12.253+.953*sin(x))-.086*(x-DECK),11.276+.98*cos(x))
     for x,y in [(1418.884,24.85),(1449.126,31.563),(1451.16,37.483)]:
         angsana(x,y,12.461+sin(x)*1.68)
 
@@ -706,7 +707,10 @@ def campus():
 
 
 def cameras():
-    from pasupati_bridge import BCA_YAW, LED_X, LED_Y
+    from pasupati_bridge import BCA_YAW, LED_X, LED_Y, DECK
+    from kamdag_layout import GATE_AT
+    from dipati_gardens import PADI_SHIFT, JOIN, kyai_axis, opposite
+    from pasupati_kyai import JUNCTION, HALF_DU, CS, SN
     # Keep the street-level view on the same axis as the screen and bank logo.
     screen_y = FRONT + LED_Y
     eye_x,eye_y = LED_X+10.7*sin(BCA_YAW),screen_y-10.7*cos(BCA_YAW)
@@ -727,8 +731,8 @@ def cameras():
         ('14 • East Indies',1434.12,-.36,2.43,1434,21,4.79,24),
         ('15 • BCA',1455.46,-1.24,2.48,1462.4,23.7,6.81,21),
         ('16 • Taman',eye_x,eye_y,2.45,LED_X,screen_y,3.257,15.6),
-        ('17 • Pasupati',1478.526,6.285,2.673,1531.56,4.07,4.146,24),
-        ('18 • Simpang',1494.81,-14.39,31.64,1511.57,12.61,1.14,22),
+        ('17 • Pasupati',1531.027,-5.277,2.547,DECK-16.068,23.541,3.89,16.788),
+        ('18 • Simpang',1498.8,-23.44,39.64,1522.3,12.61,1.14,22),
         ('19 • Denah BCA',1479.35,28.48,82,1479.35,28.48,0,0),
         ('20 • Taman Dago',1502.81,3.624,2.612,1503.38,-20.23,3.79,20),
         ('21 • Pos Dago',1499.06,-2.71,2.38,1492.23,-17.81,3.55,24),
@@ -762,13 +766,13 @@ def cameras():
         ('49 • ASTA',797.896,-6.24,2.608,798.465,-27.856,4.812,26),
         ('50 • Kios',39.024,7.039,2.026,40.076,13.7,2.124,18.8),
         ('51 • WB Trans',55.44,6.355,2.418,51.83,13.7,2.53,16.878),
-        ('52 • Indomaret Fresh',65.984,2.448,2.603,68.244,22.842,4.552,19.636),
-        ('53 • Drive Thru',74.785,2.769,2.397,74.983,21.052,4.067,19.884),
-        ('54 • Keluar Fresh',80.621,4.1,2.509,86.716,17.916,4.248,20.341),
-        ('55 • UNIKOM',118.82,4.704,2.587,112.09,22.14,5.327,20.6),
-        ('56 • ATM BNI',125.332,5.435,2.642,120.7,27.35,4.741,19.7),
+        ('52 • Indomaret Fresh',73.984,2.448,2.603,76.244,22.842,4.552,19.636),
+        ('53 • Drive Thru',82.785,2.769,2.397,82.983,21.052,4.067,19.884),
+        ('54 • Keluar Fresh',88.621,4.1,2.509,94.716,17.916,4.248,20.341),
+        ('55 • UNIKOM',113.7,5.1,2.587,111.43,22.14,4.987,17.43),
+        ('56 • ATM BNI',125.332,5.435,2.642,119.3,23.35,3.44,19.7),
         ('57 • Pos UNIKOM',136.23,7.36,2.278,126.33,27.76,4.298,21.545),
-        ('58 • Gapura Djuanda',116.687,4.111,2.47,89.5,13.219,4.235,19.535),
+        ('58 • Gapura Djuanda',127.871,5.064,2.47,GATE_AT,13.219,3.456,16.931),
     ]
     from kamdag_views import VIEWS, set_plan_camera
     campus_first = len(shots)+1
@@ -787,7 +791,7 @@ def cameras():
             ('Haji Deno',44.125,-6.11,2.45,44.12,4.43,2.588,17.743),
             ('Sinar Warisan',55,-6.288,2.399,54.297,9.147,2.737,18.052),
             ('Kozi',64.1,-5.627,2.39,65.031,4.712,2.879,20.472),
-            ('Baliho di pulau jalan',-17.685,-.28,2.35,-20.54,-7.78,2.13,18.58),
+            ('Baliho ITB dan pulau jalan',-35.41,-4.15,2.42,-13,-15.18,3.154,16.47),
             ('Pembatas DU',-3.05,-3.428,2.31,-25.552,-6.82,2.38,15.98),
             ('Mie Gacoan',84.33,-6.79,2.353,84.931,11.853,3.461,19.594),
             ('Gerbang Madtari',100.614,-4.495,2.42,101.73,5.038,2.674,17.63),
@@ -801,12 +805,18 @@ def cameras():
             ('Majelis Wali Amanat ITB',42.63,-7.273,2.39,43.775,-25.261,3.535,16.485),
             ('Rumah nomor 6',61.533,-6.18,2.39,62.26,-23.76,3.449,18.372),
             ('Papan Delapan Padi',70.352,-7.38,2.39,77.823,-16.58,3.172,16.156),
-            ('Parkir Delapan Padi',88.658,-6.7,2.39,87.708,-28.54,3.578,18.982),
+            ('Delapan Padi dari Kyai Gede',JUNCTION+4.5*CS,-HALF_DU+4.5*SN,2.39,
+             JOIN-kyai_axis(16.366),-2*HALF_DU-16.366,3.18,17.25),
             ('Pagar perunggu',107.854,-6.86,2.39,108.457,-22,3.549,16.815),
             ('Rumah nomor 12',121.78,-6.741,2.39,121.92,-23,3.468,17.555),
             ('Taman nomor 14',132.834,-6,2.39,132.37,-22.1,3.563,16.414),
             ('Gerbang kayu',142.632,-5.787,2.39,142.692,-20.776,3.259,18.139),
             ('Warung nomor 18',151.355,-5.199,2.39,151.927,-17.795,2.768,16.913)],side_first):
+        if 89 <= i <= 91:
+            t,u=t+PADI_SHIFT,u+PADI_SHIFT
+        elif i>=93:
+            t,d=opposite(t+PADI_SHIFT,-d-2*HALF_DU)
+            u,v=opposite(u+PADI_SHIFT,-v-2*HALF_DU)
         shots.append((f'{i:02d} • {label}',*side(t,d),h,*side(u,v),k,lens))
     group = bpy.data.collections.new('Kamera • pilih penanda di linimasa')
     scene.collection.children.link(group)

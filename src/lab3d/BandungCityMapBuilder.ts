@@ -1045,7 +1045,9 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
       asphaltDistance += len;
 
       // Clip sidewalks cleanly outside intersection radii so curbs NEVER cross intersecting streets
-      const trimA = trimAt(nA.id, hw);
+      // At Pasupati, the elevated deck and the surface road sit beyond
+      // the intersection. Keep both curbs and the centre paint out of it.
+      const trimA = road.id === 'ir-h-juanda-south-cap' ? PASUPATI_TURN.southStart + 1.1 : trimAt(nA.id, hw);
       const trimB = trimAt(nB.id, hw);
       if (len > trimA + trimB + 2.0) {
         const sw = road.sidewalkWidth;

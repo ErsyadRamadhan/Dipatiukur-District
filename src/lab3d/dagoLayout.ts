@@ -40,6 +40,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     side?: { back: number; angle: number; start: number; end: number; street?: string; curb?: number; returnLength?: number };
     terrace?: { x: number; width: number; steps: number; start: number; top: number; back: number; height: number };
     kerb?: number[][]; offset?: number; turn?: number[][]; slip?: number[][]; stopLine?: number; splitTip?: number; busBay?: number[];
+    surapati?: { halfWidth: number; halfLength: number; refuge: number[]; median: number };
   };
   const lots: Parcel[] = plan === eastPlan ? [...eastPlan.lots, shoeShop] : plan.lots;
   return lots.map(lot => {
@@ -76,10 +77,11 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
       entrance: side ? sidePoint(lot.entry, 1.32) : point(lot.entry, lot.id === shoeShop.id ? shoeShop.entryBack : -1.75),
       parcel: side ? {
         cx: sideCenter.x, cz: sideCenter.z, rotY: rotY + side.angle, width: side.end - side.start, depth: lot.depth,
-      } : rect(0, (lot.offset ?? 0) + lot.depth / 2, lot.end - lot.start, lot.depth),
+      } : rect(0, (lot.offset ?? 0) + lot.depth / 2,
+        lot.surapati ? 2 * lot.surapati.halfWidth : lot.end - lot.start, lot.depth),
       turn: lot.turn?.map(([at, back]) => ({ ...point(at - station, back), along: at - start })),
       slip: lot.slip?.map(([at, back]) => point(at - station, back)),
-      stopLine: lot.stopLine, splitTip: lot.splitTip,
+      stopLine: lot.stopLine, splitTip: lot.splitTip, surapati: lot.surapati,
       plaza: lot.plaza, ramp: lot.ramp, junction: lot.junction, crossing: lot.crossing,
       busBay: lot.busBay?.map(at => at - start),
       kerb: lot.kerb?.map(([at, back]) => ({ along: at - start, edge: plan.front + back })),
@@ -114,6 +116,33 @@ export function pasupatiTurn(
   const alongDU = (p: { x: number; z: number }) => (p.x - du.ax) * du.dirX + (p.z - du.az) * du.dirZ;
   const island = lots.find(lot => lot.slip)!;
   const slip = island.slip!;
+  const bridge = lots.find(lot => lot.surapati)!;
+  const { halfWidth, halfLength, median, refuge } = bridge.surapati!;
+  const deck = bridge.along - segment.length;
+  const southStart = deck + halfWidth;
+  // The flyover is transverse to Juanda, no longer over the DU junction.
+  const local = (station: number, across: number) => ({
+    x: segment.bx + station * segment.dirX + across * segment.dirZ,
+    z: segment.bz + station * segment.dirZ - across * segment.dirX,
+  });
+  const signal = local(deck - median + .587, refuge[1]);
+  const alongEnd = alongDU(end);
+  const turnStart = alongDU(slip[0]);
+  // Centreline through the gap between the crescent and the ITB pavement.
+  // Two tangent cubics carry outgoing traffic past the tip before it merges.
+  const lane = du.halfWidth / 2;
+  const mouth = {
+    x: du.ax + du.dirX * turnStart + du.dirZ * lane,
+    z: du.az + du.dirZ * turnStart - du.dirX * lane,
+  };
+  const nose = local(deck - halfWidth - 6.448, 20.9);
+  const merge = local(deck - halfWidth + 3.45, 11.4);
+  const path = [
+    [mouth, { x: mouth.x + du.dirX * 3.5, z: mouth.z + du.dirZ * 3.5 },
+      local(deck - halfWidth - 10.12, 20.9), nose],
+    [nose, local(deck - halfWidth + .61, 20.9), local(deck - halfWidth + 3.45, 17.16), merge],
+    [merge, local(deck - halfWidth + 3.45, 7.1), local(3.53, 4.85), local(2.64, 1.81)],
+  ];
   const turns = [polygon, slip].map(vertices => ({
     vertices,
     minX: Math.min(...vertices.map(p => p.x)), maxX: Math.max(...vertices.map(p => p.x)),
@@ -138,11 +167,36 @@ export function pasupatiTurn(
   const tutorSidewalk = tutorCorner + continuation.sidewalkWidth * dot / cross;
   return {
     segment, du, continuation, oppositeLength, tutorCorner, tutorSidewalk, kyai, kyaiCorner: tutor.start,
-    sideLength, kyaiLength, slipStart: alongDU(slip[0]),
+    sideLength, kyaiLength, slipStart: turnStart, bridge, southStart, signal, local,
+    surapatiDistance(x: number, z: number) {
+      const dx = x - segment.bx, dz = z - segment.bz;
+      if (Math.abs(dx) > 110 || Math.abs(dz) > 110) return Infinity;
+      const across = dx * segment.dirZ - dz * segment.dirX;
+      if (Math.abs(across) > halfLength || Math.abs(across) < segment.halfWidth) return Infinity;
+      const dist = Math.abs(dx * segment.dirX + dz * segment.dirZ - deck);
+      if (dist > halfWidth) return Infinity;
+      if (dist < median && (across <= refuge[0] + 2.23 || across >= refuge[1] - 2.23)) return Infinity;
+      return Math.abs(dist - (halfWidth + median) / 2);
+    },
+    outboundPose(along: number, offset: number) {
+      const q = (along - turnStart) / (du.length - turnStart);
+      const i = q < .29 ? 0 : q < .72 ? 1 : 2;
+      const t = i === 0 ? q / .29 : i === 1 ? (q - .29) / .43 : (q - .72) / .28;
+      const u = 1 - t;
+      const [a,b,c,d] = path[i];
+      const dx = u*u*(b.x-a.x) + 2*t*u*(c.x-b.x) + t*t*(d.x-c.x);
+      const dz = u*u*(b.z-a.z) + 2*t*u*(c.z-b.z) + t*t*(d.z-c.z);
+      const length = Math.hypot(dx,dz);
+      const dirX = dx/length, dirZ = dz/length;
+      const lateral = (offset-lane) * (1-Math.min(1,q*4)*.68);
+      const x = u**3*a.x + 3*u*u*t*b.x + 3*u*t*t*c.x + t**3*d.x + dirZ*lateral;
+      const z = u**3*a.z + 3*u*u*t*b.z + 3*u*t*t*c.z + t**3*d.z - dirX*lateral;
+      return { x, z, dirX, dirZ, yaw: Math.atan2(dirX,dirZ) };
+    },
     start: polygon[0].along,
-    duEnd: alongDU(end),
-    duPaintEnd: alongDU(end) - island.splitTip!,
-    duStopDistance: du.length - alongDU(end) + island.stopLine!,
+    duEnd: alongEnd,
+    duPaintEnd: alongEnd - island.splitTip!,
+    duStopDistance: du.length - alongEnd + island.stopLine!,
     stopDistance: segment.length - polygon[0].along + 3.7,
     contains(x: number, z: number) {
       for (const { vertices, minX, maxX, minZ, maxZ } of turns) {

@@ -203,9 +203,16 @@ def context():
     for obj in lot.all_objects:
         if not obj.parent:
             obj.matrix_world=transform @ obj.matrix_world
+    from kamdag_views import juanda_arch
+    juanda_arch(bpy.context.scene,ROOT,transform)
     section('Jalan Dago')
     with facing(38,-166,-RAMP['drop'],atan2(167,77.5)):
         box('Aspal',110,0,-.157,78,16,.161,'53545a')
+        box('Median Juanda',110,0,.009,78,.791,.176,'847564')
+        for x in range(74,148,6):
+            box('Pemisah lajur',x,3.584,-.069,3.07,.126,.016,WHITE)
+        for x in range(80,142,18):
+            box('Lajur sepeda',x,7.256,-.072,2.416,1.142,.009,'49785e')
         for x in range(71,149,3):
             box('Marka',x,6.535,-.072,1.597,.118,.015,WHITE)
         for x in range(71,149):

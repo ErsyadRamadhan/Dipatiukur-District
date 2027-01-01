@@ -12,6 +12,8 @@ from dago_frontage import (drinks, frontage, no_parking, post,
 from juanda_street import (bikes, building, cone, dark_glass, facing, oriented_site, parked,
                            parking, scooter, strip)
 
+from kamdag_layout import GATE_AT, PASCA_AXIS
+
 ORANGE='e87932'
 BLUE='14569d'
 GOLD='e8b640'
@@ -90,7 +92,21 @@ def shuttle(x,y,z,w,h):
 
 
 def travel():
-    frontage('trans',35,56,'WB Trans',depth=24,entry=1.98)
+    frontage('trans',35,64,'WB Trans',depth=24,entry=-2.02)
+    # Keep the stop at its original station. Extend the open shuttle parking
+    # so Fresh and Juanda 162 share a boundary and an uninterrupted pavement.
+    with oriented_site(-4,0,0):
+        travel_office()
+    parking(10.44,5.78,3,pitch=2.495)
+    parked(9.956,5.587,'e5e4d9',.033,4.41)
+    for x in (7.059,13.951):
+        for y in (3.37,8.253):
+            post(x,y,3.277,D,.065)
+    sloping_sheet(10.51,3.092,3.18,7.439,5.731,.358,'787c7c',.431)
+    wire(6.46,14.5,-2.492,5.691)
+
+
+def travel_office():
     kiosk()
     building('juanda-wb-trans',-.405,.624,10.954,8.976,3.202,'89a051')
     building('juanda-travel-belakang',-2.251,10.153,15.252,11.921,5.603,'89857d')
@@ -229,8 +245,8 @@ def drive_arrow(x,y,angle):
 
 def promo_wall():
     # A row of separate illuminated placards, on the wall between the two sites.
-    block(13.871,13.782,1.131,.226,27.49,2.312,'ccc6b7')
-    solid(13.871,13.782,.25,27.49)
+    block(13.871,10.74,1.131,.226,21.41,2.312,'ccc6b7')
+    solid(13.871,10.74,.25,21.41)
     with facing(13.649,7.346,0,-pi/2):
         for u in row(0,11.947,8):
             block(u,0,2.721,.081,.087,5.373,H)
@@ -283,8 +299,8 @@ def food_cart():
 
 
 def fresh():
-    frontage('indomaret-fresh',56,84,'Indomaret Fresh Drive Thru',depth=34,entry=-11.465)
-    building('juanda-indomaret',0,13.221,18.578,10.962,8.288,'e8e3d7')
+    frontage('indomaret-fresh',64,92,'Indomaret Fresh Drive Thru',depth=27.14,entry=-11.465)
+    building('juanda-indomaret',0,13.221,18.578,8.662,8.288,'e8e3d7')
     dark_glass(0,13.132,1.921,18.166,3.573,15,'a2a198')
     # Shelves, colour blocks and ceiling luminaires behind the black canopy.
     for j in range(3):
@@ -344,17 +360,17 @@ def fresh():
     label('FRESH DAGO 166',-7.214,11.76,7.332,1.479,.119,W)
     fresh_mark(6.863,11.728,7.032,2.288)
     # Entry left, service window around the back and exit at the campus.
-    block(-13.859,13.82,1.062,.221,27.517,2.177,'d0cbbd')
-    solid(-13.859,13.82,.24,27.517)
+    block(-13.859,12.58,1.062,.221,25.03,2.177,'d0cbbd')
+    solid(-13.859,12.58,.24,25.03)
     for s in (-1,1):
-        for i in range(32):
+        for i in range(24 if s>0 else 28):
             block(s*13.652,.497+i*.892,.093,.216,.89,.157,K if i%2 else 'f5c54c')
-        block(s*9.793,17.512,.028,.071,13.571,.022,GOLD)
-        for y in (3.092,17.252,24.115):
+        block(s*9.793,16.272,.028,.071,11.135,.022,GOLD)
+        for y in (3.092,15.76,20.87):
             drive_arrow(s*11.467,y,pi if s>0 else 0)
     for x in (-6.93,0,6.93):
-        drive_arrow(x,28.414,-pi/2)
-    with facing(.083,24.214,0,pi):
+        drive_arrow(x,26.114,-pi/2)
+    with facing(.083,21.914,0,pi):
         panes(0,0,1.651,3.684,1.574,4,1,H)
         block(0,-.299,.834,4.194,.625,.141,S)
         block(0,-.62,3.303,5.131,1.352,.141,K)
@@ -596,8 +612,8 @@ def campus_exit():
 
 def graduate_wing():
     x=-5.323
-    # End both street buildings at 17.85 m, in front of the rear classroom wing.
-    building('juanda-pascasarjana-162',x,8.913,19.749,8.937,10.574,'cfcec6')
+    # Regular frontage volumes meet the tapered rear roof at CodeLabs.
+    building('juanda-pascasarjana-162',x,8.913,19.749,3.738,10.574,'cfcec6')
     building('juanda-bni',6.995,10.672,4.717,7.178,9.677,'d5d4cc')
     # Deep entrance recess under the blue folded metal fascia.
     dark_glass(-5.431,8.855,1.69,18.742,3.128,13,'5e6060')
@@ -652,67 +668,115 @@ def graduate_wing():
     block(6.908,8.302,.099,4.645,.74,.143,C)
     for i,(u,v,r) in enumerate([(5.691,9.412,.826),(7.023,8.693,1.017),(8.528,9.216,.766)]):
         satellite(u,v,4.158,r,pi+.218+i*.168)
-    # Open side approach under the accreditation sign, aligned with the boom.
-    block(15.324,5.395,.828,.226,24.91,1.682,W)
-    block(15.18,5.395,.396,.094,24.91,.837,'486790')
-    solid(15.298,5.395,.349,24.91)
-    gatehouse(9.319,5.189)
-    accreditation(12.072,9.757)
-    campus_exit()
+
+
+def graduate_return():
+    """Join a square street elevation to the stepped CodeLabs wing.
+
+    The two skew roof edges are measured at the existing rear walls.
+    Keep this wedge out of the parking area and out of the exit lane.
+    """
+    from kamdag_layout import PASCA_BACK, RIGHT, C as c, S as s
+    def rear(z):
+        dx,dz=PASCA_BACK-38,z-166
+        return dx*s-dz*c-PASCA_AXIS,-dx*c-dz*s-13.7
+    x0,y0=rear(RIGHT[3])
+    x1,y1=rear(42.65)
+    split=4.555
+    join=y0+(split-x0)*s/c
+    def prism(name,ring,h,col):
+        n=len(ring)
+        pts=[pos(x,y,z) for z in (-.231,h) for x,y in ring]
+        faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]
+        faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+        part(name,pts,faces,col)
+    prism('Sambungan CodeLabs',[(-15.198,12.63),(split,12.63),(split,join),(x0,y0)],
+          10.693,'cfcec6')
+    prism('Belakang ATM',[(split,17.832),(9.355,17.832),(x1,y1),(split,join)],9.795,'d5d4cc')
+    # Block the actual returns, including the short recess behind BNI.
+    for i in range(12):
+        a=x0+(split-x0)*i/12
+        b=x0+(split-x0)*(i+1)/12
+        d=y0+(b-x0)*s/c-12.63
+        solid((a+b)/2,12.63+d/2,b-a,d)
+    solid((split+x1)/2,19.84,x1-split,4.111)
+    solid((x1+9.355)/2,18.182,9.355-x1,.742)
+    # A low parapet and the return seam behind the projecting blue cap.
+    block(-5.32,9.242,10.879,19.779,.18,.386,'657887')
+    for j in range(7):
+        block(-15.206,9.296+j*.528,5.31,.066,.044,10.72,'92928f')
+    with facing(-15.23,10.695,0,-pi/2):
+        panes(0,0,6.314,3.52,1.461,3,1,'7c8487')
+
+
+def graduate_parking():
+    # The parking apron is open from the Fresh side. The last bay stops
+    # before the diagonally aligned motorcycle access and guard house.
+    for i,x in enumerate(row(-3.135,32.81,13)):
+        for j in range(4):
+            block(x,1.128+j*2.138,.024,2.509,2.123,.017,
+                  ('a19b90','a7a094','aaa397','a49d93')[(i+3*j)%4])
+    for i in range(10):
+        x=-14.165+i*2.579
+        block(x,2.911,.038,.066,4.794,.011,'ede9dc')
+        if i<9:
+            block(x+1.29,.833,.103,1.074,.162,.145,'887e70')
+    for x in (-10.45,-6.894,-2.524,2.278,6.799):
+        cone(x,2.958)
+    block(-2.496,.223,.165,23.67,.319,.313,'b1aa9d')
+    solid(-2.496,.223,23.67,.319)
+    for x in (-14.341,9.348):
+        block(x,.223,.107,.33,.317,.206,'bab4a9')
+    # The low curb and its two dropped ends separate parking from the sidewalk.
+    for i in range(10):
+        block(-13.167+2.372*i,.058,.187,.017,.021,.274,'867f72')
+    # A parked scooter tucked by the orange ATM window.
+    scooter(8.197,6.679,1.284,2)
 
 
 def graduate_school():
-    # Juanda cuts diagonally across the rectangular campus. Keep the street
-    # paving and kerb on Juanda but turn the booths and the two buildings to
-    # face the same way as the courtyard, in the same metre grid as Kamdag.
     from kamdag_layout import PASCA, STATION, JUANDA_ANGLE, C as c, S as s
-    mid = (84 + 136) / 2
-    frontage('pascasarjana',84,136,'Pascasarjana UNIKOM',depth=32,
+    start,end=92,136
+    mid=(start+end)/2
+    frontage('pascasarjana',start,end,'Pascasarjana UNIKOM',depth=32,
              entry=round(STATION-mid,4),rear_wall=False)
-    dx, dz = PASCA[0]-38, PASCA[1]-166
-    u, v = dx*s-dz*c-mid, -dx*c-dz*s-13.7
-    with oriented_site(u, v, JUANDA_ANGLE):
-        graduate_wing()
-        # Pale, narrow shed parallel to the long wall, on the Indomaret side.
-        for y in (10.45,16.24,22.03,27.82):
-            for x in (-22.31,-15.51):
-                block(x,y,1.93,.147,.147,3.884,'757471')
-                solid(x,y,.155,.155)
-            block(-18.91,y,3.85,7.113,.118,.175,D)
-        box('Atap parkir',-18.91,19.13,3.966,7.236,17.824,.093,'c9c8c1')
-        for x in row(-18.91,7.23,27):
-            block(x,19.13,4.032,.063,17.829,.052,'e5e3dc')
-        for y in (13.12,19.26,24.72):
-            bikes(-18.95,y,6)
 
-    # Parking bays finish at the oblique footpath, leaving the exit open.
-    for i, x in enumerate(row(6.87,22.41,9)):
-        strip('Garis',x-.037,x+.037,.605,4.967,.029,W)
-        if i<8:
-            block(x+1.206,.692,.089,.933,.132,.156,'948d7e')
-    for x in (-1.62,2.31,6.77,11.93,16.21):
-        cone(x,2.191)
-    block(6.71,.259,.158,21.942,.338,.266,'afa89a')
-    solid(6.71,.259,21.942,.342)
-    post(25.14,.517,4.86,'c9c6b9',.157)
-    with facing(25.14,.517,0,-.716):
+    # The blue fascia and BNI gallery are parallel to the kerb. Only the
+    # service passage, gate and courtyard retain the rear campus bearings.
+    with oriented_site(PASCA_AXIS-mid,0,0):
+        graduate_wing()
+        graduate_return()
+        graduate_parking()
+    dx,dz=PASCA[0]-38,PASCA[1]-166
+    u,v=dx*s-dz*c-mid,-dx*c-dz*s-13.7
+    with oriented_site(u,v,JUANDA_ANGLE):
+        block(15.324,6.495,.828,.226,22.71,1.682,W)
+        block(15.18,6.495,.396,.094,22.71,.837,'486790')
+        solid(15.298,6.495,.349,22.71)
+        gatehouse(9.319,5.189)
+        accreditation(12.072,9.757)
+        campus_exit()
+
+    # BNI pole at the end of the wall. Keep the sloping exit free.
+    x=135.33-mid
+    post(x,.517,4.86,'c9c6b9',.157)
+    with facing(x,.517,0,-.716):
         block(0,0,4.117,1.017,.282,2.019,W)
         panel('BNI',.351,-.155,4.124,.111,1.94,ORANGE)
         panel('ATM',0,-.158,3.639,.947,.459,TEAL)
         label('ATM',-.043,-.171,3.64,.757,.246,W)
         label('BNI',-.092,-.171,4.297,.593,.391,TEAL)
         panel('BNI',-.109,-.167,4.809,.467,.35,ORANGE)
-    with oriented_site(-10.5,0,0):
+    with oriented_site(93.612-mid+14.016,0,0):
         service_works()
-    # Both piers of the historic arch stay at station 89.5.
-    shade(-18.891,10.021)
-    shade(-7.913,11.17)
-    lantern(-17.719)
-    lantern(3.245)
-    shade(15.47,11.655)
-    post(11.849,-2.468,6.76,'554740',.087)
-    block(11.892,-2.614,4.354,.253,.248,.418,D)
-    wire(-26,26,-2.492,5.691)
+    # The white pedestrian arch frames the left side of the blue frontage.
+    shade(GATE_AT+2.46-mid,12.227)
+    shade(119.67-mid,12.563)
+    lantern(GATE_AT+1.022-mid)
+    lantern(116.21-mid)
+    post(117.524-mid,-2.468,6.76,'554740',.087)
+    block(117.524-mid,-2.614,4.354,.253,.248,.418,D)
+    wire(start-mid,end-mid,-2.492,5.691)
 
 
 def build_unikom_side():

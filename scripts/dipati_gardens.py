@@ -12,12 +12,18 @@ from dago_kit import (C, D, F, H, K, M, S, W, block, box, leaves, lots,
                       panel, part, plant, pos, row, solid, tube)
 from juanda_street import oriented_site, plot
 from pasupati_bridge import du_point
-from pasupati_kyai import DU_BEND as BEND, HALF_DU, JUNCTION
+from pasupati_kyai import ANGLE, DU_BEND as BEND, HALF_DU, JUNCTION
 from pasupati_warung import HEADING, INK, shade, tree_pit
 
 # The two tangents meet on the bisector opposite the Kyai Gede mouth.
 JOIN = JUNCTION + HALF_DU * tan(BEND / 2)
-END = 157.3
+# Pin both the forecourt and facade to the extension of Kyai Gede. Local
+# shop X runs towards the junction, opposite to increasing DU chainage.
+PADI_SHIFT = JOIN - 100.25
+def kyai_axis(inset):
+    return JOIN-JUNCTION + (HALF_DU+inset)/tan(ANGLE)
+
+END = 157.3 + PADI_SHIFT
 MILK, BRASS, IVORY, COAL = 'eeeae0', 'ac915d', 'f6f5ed', '303437'
 PINE, RAIL, WOOD, EARTH = '34552c', '65726d', '714534', '574b3f'
 
@@ -43,13 +49,22 @@ def property_lot(base, key, a, b, depth, gates=(), title='', entry=None, *, guid
                             start=a, end=b, curb=-1, street='Jl. Dipati Ukur')
     origin = x-w*cos(angle)/2, y-w*sin(angle)/2
     with oriented_site(*origin, angle):
-        sidewalk(w, depth, gates, round(100*b), guide)
+        sidewalk(w, depth, gates, round(100*b), guide, key == 'taman-itb')
         yield w
 
 
-def sidewalk(w, depth, gates, seed, guide):
+def sidewalk(w, depth, gates, seed, guide, corner):
     rng = Random(seed)
-    block(w/2, (depth+4.5)/2, -.096, w, depth-4.5, .213, '89837a')
+    if corner:
+        # Cut the back corner along Surapati instead of paving over its lane.
+        from pasupati_bridge import SURAPATI_EDGE, DU_X, DU_Y
+        tip_x = (lots[-1]['start']+lots[-1]['end'])/2 + w/2*DU_X
+        inset = (SURAPATI_EDGE-tip_x)/(-DU_Y)
+        cut = (depth-inset)*(-DU_Y)/DU_X
+        ring = [(0,4.5),(w,4.5),(w,inset),(w-cut,depth),(0,depth)]
+        part('Tanah ITB',[pos(x,y,.011) for x,y in ring],[tuple(range(5))],'89837a')
+    else:
+        block(w/2, (depth+4.5)/2, -.096, w, depth-4.5, .213, '89837a')
     block(w/2, 2.27, -.094, w, 4.54, .229, '736b5f')
     # Subtle variations in the paving, batched by colour. The dropped kerbs
     # are continuous with the gates and drainage grates behind them.

@@ -1,14 +1,16 @@
 """Kamdag in game metres. +X runs from the DU car park towards Jl. Juanda.
 
-The campus and the graduate school share one set of axes. Only the edge
-of the paved forecourt is diagonal. The satellite grid spans about 30.7 m
-per arcsecond here. Its 30 x 44 m roof envelope includes Pascasarjana.
+The classroom court and side passage use campus axes. The Pascasarjana
+front and the parking apron face Juanda, with a tapered join at CodeLabs.
+The satellite grid spans about 30.7 m per arcsecond at this latitude.
 """
 from math import atan2, cos, sin
 
 # This survey origin is shared with the UNIKOM frontage in dago_unikom.
 JUANDA_ANGLE = atan2(77.5, 167)
 C, S = cos(JUANDA_ANGLE), sin(JUANDA_ANGLE)
+# Juanda stations of the main elevation's datum and the white arch.
+PASCA_AXIS, GATE_AT = 112.0, 106.5
 PASCA = (72.65, 52)
 PASCA_BACK = round(PASCA[0] - 17.85, 3)
 LANE_Z = PASCA[1] - 12.278
@@ -56,7 +58,7 @@ def lane_point(u, v=0):
 
 
 def site_plan():
-    return dict(lane=dict(origin=ORIGIN, gate=round(GATE,5)),
+    return dict(lane=dict(origin=ORIGIN, gate=round(GATE,5)), archStation=GATE_AT,
                 roofs=ROOFS, overhead=[ROOFS.index(b) for b in (LANDING, BRIDGE)],
                 wc=WC, wcDoors=WC_DOORS, ramp=RAMP, stairs=STAIR, aisle=AISLE,
                 solids=[], upstairs=[], seats=[])

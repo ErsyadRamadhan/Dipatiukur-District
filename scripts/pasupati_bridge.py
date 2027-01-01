@@ -9,6 +9,8 @@ from juanda_street import ball, bench, dark_glass, facing, oriented_site, plot, 
 
 # Chainage of the Juanda junction and the direction of incoming Dipati Ukur.
 CROSS = 1531.586
+DECK = CROSS + 13.5
+SURAPATI_EDGE = 1532.75
 DU_X, DU_Y = .563901685, -.825841928
 
 # Both faces use the same heading. The screen sits on the outward normal
@@ -52,20 +54,6 @@ def coffee_billboard():
             [(u0,v0),(u1,v0),(u1,v1),(u0,v1)],emission=1.12)
 
 
-def banner(x,y,h,w,i,angle):
-    # Both signs share the original photograph. Each quad reads just its printed area.
-    corners=[[(111,505),(341,496),(320,133),(89,149)],[(494,541),(766,512),(762,97),(498,63)]]
-    with facing(x,y,0,angle):
-        for u in [-w/2,w/2]:
-            block(u,0,(h+.546)/2,.064,.083,h+.657,M)
-        block(0,0,.427+h/2,w,.083,h,'b2532d' if i==0 else '344977')
-        artwork('pulau-du-Spanduk'+str(i+1),'pasupati-spanduk.png',
-                [pos(u,-.053,.427+v) for u,v in [(-w/2,0),(w/2,0),(w/2,h),(-w/2,h)]],
-                [(u/822,1-v/642) for u,v in corners[i]])
-    # The supports follow the diagonal on the island, leaving the kerb clear.
-    solid(x,y,w+.063,.127,angle)
-
-
 def du_point(base, t, d):
     """Distance from the garden tangent and setback from the DU curb."""
     return base[0]-DU_X*t+DU_Y*d, base[1]-DU_Y*t-DU_X*d
@@ -90,7 +78,7 @@ def bca_corner():
     lots[-1]['turn']=[[round(x,4),round(y,4)] for x,y in curve+[(corner,-4.2)]]
     walk(1488.457,start)
     # The working signal mast itself is drawn by cityTrafficSignals.
-    solid(start-1.7,9.82-front,.16,.16)
+    solid(start+.6,9.82-front,.16,.16)
     for t in [-.098,0,.098]:
         strip('Pemandu',1488.457,start,-1.075+t,.09,.023,'dbaf5f')
     strip('Pelataran',1488.457,start,0,cy,.009,'908b7e')
@@ -297,82 +285,131 @@ def road_dividers(stop, split_tip):
 
 
 def traffic_island(base):
-    """Separate DU's bank-side lane from its curving slip lane under Pasupati."""
+    """A single planted crescent between DU and the turn into Surapati."""
     angle=atan2(-DU_Y,-DU_X)
-    # Reserve a separate area for the refuge, so the signs and their locations
-    # stream together, independently of the garden across the carriageway.
-    x,y=du_point(base,-18,-27)
-    plot('pulau-du',x-17,x+17,depth=21,pavement=False)
+    x,y=du_point(base,-18,-19)
+    plot('pulau-du',x-19,x+19,depth=28,pavement=False)
     lot=lots[-1]
-    lot['side']=dict(back=round(y,5),angle=round(angle,8),start=-35,end=-1)
-    # Extend only the outside of the curve beyond the regular 12.8 m road.
-    edge=[(-11.3,-12.8),(-14.7,-12.94),(-16.98,-13.41),(-19.32,-14.53),
-          (-20.98,-16.28),(-23.85,-20.45),(-26.16,-23.55),(-28.31,-25.19),
-          (-31.24,-26.11),(-36.77,-26.29),(-42.16,-26.28)]
-    slip=edge+[(-32.06,-12.67)]
-    lot['slip']=[[round(a,4),round(b,4)] for a,b in (du_point(base,*p) for p in slip)]
-    # The through lanes remain clear for two-way traffic. The lower refuge
-    # separates the flared left turn from the exit under the second span.
+    lot['side']=dict(back=round(y,5),angle=round(angle,8),start=-37,end=1)
     lot['stopLine']=-10.455
     lot['splitTip']=12.45
-    upper=[(-7.16,-6.4),(-7.61,-6.067),(-12.42,-5.995),(-16.28,-5.672),
-           (-20.92,-5.397),(-23.29,-5.47),(-24.59,-5.627),(-25.665,-5.983),
-           (-26.038,-6.496)]
-    lower=[(-25.781,-6.969),(-25.15,-7.283),(-23.47,-7.416),(-19.04,-7.42),
-           (-17.31,-7.319),(-14.07,-6.971),(-10.55,-6.846),(-7.63,-6.708)]
-    ring=upper+lower
-    wedge=[(-23.718,-11.659),(-25.186,-11.779),(-26.726,-12.437),
-           (-28.545,-14.051),(-29.742,-16.212),(-30.378,-19.044),
-           (-30.572,-20.444),(-29.369,-20.11),(-27.794,-17.919),
-           (-25.665,-14.503),(-23.619,-12.228)]
+
+    # Keep the two tangent points fixed. The outer kerb turns through 145.7
+    # degrees from the ITB fence into the lane parallel to the viaduct.
+    def street(x,y):
+        return x,y-front
+    def du(t,d):
+        return du_point(base,t,d)
+    start=du(-11.3,-12.8)
+    radius=(SURAPATI_EDGE-start[0])/(1-DU_Y)
+    cx,cy=SURAPATI_EDGE-radius,start[1]+radius*DU_X
+    sweep=pi-atan2(DU_X,-DU_Y)
+    def arc(i,r=radius):
+        a=(i/32-1)*sweep
+        return cx+r*cos(a),cy+r*sin(a)
+    edge=[arc(i) for i in range(33)]
+    # The paved corner wraps around the existing .bdg forecourt.
+    for i in range(32):
+        for a,b,z,c in [(.001,radius,.009,'9c9a8e'),(radius-1.49,radius-1.217,.024,'dbad4a')]:
+            part('Sudut ITB',[pos(*arc(k,r),z) for k,r in [(i,a),(i,b),(i+1,b),(i+1,a)]],
+                 [(0,1,2,3)],c)
+    # Triangular return to the straight kerb at the end of the ITB lawn.
+    junction = (SURAPATI_EDGE,cy+radius*DU_X/(-DU_Y))
+    part('Sambungan trotoar',[pos(*p,.009) for p in [(cx,cy),edge[-1],junction]],[(0,1,2)],'9c9a8e')
+    path_strip([edge[-1],(SURAPATI_EDGE,cy+45)],.192,-.012,None,True)
+    path_strip([arc(32,radius-1.35),(SURAPATI_EDGE-1.35,cy+45)],.27,.028,'dbad4a')
+    path_strip(edge,.187,-.012,None,True)
+    path_strip([arc(i,radius+.31) for i in range(33)],.098,-.051,W)
+    for i in (5,10,15,20,25,30):
+        path_strip([arc(i,.1),arc(i,radius-1.55)],.022,.014,'766f69')
+    # Fill the curved inlet all the way to the crossing on Surapati.
+    slip=edge+[street(SURAPATI_EDGE+5.2,cy+front),street(SURAPATI_EDGE+5.2,8.7),du(-31.4,-9.3),du(-11.3,-11.9)]
+    lot['slip']=[[round(a,4),round(b,4)] for a,b in slip]
+    for x in row(1523.4,23.4,6):
+        block(x,.96,-.143,3.9,12.33,.128,'545456')
+    part('Aspal belokan',[pos(*p,-.066) for p in slip],[tuple(reversed(range(len(slip))))],'545456')
     with oriented_site(*base,angle):
-        part('Aspal belokan',[pos(*p,-.066) for p in slip],[tuple(reversed(range(len(slip))))],'545456')
-        path_strip(edge,.198,-.011,None,True)
-        path_strip([(x-.194,y+.239) for x,y in edge],.103,-.051,W)
-        path_strip(ring+ring[:1],.182,.006,None,True)
-        path_strip([(x-.241,y+.184) for x,y in upper[1:]],.104,-.049,W)
-        path_strip([(x+.24,y-.206) for x,y in lower],.101,-.048,W)
-        part('Pulau hijau',[pos(*p,.077) for p in ring],[tuple(range(len(ring)))],'647444')
-        path_strip(wedge+wedge[:1],.186,.008,None,True)
-        path_strip([(x+.155,y-.24) for x,y in wedge[7:]],.106,-.056,W)
-        part('Pemisah belokan',[pos(*p,.077) for p in wedge],[tuple(range(len(wedge)))],'697946')
         road_dividers(lot['stopLine'],lot['splitTip'])
-        for j in range(16):
-            leaves(-14.74-j*.671,-6.313+.241*sin(j*.191),.186,.352,.221)
-        for j in range(8):
-            leaves(-25.16-.642*j,-12.486-.88*j,.214,.457,.271)
-        for u,v in [(-16.73,-6.873),(-17.17,-6.932),(-17.61,-6.966)]:
-            for i in range(5):
-                tube('Patok',(u,v,.061+.192*i),(u,v,.253+.192*i),.06,BLACK if i%2==0 else A,7)
-        for u,v,h in [(-24.261,-6.602,5.586),(-20.067,-6.923,5.142),(-27.385,-14.551,5.644)]:
-            tree(u,v,h)
-            leaves(u,v,h*.777,1.959,1.311)
-        # Plastic chevrons line the bottom of the island, clear of the left turn.
-        for j in range(3):
-            u,v=-29.26-1.226*j,-20.96-.342*j
-            with facing(u,v,0,.248):
-                block(0,0,.047,1.106,.509,.222,'d34523')
-                block(0,0,.353,1.068,.319,.537,'fa522d')
-                for t in row(0,.837,4):
-                    block(t,0,.512,.176,.338,.133,A)
-                    box('Chevron',t,0,.512,.071,.35,.134,BLACK,lean=(.058,0))
-            solid(u,v,1.1,.49,.248)
-        # The small .bdg columns sit beyond the slip lane, behind the posters.
-        for i,t in enumerate('.bdg'):
-            u,v=-12.406-1.263*i,-18.32-.151*i
-            with facing(u,v,.042,pi+.118):
-                block(0,0,1.354,1.133,.322,2.743,'cb682f')
-                label(t,0,-.189,1.671,.62,.991 if i else .581,CREAM)
-                for z in (.234,.458,.689):
-                    block(0,-.166,z,1.124,.081,.102,N)
-            solid(u,v,1.133,.322,pi+.118)
-    banner(*du_point(base,-18.834,-6.631),3.093,2.045,0,angle+pi-.092)
-    banner(*du_point(base,-21.844,-6.674),3.855,2.477,1,angle+pi+.224)
-    with oriented_site(*base,angle):
-        solid(-11.49,-6.41,8.42,.576)
-        solid(-20.51,-6.438,9.724,1.221)
-        solid(-28.433,-15.941,5.486,1.11,1.032)
-        solid(-25.432,-12.659,2.35,.672,.667)
+
+    # Cubic pieces meet tangentially at the broad nose. In plan, the
+    # outer edge bows into the intersection, the inner edge guides the turn.
+    def curve(a,b,c,d,n=10):
+        return [tuple((1-t)**3*u+3*t*(1-t)**2*v+3*t*t*(1-t)*w+t**3*q
+                      for u,v,w,q in zip(a,b,c,d)) for t in (i/n for i in range(n))]
+    west=du(-7.16,-6.4)
+    bend=street(1524.8,12.18)
+    tip=street(1533.78,17.853)
+    inner=street(1524.81,18.292)
+    ring=(curve(west,du(-7.96,-5.66),du(-12.07,-6.353),du(-17,-5.81))+
+          curve(du(-17,-5.81),du(-21.14,-5.35),street(1520.95,12.18),bend)+
+          curve(bend,street(1528.61,12.18),street(1533.01,16.37),tip)+
+          curve(tip,street(1534.14,18.57),street(1533.38,18.54),street(1532.15,18.18),5)+
+          curve(street(1532.15,18.18),street(1529.21,17.34),street(1526.84,17.46),inner)+
+          curve(inner,street(1521.12,19.816),du(-14,-7.14),du(-9.47,-6.87))+
+          curve(du(-9.47,-6.87),du(-8.55,-6.81),du(-7.3,-6.83),west,4))
+    path_strip(ring+[west],.194,.005,None,True)
+    part('Pulau hijau',[pos(*p,.078) for p in ring],[tuple(range(len(ring)))],'697642')
+    # Offset the line along the normal, never across the curved entry.
+    paint=[]
+    for i,(x,y) in enumerate(ring):
+        dx,dy=ring[(i+1)%len(ring)][0]-ring[i-1][0],ring[(i+1)%len(ring)][1]-ring[i-1][1]
+        k=.308/hypot(dx,dy)
+        paint.append((x+dy*k,y-dx*k))
+    path_strip(paint[2:-1],.098,-.05,CREAM)
+    for i in range(23):
+        t=-10.09-i*.441
+        leaves(*du(t,-6.391+.171*sin(i*.82)),.246,.437,.32 if i<6 else .216)
+    for i in range(26):
+        x=1521.9+i*.419
+        y=13.17+.053*(x-1524.163)**2
+        plant(x,y-front,.372+.186*cos(i*2.345),.081,False)
+        if i%2==0:
+            leaves(x,y-front+.19,.242,.389,.241)
+    for x,y in [(1532.16,17.576),(1531.58,17.318),(1531.26,16.794)]:
+        for i in range(5):
+            tube('Patok',(x,y-front,.061+.155*i),(x,y-front,.216+.155*i),.058,BLACK if i%2==0 else A,8)
+    x,y=street(1526.12,15.287)
+    tree(x,y,7.68)
+    leaves(x,y,5.76,2.582,1.686)
+    # Paired equipment poles, control box and the small horn at the tree.
+    for x,y,h in [(1521.026,15.626,6.04),(1521.674,15.45,7.141)]:
+        tube('Tiang APILL',(x,y-front,0),(x,y-front,h),.079,STEEL,9,r2=.054)
+        block(x,y-front,.204,.32,.32,.366,STONE)
+        block(x,y-front,3.04,.368,.342,.446,'999d95')
+        tube('Corong',(x,y-front,4.12),(x-.415,y-front,4.17),.047,'d4d1b7',10,r2=.171)
+    solid(*du(-11.58,-6.41),8.55,.622,angle)
+    solid(*du(-18.67,-6.39),5.938,1.17,angle)
+    for x,y,w,d,a in [(1522.95,14.94,4.21,2.247,-.41),(1526.28,15.09,4.435,4.03,0),
+                      (1530.72,16.256,5.758,1.412,.522)]:
+        solid(x,y-front,w,d,a)
+
+    # Both vertical boards stand on the ITB pavement, beyond the turning
+    # carriageway. Their faces are visible from the open intersection.
+    for i,(x,d,w,h) in enumerate([(1524.5,26.398,3.01,5.95),(1529.57,27.567,3.43,5.11)]):
+        y=d-front
+        yaw=.135 if not i else -.164
+        with facing(x,y,0,yaw):
+            tube('Tiang baliho',(0,0,0),(0,0,3.96),.148,STEEL,12)
+            tube('Kaki baliho',(0,0,0),(0,0,.32),.219,IRON,12)
+            block(0,0,3.59+h/2,w+.19,.264,h+.19,'bdc3c1')
+            for z in (3.88,3.55+h*.5,3.29+h):
+                block(0,.182,z,w+.024,.126,.093,IRON)
+            uv=[[(9,208),(106,213),(105,11),(9,6)],[(164,210),(263,212),(264,67),(166,71)]][i]
+            artwork('pulau-du-Baliho'+str(i+1),'itb-du.png',
+                    [pos(u,-.14,3.59+v) for u,v in [(-w/2,0),(w/2,0),(w/2,h),(-w/2,h)]],
+                    [(u/277,1-v/222) for u,v in uv])
+        solid(x,y,.388,.388)
+    for i,t in enumerate(['b','d','g','bandung']):
+        x,y=street(1521.19+i*1.356,29.396+i*.181)
+        with facing(x,y,0,.128):
+            block(0,0,1.422,1.234,.366,2.822,'ba522c')
+            label(t,0,-.192,1.855,.943,.922 if i<3 else .193,'266aa1' if i<3 else CREAM)
+            for z in (.224,.381,.538):
+                block(0,-.193,z,1.23,.031,.091,'235884')
+        solid(x,y,1.241,.361,.128)
+    # Set the crossing across the outbound slip lane, beside the boards.
+    for x in row(SURAPATI_EDGE+2.988,5.564,8):
+        block(x,cy+.34,-.053,.356,2.194,.012,CREAM)
 
 
 def parapet_tile(i):
@@ -412,7 +449,7 @@ def pier(d):
     y=d-front
     # Two splayed shafts carry a transverse cap and separate bearings.
     for sign in [-1,1]:
-        x=CROSS+sign*4.242
+        x=DECK+sign*4.242
         block(x,y,.247,2.583,2.534,.821,'575b5c')
         solid(x,y,2.583,2.534)
         block(x,y,2.341,1.964,2.024,3.936,'8d9290')
@@ -428,15 +465,15 @@ def pier(d):
                 block(0,0,0,.681,.043,.691,'f9f3db')
                 block(0,-.038,.145,.618,.025,.174,R)
                 letters('PU',0,-.065,-.131,.439,.217,BLUE)
-    block(CROSS,y,6.023,14.688,2.291,.801,'8d9091')
-    for u in row(CROSS,14.154,6):
+    block(DECK,y,6.023,14.688,2.291,.801,'8d9091')
+    for u in row(DECK,14.154,6):
         block(u,y,6.553,1.624,1.098,.274,IRON)
 
 
 def underpass_ads():
     # The two illustrated boards flanking the passage face arriving traffic.
     for i,across in enumerate([-16.91,24.524]):
-        x=CROSS-5.884
+        x=DECK-5.884
         y=across-front
         with facing(x,y,0,-pi/2+.21*(-1 if i else 1)):
             block(0,0,3.47,6.554,.296,3.591,BLACK)
@@ -469,17 +506,17 @@ def refuge(d):
     for s in [-1,1]:
         for i in range(13):
             a=i*pi/12
-            ring.append((CROSS-s*(half+r*sin(a)),y+s*r*cos(a)))
+            ring.append((DECK-s*(half+r*sin(a)),y+s*r*cos(a)))
         for i in range(1,17):
-            ring.append((CROSS+s*half*(2*i/17-1),y-s*r))
+            ring.append((DECK+s*half*(2*i/17-1),y-s*r))
     for i,(p,q) in enumerate(zip(ring,ring[1:]+ring[:1])):
         tube('Kanstin pulau',(*p,-.009),(*q,-.009),.103,K if i%2 else H,6)
-        part('Suaka',[pos(CROSS,y,.072),pos(*p,.072),pos(*q,.072)],[(0,1,2)],'918977')
+        part('Suaka',[pos(DECK,y,.072),pos(*p,.072),pos(*q,.072)],[(0,1,2)],'918977')
     for s in [-1,1]:
-        block(CROSS,y+s*1.602,.127,7.223,.793,.183,'656b48')
-        for i,u in enumerate(row(CROSS,7.094,8)):
+        block(DECK,y+s*1.602,.127,7.223,.793,.183,'656b48')
+        for i,u in enumerate(row(DECK,7.094,8)):
             leaves(u,y+s*1.629,.472,.564,.497+.069*cos(i))
-    for i,u in enumerate(row(CROSS,4.435,6)):
+    for i,u in enumerate(row(DECK,4.435,6)):
         plant(u,y,.724+.158*cos(i),.075,False)
 
 
@@ -523,7 +560,7 @@ def backdrop():
             shade_tree(x+j*2.94,v+front-7.029+1.4*sin(i+j),10.622+2.45*cos(i*2.47+j))
             leaves(x+j*2.94,v-7.703,1.044,3.324,1.342+.215*j)
     with facing(1584.578,-4.569-front,0,-pi/2-.086):
-        for i in range(7):
+        for i in range(-3,7):
             block(0,2.5+5*i,-.146,18.866,5,.138,'48484b')
             for s in [-1,1]:
                 block(s*9.296,2.5+5*i,-.068,.136,5,.012,H)
@@ -563,50 +600,72 @@ def backdrop():
 
 def viaduct():
     # Transverse to Juanda. Only the supports occupy the ground-level collision map.
-    plot('pasupati-pier',CROSS-8.4,CROSS+8.4,depth=156,pavement=False)
+    plot('pasupati-pier',DECK-8.4,DECK+8.4,depth=156,pavement=False)
     lots[-1]['offset']=-78-front
+    # Both surface lanes run alongside the deck. Keep the opening between
+    # the two round refuges clear across the full width of Juanda.
+    width=DECK-SURAPATI_EDGE
+    lots[-1]['surapati']=dict(halfWidth=round(width,3),halfLength=78,
+                               refuge=[-16.91,24.524],median=7.087)
+    for i in range(26):
+        block(DECK,-front-75+6*i,-.143,width*2,6,.128,'545456')
+    for s,d in [(-1,-16.91),(1,24.524)]:
+        stop=78-abs(d)
+        for i in range(10):
+            v=d-front+s*(i+.5)*stop/10
+            block(DECK,v,-.015,14.174,stop/10,.139,'797970')
+            for side in (-1,1):
+                u=DECK+side*7.087
+                path_strip([(u,v-stop/20),(u,v+stop/20)],.179,-.014,None,True)
+                path_strip([(u+side*.233,v-stop/20),(u+side*.233,v+stop/20)],.113,-.051,CREAM)
+                if i > 0:
+                    block(u-side*1.435,v,.108,1.024,stop/10,.17,'65704a')
+                    for y in row(v,stop/10,4):
+                        leaves(u-side*1.435,y,.391,.815,.418+.069*cos(y))
+    solid(DECK-6.5,24.524-front,.197,.197)
     for d in [-66.85,-41.54,-16.91,24.524,45.77,66.971]:
         pier(d)
     # Cut the long girders into sections: the city's elevation is sampled per vertex.
     for i,v in enumerate(row(-front,156,12)):
-        box('Pelat beton',CROSS,v,7.851,16.824,13,.612,'919595')
-        box('Perkerasan',CROSS,v,8.182,16.248,13,.108,'45464a')
-        for u in row(CROSS,14.154,6):
+        box('Pelat beton',DECK,v,7.851,16.824,13,.612,'919595')
+        box('Perkerasan',DECK,v,8.182,16.248,13,.108,'45464a')
+        for u in row(DECK,14.154,6):
             block(u,v,7.119,1.417,13,.898,'555758')
             block(u,v,6.703,1.953,13,.216,'47494b')
             for s in [-1,1]:
                 box('Haunch',u+s*.878,v,7.424,.332,13,.312,IRON,lean=(s*.303,0))
-        block(CROSS,v+6.261,7.029,14.986,.401,.794,'616363')
-        block(CROSS,v,8.527,.348,13,.612,'8a8e8c')
+        block(DECK,v+6.261,7.029,14.986,.401,.794,'616363')
+        block(DECK,v,8.527,.348,13,.612,'8a8e8c')
         for s in [-1,1]:
-            u=CROSS+s*8.151
+            u=DECK+s*8.151
             block(u,v,8.683,.413,13,.998,'aeb5af')
             block(u,v,8.244,.582,13,.334,'878f8c')
             block(u,v,9.201,.459,13,.135,'9eaba7')
             block(u,v,9.41,.115,13,.109,'bb4b35')
             for t in row(v,13,7):
                 block(u,t,9.28,.138,.084,.286,'ffc956')
-            block(CROSS+s*7.49,v,8.246,.133,13,.011,'efdcac')
+            block(DECK+s*7.49,v,8.246,.133,13,.011,'efdcac')
             for t in [v-3.25,v+3.25]:
-                block(CROSS+s*3.876,t,8.247,.127,3.557,.019,CREAM)
+                block(DECK+s*3.876,t,8.247,.127,3.557,.019,CREAM)
         if i%2==0:
-            tube('PJU',(CROSS,v,8.35),(CROSS,v,15.38),.105,STEEL,7,r2=.067)
+            tube('PJU',(DECK,v,8.35),(DECK,v,15.38),.105,STEEL,7,r2=.067)
             for s in [-1,1]:
-                tube('Lengan lampu',(CROSS,v,15.269),(CROSS+s*1.729,v,16.327),.042,S,6)
-                block(CROSS+s*1.815,v,16.334,.596,.267,.1,IRON)
-                block(CROSS+s*1.845,v,16.278,.491,.24,.038,'fff5cb')
+                tube('Lengan lampu',(DECK,v,15.269),(DECK+s*1.729,v,16.327),.042,S,6)
+                block(DECK+s*1.815,v,16.334,.596,.267,.1,IRON)
+                block(DECK+s*1.845,v,16.278,.491,.24,.038,'fff5cb')
     for i,y in enumerate(row(-front,94.24,40)):
-        with facing(CROSS-8.452,y,0,-pi/2):
+        with facing(DECK-8.452,y,0,-pi/2):
             parapet_tile(i)
     # Depth under the bridge, two expansion joints and the central clearance sign.
     for d in [-16.91,24.524]:
-        block(CROSS,d-front,8.239,16.49,.111,.037,BLACK)
+        block(DECK,d-front,8.239,16.49,.111,.037,BLACK)
         for side in [-1,1]:
-            block(CROSS+side*8.309,d-front,8.603,.597,.109,1.372,IRON)
-    with facing(CROSS-7.571,-front,0,-pi/2):
+            block(DECK+side*8.309,d-front,8.603,.597,.109,1.372,IRON)
+    with facing(DECK-7.571,-front,0,-pi/2):
         block(0,0,7.077,2.145,.079,.706,CREAM)
         label('6,0 m',0,-.079,7.046,1.297,.393,K)
     underpass_ads()
     refuge(-16.91)
     refuge(24.524)
-    backdrop()
+    with oriented_site(DECK-CROSS,0,0):
+        backdrop()

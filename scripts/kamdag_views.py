@@ -17,6 +17,29 @@ VIEWS = [
 ]
 
 
+def juanda_arch(scene, root, frame):
+    import bpy
+    from mathutils import Matrix
+    from kamdag_layout import GATE_AT
+    # Import the same arch and pier spacing that the simulator uses.
+    before=set(scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(root/'public/models/street/du/Gapura-Djuanda.glb'))
+    arch = [obj for obj in scene.objects if obj not in before and obj.type=='MESH']
+    assert len(arch)==1
+    obj=arch[0]
+    obj.name='Gapura Djuanda'
+    obj.matrix_world=(frame @ Matrix.Translation((GATE_AT,0,-.081))
+                      @ Matrix.Rotation(pi/2,4,'Z') @ Matrix.Scale(1.16,4) @ obj.matrix_world)
+    mat=bpy.data.materials.new('Warna gapura')
+    mat.use_nodes=True
+    shader=mat.node_tree.nodes['Principled BSDF']
+    attr=mat.node_tree.nodes.new('ShaderNodeVertexColor')
+    attr.layer_name=obj.data.color_attributes[0].name
+    mat.node_tree.links.new(attr.outputs['Color'],shader.inputs['Base Color'])
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
 def set_plan_camera(cam):
     cam.data.type='ORTHO'
     cam.data.ortho_scale=139

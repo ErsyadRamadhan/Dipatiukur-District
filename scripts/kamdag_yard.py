@@ -7,7 +7,7 @@ from du_blender import CUBE
 from juanda_street import facing
 from kamdag_classrooms import BLUE, CREAM, DARK, NAVY, WHITE, slab
 
-from kamdag_layout import (AISLE, C, S, CODELABS, LANE_Z, LEFT, ORIGIN, PASCA, RAMP,
+from kamdag_layout import (AISLE, C, S, CODELABS, LANE_Z, LEFT, ORIGIN, PASCA, PASCA_AXIS, RAMP,
                            PARKING_GAP, RIGHT, STAIR, STREET_X, lane_point, solid)
 
 CONCRETE = ['b6ac99','a79e90','b3aa9b','ada597','b6b0a0','bab2a2','aa9f8c']
@@ -31,6 +31,14 @@ def paving(plan):
     def edge(z):
         return STREET_X+(LANE_Z-z)*S/C,z
     drive=plan['driveway']=[[(x0,z0),edge(z0),edge(z1),(x0,z1)]]
+    # Carry the hexagonal pavers to the Juanda kerb. Keep a continuous
+    # return into the driveway with no tiles or barriers across the lane.
+    def apron_corner(offset,back):
+        at=PASCA_AXIS+offset
+        return (38+at*S-(13.7+back)*C,166-at*C-(13.7+back)*S)
+    lane_start=(166-z1-13.7*S)/C-PASCA_AXIS
+    drive.append([apron_corner(-19.86,.05),apron_corner(-19.86,8.41),
+                  apron_corner(lane_start-8.41*S/C,8.41),apron_corner(lane_start,.05)])
     zones=[[(a,c),(b,c),(b,d),(a,d)] for a,b,c,d in rects]+drive
 
     def clip(verts,a,b):
@@ -55,7 +63,9 @@ def paving(plan):
         # The asphalt forecourt at Juanda sits 9 mm above the sidewalk mesh.
         return ground(x)+.019
     for poly in zones:
-        part('Nat paving',[pos(x,-z,height(x)-.01) for x,z in poly],
+        # Put the front courses just above the joint bed of the street model.
+        lift=.017 if poly is drive[-1] else 0
+        part('Nat paving',[pos(x,-z,height(x)-.01+lift) for x,z in poly],
              [tuple(reversed(range(len(poly))))],'696458')
         for a,b in zip(poly,poly[1:]+poly[:1]):
             part('Tepi beton',[pos(x,-z,y) for x,z,y in [
@@ -80,7 +90,7 @@ def paving(plan):
                     continue
                 pts,faces=rng.choice(batches)
                 start=len(pts)
-                pts.extend(pos(u,-v,height(u)) for u,v in verts)
+                pts.extend(pos(u,-v,height(u)+lift) for u,v in verts)
                 faces.append(tuple(reversed(range(start,len(pts)))))
     for c,(verts,faces) in zip(CONCRETE,batches):
         part('Paving segi enam',verts,faces,c)

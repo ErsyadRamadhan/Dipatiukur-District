@@ -291,8 +291,10 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
             seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE' && latOff < 0
               ? -3.1
               : latOff;
-          const px = baseX + seg.normX * effectiveLat;
-          const pz = baseZ + seg.normZ * effectiveLat;
+          const arc = seg === PASUPATI_TURN.du && effectiveLat < 0 && t * seg.length > PASUPATI_TURN.slipStart
+            ? PASUPATI_TURN.outboundPose(t * seg.length, -effectiveLat) : null;
+          const px = arc?.x ?? (baseX + seg.normX * effectiveLat);
+          const pz = arc?.z ?? (baseZ + seg.normZ * effectiveLat);
           const nearCols = queryBandungCollidersNear(px, pz, 12).filter((c) => !roadblockIds.has(c.id));
           for (const c of nearCols) {
             const overlaps =
@@ -370,21 +372,24 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         const baseX = seg.ax + (seg.bx - seg.ax) * t;
         const baseZ = seg.az + (seg.bz - seg.az) * t;
         for (const latOff of laneOffsets) {
-          const px = baseX + seg.normX * latOff;
-          const pz = baseZ + seg.normZ * latOff;
+          const arc = seg === PASUPATI_TURN.du && latOff < 0 && t * seg.length > PASUPATI_TURN.slipStart
+            ? PASUPATI_TURN.outboundPose(t * seg.length, -latOff) : null;
+          const px = arc?.x ?? (baseX + seg.normX * latOff);
+          const pz = arc?.z ?? (baseZ + seg.normZ * latOff);
           const expectedY = COURTYARD_UPPER_Y + getBandungElevationDeltaY(px, pz);
           const gy = getCourtyardGroundY(px, pz, expectedY);
           expect(gy, `Ground Y on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeCloseTo(
             expectedY,
             3
           );
-          const gradPct = Math.abs(getBandungRoadGradientPct(px, pz, seg.dirX, seg.dirZ));
+          const { dirX, dirZ } = arc ?? seg;
+          const gradPct = Math.abs(getBandungRoadGradientPct(px, pz, dirX, dirZ));
           expect(gradPct, `Gradient on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeLessThanOrEqual(5.6);
           const stepFwd = resolvePlayerMovement(
             px,
             pz,
-            px + seg.dirX * 1.5,
-            pz + seg.dirZ * 1.5,
+            px + dirX * 1.5,
+            pz + dirZ * 1.5,
             0.35,
             undefined,
             false,
@@ -2157,7 +2162,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const yaw = Math.atan2(-direction.x, -direction.y);
     const roof = worldToNorthUpMap(portal.position.x, portal.position.z);
     const crossing = worldToNorthUpMap(origin.x, origin.z);
-    expect(Math.hypot(roof.mx - crossing.mx + 8.5, roof.mz - crossing.mz - 89.5)).toBeLessThan(2);
+    expect(Math.hypot(roof.mx - crossing.mx, roof.mz - crossing.mz)).toBeCloseTo(station, 1);
     expect(vehicleCrown).toBeGreaterThan(8);
     hub.group.updateMatrixWorld(true);
     for (const side of [-1, 1]) {

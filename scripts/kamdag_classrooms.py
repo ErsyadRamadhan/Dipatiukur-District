@@ -236,6 +236,21 @@ def roof():
     for a,b,c,d in (LEFT,RIGHT):
         x=(a+b)/2
         slab('Sambungan',x-.06,x+.06,c+.03,d-.03,h+.29,h+.354,'918d85')
+    # The satellite view shows a slim, lower roof outside the long wall.
+    # Stop it at the end of CodeLabs so the open yard and ramp stay visible.
+    x0,x1=LEFT[1],ROOFS[-1][1]
+    outer,inner=LEFT[2]-5.87,LEFT[2]-.25
+    slab('Atap servis',x0,x1,outer,inner,5.764,5.913,'827f77')
+    slab('Lis servis',x0,x1,outer,outer+.123,5.697,6.028,'aaa79d')
+    for x in row((x0+x1)/2,x1-x0,32):
+        slab('Rusuk',x-.018,x+.018,outer+.099,inner,5.912,5.955,'96948b')
+    for x in (x0+.12,x0+6.3,x1-6.3,x1-.12):
+        slab('Penyangga',x-.096,x+.096,outer+.142,outer+.332,-.92,5.781,'787979')
+    # The low roof continues along the stair wing. A narrow gutter and
+    # downpipes describe the break between the two wings from outside.
+    slab('Talang',LEFT[0],x1,LEFT[2]-.28,LEFT[2]-.149,5.87,6.055,'737476')
+    for x in (LEFT[0]+.5,x0+.07,x1-.275):
+        tube('Pipa atap',(x,-LEFT[2]+.219,-.862),(x,-LEFT[2]+.219,5.913),.073,METAL,8)
 
 
 def upper_floor(plan):

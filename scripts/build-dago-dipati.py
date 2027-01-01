@@ -14,19 +14,18 @@ from dago_kit import (A, B, C, D, F, G, H, K, M, N, R, ROOT, S, W, block, box, d
                       front, graphic, label, leaves, letters, panel, panes, part,
                       plant, pos, roof, row, solid, tube)
 from dago_frontage import no_parking, sloping_sheet
-from juanda_street import building, cone, dark_glass, export_street, facing, parked
+from juanda_street import building, cone, dark_glass, export_street, facing, oriented_site, parked
 from pasupati_bridge import du_point
 from pasupati_warung import (INK, TIMBER, counter, scooter_at, shade, stool, tarpaulin,
                             tree_pit, utility_pole, warung)
-from pasupati_kyai import grate, pavers, planting, vent
+from pasupati_kyai import CS, SN, HALF_DU, JUNCTION, grate, pavers, planting, vent
 from dipati_gardens import (BRASS, COAL, EARTH, END, IVORY, JOIN, MILK, PINE, RAIL,
-                            WOOD, banyan, bars, bed, clipped, pillar, property_lot, teak)
+                            PADI_SHIFT, WOOD, banyan, bars, bed, clipped, kyai_axis, pillar, property_lot, teak)
 
 
 def forecourt(w):
-    # The canopy of the flyover passes diagonally through the far end of
-    # this lawn. Keep that corner low and leave the .bdg pillars in view.
-    turf = [(0,4.51),(w,4.51),(w,6.92),(w-11.124,22.97),(0,22.97)]
+    # The bevel of the lawn follows the return onto the Surapati pavement.
+    turf = [(0,4.51),(w,4.51),(w,8.93),(w-20.59,22.97),(0,22.97)]
     part('Rumput', [pos(x,y,.04) for x,y in turf], [(0,1,2,3,4)], '768a46')
     bars(.02,w-2.08,4.59,1.316,'969e94',pitch=.133)
     for j in range(9):
@@ -86,6 +85,30 @@ def forecourt(w):
     block(20.466,2.57,1.867,.824,.714,.103,N)
     solid(20.466,2.57,.797,.66)
     utility_pole(22.091,.428,6.634)
+
+
+def itb_lawn(w):
+    # Continue the ITB compound up to the old house at no. 6. The setback
+    # leaves a garden between the MWA drive and the annex parking area.
+    bars(0,w,4.57,1.439,'9daca8',pitch=.139)
+    block(w/2,10.84,.026,w,12.846,.023,'798e51')
+    block(w/2,12.847,.047,w,1.345,.022,'b1ad9f')
+    block(17.651,10.865,.054,1.636,12.383,.017,'aca595')
+    building('itb-taman',w/2,17.423,w-.35,7.61,6.433,MILK,'505857')
+    roof(w/2,21.228,6.45,w+.29,8.443,2.281,'4d5352')
+    for j,x in enumerate(row(w/2,w-.74,7)):
+        dark_glass(x,17.404,4.867,3.119,1.842,4,'807967')
+        dark_glass(x,17.384,1.661,3.239,2.52,4)
+        block(x-1.81,16.373,1.661,.248,.281,3.322,IVORY)
+        if j != 4:
+            leaves(x,14.628,.562,1.216,.532)
+            plant(x,14.261,1.143,.068,False)
+    block(w/2,16.82,3.471,w,2.339,.268,H)
+    for i,x in enumerate((1.462,8.127,14.14,22.779,26.664)):
+        shade(x,7.19+1.17*sin(i),8.78+1.2*cos(i),3.513,290+i)
+        clipped(x-1.31,x+1.311,5.271,.677)
+    for i,x in enumerate((2.476,11.26,20.531)):
+        banyan(x,2.917,11.927+1.47*cos(i),250+i,ivy=i==1)
 
 
 def gate_annex(w):
@@ -266,7 +289,7 @@ def padi_sign(x,y):
 
 def padi(w):
     stone, steel, orange = 'a4a6a0','545957','b77f55'
-    building('delapan-padi',13.447,16.366,25.129,12.553,7.601,stone)
+    building('delapan-padi',kyai_axis(16.366),16.366,25.129,12.553,7.601,stone)
     block(13.648,15.948,5.811,24.13,1.019,3.602,'c3c3b9')
     block(9.337,15.389,5.59,15.962,.356,3.843,'818585')
     dark_glass(8.326,15.18,5.583,12.194,1.516,9,'474f50')
@@ -306,10 +329,10 @@ def padi(w):
     block(w/2,9.139,.018,w,9.198,.012,'afa89a')
     for x in row(11.877,20.876,9):
         block(x,8.945,.031,.032,8.789,.012,'8e8475')
-    for i,(x,c) in enumerate([(2.373,'b8b9b2'),(5.059,'808589'),(10.286,'382e30'),
-                              (13.067,'22232a'),(15.865,'f2eee3')]):
+    for i,(x,c) in enumerate([(2.373,'b8b9b2'),(5.059,'808589'),(12.481,'382e30'),
+                              (15.268,'22232a'),(18.084,'f2eee3')]):
         parked(x,10.68,c,(i-1)*.019,4.412)
-    for x in (1.789,5.846,12.411,18.917,21.885):
+    for x in (2.37,5.06,12.481,15.268,18.084):
         block(x,12.954,.084,1.39,.131,.154,'a69a8a')
     # Motorcycles are at right angles to the cars on the right edge.
     for j in range(12):
@@ -327,10 +350,11 @@ def padi(w):
     shade(27.796,14.436,11.383,3.422,404)
     for j in range(5):
         plant(27.756,6.221+1.273*j,1.724+.539*cos(j*3),.062,False)
-    banyan(18.039,2.932,11.941,320,ivy=True)
+    trunk = kyai_axis(2.932)+1.14
+    banyan(trunk,2.932,11.941,320,ivy=True)
     planting(1.245,3.178,10.172,4.199,324)
-    counter(17.35,2.028,.034,2.277,.375,.438,TIMBER)
-    solid(17.35,2.028,2.275,.389)
+    counter(trunk,2.028,.034,2.277,.375,.438,TIMBER)
+    solid(trunk,2.028,2.275,.389)
     cone(1.079,5.231)
     grate(8.818,4.719,14.822,.253)
     for j in range(4):
@@ -553,27 +577,31 @@ if __name__ == '__main__':
     edge = round((slip_x-base[0])*cos(HEADING)+(slip_y-base[1])*sin(HEADING), 3)
     with property_lot(base,'taman-itb',edge,12.25,29,guide=True) as w:
         forecourt(w)
-    with property_lot(base,'halaman-itb',12.25,27,27,[(8.67,12.16)]) as w:
-        gate_annex(w)
-    with property_lot(base,'mwa-itb',27,54.55,28,[(21.26,27.33)],
+    k = PADI_SHIFT
+    with property_lot(base,'halaman-itb',12.25,27+k,27,[(8.67+k,12.16+k)]) as w:
+        itb_lawn(k)
+        with oriented_site(k,0,0):
+            gate_annex(w-k)
+    with property_lot(base,'mwa-itb',27+k,54.55+k,28,[(21.26,27.33)],
                       'Majelis Wali Amanat - Senat Akademik ITB',24.357) as w:
         itb(w)
-    with property_lot(base,'dipati-6',54.55,71.55,26,[(7.489,16.68)]) as w:
+    with property_lot(base,'dipati-6',54.55+k,71.55+k,26,[(7.489,16.68)]) as w:
         villa_six(w)
-    with property_lot(base,'delapan-padi',71.55,100.25,30,[(2.49,16.48),(19.136,22.18)],
-                      'Delapan Padi',7.834) as w:
+    with property_lot(base,'delapan-padi',71.55+k,JOIN,30,[(2.49,6.1),(8.02,16.48),(19.136,22.18)],
+                      'Delapan Padi',kyai_axis(1.32)) as w:
         padi(w)
-    with property_lot(base,'dipati-10',100.25,114.53,25,[(.477,5.216)]) as w:
+    with property_lot(base,'dipati-10',JOIN,114.53+k,25,[(.477,5.216)]) as w:
         ten(w)
-    with property_lot(base,'dipati-12',114.53,JOIN,25,[(.523,5.674)]) as w:
+    with property_lot(base,'dipati-12',114.53+k,JOIN+k,25,[(.523,5.674)]) as w:
         twelve(w)
-    with property_lot(base,'dipati-14',JOIN,136.66,23,[(2.762,6.701)]) as w:
+    with property_lot(base,'dipati-14',JOIN+k,136.66+k,23,[(2.762,6.701)]) as w:
         fourteen(w)
-    with property_lot(base,'dipati-16',136.66,148.52,25,[(3.58,8.169)]) as w:
+    with property_lot(base,'dipati-16',136.66+k,148.52+k,25,[(3.58,8.169)]) as w:
         sixteen(w)
-    with property_lot(base,'dipati-18',148.52,END,24,[(.428,3.614)]) as w:
+    with property_lot(base,'dipati-18',148.52+k,END,24,[(.428,3.614)]) as w:
         eighteen(w)
     def camera(t,d,z):
         x,y = du_point(base,t,d)
         return x, y+front, z
-    export_street('Dipati',camera(86.13,-7.336,2.285),camera(84.885,-27.58,3.341),18.66,34)
+    export_street('Dipati',camera(JUNCTION+5*CS,-HALF_DU+5*SN,2.285),
+                  camera(JOIN-kyai_axis(16.366),-2*HALF_DU-16.366,3.341),17.66,34)

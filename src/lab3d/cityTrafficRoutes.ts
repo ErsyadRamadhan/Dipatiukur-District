@@ -2,6 +2,7 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  PASUPATI_TURN,
   queryBandungRoadSurface,
   type BandungNodeId,
   type BandungRoadSegment,
@@ -152,6 +153,9 @@ export function cityRoutePose(route: CityTrafficRoute): {
   const sign = route.forward ? 1 : -1;
   const dirX = sign * seg.dirX, dirZ = sign * seg.dirZ;
   const along = Math.max(0, Math.min(seg.length, route.dist));
+  if (seg === PASUPATI_TURN.du && route.forward && along > PASUPATI_TURN.slipStart) {
+    return PASUPATI_TURN.outboundPose(along, route.laneOffset);
+  }
   const cx = (route.forward ? seg.ax : seg.bx) + dirX * along;
   const cz = (route.forward ? seg.az : seg.bz) + dirZ * along;
   // Indonesia keeps left: left of travel (dirX, dirZ) is (dirZ, -dirX).
@@ -809,6 +813,10 @@ function driveCityLane(agent: TrafficAgent, fleet: readonly TrafficAgent[], dt: 
   if (route.gapRetrySec) route.gapRetrySec = Math.max(0, route.gapRetrySec - dt);
   let limit = mayProceed ? Infinity : Math.max(0, line);
   let target = roadSpeed(agent, seg, density);
+  if (seg === PASUPATI_TURN.du && route.forward) {
+    const approach = Math.max(0, PASUPATI_TURN.slipStart - route.dist);
+    target = Math.min(target, Math.sqrt(4.7 ** 2 + 2 * deceleration * approach));
+  }
   const trim = junctionTrim(seg.length, node);
   const lookahead = Math.max(60, brakingDistance(Math.max(speed, target), deceleration) + trim);
   const next = room < lookahead ? planNext(agent, route) : undefined;

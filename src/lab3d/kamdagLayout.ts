@@ -4,6 +4,7 @@ import plan from './kamdagPlan.json';
 // The north-south aisle links the straight DU passage to the parallel lane
 // beside BNI. Both booths use campus axes, even where Juanda turns away.
 const { lane } = plan;
+export const kamdagArchStation = plan.archStation;
 const [ox, oz] = lane.origin;
 export const kamdagLanePoint = (u: number, v = 0) => ({ x: ox + u, z: oz + v });
 export const kamdagStreetEdge = kamdagLanePoint(lane.gate);

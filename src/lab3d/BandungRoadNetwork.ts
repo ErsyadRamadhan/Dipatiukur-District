@@ -1,5 +1,5 @@
 import { getDagoLots, pasupatiTurn } from './dagoLayout';
-import { kamdagExit, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagStreetEdge, kamdagTurn, onKamdagLane } from './kamdagLayout';
+import { kamdagArchStation, kamdagExit, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagStreetEdge, kamdagTurn, onKamdagLane } from './kamdagLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -60,11 +60,10 @@ export const SIMPANG_DAGO_SIGNS = {
   south: [31.5, 150], baic: [16.8, 178],
 } as const;
 
-// Midpoint of the transverse white roof at 6°53′09.7″S. Fit the Blender
-// dimensions to the carriageways, using the same span for pillars and physics.
+// Keep the arch opposite the Pascasarjana car park in both scenes.
 const gateScale = 1.16;
 export const JUANDA_GAPURA_LAYOUT = {
-  station: 89.5, scale: gateScale, outerPier: 7.62 * gateScale, pedestrianPier: 10.08 * gateScale,
+  station: kamdagArchStation, scale: gateScale, outerPier: 7.62 * gateScale, pedestrianPier: 10.08 * gateScale,
   vehicleSpring: 5.02 * gateScale, vehicleCrown: 7.13 * gateScale,
   // Station, lateral offset (+east), height. Keep the first two shop signs clear.
   cypress: [
@@ -1046,6 +1045,10 @@ export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfac
   }
   const cx = Math.floor(x / SPATIAL_CELL);
   const cz = Math.floor(z / SPATIAL_CELL);
+  const surapati = PASUPATI_TURN.surapatiDistance(x, z);
+  if (Number.isFinite(surapati)) {
+    return { onRoad: true, onSidewalk: false, roadId: 'surapati', roadName: 'Jl. Surapati', distToCenter: surapati };
+  }
   const list = roadSegmentsByCell.get(spatialKey(cx, cz));
   if (!list || list.length === 0) {
     return { onRoad: false, onSidewalk: false, roadId: null, roadName: null, distToCenter: Infinity };
@@ -3822,6 +3825,7 @@ export function queryBandungCollidersNear(x: number, z: number, pad = 24): Bandu
  * Returns the live Bandung street or district label for HUD telemetry outside the existing UNIKOM corridor.
  */
 export function getBandungRoadZoneLabel(x: number, z: number): string | null {
+  if (Number.isFinite(PASUPATI_TURN.surapatiDistance(x, z))) return 'JL. SURAPATI';
   // Identify the actual west-side entrance before applying the wider
   // junction and hospital proximity labels on the opposite side of the road.
   for (const site of [DAGO_PARK, school]) {
