@@ -19,7 +19,8 @@ from pasupati_bridge import du_point
 from pasupati_warung import (INK, TIMBER, counter, scooter_at, shade, stool, tarpaulin,
                             tree_pit, utility_pole, warung)
 from pasupati_kyai import CS, SN, HALF_DU, JUNCTION, grate, pavers, planting, vent
-from dipati_gardens import (BRASS, COAL, EARTH, END, IVORY, JOIN, MILK, PINE, RAIL,
+from dipati_pager import garden, pager_to_penata
+from dipati_gardens import (BRASS, COAL, EARTH, HOUSE_START, IVORY, JOIN, MILK, PINE, RAIL,
                             PADI_SHIFT, WOOD, banyan, bars, bed, clipped, kyai_axis, pillar, property_lot, teak)
 
 
@@ -377,7 +378,7 @@ def ten(w):
         shutters(x,9.218,1.78,1.163,2.462)
     block(8.55,8.729,5.481,3.683,1.226,4.161,MILK)
     panes(8.527,8.061,5.671,2.898,2.981,7,5,RAIL)
-    block(7.181,8.756,3.601,w-.237,1.461,.51,clay)
+    block(w/2,8.756,3.601,w-.237,1.461,.51,clay)
     block(8.614,7.977,3.64,5.306,1.739,.521,clay)
     block(8.614,7.913,3.302,5.498,2.022,.212,IVORY)
     for x in (6.367,10.896):
@@ -385,20 +386,33 @@ def ten(w):
         for z in (.259,3.085):
             block(x,7.503,z,.407,.403,.236,C)
     block(8.614,8.496,.116,5.484,2.711,.203,'b99879')
-    for x in (.234,5.922,9.797,w-.276):
+    # Broad terracotta eave and shaded right-hand veranda beside Delapan Padi.
+    for x in (15.578,18.892,21.116,24.193):
+        shutters(x,9.235,5.509,1.643,1.987)
+        shutters(x,9.227,1.765,1.797,2.369)
+    block(19.249,8.679,3.262,13.294,1.656,.217,MILK)
+    block(19.249,8.643,.136,13.257,1.689,.281,'ae937b')
+    for x in (13.315,18.856,24.48):
+        tube('Pilar serambi',(x,8.154,.218),(x,8.154,3.131),.164,IVORY,10)
+    garden(12.041,w-.116,5.109,7.717)
+    for x in (.234,5.922,9.797,13.803,17.987,22.199,w-.276):
         pillar(x,4.788,1.918,clay,bronze,.409)
         block(x,4.554,1.08,.262,.047,1.037,'523e33')
     bars(.426,5.701,4.824,1.563,bronze,sill=.543,base='483a31',pitch=.119)
     bars(6.039,w-.506,4.847,1.617,bronze,sill=.501,base=clay,pitch=.147)
-    for u in row(w*.5,w-.863,22):
+    for u in row(w*.5,w-.863,41):
         block(u,4.748,1.066,.067,.069,.094,BRASS)
     label('10',5.92,4.511,1.193,.214,.138,'d2bf93')
     bed(6.134,w-.676,3.654,.793,.418)
-    for j,x in enumerate((7.917,11.658)):
+    for j,x in enumerate((7.917,11.658,15.64,22.634)):
         planting(x,3.479,9.317,3.934,125+j)
     for j,x in enumerate(row(10.19,7.124,6)):
         plant(x,5.752,.953+.297*sin(j),.036,False)
     banyan(5.621,2.937,12.12,735,ivy=True)
+    banyan(18.896,2.84,13.685,798)
+    for x in row(19.59,11.151,9):
+        plant(x,5.914,.852+.36*sin(x),.058,False)
+    clipped(22.921,w-.054,5.882,1.163)
     for i in range(3):
         tube('Tiang besi',(.327+i*.213,3.587,0),(.327+i*.213,3.587,7.415),.076,'534136',8)
 
@@ -440,13 +454,26 @@ def twelve(w):
     for i,x in enumerate((1.921,4.384,8.839,11.252)):
         shutters(x,10.155,5.624,1.328,2.19)
     block(12.737,9.942,5.64,.357,.93,3.612,brick)
-    block(6.867,8.919,3.557,w-.34,3.013,.361,W)
-    block(6.867,8.734,3.844,w-.423,2.678,.174,IVORY)
-    for x in (.397,7.544,9.467,12.911):
+    block(w/2,8.919,3.557,w-.34,3.013,.361,W)
+    block(w/2,8.734,3.844,w-.423,2.678,.174,IVORY)
+    for x in (14.661,17.117,19.78,22.897):
+        shutters(x,10.165,5.621,1.487,2.065)
+        shutters(x,10.148,1.649,1.622,2.489)
+    block(16.776,9.408,1.659,.658,1.674,3.386,brick)
+    block(22.216,9.408,1.659,.678,1.674,3.386,brick)
+    garden(8.42,w-.187,5.194,8.984)
+    for x in (.397,7.544,9.467,12.911,16.847,20.761,w-.249):
         pillar(x,4.844,1.867,W,MILK,.304)
     diamond_gate(.581,7.349,4.792,1.537,True)
     diamond_gate(7.714,9.326,4.792,1.566)
     diamond_gate(9.661,12.729,4.792,1.566)
+    for left,right in ((12.911,16.847),(16.847,20.761),(20.761,w-.249)):
+        diamond_gate(left+.172,right-.172,4.792,1.561)
+        bed(left+.122,right-.112,4.041,.796,.462,.038,IVORY)
+    for x in row(18.614,10.634,9):
+        plant(x,5.751,1.324+.264*cos(x),.067,False)
+    banyan(20.917,2.494,12.653,913,ivy=True)
+    shade(15.885,2.677,6.917,2.342,119)
     label('12',.417,4.643,1.379,.191,.142,COAL)
     parked(4.166,7.139,'27272b',.006,4.085)
     block(10.39,4.171,.138,6.841,.594,.225,IVORY)
@@ -474,9 +501,13 @@ def twelve(w):
 def fourteen(w):
     building('du-empatbelas',w*.5,9.409,w-.669,10.346,6.252,IVORY,'544739')
     roof(w*.5,14.413,6.349,w-.132,11.589,2.546,'604739')
-    teak(w*.552,9.383,1.523,4.042,2.968,6)
+    teak(4.756,9.383,1.523,4.042,2.968,6)
     for x in (2.194,5.193):
         shutters(x,9.373,4.663,1.416,2.081)
+    for x in (8.642,12.134,15.755,19.743):
+        shutters(x,9.253,4.842,1.691,1.674)
+        shutters(x,9.231,1.718,1.854,2.389)
+    garden(7.181,w-.169,5.38,8.474)
     block(w*.5,8.51,3.242,w-.257,2.053,.277,IVORY)
     bars(.076,w-.065,4.951,1.64,W,sill=.311,base=MILK)
     for x in (2.663,6.839):
@@ -489,6 +520,14 @@ def fourteen(w):
     for i in range(8):
         tube('Marka',(6.261,.752,.164+i*.214),(6.261,.752,.377+i*.214),
              .064,W if i%2 else A,7)
+    bed(7.044,w-.126,3.137,1.664,.483)
+    clipped(7.135,w-.067,2.208,.343,.044)
+    for i,x in enumerate((9.473,12.441,14.95,17.627,20.639)):
+        plant(x,3.187,.881+.24*cos(x),.153,False)
+        if i%2==0:
+            planting(x,3.464,6.481+.766*i,3.234,871+i)
+    banyan(14.093,3.216,12.495,753)
+    pavers(4.755,4.346,3.947,8.559,.043,190)
     label('14',6.83,4.682,1.399,.149,.102,K)
 
 
@@ -505,10 +544,20 @@ def sixteen(w):
     vent(7.038,12.378,4.584)
     for j in range(5):
         scooter_at(2.493+j*1.188,10.361,.02*j,48+j)
+    for x in (12.268,16.914,20.174,23.943):
+        shutters(x,12.436,5.318,1.987,1.971)
+        shutters(x,12.437,1.757,2.569,2.518)
+    roof(18.326,11.313,3.267,16.651,3.124,1.228,'484742')
+    for x in (11.253,16.899,22.586,25.342):
+        block(x,10.181,1.645,.238,.263,3.249,'a2a397')
+    garden(10.118,w-.24,4.837,9.983)
+    banyan(18.136,3.495,13.017,714)
+    for i,x in enumerate((14.177,21.593,24.768)):
+        planting(x,3.182,7.652+i*.574,3.519,876+i)
     bars(.075,w-.06,4.673,1.809,INK,sill=.095,pitch=.172)
     for x in row(5.861,4.529,22):
         block(x,4.621,.889,.158,.103,1.401,'74503f')
-    for x in (.342,3.399,8.354,w-.362):
+    for x in (.342,3.399,8.354,13.654,19.485,24.218,w-.362):
         pillar(x,4.653,1.994,'333732',RAIL,.319)
     clipped(.091,3.085,4.425,1.788)
     clipped(8.616,w,4.463,1.883)
@@ -531,6 +580,21 @@ def eighteen(w):
         shutters(x,10.579,4.836,1.524,1.885)
     dark_glass(3.81,10.61,1.455,5.844,2.477,5,WOOD)
     block(4.14,9.561,3.051,7.491,2.943,.22,MILK)
+    # The western edge touches the brown carport. The white gate is on the
+    # same fence line, independent of the terrace further back.
+    for x in (10.258,13.49,17.344):
+        shutters(x,10.589,4.907,1.647,1.671)
+        shutters(x,10.542,1.625,1.686,2.212)
+    block(6.147,9.696,3.896,10.437,1.986,1.186,'dbdac6')
+    block(6.147,9.654,4.489,10.588,2.067,.117,MILK)
+    sloping_sheet(6.152,8.275,6.165,10.896,2.443,.166,'514a3e')
+    for x in (1.239,6.427,11.052):
+        block(x,8.751,3.167,.09,.091,6.053,COAL)
+    garden(4.176,w-.075,5.533,8.498)
+    garden(9.147,w-.075,1.83,4.555,'564933')
+    banyan(12.294,2.95,13.431,607,ivy=True)
+    shade(17.679,3.302,8.145,3.723,659)
+    bed(9.265,w-.132,3.778,1.137,.583)
     bars(.29,w,5.123,1.738,IVORY,sill=.104)
     for x in (.352,3.779):
         pillar(x,5.126,1.798,'908771',C,.368)
@@ -564,7 +628,7 @@ def eighteen(w):
     block(7.181,1.836,.47,1.337,.108,.672,'ae2425')
     label('Teh Pucuk',7.184,1.776,.549,.859,.143,W)
     plant(w-.137,1.685,1.053)
-    utility_pole(.726,3.43,6.645)
+    utility_pole(5.029,3.494,6.645)
 
 
 if __name__ == '__main__':
@@ -590,16 +654,21 @@ if __name__ == '__main__':
     with property_lot(base,'delapan-padi',71.55+k,JOIN,30,[(2.49,6.1),(8.02,16.48),(19.136,22.18)],
                       'Delapan Padi',kyai_axis(1.32)) as w:
         padi(w)
-    with property_lot(base,'dipati-10',JOIN,114.53+k,25,[(.477,5.216)]) as w:
+    # Allocate the frontage between the two measured street axes. The
+    # extra width belongs to the verandas, side gardens and shaded fences.
+    s=HOUSE_START
+    with property_lot(base,'dipati-10',s[10],s[12],25,[(.477,5.216)]) as w:
         ten(w)
-    with property_lot(base,'dipati-12',114.53+k,JOIN+k,25,[(.523,5.674)]) as w:
+    with property_lot(base,'dipati-12',s[12],s[14],25,[(.523,6.829)]) as w:
         twelve(w)
-    with property_lot(base,'dipati-14',JOIN+k,136.66+k,23,[(2.762,6.701)]) as w:
+    with property_lot(base,'dipati-14',s[14],s[16],23,[(2.762,6.701)]) as w:
         fourteen(w)
-    with property_lot(base,'dipati-16',136.66+k,148.52+k,25,[(3.58,8.169)]) as w:
+    with property_lot(base,'dipati-16',s[16],s[18],25,[(3.58,8.169)]) as w:
         sixteen(w)
-    with property_lot(base,'dipati-18',148.52+k,END,24,[(.428,3.614)]) as w:
+    with property_lot(base,'dipati-18',s[18],s['carport'],24,[(.428,3.614)]) as w:
         eighteen(w)
+    pager_to_penata(base)
+
     def camera(t,d,z):
         x,y = du_point(base,t,d)
         return x, y+front, z

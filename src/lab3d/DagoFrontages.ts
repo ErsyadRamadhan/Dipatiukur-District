@@ -19,7 +19,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
     'Dago-Taman': [[DAGO_PARK], 'Taman Dago'],
     'Dago-Borromeus': [DAGO_BORROMEUS_LOTS, 'Juanda • Borromeus – Hasanudin'],
     'Dago-Pasupati': [DAGO_PASUPATI_LOTS, 'Juanda • Hasanudin – Pasupati'],
-    'Dago-Dipati': [DAGO_DIPATI_LOTS, 'Dipati Ukur • ITB – Delapan Padi'],
+    'Dago-Dipati': [DAGO_DIPATI_LOTS, 'Dipati Ukur • ITB – Penata Yudha'],
   } as const)[model];
   const group = new THREE.Group();
   group.name = name;
@@ -160,7 +160,8 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
           carRoot.add(fallbackGroup);
           cars.registerSlot({
             carRoot, fallbackGroup, bodyHex: car.color, targetLength: car.length,
-            variant: lot.id === 'borromeus-taxi' && curbDrop ? 'MPV' : car.length > 5 ? 'VAN' : i % 2 ? 'SUV' : 'SEDAN',
+            variant: lot.id === 'borromeus-taxi' && curbDrop ? 'MPV' : car.length > 5 ? 'VAN'
+              : lot.id === 'pager-carport' || i % 2 ? 'SUV' : 'SEDAN',
             drivable: true, drivableId: model + '-' + lot.id + '-' + i, castShadow: false,
           });
         }

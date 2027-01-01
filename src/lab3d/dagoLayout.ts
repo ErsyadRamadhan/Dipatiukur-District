@@ -37,7 +37,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     ramp?: typeof ganeshaPlan.lots[number]['ramp'];
     junction?: typeof ganeshaPlan.lots[number]['junction'];
     crossing?: number;
-    side?: { back: number; angle: number; start: number; end: number; street?: string; curb?: number; returnLength?: number };
+    side?: { back: number; angle: number; start: number; end: number; street?: string; curb?: number; returnLength?: number; corner?: number[][] };
     terrace?: { x: number; width: number; steps: number; start: number; top: number; back: number; height: number };
     kerb?: number[][]; offset?: number; turn?: number[][]; slip?: number[][]; stopLine?: number; splitTip?: number; busBay?: number[];
     surapati?: { halfWidth: number; halfLength: number; refuge: number[]; median: number };
@@ -71,6 +71,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
     } : undefined;
     return {
       side, terrace, id: lot.id, title: lot.title, station, rotY,
+      corner: side?.corner?.map(([u, v]) => sidePoint(u - (side.end - side.start) / 2, v)),
       segment: road[index], along: station - start,
       origin: point(-sign * station, -plan.front),
       front: sidePoint(0, 0), center: sidePoint(0, 2),
@@ -129,34 +130,35 @@ export function pasupatiTurn(
   const alongEnd = alongDU(end);
   const turnStart = alongDU(slip[0]);
   // Centreline through the gap between the crescent and the ITB pavement.
-  // Two tangent cubics carry outgoing traffic past the tip before it merges.
+  // Leave room for the tail of a turning SUV at the nose of the island.
   const lane = du.halfWidth / 2;
   const mouth = {
     x: du.ax + du.dirX * turnStart + du.dirZ * lane,
     z: du.az + du.dirZ * turnStart - du.dirX * lane,
   };
-  const nose = local(deck - halfWidth - 6.448, 20.9);
-  const merge = local(deck - halfWidth + 3.45, 11.4);
+  const apex = 21.74;
+  const nose = local(deck - halfWidth - 6.448, apex);
+  const merge = local(deck - halfWidth + 4.08, 11.4);
   const path = [
     [mouth, { x: mouth.x + du.dirX * 3.5, z: mouth.z + du.dirZ * 3.5 },
-      local(deck - halfWidth - 10.12, 20.9), nose],
-    [nose, local(deck - halfWidth + .61, 20.9), local(deck - halfWidth + 3.45, 17.16), merge],
-    [merge, local(deck - halfWidth + 3.45, 7.1), local(3.53, 4.85), local(2.64, 1.81)],
+      local(deck - halfWidth - 10.12, apex), nose],
+    [nose, local(deck - halfWidth + .94, apex), local(deck - halfWidth + 4.08, 17.72), merge],
+    [merge, local(deck - halfWidth + 4.08, 7.1), local(3.53, 4.85), local(2.64, 1.81)],
   ];
-  const turns = [polygon, slip].map(vertices => ({
+  const penataLot = opposite.find(lot => lot.corner)!;
+  const turns = [polygon, slip, penataLot.corner!].map(vertices => ({
     vertices,
     minX: Math.min(...vertices.map(p => p.x)), maxX: Math.max(...vertices.map(p => p.x)),
     minZ: Math.min(...vertices.map(p => p.z)), maxZ: Math.max(...vertices.map(p => p.z)),
   }));
   const sideLength = Math.max(...lots.flatMap(({ side }) => side && !side.street ? [side.end] : []));
   const kyaiLength = (curb: number) => lots.find(lot => lot.side?.curb === curb)!.side!.end;
-  // The opposite curb runs past the turn. Project the last frontage onto the
-  // next tangent, including the offset where the two sidewalks meet.
+  // Blender owns the south pavement on both full DU segments and around
+  // the corner to the first straight section of Penata Yudha.
   const continuation = segments.find(s => s.roadId === du.roadId && s.toNodeId === du.fromNodeId)!;
-  const { front, parcel } = opposite[opposite.length - 1];
-  const farX = front.x - Math.cos(parcel.rotY) * parcel.width / 2;
-  const farZ = front.z + Math.sin(parcel.rotY) * parcel.width / 2;
-  const oppositeLength = (continuation.bx - farX) * continuation.dirX + (continuation.bz - farZ) * continuation.dirZ;
+  const pagerToPenata = segments.find(s => s.roadId === du.roadId && s.toNodeId === continuation.fromNodeId)!;
+  const penata = segments.find(s => s.roadId === 'penata-yudha' && s.fromNodeId === pagerToPenata.fromNodeId)!;
+  const penataReturn = penataLot.side!.returnLength!;
   const kyai = segments.find(s => s.roadId === 'kyai-gede-utama' && s.toNodeId === du.fromNodeId)!;
   const tutor = lots.find(lot => lot.side?.returnLength)!.side!;
   // The inner and outer edges of the sidewalk reach the skew junction at
@@ -166,7 +168,7 @@ export function pasupatiTurn(
   const tutorCorner = tutor.returnLength!;
   const tutorSidewalk = tutorCorner + continuation.sidewalkWidth * dot / cross;
   return {
-    segment, du, continuation, oppositeLength, tutorCorner, tutorSidewalk, kyai, kyaiCorner: tutor.start,
+    segment, du, continuation, pagerToPenata, penata, penataReturn, tutorCorner, tutorSidewalk, kyai, kyaiCorner: tutor.start,
     sideLength, kyaiLength, slipStart: turnStart, bridge, southStart, signal, local,
     surapatiDistance(x: number, z: number) {
       const dx = x - segment.bx, dz = z - segment.bz;

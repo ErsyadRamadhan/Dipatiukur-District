@@ -1,16 +1,27 @@
 import { HITS } from './hitsRadioLayout';
 import plan from './kamdagPlan.json';
 
-// The north-south aisle links the straight DU passage to the parallel lane
-// beside BNI. Both booths use campus axes, even where Juanda turns away.
+// The bend is inside the court. From the bend to the kerb the lane is
+// perpendicular to Juanda, sharing its bearing with both guard houses.
 const { lane } = plan;
 export const kamdagArchStation = plan.archStation;
 const [ox, oz] = lane.origin;
-export const kamdagLanePoint = (u: number, v = 0) => ({ x: ox + u, z: oz + v });
+const [dx, dz] = lane.direction;
+export const kamdagBend = { x: ox + lane.turn, z: oz };
+export function kamdagLanePoint(u: number, v = 0) {
+  if (u <= lane.turn) return { x: ox + u, z: oz + v };
+  const along = u - lane.turn;
+  return { x: kamdagBend.x + along * dx - v * dz, z: kamdagBend.z + along * dz + v * dx };
+}
 export const kamdagStreetEdge = kamdagLanePoint(lane.gate);
 
 export function onKamdagLane(x: number, z: number, width = 3.2) {
-  return x >= ox && x <= kamdagStreetEdge.x + 1.8 && Math.abs(z - oz) < width;
+  if (x < ox) return false;
+  if (x <= kamdagBend.x && Math.abs(z - oz) < width) return true;
+  const a = x - kamdagBend.x, b = z - kamdagBend.z;
+  const along = a * dx + b * dz;
+  if (along < 0) return a * a + b * b < width * width;
+  return along <= lane.gate - lane.turn + 1.8 && Math.abs(b * dx - a * dz) < width;
 }
 
 export const kamdagParking = { x: 22, z: plan.aisle };

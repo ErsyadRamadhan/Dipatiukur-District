@@ -1102,7 +1102,12 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
             curbEnd = side === 1 ? PASUPATI_TURN.duEnd - PASUPATI_TURN.sideLength : 0;
           }
           if (seg === PASUPATI_TURN.continuation) {
-            curbEnd = len - (side === 1 ? PASUPATI_TURN.tutorSidewalk : PASUPATI_TURN.oppositeLength);
+            curbEnd = side === 1 ? len - PASUPATI_TURN.tutorSidewalk : 0;
+          }
+          if (seg === PASUPATI_TURN.pagerToPenata && side === -1) curbEnd = 0;
+          if (seg === PASUPATI_TURN.penata && side === 1) {
+            spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, PASUPATI_TURN.penataReturn) }))
+              .filter(span => span.endM > span.startM);
           }
           if (seg === PASUPATI_TURN.kyai) {
             curbEnd = len - PASUPATI_TURN.kyaiLength(side);

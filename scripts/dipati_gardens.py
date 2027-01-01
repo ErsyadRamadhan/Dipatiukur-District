@@ -5,7 +5,7 @@ positive Y goes inland. Reverse both axes on this curb, including parked
 vehicle headings, text, footprints and the location of the entry marker.
 """
 from contextlib import contextmanager
-from math import ceil, cos, pi, sin, tan, tau
+from math import atan2, ceil, cos, hypot, pi, sin, tan, tau
 from random import Random
 
 from dago_kit import (C, D, F, H, K, M, S, W, block, box, leaves, lots,
@@ -23,7 +23,38 @@ PADI_SHIFT = JOIN - 100.25
 def kyai_axis(inset):
     return JOIN-JUNCTION + (HALF_DU+inset)/tan(ANGLE)
 
-END = 157.3 + PADI_SHIFT
+# Site dimensions in the same frame as DU_KYAI_GEDE. The next two road
+# chords are DU_PAGER_GUNUNG and DU_H_WASID (Penata Yudha in the street grid).
+TO_PAGER = hypot(126.39, 38.37)
+TO_PENATA = hypot(65.17, 14.95)
+PAGER_BEND = atan2(14.95,65.17) - atan2(38.37,126.39)
+PAGER_ANGLE = atan2(85.48,25.81) - atan2(38.37,126.39)
+PAGER_CENTER = JOIN + (JOIN-JUNCTION) + TO_PAGER
+PAGER_JOIN = PAGER_CENTER + HALF_DU*tan(PAGER_BEND/2)
+PENATA_CENTER = PAGER_JOIN + (PAGER_JOIN-PAGER_CENTER) + TO_PENATA
+PENATA_SKEW = atan2(14.95,65.17) - atan2(8.32,155.87)
+PENATA_HALF = 3.5
+PENATA_RADIUS = 5.15
+# At inset=0 the corner starts at the tangent of the round kerb. The
+# boundary returns along Penata, whose centreline is skew to the DU axis.
+PENATA_CORNER = ((PENATA_HALF + HALF_DU*sin(PENATA_SKEW)) / cos(PENATA_SKEW)
+                 + PENATA_RADIUS*tan(pi/4+PENATA_SKEW/2))
+END = PENATA_CENTER - PENATA_CORNER
+PENATA_RETURN = 31.5
+
+
+def pager_axis(inset):
+    """Projection of the Pager Gunung centreline onto the south frontage."""
+    return PAGER_CENTER - (HALF_DU+inset)/tan(PAGER_ANGLE)
+
+
+GATE_Y = 5.12
+BROWN_GATE = pager_axis(GATE_Y)
+# The driveway and the white gate of No. 18 share a stone pier.
+HOUSE_START = {10: JOIN, 12: JOIN+26.4, 14: JOIN+51.4, 16: JOIN+74.2,
+               18: JOIN+101.6, 'carport': BROWN_GATE-2.393,
+               'villa': PAGER_JOIN, 'lawn': PAGER_JOIN+17.48, 'corner': PAGER_JOIN+40.36}
+
 MILK, BRASS, IVORY, COAL = 'eeeae0', 'ac915d', 'f6f5ed', '303437'
 PINE, RAIL, WOOD, EARTH = '34552c', '65726d', '714534', '574b3f'
 
@@ -32,21 +63,29 @@ def opposite(t, inset=0):
     if t < JOIN:
         return t, -2 * HALF_DU - inset
     a = t - JOIN - (JOIN - JUNCTION)
-    return (JUNCTION + a*cos(BEND) + (HALF_DU+inset)*sin(BEND),
-            -HALF_DU + a*sin(BEND) - (HALF_DU+inset)*cos(BEND))
+    x,y,angle = JUNCTION,-HALF_DU,BEND
+    if t >= PAGER_JOIN:
+        x += TO_PAGER*cos(BEND)
+        y += TO_PAGER*sin(BEND)
+        angle += PAGER_BEND
+        a = t - PAGER_JOIN - (PAGER_JOIN - PAGER_CENTER)
+    return (x + a*cos(angle) + (HALF_DU+inset)*sin(angle),
+            y + a*sin(angle) - (HALF_DU+inset)*cos(angle))
 
 
 @contextmanager
 def property_lot(base, key, a, b, depth, gates=(), title='', entry=None, *, guide=False):
-    assert a < b and not a < JOIN < b
+    assert a < b and not any(a < t < b for t in (JOIN,PAGER_JOIN))
     center = (a+b)/2
     x, y = du_point(base, *opposite(center))
-    angle = HEADING - pi + (BEND if a >= JOIN else 0)
+    angle = HEADING - pi + (BEND if a >= JOIN else 0) + (PAGER_BEND if a >= PAGER_JOIN else 0)
     w = b-a
     delta = 0 if entry is None else entry-w/2
     plot(key, x-w/2, x+w/2, title, x+delta, depth, pavement=False)
     lots[-1]['side'] = dict(back=round(y, 5), angle=round(angle, 8),
                             start=a, end=b, curb=-1, street='Jl. Dipati Ukur')
+    if key == 'penata-yudha':
+        lots[-1]['side']['returnLength'] = PENATA_RETURN
     origin = x-w*cos(angle)/2, y-w*sin(angle)/2
     with oriented_site(*origin, angle):
         sidewalk(w, depth, gates, round(100*b), guide, key == 'taman-itb')

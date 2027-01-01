@@ -7,8 +7,9 @@ from du_blender import CUBE
 from juanda_street import facing
 from kamdag_classrooms import BLUE, CREAM, DARK, NAVY, WHITE, slab
 
-from kamdag_layout import (AISLE, C, S, CODELABS, LANE_Z, LEFT, ORIGIN, PASCA, PASCA_AXIS, RAMP,
-                           PARKING_GAP, RIGHT, STAIR, STREET_X, lane_point, solid)
+from kamdag_layout import (AISLE, ATM_END, CAMPUS_END, CODELABS, FRESH_END, GLASS,
+                           LEFT, ORIGIN, PARKING_GAP, RAMP, RIGHT, STAIR, lane_point,
+                           rear, solid, street)
 
 CONCRETE = ['b6ac99','a79e90','b3aa9b','ada597','b6b0a0','bab2a2','aa9f8c']
 
@@ -19,26 +20,21 @@ def ground(x):
 
 def paving(plan):
     # Break only where the grade changes, following each CodeLabs setback.
-    # The far pair of corners is clipped to the oblique Juanda footpath.
+    # Match the L-shaped car park and the straight passage along the ATM.
     rects=plan['paving']=[
         [STAIR[0],STAIR[1],STAIR[3]+.16,RIGHT[2]],
         [STAIR[1],LEFT[1],LEFT[3],RIGHT[2]],
         [LEFT[1],RIGHT[1],LEFT[2],RIGHT[2]],
         *[[a,b,LEFT[2],c] for a,b,c,_ in CODELABS],
     ]
-    x0=RAMP['end']
-    z0,z1=LEFT[2],PASCA[1]-9.35
-    def edge(z):
-        return STREET_X+(LANE_Z-z)*S/C,z
-    drive=plan['driveway']=[[(x0,z0),edge(z0),edge(z1),(x0,z1)]]
-    # Carry the hexagonal pavers to the Juanda kerb. Keep a continuous
-    # return into the driveway with no tiles or barriers across the lane.
-    def apron_corner(offset,back):
-        at=PASCA_AXIS+offset
-        return (38+at*S-(13.7+back)*C,166-at*C-(13.7+back)*S)
-    lane_start=(166-z1-13.7*S)/C-PASCA_AXIS
-    drive.append([apron_corner(-19.86,.05),apron_corner(-19.86,8.41),
-                  apron_corner(lane_start-8.41*S/C,8.41),apron_corner(lane_start,.05)])
+    # The two polygons share their full edge at BNI. Their back edge
+    # meets the DU terrace at x=54.8 with no bevel or triangular gutter.
+    drive=plan['driveway']=[
+        [street(ATM_END,0),street(ATM_END,rear(ATM_END)),
+         street(CAMPUS_END,rear(CAMPUS_END)),street(CAMPUS_END,0)],
+        [street(FRESH_END,0),street(FRESH_END,GLASS),
+         street(ATM_END,GLASS),street(ATM_END,0)],
+    ]
     zones=[[(a,c),(b,c),(b,d),(a,d)] for a,b,c,d in rects]+drive
 
     def clip(verts,a,b):
@@ -63,13 +59,11 @@ def paving(plan):
         # The asphalt forecourt at Juanda sits 9 mm above the sidewalk mesh.
         return ground(x)+.019
     for poly in zones:
-        # Put the front courses just above the joint bed of the street model.
-        lift=.017 if poly is drive[-1] else 0
-        part('Nat paving',[pos(x,-z,height(x)-.01+lift) for x,z in poly],
+        part('Nat paving',[pos(x,-z,height(x)-.007) for x,z in poly],
              [tuple(reversed(range(len(poly))))],'696458')
         for a,b in zip(poly,poly[1:]+poly[:1]):
             part('Tepi beton',[pos(x,-z,y) for x,z,y in [
-                (*a,-1.04),(*b,-1.04),(*b,height(b[0])-.01),(*a,height(a[0])-.01)]],
+                (*a,-1.04),(*b,-1.04),(*b,height(b[0])-.007),(*a,height(a[0])-.007)]],
                 [(3,2,1,0)],'8d897f')
 
     # One editable mesh per shade, with real joints that remain crisp at walking height.
@@ -90,7 +84,7 @@ def paving(plan):
                     continue
                 pts,faces=rng.choice(batches)
                 start=len(pts)
-                pts.extend(pos(u,-v,height(u)+lift) for u,v in verts)
+                pts.extend(pos(u,-v,height(u)) for u,v in verts)
                 faces.append(tuple(reversed(range(start,len(pts)))))
     for c,(verts,faces) in zip(CONCRETE,batches):
         part('Paving segi enam',verts,faces,c)
@@ -184,6 +178,12 @@ def yard(plan):
     part('Pita turunan',slope,CUBE,BLUE)
     slab('Lis beton',a-.03,b+.04,36.55,36.859,5.943,6.056,'969287')
     solid(plan,'end-wall',a,b,36.58,36.844)
+    # Short return from the back of the ATM storefront to the stepped block.
+    z0=street(ATM_END,rear(ATM_END))[1]
+    z1=CODELABS[-1][2]
+    slab('Siku BNI',b-.136,b+.045,z0-.034,z1+.014,-1.022,3.144,'dedcd3')
+    slab('Lis siku',b-.14,b+.059,z0-.056,z0,-.807,-.152,BLUE)
+    solid(plan,'atm-return',b-.136,b+.045,z0,z1)
     rng=Random(5)
     for i in range(133):
         u=rng.uniform(a+.12,b-.19)

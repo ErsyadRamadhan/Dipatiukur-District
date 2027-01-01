@@ -9,17 +9,29 @@ from dago_kit import *
 
 # Northern end of Juanda, between the angkot stop and no. 158.
 from dago_unikom import build_unikom_side
+from kamdag_layout import CAMPUS_END
 build_unikom_side()
 
 # 10–15. Houses, courtyard, and the provincial OJK office.
 # The UNIKOM exit on the south side ends at the boundary of no. 158.
-lot('dago158',136,149.5,depth=28.34)
-villa(9,10.5)
-fence(-6.55,2.8)
-fence(2.8,6.55,K,W,True)
-hedge(-2,1.22,8.65,1.77)
-label('158',2.8,.05,1.27,.28,.14,K)
-tree(-4.55,5,10,True)
+lot('dago158',CAMPUS_END,149.5,depth=28.34)
+pier = (CAMPUS_END-149.5)/2+.215
+villa(9,18.7,'a55a40',h=3.67,x=-2)
+fence(pier,pier+4.706,'7d807a','575958',True)
+# Narrow metal grille and stone base touching the BNI signpost.
+for x in row(pier+2.353,4.434,36):
+    block(x,.216,.68,.018,.033,1.056,'626863')
+block(pier,.201,.63,.414,.454,1.347,'55595b')
+for i in range(11):
+    block(pier,.201,.074+.116*i,.432,.473,.102,'64676a' if i%2 else '5c6163')
+for y in row(4.248,7.24,10):
+    block(pier+.248,y,1.207,.628,.762,1.842,'556936')
+    plant(pier+.245,y,.556,1.862,False)
+fence(pier+4.706,-pier,K,W)
+hedge(2.45,1.22,19.13,1.53)
+label('158',pier+4.71,.05,1.27,.28,.14,K)
+for x in (-5.252,6.487):
+    tree(x,5,9.76,True)
 lot('bunga',149.5,162.5)
 villa(14,10.55,'5a4d45')
 for x in [-3.8,3.8]:

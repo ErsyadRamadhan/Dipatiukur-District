@@ -130,7 +130,7 @@ def collect(name, lots):
             orientation = Matrix.Rotation(pi if west else 0,4,'Z')
             at = (-s if west else s)+car['x']
             slots.append((frame(s) @ orientation @ Matrix.Translation((at,FRONT+car['back'],z))
-                          @ Matrix.Rotation(car.get('yaw',0),4,'Z'),car['color'],car['length']))
+                          @ Matrix.Rotation(car.get('yaw',0),4,'Z'),car['color'],car['length'],lot['id']))
     return result
 
 
@@ -200,7 +200,7 @@ def cars(filename,body,credit):
 def vehicles():
     credit = bpy.data.texts.new('Kredit aset')
     credit.write('Jl. Ir. H. Juanda dari Simpang Dago sampai Pasupati\n\n'
-                 'Geser linimasa ke frame 1–97 untuk mengganti kamera. Tekan F12 untuk merender.\n'
+                 'Geser linimasa ke frame 1–103 untuk mengganti kamera. Tekan F12 untuk merender.\n'
                  'BCA Dago terlihat di frame 15, iklan Caffino di frame 16 dan denah atap di frame 19.\n'
                  'Taman Dago ada di frame 20–23. Susuri sisi barat ke Jl. Ganesa di frame 24–37.\n'
                  'Susuri sisi Ganesa sampai ASTA di frame 41–49 dan kios sampai UNIKOM di frame 50–58.\n'
@@ -208,6 +208,7 @@ def vehicles():
                  'Frame 71–77 menyusuri Jl. Dipati Ukur dari tikungan BCA sampai Kozi.\n'
                  'Frame 78–85 menampilkan pulau jalan, Mie Gacoan, CO&CO dan belokan ke Jl. Kyai Gede Utama.\n'
                  'Frame 86–97 mengikuti sisi seberang BCA dari taman ITB ke Delapan Padi dan rumah nomor 18.\n'
+                 'Frame 98–103 mengikuti pagar cokelat di depan Pager Gunung sampai tikungan Penata Yudha.\n'
                  'Tekstur LED dari pengguna dan lambang UNIKOM dari proyek dikemas di dalam berkas.\n'
                  'Satuan meter. Ukuran fasad dan jarak diperkirakan dari foto dan jalan dalam game.\n'
                  'Tanah dibuat rata untuk memeriksa bangunan. Di game, jalan mengikuti elevasi peta.\n'
@@ -223,9 +224,9 @@ def vehicles():
     traffic = bpy.data.collections.new('Lalu lintas • contoh')
     for group in [parking,traffic]:
         scene.collection.children.link(group)
-    for i,(placement,color,length) in enumerate(slots):
+    for i,(placement,color,length,lot_id) in enumerate(slots):
         group = parking if i<parked_count else traffic
-        if length<4.15:
+        if length<4.15 or lot_id=='pager-carport':
             name='Calya'
         elif length>=4.49:
             name='Suzuki'
@@ -411,7 +412,8 @@ def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
         stripe(12.5,(i-5)*.832,3.1,.436,-.076)
     section('Dipati Ukur',origin=frame(1531)@Vector((1531.586,0,0)),angle=ROAD[-1][2]+DU_ANGLE)
     from pasupati_kyai import ANGLE, DU_TIP, HALF_KYAI, JUNCTION, SKEW
-    from dipati_gardens import BEND, END, JOIN
+    from dipati_gardens import (BEND, JOIN, PAGER_ANGLE, PAGER_BEND, PENATA_CORNER, PENATA_RETURN,
+                                PENATA_SKEW, TO_PAGER, TO_PENATA)
     junction=DU_ZERO+JUNCTION
     # Asphalt under the bevel at CO&CO between the two skew road ribbons.
     box('Sudut CO&CO',junction-3.165,6.317,-.205,7.619,3.689,.207,asphalt)
@@ -424,14 +426,37 @@ def street(stop_bar, bus, hospital_crossing, school_crossing, lane):
         end=DU_END if sign>0 else DU_ZERO+JOIN
         stripe((start+end)/2,sign*6.17,end-start,.121)
     turn_origin=pos(junction,0,0)
-    section('Dipati Ukur • lanjutan',origin=turn_origin,angle=ROAD[-1][2]+DU_ANGLE+BEND)
-    box('Jalan',40,0,-.171,80.9,12.8,.178,asphalt)
+    road_angle=ROAD[-1][2]+DU_ANGLE+BEND
+    section('Dipati Ukur • Kyai Gede – Pager Gunung',origin=turn_origin,angle=road_angle)
+    pager_origin=pos(TO_PAGER,0,0)
+    box('Jalan',TO_PAGER/2,0,-.171,TO_PAGER+.71,12.8,.178,asphalt)
+    # The south curb is part of the individual house lots.
+    start=DU_TIP+2.82*cos(SKEW)/sin(SKEW)
+    end=TO_PAGER-(4.2+6.4*cos(PAGER_ANGLE))/sin(PAGER_ANGLE)
+    box('Trotoar',(start+end)/2,7.81,-.077,end-start,2.82,.16,'a49c90')
     for sign in (-1,1):
-        stripe(40,sign*.14,80,.115,color='e4b551')
-        start=DU_TIP+2.82*cos(SKEW)/sin(SKEW) if sign>0 else END-JOIN-(JOIN-JUNCTION)
-        box('Trotoar',(start+80)/2,sign*7.81,-.077,80-start,2.82,.16,'a49c90')
-        a=DU_TIP if sign>0 else 0
-        stripe((a+80)/2,sign*6.17,80-a,.121)
+        stripe(TO_PAGER/2,sign*.14,TO_PAGER,.115,color='e4b551')
+        a,b=(DU_TIP,end) if sign>0 else (0,TO_PAGER)
+        stripe((a+b)/2,sign*6.17,b-a,.121)
+    section('Dipati Ukur • Pager Gunung – Penata Yudha',origin=pager_origin,angle=road_angle+PAGER_BEND)
+    penata_origin=pos(TO_PENATA,0,0)
+    box('Jalan',TO_PENATA/2+18,0,-.172,TO_PENATA+36.74,12.8,.179,asphalt)
+    box('Trotoar',TO_PENATA/2+19,7.81,-.078,TO_PENATA+33,2.82,.159,'a49c90')
+    stripe((TO_PENATA-PENATA_CORNER)/2,-6.17,TO_PENATA-PENATA_CORNER,.121)
+    stripe(TO_PENATA/2+19,6.17,TO_PENATA+33,.121)
+    for sign in (-1,1):
+        stripe(TO_PENATA/2,sign*.14,TO_PENATA,.115,color='e4b551')
+    section('Jl. Pager Gunung',origin=pager_origin,angle=road_angle+PAGER_ANGLE)
+    box('Jalan',43.6,0,-.18,87.2,8.4,.184,asphalt)
+    for sign in (-1,1):
+        start=(6.4+sign*4.2*cos(PAGER_ANGLE))/sin(PAGER_ANGLE)+1.16
+        box('Trotoar',(start+87)/2,sign*5.03,-.077,87-start,1.66,.163,'8b8374')
+    section('Jl. Penata Yudha',origin=penata_origin,angle=road_angle+PAGER_BEND-pi/2-PENATA_SKEW)
+    box('Jalan',36.13,0,-.183,72.23,7,.186,asphalt)
+    for sign,start in [(-1,PENATA_RETURN),(1,7.23)]:
+        box('Trotoar',(start+72)/2,sign*4.2,-.078,72-start,1.4,.165,'908976')
+    for i in range(10):
+        stripe(15.76+5.633*i,0,2.793,.127)
     section('Kyai Gede Utama',origin=turn_origin,angle=ROAD[-1][2]+DU_ANGLE+ANGLE)
     box('Jalan',51,0,-.171,102,HALF_KYAI*2,.177,asphalt)
     for sign in [-1,1]:
@@ -517,10 +542,26 @@ def context():
     backdrop(45.41,19.961,4)
     for j in range(9):
         angsana(24.381+j*6.877,9.76+.799*cos(j),11.467+2.437*cos(j*1.88))
-    from dipati_gardens import PADI_SHIFT
-    backdrop(36.448+PADI_SHIFT,-21.35,4)
+    # The south side now has a continuous frontage. Fill only the far
+    # sidewalks beyond the new T junctions in the assembled street view.
+    from dipati_gardens import (PAGER_ANGLE, PAGER_BEND, PENATA_SKEW,
+                                TO_PAGER, TO_PENATA)
+    road_angle=ROAD[-1][2]+DU_ANGLE+DU_BEND
+    pager_origin=pos(TO_PAGER,0,0)
+    backdrop(89.85,19.44,3)
+    section('Latar • Pager Gunung',origin=pager_origin,angle=road_angle+PAGER_ANGLE)
+    for sign in (-1,1):
+        backdrop(21.492,sign*13.712,6)
+        for j in range(9):
+            angsana(16.516+j*7.641,sign*(5.917+.329*cos(j)),10.264+1.468*sin(j))
+    section('Latar • Penata Yudha',origin=pager_origin,angle=road_angle+PAGER_BEND)
+    penata_origin=pos(TO_PENATA,0,0)
+    backdrop(11.947,18.48,6)
     for j in range(8):
-        angsana(31.93+PADI_SHIFT+j*6.43,-10.94-.92*sin(j),11.68+1.587*cos(j))
+        angsana(8.886+j*7.153,9.717+.518*cos(j),11.565+.873*sin(j))
+    section('Latar • Penata',origin=penata_origin,angle=road_angle+PAGER_BEND-pi/2-PENATA_SKEW)
+    backdrop(14.342,13.423,6)
+    backdrop(38.84,-12.62,3)
     section('Latar • Kyai Gede Utama',origin=turn_origin,angle=ROAD[-1][2]+DU_ANGLE+ANGLE)
     for s in (-1,1):
         for j in range(7):
@@ -667,7 +708,7 @@ def context():
         (1529.944,9.649,pi,4.404,'303237',8.24)
     ]:
         placement=frame(x) @ Matrix.Translation((x,y,h)) @ Matrix.Rotation(yaw,4,'Z')
-        slots.append((placement,color,k))
+        slots.append((placement,color,k,None))
 
 
 def asphalt_texture():
@@ -708,8 +749,9 @@ def campus():
 
 def cameras():
     from pasupati_bridge import BCA_YAW, LED_X, LED_Y, DECK
-    from kamdag_layout import GATE_AT
-    from dipati_gardens import PADI_SHIFT, JOIN, kyai_axis, opposite
+    from kamdag_layout import GATE_AT, STATION
+    from dipati_gardens import (BROWN_GATE, END, GATE_Y, HOUSE_START as s, JOIN,
+                                PADI_SHIFT, kyai_axis, opposite, pager_axis)
     from pasupati_kyai import JUNCTION, HALF_DU, CS, SN
     # Keep the street-level view on the same axis as the screen and bank logo.
     screen_y = FRONT + LED_Y
@@ -769,9 +811,9 @@ def cameras():
         ('52 • Indomaret Fresh',73.984,2.448,2.603,76.244,22.842,4.552,19.636),
         ('53 • Drive Thru',82.785,2.769,2.397,82.983,21.052,4.067,19.884),
         ('54 • Keluar Fresh',88.621,4.1,2.509,94.716,17.916,4.248,20.341),
-        ('55 • UNIKOM',113.7,5.1,2.587,111.43,22.14,4.987,17.43),
-        ('56 • ATM BNI',125.332,5.435,2.642,119.3,23.35,3.44,19.7),
-        ('57 • Pos UNIKOM',136.23,7.36,2.278,126.33,27.76,4.298,21.545),
+        ('55 • UNIKOM',103.7,5.1,2.587,103.5,22.14,4.987,17.43),
+        ('56 • ATM BNI',115.27,5.435,2.642,114.95,23.35,3.44,19.7),
+        ('57 • Pos UNIKOM',STATION,7.36,2.278,STATION,24.76,4.298,21.545),
         ('58 • Gapura Djuanda',127.871,5.064,2.47,GATE_AT,13.219,3.456,16.931),
     ]
     from kamdag_views import VIEWS, set_plan_camera
@@ -807,16 +849,28 @@ def cameras():
             ('Papan Delapan Padi',70.352,-7.38,2.39,77.823,-16.58,3.172,16.156),
             ('Delapan Padi dari Kyai Gede',JUNCTION+4.5*CS,-HALF_DU+4.5*SN,2.39,
              JOIN-kyai_axis(16.366),-2*HALF_DU-16.366,3.18,17.25),
-            ('Pagar perunggu',107.854,-6.86,2.39,108.457,-22,3.549,16.815),
-            ('Rumah nomor 12',121.78,-6.741,2.39,121.92,-23,3.468,17.555),
-            ('Taman nomor 14',132.834,-6,2.39,132.37,-22.1,3.563,16.414),
-            ('Gerbang kayu',142.632,-5.787,2.39,142.692,-20.776,3.259,18.139),
-            ('Warung nomor 18',151.355,-5.199,2.39,151.927,-17.795,2.768,16.913)],side_first):
+            ('Pagar perunggu',s[10]+17.83,-6.86,2.39,s[10]+17.83,-22,3.549,16.815),
+            ('Rumah nomor 12',s[12]+20.63,-6.741,2.39,s[12]+20.63,-23,3.468,17.555),
+            ('Taman nomor 14',s[14]+16.81,-6,2.39,s[14]+16.81,-22.1,3.563,16.414),
+            ('Gerbang kayu',s[16]+21.53,-5.787,2.39,s[16]+21.53,-20.776,3.259,18.139),
+            ('Warung nomor 18',s['carport']-5.53,-5.199,2.39,s['carport']-5.82,-17.795,2.768,16.913),
+            ('Pagar cokelat dari Pager Gunung',pager_axis(-15.8),3.0,2.31,BROWN_GATE,-2*HALF_DU-GATE_Y,1.48,20),
+            ('Dua gerbang',BROWN_GATE,-8.32,2.352,BROWN_GATE,-21.74,1.932,16.7),
+            ('Rumah seberang Pager Gunung',s['villa']+7.113,-7.875,2.357,s['villa']+7.113,-22.872,3.441,17.3),
+            ('Pagar putih',s['lawn']+9.68,-7.135,2.27,s['lawn']+9.681,-24.547,3.73,17.42),
+            ('Gerbang hijau',s['corner']-.551,-8.071,2.374,s['corner']+.568,-22.117,2.473,17.02),
+            ('Tikungan Penata Yudha',END+6.52,-8.024,2.49,END+2.11,-19.471,2.071,13.7)],side_first):
         if 89 <= i <= 91:
             t,u=t+PADI_SHIFT,u+PADI_SHIFT
         elif i>=93:
-            t,d=opposite(t+PADI_SHIFT,-d-2*HALF_DU)
-            u,v=opposite(u+PADI_SHIFT,-v-2*HALF_DU)
+            # The approach from Pager Gunung lies on the extension of the
+            # preceding tangent even though its eye projects past the bend.
+            u,v=opposite(u,-v-2*HALF_DU)
+            if i==98:
+                a,b=opposite(pager_axis(0))
+                t,d=a+(a-u)*9.4/GATE_Y,b+(b-v)*9.4/GATE_Y
+            else:
+                t,d=opposite(t,-d-2*HALF_DU)
         shots.append((f'{i:02d} • {label}',*side(t,d),h,*side(u,v),k,lens))
     group = bpy.data.collections.new('Kamera • pilih penanda di linimasa')
     scene.collection.children.link(group)

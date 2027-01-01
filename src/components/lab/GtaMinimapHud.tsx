@@ -1274,6 +1274,12 @@ function drawLabWorldLayer(
   for (const [u1, u2, v1, v2] of kamdagPlan.roofs) {
     ctx.fillRect(u1, v1, u2 - u1, v2 - v1);
   }
+  for (const outline of kamdagPlan.streetRoofs) {
+    ctx.beginPath();
+    outline.forEach(([x, z], i) => i ? ctx.lineTo(x, z) : ctx.moveTo(x, z));
+    ctx.closePath();
+    ctx.fill();
+  }
   const [u1, u2, v1, v2] = kamdagPlan.stairs;
   ctx.fillStyle = '#608aba';
   ctx.fillRect(u1, v1, u2 - u1, v2 - v1);

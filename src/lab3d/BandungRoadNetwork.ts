@@ -1,5 +1,5 @@
 import { getDagoLots, pasupatiTurn } from './dagoLayout';
-import { kamdagArchStation, kamdagExit, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagStreetEdge, kamdagTurn, onKamdagLane } from './kamdagLayout';
+import { kamdagArchStation, kamdagBend, kamdagExit, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagStreetEdge, kamdagTurn, onKamdagLane } from './kamdagLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -3950,7 +3950,7 @@ export const KAMDAG_PASSAGE: readonly BandungPoint2D[] = [
   { x: -32.8, z: 47.6 }, { x: -12, z: 47.6 }, { x: 2, z: 48.05 },
   { x: 14, z: kamdagStairs.z }, parkingJunction, { x: parkingJunction.x, z: kamdagParking.z },
   kamdagParking, kamdagTurn, kamdagExit,
-  kamdagLanePoint(5), kamdagLanePoint(15), kamdagLanePoint(30), kamdagStreetEdge, pascaGate.entrance,
+  kamdagLanePoint(5), kamdagBend, kamdagLanePoint(15), kamdagLanePoint(30), kamdagStreetEdge, pascaGate.entrance,
 ];
 const juandaGate = gateOffset(-11.95);
 const duGate = { x: -41.5, z: 47.6 };

@@ -8,6 +8,7 @@ import {
 } from './BandungRoadNetwork';
 import { resolveCarMovement3Circle, resolveMotorcycleMovementObb } from './DrivableCarController';
 import { signalSetback } from './cityTrafficSignals';
+import { kamdagLanePoint } from './kamdagLayout';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 
@@ -53,7 +54,7 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
 
   it('matches the north-side plots and map, with the main arch in front of no. 162', () => {
     expect(DAGO_LOTS.slice(0, 4).map(l => l.id)).toEqual(['trans', 'indomaret-fresh', 'pascasarjana', 'dago158']);
-    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(7.5);
+    expect(JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(106.5);
     for (const lot of [byId('trans'), fresh, campus, byId('seabank'), byId('asta')]) {
       expect(lot.buildings.length).toBeGreaterThan(0);
       for (const b of lot.buildings) {
@@ -70,21 +71,26 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
   it('allows SUVs and motorbikes to turn behind Fresh and leave on the UNIKOM side', () => {
     const path: Point[] = [];
     const add = (x: number, back: number) => path.push(point(fresh, x, back));
-    for (let i = -18; i <= 42; i++) add(-11.46, i / 2);
-    // Both rear corners follow a 5 m turning radius.
+    for (let i = -18; i <= 41; i++) add(-11.46, i / 2);
+    // Centre the drive-through between the collection ledge and back wall.
+    const rear = fresh.parcel.depth - .21;
+    const counter = 21.914 + .299 + .625 / 2;
+    const middle = (rear + counter) / 2;
+    const radius = 3.8;
+    const tangent = 11.46 - radius;
     for (const sign of [-1, 1]) {
       for (let i = 1; i <= 20; i++) {
         const angle = (sign < 0 ? i : 20 - i) * Math.PI / 40;
-        add(sign * (6.46 + 5 * Math.cos(angle)), 21.2 + 5 * Math.sin(angle));
+        add(sign * (tangent + radius * Math.cos(angle)), middle - radius + radius * Math.sin(angle));
       }
-      if (sign < 0) for (let i = 1; i <= 26; i++) add(-6.46 + i * 12.92 / 26, 26.2);
+      if (sign < 0) for (let i = 1; i <= 32; i++) add(tangent * (i / 16 - 1), middle);
     }
-    for (let i = 42; i >= -18; i--) add(11.46, i / 2);
+    for (let i = 41; i >= -18; i--) add(11.46, i / 2);
     drive(path);
   });
 
   it('keeps the booms, gates and street furniture clear of the access lanes', () => {
-    const lane = Array.from({ length: 58 }, (_, i) => ({ x: 86 - i / 2, z: 39.722 }));
+    const lane = Array.from({ length: 58 }, (_, i) => kamdagLanePoint(44 - i / 2));
     drive(lane);
     drive(lane.reverse());
     for (const [id, x, depth] of [
@@ -217,20 +223,21 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     drive(entry.reverse());
   });
 
-  it('follows the opposite DU curb from the ITB lawn to the gated houses past Kyai Gede', () => {
-    const { continuation, oppositeLength } = PASUPATI_TURN;
+  it('follows the opposite DU curb continuously from the ITB lawn to Penata Yudha', () => {
+    const { continuation, pagerToPenata } = PASUPATI_TURN;
     expect(DAGO_DIPATI_LOTS.map(l => l.id)).toEqual([
       'taman-itb', 'halaman-itb', 'mwa-itb', 'dipati-6', 'delapan-padi', 'dipati-10',
       'dipati-12', 'dipati-14', 'dipati-16', 'dipati-18',
+      'pager-carport', 'pager-villa', 'penata-lawn', 'penata-yudha',
     ]);
-    expect(oppositeLength).toBeCloseTo(56.785, 2);
+    const bend = DAGO_DIPATI_LOTS.find(lot => lot.id === 'pager-villa')!.side!.start;
     let last: Point | undefined;
     for (const lot of DAGO_DIPATI_LOTS) {
       const { width, rotY } = lot.parcel;
       const dx = Math.cos(rotY) * width / 2, dz = -Math.sin(rotY) * width / 2;
       if (last) expect(Math.hypot(last.x - lot.front.x - dx, last.z - lot.front.z - dz), lot.id).toBeLessThan(.001);
       last = { x: lot.front.x - dx, z: lot.front.z - dz };
-      const road = lot.side!.start < duEnd ? du : continuation;
+      const road = lot.side!.start < duEnd ? du : lot.side!.start < bend ? continuation : pagerToPenata;
       const offset = (lot.front.x - road.ax) * road.normX + (lot.front.z - road.az) * road.normZ;
       expect(offset, lot.id).toBeCloseTo(-road.halfWidth, 3);
     }
@@ -238,6 +245,30 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       const path = Array.from({ length: 66 }, (_, i) => onLane(continuation, continuation.length - i * .5, lane));
       drive(path);
       drive(path.reverse());
+    }
+  });
+
+  it('centres the carport gate on Pager Gunung and rounds the hedge into Penata Yudha', () => {
+    const { continuation, penata, pagerToPenata } = PASUPATI_TURN;
+    const pager = BANDUNG_ROAD_SEGMENTS.find(s => s.roadId === 'pager-gunung' && s.toNodeId === continuation.fromNodeId)!;
+    const distance = (seg: BandungRoadSegment, x: number, z: number) =>
+      (x - seg.ax) * seg.normX + (z - seg.az) * seg.normZ;
+    const carport = DAGO_DIPATI_LOTS.find(lot => lot.id === 'pager-carport')!;
+    const gate = carport.solids.find(s => s.width > 3.8 && s.width < 4.1 && s.depth < .2)!;
+    expect(distance(pager, gate.cx, gate.cz)).toBeCloseTo(0, 2);
+    expect(distance(pager, carport.entrance.x, carport.entrance.z)).toBeCloseTo(0, 2);
+    expect(carport.cars).toHaveLength(1);
+    const corner = DAGO_DIPATI_LOTS.find(lot => lot.id === 'penata-yudha')!.corner!;
+    const first = corner[1], last = corner[corner.length - 1];
+    expect(distance(pagerToPenata, first.x, first.z)).toBeCloseTo(-pagerToPenata.halfWidth, 3);
+    expect(distance(penata, last.x, last.z)).toBeCloseTo(penata.halfWidth, 3);
+    const curve = corner[13];
+    expect(surface({ x: (curve.x + corner[0].x) / 2, z: (curve.z + corner[0].z) / 2 }).onRoad).toBe(true);
+    for (const seg of [continuation, pagerToPenata, penata]) {
+      const length = seg === penata ? 33 : seg.length;
+      for (const lane of [-seg.halfWidth / 2, seg.halfWidth / 2]) {
+        drive(Array.from({ length: Math.floor(length * 2) + 1 }, (_, i) => onLane(seg, i * .5, lane)));
+      }
     }
   });
 

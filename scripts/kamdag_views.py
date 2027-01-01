@@ -1,5 +1,6 @@
 """Campus eye and target in simulator X,Z and height over the L1 terrace."""
 from math import pi
+from kamdag_layout import JUANDA_ANGLE, lane_point
 
 VIEWS = [
     ('Halaman Kamdag',39.183,45.109,1.646,38.722,59.18,3.144,15.313),
@@ -7,8 +8,8 @@ VIEWS = [
     ('Animation Studio',35.604,55.716,1.572,34.27,60.707,1.616,18.451),
     ('Bawah jembatan',40.034,56.175,1.607,24.195,56.29,2.536,17.672),
     ('Lorong teduh',39.878,39.813,1.63,52.289,39.74,1.501,18.664),
-    ('Papan dari dalam',54.212,39.718,1.04,63.092,39.736,2.47,15.278),
-    ('Keluar ke Dago',61.051,39.682,.861,70.98,39.731,.637,17.985),
+    ('Papan dari dalam',*lane_point(14),1.04,*lane_point(25),2.47,15.278),
+    ('Keluar ke Dago',*lane_point(21),.861,*lane_point(35),.637,17.985),
     ('Selasar kelas',30.753,48.676,5.233,30.383,59.251,5.157,16.546),
     ('Ruang kelas 201',25.356,46.732,5.217,24.748,37.695,4.853,20.211),
     ('Ruang kelas 204',41.343,61.118,5.231,41.14,66.437,4.758,18.511),
@@ -43,4 +44,4 @@ def juanda_arch(scene, root, frame):
 def set_plan_camera(cam):
     cam.data.type='ORTHO'
     cam.data.ortho_scale=139
-    cam.rotation_euler=(0,0,-pi/2)
+    cam.rotation_euler=(0,0,pi-JUANDA_ANGLE)

@@ -64,9 +64,22 @@ describe('Kamdag campus passage', () => {
     const main = campus.buildings.find(b => b.id === 'juanda-pascasarjana-162')!;
     const setback = -(main.cx - campus.front.x) * Math.sin(main.rotY)
       - (main.cz - campus.front.z) * Math.cos(main.rotY) - main.depth / 2;
-    expect(setback).toBeCloseTo(8.913, 2);
+    expect(setback).toBeCloseTo(6.74, 2);
     expect(plan.driveway).toHaveLength(2);
-    expect(plan.archStation).toBeCloseTo(campus.station - 7.5);
+    const fresh = DAGO_LOTS.find(lot => lot.id === 'indomaret-fresh')!;
+    const adjacent = DAGO_LOTS.find(lot => lot.id === 'dago158')!;
+    const left = campus.station - campus.parcel.width / 2;
+    expect(fresh.station + fresh.parcel.width / 2).toBeCloseTo(left, 4);
+    expect(adjacent.station - adjacent.parcel.width / 2).toBeCloseTo(campus.station + campus.parcel.width / 2, 4);
+    const mainStation = campus.station + (main.cx - campus.front.x) * Math.cos(main.rotY)
+      - (main.cz - campus.front.z) * Math.sin(main.rotY);
+    expect(mainStation - main.width / 2).toBeCloseTo(left, 3);
+    expect(plan.archStation).toBeGreaterThan(left);
+    expect(plan.archStation).toBeLessThan(left + main.width);
+    const [dx, dz] = plan.lane.direction;
+    expect(dx * Math.cos(campus.rotY) - dz * Math.sin(campus.rotY)).toBeCloseTo(0, 5);
+    expect(plan.streetRoofs[0][2]).toEqual(plan.streetRoofs[1][3]);
+    expect(plan.streetRoofs[1][2]).toEqual(plan.driveway[0][1]);
     expect(plan.wc[3] - plan.roofs[0][2]).toBeCloseTo(30.4);
   });
 
@@ -135,7 +148,9 @@ describe('Kamdag campus passage', () => {
     const ray = (p: typeof start) => intersectSegmentAabb2D(
       start.x, start.z, p.x - start.x, p.z - start.z, wall, .15
     );
-    expect(ray(kamdagLanePoint(16, 3.251))).toBe(1);
+    // This bike row is on the straight campus aisle, before the bend.
+    expect(ray({ x: start.x + 4, z: start.z })).toBe(1);
+    expect(ray(kamdagLanePoint(16))).toBe(1);
     expect(ray(kamdagLanePoint(12, 4.251))).toBeCloseTo(.20);
   });
 
