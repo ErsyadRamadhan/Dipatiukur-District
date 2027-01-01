@@ -77,7 +77,7 @@ import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildKamdag } from './Kamdag';
 import kamdagPlan from './kamdagPlan.json';
-import { parkingGap, wcEndZ, wcOffset } from './kamdagLayout';
+import { classParking, parkingGap, wcEndZ, wcOffset } from './kamdagLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -2572,13 +2572,7 @@ export function buildLabCourtyard(
     }
   };
   const eastRopeLocalX = 15.35 - E;
-  addRopeDividerSegment(unikomBldgGroup, [
-    [eastRopeLocalX, 15.2],
-    [eastRopeLocalX, 17.5],
-    [eastRopeLocalX, 19.8],
-    [eastRopeLocalX, 22.1],
-    [eastRopeLocalX, parkingGap.minZ - S - EWZ],
-  ]);
+  addRopeDividerSegment(unikomBldgGroup, classParking.posts.map(z => [eastRopeLocalX, z - S - EWZ]));
   addRopeDividerSegment(unikomBldgGroup, [
     [eastRopeLocalX, parkingGap.maxZ - S - EWZ],
     [eastRopeLocalX, 30.8],
@@ -3839,11 +3833,11 @@ export function buildLabCourtyard(
       bodyHex: 0x334155,
       optional: true,
     },
-    // KELAS Row 2: Orderly row of 7 colorful scooters behind yellow PEMBATAS PARKIR (starts past tanjakan landing!)
+    // KELAS row behind the yellow parking rope.
     {
       x: 16.45,
       y: 0.01,
-      z: 15.8 + S + EWZ,
+      z: classParking.front[0],
       rotY: -1.58,
       steerAngle: -0.18,
       archetype: 'SCOOPY_RETRO',
@@ -3852,7 +3846,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 17.1 + S + EWZ,
+      z: classParking.front[1],
       rotY: -1.52,
       steerAngle: -0.24,
       archetype: 'MATIC',
@@ -3862,7 +3856,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 18.4 + S + EWZ,
+      z: classParking.front[2],
       rotY: -1.6,
       steerAngle: -0.22,
       archetype: 'SCOOPY_RETRO',
@@ -3872,7 +3866,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 19.7 + S + EWZ,
+      z: classParking.front[3],
       rotY: -1.56,
       steerAngle: -0.2,
       archetype: 'SCOOPY_RETRO',
@@ -3882,7 +3876,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 21.0 + S + EWZ,
+      z: classParking.front[4],
       rotY: -1.54,
       steerAngle: -0.24,
       archetype: 'MATIC',
@@ -3892,7 +3886,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 22.3 + S + EWZ,
+      z: classParking.front[5],
       rotY: -1.58,
       steerAngle: -0.2,
       archetype: 'MAXI',
@@ -3902,7 +3896,7 @@ export function buildLabCourtyard(
     {
       x: 16.45,
       y: 0.01,
-      z: 23.6 + S + EWZ,
+      z: classParking.front[6],
       rotY: -1.52,
       steerAngle: -0.22,
       archetype: 'MAXI',
@@ -3913,7 +3907,7 @@ export function buildLabCourtyard(
     {
       x: kamdagPlan.roofs[0][0] - 1.09,
       y: 0.01,
-      z: 15.2 + S + EWZ,
+      z: classParking.rear[0],
       rotY: -1.45,
       steerAngle: -0.2,
       archetype: 'SCOOPY_RETRO',
@@ -3923,7 +3917,7 @@ export function buildLabCourtyard(
     {
       x: kamdagPlan.roofs[0][0] - 1.09,
       y: 0.01,
-      z: 16.8 + S + EWZ,
+      z: classParking.rear[1],
       rotY: -1.58,
       steerAngle: -0.22,
       archetype: 'MATIC',

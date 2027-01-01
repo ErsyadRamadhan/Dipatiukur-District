@@ -5,11 +5,11 @@ import { DAGO_LOTS, KAMDAG_PASSAGE, findShortestRoadRoute } from './BandungRoadN
 import { intersectSegmentAabb2D } from './ThirdPersonCameraController';
 import { resolveMotorcycleMovementObb } from './DrivableCarController';
 import {
-  COURTYARD_L2_FLOOR_Y, COURTYARD_RESTROOM_TERRACE_Y, COURTYARD_UPPER_Y,
+  COURTYARD_L2_FLOOR_Y, COURTYARD_PARKING_LEDGE_Z, COURTYARD_RESTROOM_TERRACE_Y, COURTYARD_UPPER_Y,
   getCourtyardGroundY, resolvePlayerMovement,
 } from './labLayout';
 import plan from './kamdagPlan.json';
-import { kamdagCodeLabs, kamdagExit, kamdagGround, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagTurn } from './kamdagLayout';
+import { classParking, kamdagCodeLabs, kamdagExit, kamdagGround, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagTurn } from './kamdagLayout';
 
 const coords = ({ x, z }: { x: number, z: number }) => [x, z];
 const drive = [[-35, 47.6], ...KAMDAG_PASSAGE.map(coords)];
@@ -87,6 +87,20 @@ describe('Kamdag campus passage', () => {
     expect(traverse([[14, z], [30.5, z]], false)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
     const tree = kamdagGround.find(c => c.id === 'kamdag-tree-0')!;
     expect(tree.minX).toBeGreaterThan(plan.decks[2][1]);
+  });
+
+  it('keeps the turn off the ramp and both sides of the stair approach clear of parked bikes', () => {
+    const turnZ = COURTYARD_PARKING_LEDGE_Z + .7;
+    traverse([[18, turnZ], [12, turnZ], [18, turnZ]], false);
+    for (const z of [plan.stairs[2], plan.stairs[3]]) {
+      traverse([[14, z], [20.5, z], [14, z]], false);
+    }
+    expect(classParking.posts.at(-1)).toBeCloseTo(plan.apron.minZ);
+    expect(classParking.front).toHaveLength(7);
+    for (const [i, z] of classParking.front.entries()) {
+      expect(z - .5).toBeGreaterThan(i ? classParking.front[i - 1] + .5 : classParking.posts[0]);
+      expect(z + .5).toBeLessThan(plan.apron.minZ);
+    }
   });
 
   it('routes from the map pins through the booths without backtracking to Dipati Ukur', () => {

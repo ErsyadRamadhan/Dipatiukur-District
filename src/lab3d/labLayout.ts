@@ -2,7 +2,7 @@ import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './
 import { JACKAL, jackalSurface } from './jackalLayout';
 import kamdagPlan from './kamdagPlan.json';
 import {
-  type CourtyardWcIndex, inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, onKamdagPaving, wcCollider, wcEndZ,
+  type CourtyardWcIndex, classParking, inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, onKamdagPaving, wcCollider, wcEndZ,
 } from './kamdagLayout';
 import { HITS, grade, hitsPassageY } from './hitsRadioLayout';
 import { LAB_WEST_COLLIDERS, himaStepHeight } from './labWestPlan';
@@ -1524,10 +1524,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     maxZ: lz + 0.2,
   })),
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: kamdagPlan.wc[0], minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
-  { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // The two rear scooters end before the foot of the stair.
-  { id: 'courtyard-east-breezeway-bike', minX: kamdagPlan.roofs[0][0] - 2.04, maxX: kamdagPlan.roofs[0][0] - .14, minZ: 39.95, maxZ: 42.45 },
+  // Use the same world-space limits as the yellow posts and the two rows of bikes.
+  { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: classParking.posts[0] - .18, maxZ: kamdagPlan.apron.minZ },
+  { id: 'courtyard-east-breezeway-bike', minX: kamdagPlan.roofs[0][0] - 2.04, maxX: kamdagPlan.roofs[0][0] - .14, minZ: classParking.rear[0] - .5, maxZ: classParking.rear[1] + .5 },
   { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   wcCollider('east-back', 22.85, 27.2, 29.5, wcEndZ),
   wcCollider('north-end', 20.1, 22.9, 29.5, WC_FIRST.minZ),

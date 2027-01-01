@@ -1,3 +1,4 @@
+import { HITS } from './hitsRadioLayout';
 import plan from './kamdagPlan.json';
 
 // The north-south aisle links the straight DU passage to the parallel lane
@@ -52,6 +53,16 @@ export type CourtyardWcDoors = [boolean, boolean, boolean, boolean, boolean];
 export type CourtyardWcSnapshot = CourtyardWcDoors | [boolean, boolean, boolean, boolean];
 
 export const parkingGap = plan.apron;
+// The ramp landing and the stair opening both need a clear path across the
+// lot. Fit the seven bikes between them instead of shifting a fixed row.
+const firstPost = HITS.end + 1.8;
+const ropeLength = parkingGap.minZ - firstPost;
+export const classParking = {
+  posts: Array.from({ length: 5 }, (_, i) => firstPost + ropeLength * i / 4),
+  front: Array.from({ length: 7 }, (_, i) => firstPost + ropeLength * (i + .5) / 7),
+  rear: [firstPost, firstPost + 1.6],
+};
+
 export const wcOffset = { x: plan.wc[0] - 20.2, z: plan.wc[2] - 29.5 };
 export const wcEndZ = plan.wc[3] - wcOffset.z;
 export function wcCollider(id: string, x1: number, x2: number, z1: number, z2: number) {
