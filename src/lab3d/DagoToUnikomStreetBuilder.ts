@@ -1,7 +1,7 @@
 import { TOKO_BUKU_CENTER_Z, TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z } from './tomoroFrontage';
 import * as THREE from 'three';
 import type { StreetSurfaceDetail } from './DagoSurfaceDetail';
-import { BANDUNG_ASPHALT_REPEAT_M, createBandungRoadAsphaltTextures, createPbrMaterialParams } from './BandungCityTextures';
+import { buildCampusPaving } from './dipatiUkurPaving';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z, RADEN_PATAH_TREES } from './labLayout';
 import { loadDuBuilding } from './loadDuBuilding';
@@ -102,6 +102,8 @@ export interface DagoToUnikomStreetHandle {
 }
 
 export interface DagoToUnikomStreetOptions {
+  /** The city GLB already contains the full DU and Raden Patah corridor. */
+  blenderRoads?: boolean;
   loadExternalModels?: boolean;
   streetDetail?: StreetSurfaceDetail;
   windTimeUniform?: { value: number };
@@ -710,11 +712,7 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 1. REALISTIC PROCEDURAL TEXTURES & PBR MATERIALS
   // =========================================================================
-  const dipatiUkurRoadLength = 368;
-  const asphaltNS = createBandungRoadAsphaltTextures(dipatiUkurRoadLength / BANDUNG_ASPHALT_REPEAT_M);
-  const pavingSidewalk = createSidewalkPavingTextures(0.85, 76);
   const pavingPlaza = createSidewalkPavingTextures(4.2, 24);
-  const curbTex = trackTex(createBandungCurbTexture(96));
   const barkTex = trackTex(createTreeBarkTexture());
   const leafClusterTex = trackTex(createBotanicalLeafClusterTexture());
   const reflWindowTex = trackTex(createReflectiveWindowTexture());
@@ -734,33 +732,10 @@ export function buildDagoToUnikomStreetCorridor(
   const rollCreamTex = trackTex(createRollingDoorTexture('#948a78'));
   const angkotSideTex = trackTex(createBandungAngkotSideTexture('DIPATI UKUR - DAGO'));
 
-  if (asphaltNS) {
-    textures.push(asphaltNS.map, asphaltNS.bumpMap);
-  }
-  if (pavingSidewalk) {
-    textures.push(pavingSidewalk.map, pavingSidewalk.bumpMap);
-  }
   if (pavingPlaza) {
     textures.push(pavingPlaza.map, pavingPlaza.bumpMap);
   }
 
-  const asphaltMat = trackMat(
-    new THREE.MeshStandardMaterial(createPbrMaterialParams(
-      { color: asphaltNS ? 0xffffff : 0x53545a, roughness: 0.68, metalness: 0 },
-      asphaltNS,
-      0.042
-    ))
-  );
-  const sidewalkMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: pavingSidewalk?.map ?? undefined,
-      bumpMap: pavingSidewalk?.bumpMap ?? undefined,
-      bumpScale: 0.026,
-      roughness: 0.94,
-      metalness: 0,
-    })
-  );
   const plazaTileMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xf1f5f9,
@@ -771,6 +746,7 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.06,
     })
   );
+  const curbTex = trackTex(createBandungCurbTexture(1));
   const curbMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -781,18 +757,6 @@ export function buildDagoToUnikomStreetCorridor(
   );
   const plainConcreteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb6bec8, roughness: 0.97, metalness: 0 })
-  );
-  const redZoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9f2929, roughness: 0.84, metalness: 0.04 })
-  );
-  const whiteLineMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.03 })
-  );
-  const yellowLineMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf5c518, roughness: 0.65, metalness: 0.05 })
-  );
-  const tactileYellowMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.78, metalness: 0.04 })
   );
   const grassMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x3b6e2f, roughness: 0.94, metalness: 0.01 })
@@ -994,8 +958,16 @@ export function buildDagoToUnikomStreetCorridor(
   roadGroup.name = 'JlDipatiUkurStraightCorridor';
   roadGroup.position.x = DIPATI_UKUR_SHIFT_X;
 
-  // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -282..+86 — 140m North past UNIKOM to Rumah Makan Betuah!)
-  addBox(roadGroup, 12.8, 0.16, dipatiUkurRoadLength, -38.5, Y - 0.08, -98.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
+  const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
+  if (!options.blenderRoads) {
+    const paving = buildCampusPaving();
+    for (const { name, geometry, color } of paving) {
+      const mesh = new THREE.Mesh(trackGeo(geometry), trackMat(new THREE.MeshStandardMaterial({ color })));
+      mesh.name = name;
+      mesh.receiveShadow = true;
+      roadGroup.add(mesh);
+    }
+  }
 
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
   // South UNIKOM basement IN pit (x <= -47.2, z = -76.8..-56.0), AND North UNIKOM basement OUT pit + left-curve pocket (z = -112.0..-124.6)!
@@ -1018,133 +990,6 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 10.5, 0.14, 3.5, -99.75, Y - 0.16, -117.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 274.5, -5.9, Y - 0.16, -147.75, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
-
-  // West sidewalk (UNIKOM Gedung & Betuah side: 2.30m wide x = -47.20..-44.90, split cleanly across real 3D Warmindo Betuah apron z = -246.2..-233.0!)
-  addBox(roadGroup, 2.3, 0.16, 317.0, -46.05, SW_Y - 0.08, -74.5, sidewalkMat);
-  addBox(roadGroup, 2.3, 0.16, 35.8, -46.05, SW_Y - 0.08, -264.1, sidewalkMat);
-  // Iconic UNIKOM Smart Building Medallion Sidewalk overlay (Photos 2 & 5: grey bays + double white bands + circular medallions)
-  const unikomMedallionTex = (() => {
-    const res = makeCanvas(256, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    ctx.fillStyle = '#9aa0a6';
-    ctx.fillRect(0, 0, 256, 256);
-    // Subtle tile seam grid
-    ctx.strokeStyle = 'rgba(64, 68, 72, 0.32)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 32) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
-      ctx.stroke();
-    }
-    // Crisp double white transverse granite divider stripes
-    ctx.fillStyle = '#e8eaed';
-    ctx.fillRect(0, 0, 256, 12);
-    ctx.fillRect(0, 20, 256, 10);
-    // Centered ornamental circular carved stone medallion
-    ctx.fillStyle = '#d5cfc2';
-    ctx.beginPath();
-    ctx.arc(128, 142, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#7e7970';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.strokeStyle = '#9c968a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(128, 142, 22, 0, Math.PI * 2);
-    ctx.stroke();
-    return trackTex(configureTex(canvas, 1, 16, true));
-  })();
-  const unikomMedallionMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: unikomMedallionTex ?? undefined,
-      roughness: 0.84,
-      metalness: 0.03,
-    })
-  );
-  addBox(roadGroup, 2.18, 0.008, 47.2, -46.08, SW_Y + 0.018, -91.6, unikomMedallionMat);
-  // Seamless herringbone grooved concrete ramp apron across Image 4 North EXIT driveway (z = -115.2..-122.6)
-  const exitRampTex = (() => {
-    const res = makeCanvas(256, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    ctx.fillStyle = '#b9b6ae';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(60, 62, 58, 0.42)';
-    ctx.lineWidth = 3.2;
-    for (let i = -256; i < 512; i += 20) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + 128, 128);
-      ctx.lineTo(i, 256);
-      ctx.stroke();
-    }
-    return trackTex(configureTex(canvas, 1.4, 3.6, true));
-  })();
-  const exitRampMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: exitRampTex ?? undefined,
-      roughness: 0.9,
-      metalness: 0.02,
-    })
-  );
-  addBox(roadGroup, 2.26, 0.01, 7.4, -46.06, SW_Y + 0.018, -118.9, exitRampMat);
-
-  // Seamless dark-andesite + white-grid cobble driveway apron right across UNIKOM Miracle frontage (Image 1!)
-  const miracleSidewalkTex = (() => {
-    const res = makeCanvas(256, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    const rng = createRng(9129);
-    ctx.fillStyle = '#3b3e42';
-    ctx.fillRect(0, 0, 256, 256);
-    const band = 18;
-    const cell = 128;
-    for (let cy = 0; cy < 2; cy += 1) {
-      for (let cx = 0; cx < 2; cx += 1) {
-        const x0 = cx * cell + band * 0.5;
-        const y0 = cy * cell + band * 0.5;
-        const inner = cell - band;
-        for (let r = 0; r < 6; r += 1) {
-          for (let c = 0; c < 6; c += 1) {
-            const v = 78 + Math.floor(rng() * 34);
-            ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-            ctx.fillRect(
-              x0 + (c * inner) / 6 + 1,
-              y0 + (r * inner) / 6 + 1,
-              inner / 6 - 2,
-              inner / 6 - 2
-            );
-          }
-        }
-      }
-    }
-    ctx.fillStyle = '#e5e7ea';
-    for (const pos of [0, 128]) {
-      ctx.fillRect(0, pos - band * 0.5, 256, band);
-      ctx.fillRect(pos - band * 0.5, 0, band, 256);
-    }
-    ctx.fillRect(0, 256 - band * 0.5, 256, band * 0.5);
-    ctx.fillRect(256 - band * 0.5, 0, band * 0.5, 256);
-    return trackTex(configureTex(canvas, 0.92, 13.0, true));
-  })();
-  const miracleSidewalkMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: miracleSidewalkTex ?? undefined,
-      roughness: 0.88,
-      metalness: 0.03,
-    })
-  );
-  addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -40.5, miracleSidewalkMat);
 
   // Roadside damaged/cracked concrete repair strip flush along Jl. Dipati Ukur West curb beside Gedung Miracle
   const miracleRoadsideDamaged = new THREE.Group();
@@ -1242,101 +1087,6 @@ export function buildDagoToUnikomStreetCorridor(
   }
   roadGroup.add(miracleRoadsideDamaged);
 
-  // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around Jl. Raden Patah z = -123.7..-114.7 [dead-center opposite UNIKOM OUT ramp!] and shifted gate)
-  const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
-  addBox(roadGroup, 2.3, 0.16, 158.3, -30.95, SW_Y - 0.08, -202.85, sidewalkMat);
-  addBox(roadGroup, 2.3, 0.16, 156.7 + KZ, -30.95, SW_Y - 0.08, -36.35 + KZ * 0.5, sidewalkMat);
-  addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6 + KZ, sidewalkMat);
-
-  // Jl. Raden Patah straight East-branching T-junction roadway DEAD-CENTER SEJAJAR with UNIKOM Smart Building North OUT ramp (z = -123.7..-114.7, center = -119.2!)
-  const radenPatahRoad = new THREE.Group();
-  radenPatahRoad.name = 'DipatiUkurJlRadenPatahRoad';
-  const rpAsphalt = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(9.0, 0.16, 54.2)),
-    asphaltMat
-  );
-  rpAsphalt.rotation.y = Math.PI / 2;
-  rpAsphalt.position.set(-5.1, Y - 0.08, -119.2);
-  rpAsphalt.receiveShadow = true;
-  radenPatahRoad.add(rpAsphalt);
-  // Subtle white dashed centerline along Jl. Raden Patah (x = -26 .. +18)
-  for (let rpx = -26.0; rpx <= 18.0; rpx += 6.2) {
-    addBox(radenPatahRoad, 2.6, 0.008, 0.11, rpx, Y + 0.006, -119.2, whiteLineMat);
-  }
-  // Flanking North (z = -125.4..-123.7) & South (z = -114.7..-113.0) sidewalks & Bandung curbs along Jl. Raden Patah (x = -29.8..+22.0)
-  addBox(radenPatahRoad, 51.8, 0.16, 1.7, -3.9, SW_Y - 0.08, -124.55, sidewalkMat);
-  addBox(radenPatahRoad, 51.8, 0.16, 1.7, -3.9, SW_Y - 0.08, -113.85, sidewalkMat);
-  addBox(radenPatahRoad, 51.8, 0.18, 0.24, -3.9, SW_Y - 0.07, -123.7, curbMat);
-  addBox(radenPatahRoad, 51.8, 0.18, 0.24, -3.9, SW_Y - 0.07, -114.7, curbMat);
-  // Corner apron strips connecting East sidewalk corners smoothly into shifted Richeese (-125.7) & shifted Jackal (-113.0)
-  addBox(radenPatahRoad, 22.0, 0.12, 0.6, -18.8, SW_Y - 0.06, -125.6, sidewalkMat);
-  addBox(radenPatahRoad, 22.0, 0.12, 0.6, -18.8, SW_Y - 0.06, -112.85, sidewalkMat);
-  roadGroup.add(radenPatahRoad);
-
-  // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +84.50 + KZ)
-  const eastTerrazzoTex = (() => {
-    const res = makeCanvas(256, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    const bands = ['#9fa5ab', '#b6bcc2', '#9a7e7b', '#b5babf', '#858c94', '#c2c6ca', '#9c827e', '#aab0b7'];
-    const bh = 256 / bands.length;
-    for (let b = 0; b < bands.length; b += 1) {
-      ctx.fillStyle = bands[b];
-      ctx.fillRect(0, b * bh, 256, bh);
-      ctx.strokeStyle = 'rgba(42, 46, 52, 0.32)';
-      ctx.lineWidth = 2;
-      for (let sx = 0; sx < 256; sx += 64) {
-        ctx.strokeRect(sx + 1, b * bh + 1, 62, bh - 2);
-      }
-    }
-    return trackTex(configureTex(canvas, 1, 5.2, true));
-  })();
-  const eastTerrazzoMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: eastTerrazzoTex ?? undefined,
-      roughness: 0.82,
-      metalness: 0.03,
-    })
-  );
-  addBox(roadGroup, 2.26, 0.006, 27.8 + KZ, -30.95, SW_Y + 0.017, 28.1 + KZ * 0.5, eastTerrazzoMat);
-  addBox(roadGroup, 2.26, 0.006, 35.3, -30.95, SW_Y + 0.017, 66.85 + KZ, eastTerrazzoMat);
-
-  // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly across UNIKOM vehicle entrance & real 3D Warmindo Betuah curb (-246.2..-233.0)
-  addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 165.0, -44.9, SW_Y - 0.07, -150.5, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 35.8, -44.9, SW_Y - 0.07, -264.1, curbMat);
-  // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-56.8)
-  const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 11.2, -44.84, Y + 0.035, -62.4, exitRampMat);
-  dropCurbRamp.rotation.z = -0.14;
-  addBox(roadGroup, 0.24, 0.18, 158.3, -32.1, SW_Y - 0.07, -202.85, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 156.7 + KZ, -32.1, SW_Y - 0.07, -36.35 + KZ * 0.5, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6 + KZ, curbMat);
-
-  // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron, Jl. Raden Patah, Warmindo Betuah lot & Smart Building medallion sidewalk!)
-  addBox(roadGroup, 0.3, 0.014, 28.4, -46.05, SW_Y + 0.008, -261.8, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 95.1, -46.05, SW_Y + 0.008, -184.55, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
-  // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
-  addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
-  addBox(roadGroup, 0.3, 0.014, 106.2, -46.05, SW_Y + 0.008, 28.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 37.4, -30.95, SW_Y + 0.008, -257.3, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 89.8, -30.95, SW_Y + 0.008, -186.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 17.9, -30.95, SW_Y + 0.008, -133.05, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 154.3 + KZ, -30.95, SW_Y + 0.008, -37.15 + KZ * 0.5, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6 + KZ, tactileYellowMat);
-
-  // Roadside steel drainage grates (selokan Bandung) every 14m — skip UNIKOM entrance drop-curb, Warmindo Betuah lot & Jl. Raden Patah junction mouth!
-  for (let gz = -270; gz <= 78; gz += 14) {
-    if (gz >= 40 + KZ && gz <= 51 + KZ) continue;
-    if (!(gz >= -124.5 && gz <= -114.0)) {
-      addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
-    }
-    if (!(gz >= -70 && gz <= -54) && !(gz >= -248.6 && gz <= -231.1)) {
-      addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
-    }
-  }
-
   // Sleek cast-iron Bandung sidewalk bollards with gold ball tops
   const bollardPostGeo = trackGeo(new THREE.CylinderGeometry(0.04, 0.046, 0.68, 8));
   const bollardCapGeo = trackGeo(new THREE.SphereGeometry(0.05, 8, 6));
@@ -1363,198 +1113,6 @@ export function buildDagoToUnikomStreetCorridor(
     if ((bz > -20 || bz < -123) && !(bz >= -248.6 && bz <= -231.1)) {
       addBollard(-45.08, bz);
     }
-  }
-
-  // Authentic 1:1 Jl. Dipati Ukur Bandung "Jalur Sepeda" (intermittent weathered sage-green rectangular patches
-  // with off-white Kota Bandung stencil bicycle pictogram + dashed white outer lane divider along x = -34.10!)
-  const bikeLanePatchTex = (() => {
-    const res = makeCanvas(256, 512);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    ctx.clearRect(0, 0, 256, 512);
-
-    // Muted weathered sage-green painted rectangular patch over asphalt
-    const bgGrad = ctx.createLinearGradient(0, 0, 256, 512);
-    bgGrad.addColorStop(0, 'rgba(92, 132, 94, 0.84)');
-    bgGrad.addColorStop(0.5, 'rgba(84, 126, 88, 0.88)');
-    bgGrad.addColorStop(1, 'rgba(98, 136, 98, 0.82)');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 256, 512);
-
-    // Subtle longitudinal tire-wear scuff bands + gritty Bandung asphalt grain showing through faded green paint
-    const rng = createRng(5521);
-    for (let s = 0; s < 5; s += 1) {
-      const sx = 24 + s * 48 + (rng() - 0.5) * 14;
-      ctx.fillStyle = 'rgba(64, 70, 62, 0.14)';
-      ctx.fillRect(sx, 0, 14 + rng() * 14, 512);
-    }
-    for (let i = 0; i < 1600; i += 1) {
-      ctx.fillStyle = rng() > 0.48 ? 'rgba(62, 66, 60, 0.28)' : 'rgba(210, 224, 210, 0.12)';
-      ctx.fillRect(rng() * 256, rng() * 512, 2 + rng() * 2.5, 2 + rng() * 3.5);
-    }
-
-    // 1:1 Kota Bandung Dishub stencil bicycle pictogram (oriented for Southbound East lane:
-    // rear wheel West/left-upper, front wheel East/right-upper, diamond frame + saddle + drop handlebar extending South/downward!)
-    const paintColor = 'rgba(218, 220, 212, 0.88)';
-    ctx.strokeStyle = paintColor;
-    ctx.fillStyle = paintColor;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const rearWx = 70;
-    const rearWy = 216;
-    const frontWx = 186;
-    const frontWy = 216;
-    const wheelR = 35;
-
-    // Thick circular rear & front wheels + center axle hubs
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.arc(rearWx, rearWy, wheelR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(frontWx, frontWy, wheelR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(rearWx, rearWy, 8, 0, Math.PI * 2);
-    ctx.arc(frontWx, frontWy, 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Diamond bicycle frame: bottom-bracket crank hub, seat tube, top tube, down tube, rear triangle, front fork
-    const crankX = 128;
-    const crankY = 232;
-    const seatTopX = 102;
-    const seatTopY = 294;
-    const headTopX = 166;
-    const headTopY = 290;
-
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    // Rear chainstay + seatstay
-    ctx.moveTo(rearWx, rearWy);
-    ctx.lineTo(crankX, crankY);
-    ctx.moveTo(rearWx, rearWy);
-    ctx.lineTo(seatTopX + 4, seatTopY - 12);
-    // Seat tube (crank -> saddle post)
-    ctx.moveTo(crankX, crankY);
-    ctx.lineTo(seatTopX - 6, seatTopY + 12);
-    // Top tube & down tube
-    ctx.moveTo(seatTopX + 2, seatTopY - 6);
-    ctx.lineTo(headTopX, headTopY - 4);
-    ctx.moveTo(crankX, crankY);
-    ctx.lineTo(headTopX, headTopY - 4);
-    // Front fork (front hub -> head tube -> stem)
-    ctx.moveTo(frontWx, frontWy);
-    ctx.lineTo(headTopX, headTopY + 8);
-    ctx.stroke();
-
-    // Crank sprocket disc + pedal crank arms
-    ctx.beginPath();
-    ctx.arc(crankX, crankY, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(crankX - 18, crankY - 10);
-    ctx.lineTo(crankX + 14, crankY + 10);
-    ctx.stroke();
-
-    // Anatomical curved bicycle saddle
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(seatTopX - 24, seatTopY + 12);
-    ctx.quadraticCurveTo(seatTopX - 6, seatTopY + 20, seatTopX + 14, seatTopY + 12);
-    ctx.stroke();
-
-    // Curved drop handlebar at front stem
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(headTopX, headTopY + 8);
-    ctx.lineTo(headTopX + 20, headTopY + 14);
-    ctx.quadraticCurveTo(headTopX + 34, headTopY + 16, headTopX + 30, headTopY + 2);
-    ctx.stroke();
-
-    // Authentic subtle stencil bridge gaps across wheel rims & tubes (exact Photo 1!)
-    ctx.strokeStyle = 'rgba(84, 122, 86, 0.85)';
-    ctx.lineWidth = 3.5;
-    for (const [wx, wy] of [
-      [rearWx, rearWy],
-      [frontWx, frontWy],
-    ] as const) {
-      for (const ang of [0.35, 1.95, 3.55, 5.1]) {
-        ctx.beginPath();
-        ctx.moveTo(wx + Math.cos(ang) * (wheelR - 8), wy + Math.sin(ang) * (wheelR - 8));
-        ctx.lineTo(wx + Math.cos(ang) * (wheelR + 8), wy + Math.sin(ang) * (wheelR + 8));
-        ctx.stroke();
-      }
-    }
-
-    // Subtle asphalt distress speckles over the white bicycle paint
-    for (let i = 0; i < 360; i += 1) {
-      ctx.fillStyle = 'rgba(84, 118, 86, 0.22)';
-      ctx.fillRect(32 + rng() * 192, 165 + rng() * 165, 2 + rng() * 2, 2 + rng() * 2);
-    }
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return trackTex(tex);
-  })();
-  const bikeLanePatchMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: bikeLanePatchTex ?? undefined,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      roughness: 0.9,
-      metalness: 0.02,
-    })
-  );
-  const bikePatchGeo = trackGeo(new THREE.PlaneGeometry(1.68, 3.45));
-  const isBikeLaneBlockedZ = (z: number): boolean =>
-    (z >= -125.0 && z <= -113.5) ||
-    (z >= 35.0 + KZ && z <= 51.0 + KZ) ||
-    (z >= -76.0 && z <= -69.5) ||
-    (z >= 35.0 && z <= 41.0);
-
-  // Intermittent painted green bicycle-lane patches along East curbside (every 24m, skipping junctions/gates/zebras)
-  for (let pz = -262; pz <= 70 + KZ; pz += 24) {
-    if (isBikeLaneBlockedZ(pz)) continue;
-    const patch = new THREE.Mesh(bikePatchGeo, bikeLanePatchMat);
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.set(-33.24, Y + 0.008, pz);
-    patch.receiveShadow = true;
-    roadGroup.add(patch);
-  }
-  // Dashed white outer bike-lane divider line along x = -34.10 (exact Photo 2!)
-  for (let dz = -274; dz <= 78 + KZ; dz += 4.0) {
-    if (isBikeLaneBlockedZ(dz)) continue;
-    addBox(roadGroup, 0.11, 0.008, 1.85, -34.1, Y + 0.006, dz, whiteLineMat);
-  }
-
-  // Crisp 10cm edge lines & authentic asymmetric Bandung dashed white centerline at x = -39.20 (East edge line paused cleanly at Jl. Raden Patah mouth)
-  addBox(roadGroup, 0.1, 0.008, 364.0, -44.52, Y + 0.006, -99.0, whiteLineMat);
-  addBox(roadGroup, 0.1, 0.008, 157.3, -32.36, Y + 0.006, -202.35, whiteLineMat);
-  addBox(roadGroup, 0.1, 0.008, 197.7, -32.36, Y + 0.006, -15.85, whiteLineMat);
-  for (let dz = -274; dz <= 78; dz += 6.6) {
-    if ((dz >= -75.8 && dz <= -69.8) || (dz >= 35.8 && dz <= 40.2)) continue;
-    addBox(roadGroup, 0.11, 0.008, 2.8, -39.2, Y + 0.006, dz, whiteLineMat);
-  }
-  void yellowLineMat;
-  void redZoneMat;
-
-  // Zebra crossing #1 on Right side of Kampus Dago gate (13 realistic stripes curb-to-curb, z = 38.0)
-  for (let i = 0; i < 13; i += 1) {
-    addBox(roadGroup, 0.44, 0.01, 3.6, -44.3 + i * 0.96, Y + 0.007, 38.0, whiteLineMat);
-  }
-
-  // Zebra crossing #2: Aligned cleanly onto UNIKOM Smart Building medallion pedestrian sidewalk (z = -72.8, clear of basement vehicle ramp!)
-  for (let i = 0; i < 14; i += 1) {
-    addBox(roadGroup, 0.44, 0.01, 4.4, -44.28 + i * 0.89, Y + 0.008, -72.8, whiteLineMat);
   }
 
   staticGroup.add(roadGroup);
@@ -3541,30 +3099,6 @@ export function buildDagoToUnikomStreetCorridor(
   const alleyGroup = new THREE.Group();
   alleyGroup.name = 'DipatiUkurForklikSideAlley';
   alleyGroup.position.x = DIPATI_UKUR_SHIFT_X;
-  const alleyFloorTex = (() => {
-    const res = makeCanvas(256, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    ctx.fillStyle = '#5b5d5c';
-    ctx.fillRect(0, 0, 256, 256);
-    const arng = createRng(7731);
-    for (let i = 0; i < 900; i += 1) {
-      ctx.fillStyle = arng() > 0.5 ? 'rgba(30,32,32,0.30)' : 'rgba(150,152,150,0.18)';
-      ctx.fillRect(arng() * 256, arng() * 256, 2 + arng() * 5, 2 + arng() * 4);
-    }
-    ctx.strokeStyle = 'rgba(20,22,22,0.45)';
-    ctx.lineWidth = 2;
-    for (let c = 0; c < 6; c += 1) {
-      ctx.beginPath();
-      ctx.moveTo(arng() * 256, arng() * 256);
-      ctx.lineTo(arng() * 256, arng() * 256);
-      ctx.stroke();
-    }
-    return trackTex(configureTex(canvas, 3, 2, true));
-  })();
-  const alleyFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, map: alleyFloorTex ?? undefined, roughness: 0.94 })
-  );
   const graffitiTex = (() => {
     const res = makeCanvas(512, 256);
     if (!res) return null;
@@ -3627,10 +3161,6 @@ export function buildDagoToUnikomStreetCorridor(
   );
   const alleyStoolGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }));
   const alleyOrangeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe8741c, roughness: 0.6 }));
-
-  // Narrow cozy alley floor (4.8m wide: z = -63.8 .. -59.0) + striped Bandung sidewalk apron flush at the mouth
-  addBox(alleyGroup, 15.8, 0.1, 4.8, -21.9, SW_Y - 0.05, -61.4, alleyFloorMat);
-  addBox(alleyGroup, 2.3, 0.012, 4.8, -29.05, SW_Y + 0.006, -61.4, eastTerrazzoMat);
 
   // Left (North) torn-poster concrete gate pillar + low wall flush against Forklik South edge (z = -63.8)
   addBox(alleyGroup, 1.05, 2.75, 0.72, -28.9, SW_Y + 1.375, -63.48, posterPillarMat, undefined, true);

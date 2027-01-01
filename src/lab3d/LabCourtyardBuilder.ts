@@ -4103,13 +4103,14 @@ export function buildLabCourtyard(
   const streetDetail = createDagoSurfaceDetail();
   const dagoToUnikom = buildDagoToUnikomStreetCorridor({
     streetDetail,
+    blenderRoads: loadExternalModels,
     loadExternalModels,
     windTimeUniform,
   });
   interactables.push(...dagoToUnikom.interactables);
   const dagoZoneGroup = new THREE.Group();
   dagoZoneGroup.name = 'DagoStreetCullZone';
-  const bandungCity = buildBandungCityMap(streetDetail);
+  const bandungCity = buildBandungCityMap(streetDetail, loadExternalModels);
   dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup, bandungCity.group);
   group.add(dagoZoneGroup);
 
@@ -4119,6 +4120,7 @@ export function buildLabCourtyard(
     livingWorld.assetsReady,
     kamdag.ready,
     dagoToUnikom.assetsReady,
+    bandungCity.assetsReady,
     ...treeLoadPromises,
   ]).then(() => undefined);
 

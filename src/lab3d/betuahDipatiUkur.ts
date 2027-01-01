@@ -453,7 +453,7 @@ export function buildBetuahDipatiUkurStreetscape(
 
   // 1F. Realistic 2-Lane Jl. Dipati Ukur Asphalt Road Texture (Photo 2 & 3)
   let dipatiUkurRoadTex: THREE.CanvasTexture | null = null;
-  const rdC = safeMakeCanvas(512, 512);
+  const rdC = embedded ? null : safeMakeCanvas(512, 512);
   if (rdC) {
     const { canvas, ctx } = rdC;
     // Slightly weathered Bandung dark grey asphalt
@@ -649,19 +649,8 @@ export function buildBetuahDipatiUkurStreetscape(
   const whiteSteelMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.48, metalness: 0.22 })
   );
-  const sidewalkTileMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8e9399, roughness: 0.9, metalness: 0.02 })
-  );
   const concreteCurbMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb6bbc2, roughness: 0.88 })
-  );
-  const roadMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: dipatiUkurRoadTex ? 0xffffff : 0x474c52,
-      map: dipatiUkurRoadTex ?? undefined,
-      roughness: 0.68,
-      metalness: 0.08,
-    })
   );
   const conblockMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -953,33 +942,44 @@ export function buildBetuahDipatiUkurStreetscape(
   const streetGroup = new THREE.Group();
   streetGroup.name = 'BetuahDipatiUkurRoad';
 
-  // Wide continuous 2-lane Jl. Dipati Ukur asphalt street stretching past Warmindo Betuah all the way to Kampus UNIKOM (x in [-10, 166])
-  const roadW = 176;
-  const roadCenterX = 78;
-  const roadD = 9.08;
-  const roadCenterZ = 13.66;
-  const roadH = ROAD_SURFACE_Y - ROAD_BASE_Y;
-  addBox(
-    streetGroup,
-    roadW,
-    roadH,
-    roadD,
-    roadCenterX,
-    ROAD_BASE_Y + roadH / 2,
-    roadCenterZ,
-    roadMat
-  );
-
-  // Continuous North sidewalk extending West & East beyond Betuah porch all the way to Kampus UNIKOM
-  const swH = SIDEWALK_SURFACE_Y - ROAD_BASE_Y;
-  addBox(streetGroup, 43.5, swH, 3.2, 11.75, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
-  addBox(streetGroup, 119.5, swH, 3.2, 106.25, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
-
-  // Continuous South (opposite) sidewalk (z in [18.2, 20.8], y = 0) + concrete curb
-  addBox(streetGroup, roadW, swH, 2.6, roadCenterX, ROAD_BASE_Y + swH / 2, 19.5, sidewalkTileMat);
-  addBox(streetGroup, roadW, 0.18, 0.22, roadCenterX, -0.05, 18.22, concreteCurbMat);
-
   if (!embedded) {
+    const sidewalkTileMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x8e9399, roughness: 0.9, metalness: 0.02 })
+    );
+    const roadMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: dipatiUkurRoadTex ? 0xffffff : 0x474c52,
+        map: dipatiUkurRoadTex ?? undefined,
+        roughness: 0.68,
+        metalness: 0.08,
+      })
+    );
+    // Wide continuous 2-lane Jl. Dipati Ukur asphalt street stretching past Warmindo Betuah all the way to Kampus UNIKOM (x in [-10, 166])
+    const roadW = 176;
+    const roadCenterX = 78;
+    const roadD = 9.08;
+    const roadCenterZ = 13.66;
+    const roadH = ROAD_SURFACE_Y - ROAD_BASE_Y;
+    addBox(
+      streetGroup,
+      roadW,
+      roadH,
+      roadD,
+      roadCenterX,
+      ROAD_BASE_Y + roadH / 2,
+      roadCenterZ,
+      roadMat
+    );
+
+    // Continuous North sidewalk extending West & East beyond Betuah porch all the way to Kampus UNIKOM
+    const swH = SIDEWALK_SURFACE_Y - ROAD_BASE_Y;
+    addBox(streetGroup, 43.5, swH, 3.2, 11.75, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
+    addBox(streetGroup, 119.5, swH, 3.2, 106.25, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
+
+    // Continuous South (opposite) sidewalk (z in [18.2, 20.8], y = 0) + concrete curb
+    addBox(streetGroup, roadW, swH, 2.6, roadCenterX, ROAD_BASE_Y + swH / 2, 19.5, sidewalkTileMat);
+    addBox(streetGroup, roadW, 0.18, 0.22, roadCenterX, -0.05, 18.22, concreteCurbMat);
+
     streetGroup.add(roadsideSignGroup);
   }
 

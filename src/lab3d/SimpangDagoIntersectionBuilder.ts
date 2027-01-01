@@ -2,9 +2,10 @@ import { createBranchSpray, createTreeMaterial } from './TreeAssets';
 import * as THREE from 'three';
 import {
   BANDUNG_NODES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS, SIMPANG_DAGO_MCDONALDS, SIMPANG_DAGO_POS_GATUR,
-  SIMPANG_DAGO_SIGNS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES, SIMPANG_DAGO_TRIM,
+  SIMPANG_DAGO_SIGNS, SIMPANG_DAGO_TOWER, SIMPANG_DAGO_UTILITY_POLES, SIMPANG_DAGO_TREES,
 } from './BandungRoadNetwork';
-import { DU_BOULEVARD, JUANDA_APPROACH_END, JUANDA_GATE_HALF_WIDTH } from './bandungRoadPaths';
+import { buildJuandaApproachPaving } from './bandungRoadSurfaces';
+import { JUANDA_APPROACH_END } from './bandungRoadPaths';
 import { createJuandaGate } from './JuandaGate';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -12,6 +13,7 @@ export interface SimpangDagoIntersectionOptions {
   roadY: number;
   sidewalkY: number;
   renderer?: THREE.WebGLRenderer;
+  cityPaving?: boolean;
 }
 
 export interface SimpangDagoIntersectionResult {
@@ -102,7 +104,7 @@ function computeBasis(ax: number, az: number, bx: number, bz: number): SegmentBa
  *  4. NW Corner: Towering `BAIC · GET READY TO BE SURPRISED` corner billboard
  *     with 5 gooseneck spotlights, `DI SEWAKAN HUB`, `RW 12`, potted sidewalk
  *     plants & 2-story weathered Jl. Dago North ruko (`Teh Lisu Geboy`, `Putu`).
- *  5. Intersection Hardware: 4-way white zebra crosswalks flush on asphalt,
+ *  5. Intersection hardware along the four approaches,
  *     coordinated with cityTrafficSignals, and ornate black double-scroll Dago
  *     street lamps with hanging flower baskets along Jl. Ir. H. Juanda medians.
  */
@@ -418,9 +420,7 @@ export function buildSimpangDagoIntersection(
       polygonOffsetUnits: -2,
     })
   );
-  const bikePaintMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x657d64, roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -1,
-  }));
+
 
   // =========================================================================
   // SINGLE SHARED SIGN ATLAS (2048x2048, 1 front material => total mats = 21)
@@ -906,11 +906,8 @@ export function buildSimpangDagoIntersection(
   // ROAD SEGMENT BASES FROM BANDUNG_NODES (SINGLE SOURCE OF TRUTH)
   // =========================================================================
   const SD = BANDUNG_NODES.SIMPANG_DAGO;
-  const duNorthIn = computeBasis(SD.x, SD.z, BANDUNG_NODES.DU_CURVE_N2.x, BANDUNG_NODES.DU_CURVE_N2.z);
   const juandaSouth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_KAMPUS.x, BANDUNG_NODES.JUANDA_KAMPUS.z);
   const juandaNorth = computeBasis(SD.x, SD.z, BANDUNG_NODES.JUANDA_NORTH_END.x, BANDUNG_NODES.JUANDA_NORTH_END.z);
-  const westBend = BANDUNG_NODES.SILIWANGI_BEND;
-  const siliwangi = computeBasis(SD.x, SD.z, westBend.x, westBend.z);
 
   // =========================================================================
   // 1. EAST / NE QUADRANT: DAGO SUITES 16-STORY TOWER + McDONALD'S + NE VIDEOTRON + RASA GARPIT
@@ -1326,66 +1323,6 @@ export function buildSimpangDagoIntersection(
     }
   }
 
-  // Follow the actual tangents of each approach, including the skewed western arm.
-  // The reverse side of an outgoing arm meets the positive side of the next arm.
-  const arms: [SegmentBasis, number][] = [[siliwangi, 4.8], [juandaNorth, DU_BOULEVARD.half], [duNorthIn, 6.4], [juandaSouth, JUANDA_GATE_HALF_WIDTH]];
-  function curbEnd(b: SegmentBasis, offset: number) {
-    return new THREE.Vector2(b.tx * SIMPANG_DAGO_TRIM + b.rx * offset,
-      b.tz * SIMPANG_DAGO_TRIM + b.rz * offset);
-  }
-  for (let i = 0; i < arms.length; i++) {
-    const [a, aw] = arms[i];
-    const [b, bw] = arms[(i + 1) % arms.length];
-    const start = curbEnd(a, -aw);
-    const end = curbEnd(b, bw);
-    const control = start.clone().add(end).setLength(10.4);
-    const points = new THREE.QuadraticBezierCurve(start, control, end).getPoints(10);
-    for (let j = 1; j < points.length; j++) {
-      const prev = points[j - 1], next = points[j];
-      const mid = prev.clone().lerp(next, 0.5);
-      const normal = new THREE.Vector2(next.y - prev.y, prev.x - next.x).normalize();
-      const yaw = Math.atan2(prev.y - next.y, next.x - prev.x);
-      const length = prev.distanceTo(next);
-      for (const curb of [false, true]) {
-        const center = mid.clone().addScaledVector(normal, curb ? 0.08 : 0.97);
-        const mat = curb ? (j % 2 ? weatheredWhiteMat : darkCharcoalMat) : weatheredConcreteMat;
-        const height = sidewalkY - roadY + 0.22;
-        addBox(hwGroup, length + (curb ? 0.02 : 0.25), height, curb ? 0.18 : 1.64,
-          SD.x + center.x, sidewalkY - height / 2, SD.z + center.y, mat).rotation.y = yaw;
-      }
-    }
-  }
-
-  // --- 5A. 4-Way White Zebra Crosswalks flush on asphalt (y = roadY + 0.016) ---
-  const stripeGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.012, 3.1));
-  const addZebraCrosswalk = (basis: SegmentBasis, distFromCenter: number, roadWidth: number) => {
-    const cwGroup = new THREE.Group();
-    cwGroup.position.set(
-      basis.ax + basis.tx * distFromCenter,
-      roadY + 0.016,
-      basis.az + basis.tz * distFromCenter
-    );
-    cwGroup.rotation.y = basis.rotY;
-    hwGroup.add(cwGroup);
-
-    const usableW = roadWidth - 0.85;
-    const count = Math.floor(usableW / 0.83);
-    const step = usableW / count;
-    for (let i = 0; i < count; i += 1) {
-      const lx = -usableW * 0.5 + (i + 0.5) * step;
-      const stripe = new THREE.Mesh(stripeGeo, roadPaintWhiteMat);
-      stripe.position.set(lx, 0, 0);
-      stripe.receiveShadow = true;
-      cwGroup.add(stripe);
-    }
-    // Stop bars are placed with the synchronized signal heads in cityTrafficSignals.
-  };
-
-  addZebraCrosswalk(duNorthIn, 11.8, 12.8); // Dipati Ukur approach
-  addZebraCrosswalk(juandaSouth, 12.2, 2 * JUANDA_GATE_HALF_WIDTH); // Jl. Ir. H. Juanda South
-  addZebraCrosswalk(juandaNorth, 12.2, DU_BOULEVARD.half * 2); // Jl. Ir. H. Juanda North
-  addZebraCrosswalk(siliwangi, 12.2, 9.6); // Jl. Siliwangi beside McDonald's
-
   // --- 5C. Ornate Black Double-Scroll Dago Street Lamps w/ Hanging Flower Baskets ---
   // Strictly centered on narrow low median islands along Jl. Ir. H. Juanda North & South!
   const lampGlobeGeo = trackGeo(new THREE.SphereGeometry(0.22, 10, 8));
@@ -1493,34 +1430,15 @@ export function buildSimpangDagoIntersection(
     addBox(medianGroup, .66, .18, len, 0, .09, mid, i % 3 === 0 ? terracottaShaftMat : weatheredConcreteMat);
     for (const side of [-1, 1]) {
       addBox(medianGroup, .13, .19, len, side * .395, .095, mid, i % 2 ? weatheredWhiteMat : darkCharcoalMat);
-      addBox(medianGroup, .095, .006, len, side * .61, .016, mid, roadPaintWhiteMat);
     }
   }
 
-  const cycling = new THREE.Group();
-  cycling.name = 'JuandaApproachCycleMarkings';
-  cycling.position.set(SD.x, roadY, SD.z);
-  cycling.rotation.y = juandaSouth.rotY;
-  hwGroup.add(cycling);
-  const cycleWheel = trackGeo(new THREE.RingGeometry(0.148, 0.174, 16).rotateX(-Math.PI / 2));
-  for (const side of [-1, 1]) {
-    for (let s = 16; s < JUANDA_APPROACH_END; s += 2.8) {
-      addBox(cycling, 0.10, 0.008, 1.25, side * (JUANDA_GATE_HALF_WIDTH - 1.47), 0.018, s, roadPaintWhiteMat);
-    }
-    for (const s of [22, 39, 57, 77, 102]) {
-      const mark = new THREE.Group();
-      mark.position.set(side * (JUANDA_GATE_HALF_WIDTH - .84), 0.013, s);
-      mark.rotation.y = side > 0 ? Math.PI : 0;
-      cycling.add(mark);
-      addBox(mark, 1.12, 0.008, 2.4, 0, 0, 0, bikePaintMat);
-      for (const z of [-0.27, 0.27]) {
-        const wheel = new THREE.Mesh(cycleWheel, roadPaintWhiteMat);
-        wheel.position.set(0, 0.010, z);
-        mark.add(wheel);
-      }
-      for (const [a, b] of [[[-0.13, -0.14], [0.11, 0.10]], [[0.11, 0.10], [0, 0.27]], [[-0.13, -0.14], [0, -0.27]], [[-0.13, -0.14], [0, 0.27]]]) {
-        addBeam(mark, new THREE.Vector3(a[0], 0.014, a[1]), new THREE.Vector3(b[0], 0.014, b[1]), 0.022, roadPaintWhiteMat);
-      }
+  if (!options.cityPaving) {
+    for (const { geometry, name, color } of buildJuandaApproachPaving(roadY)) {
+      const mesh = new THREE.Mesh(trackGeo(geometry), trackMat(new THREE.MeshStandardMaterial({ color })));
+      mesh.name = name;
+      mesh.receiveShadow = true;
+      hwGroup.add(mesh);
     }
   }
 
@@ -1533,12 +1451,6 @@ export function buildSimpangDagoIntersection(
       SD.z + juandaSouth.tz * s + juandaSouth.rz * offset, 12.5 + i % 4, 4.8 + i % 3 * .44, false);
   }
 
-  // Walkways run under the two smaller arches, outside the cycle lanes.
-  for (const side of [-1, 1]) {
-    for (let i = -8; i <= 8; i++) {
-      addBox(medianGroup, 2.45, .24, 2, side * 11.51, -.045, station + 2 * i, weatheredConcreteMat);
-    }
-  }
   // --- 6C. Tall Columnar Cemara / Cypress Trees lining both sides of Jl. Ir. H. Juanda South (Photos 2, 3, 4, 7) ---
   for (const [cs, coff, ch] of JUANDA_GAPURA_LAYOUT.cypress) {
     const cx = SD.x + juandaSouth.tx * cs + juandaSouth.rx * coff;
