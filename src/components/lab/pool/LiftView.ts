@@ -118,10 +118,14 @@ function buildLift() {
   face(shell,floorTag.mat,front+.069,1.381,-.874,.162,.091);
 
   const interior=new THREE.Group();
-  box(interior,rail,rear-.038,1.19,0,.098,2.397,1.9);
+  // Keep the entire display below the soffit, including at steep viewing angles.
+  const displayY=2.314, displayHeight=.15;
+  const ceilingY=displayY+displayHeight/2+.081;
+  const wallHeight=ceilingY+.04, headerBottom=2.236;
+  box(interior,rail,rear-.038,wallHeight/2,0,.098,wallHeight,1.9);
   const cx=(front+rear)/2-.066;
   for(const s of [-1,1]){
-    box(interior,rail,cx,1.185,s*.923,1.732,2.368,.061);
+    box(interior,rail,cx,wallHeight/2,s*.923,1.732,wallHeight,.061);
     for(let j=0;j<4;j++)box(interior,oak,rear+.214+.421*j,1.168,s*.881,.41,2.261,.027);
     box(interior,steel,cx,1.01,s*.815,1.52,.049,.046);
     for(const offset of [-.67,.67])
@@ -138,9 +142,9 @@ function buildLift() {
   box(interior,steel,rear+.075,1.276,0,.011,.701,.477);
   box(interior,rail,cx,-.026,0,1.81,.087,1.836);
   box(interior,stone,cx,.019,0,1.593,.012,1.626);
-  box(interior,dark,cx,2.362,0,1.828,.08,1.869);
-  box(interior,warm,cx,2.306,0,1.333,.033,1.13);
-  box(interior,rail,front-.174,2.32,0,.076,.168,1.88);
+  box(interior,dark,cx,ceilingY+.04,0,1.828,.08,1.869);
+  box(interior,warm,cx,ceilingY-.016,0,1.333,.033,1.13);
+  box(interior,rail,front-.174,(wallHeight+headerBottom)/2,0,.076,wallHeight-headerBottom,1.88);
   const keys=keyLayout.map(([id,y,z])=>key(car,interior,rear+.095,y,z,id,steel));
   batch(interior);car.add(interior);
   const name=painted(384,98,(c,w,h)=>{
@@ -153,7 +157,7 @@ function buildLift() {
   screen.mat.toneMapped=false;
   face(car,screen.mat,rear+.052,1.821,0,.54,.18);
   face(shell,screen.mat,front+.025,2.493,0,.666,.222);
-  face(car,screen.mat,front-.214,2.314,0,.45,.15,true);
+  face(car,screen.mat,front-.214,displayY,0,.45,displayHeight,true);
   const guide=painted(512,249,(c,w,h)=>{
     c.fillStyle='#20252a'; c.fillRect(0,0,w,h);
     text(c,'L2 – L4    BILIAR',w/2,47,45,'#fff8e2');
