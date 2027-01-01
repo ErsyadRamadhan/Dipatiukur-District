@@ -584,7 +584,19 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
       const asphaltPath = variableWidth ? path.map(p => {
         const scale = roadHalfWidthAt(seg, p.m) / hw;
         return { ...p, nx: p.nx * scale, nz: p.nz * scale };
-      }) : path;
+      }) : path.slice();
+      // Kyai Luhur joins DU opposite the white fence. Both halves of the
+      // through road must end on the same miter as the Blender pavement.
+      const { penataToLuhur, luhurToWasid } = PASUPATI_TURN;
+      if (seg === penataToLuhur || seg === luhurToWasid) {
+        const i = seg === penataToLuhur ? 0 : asphaltPath.length - 1;
+        const scale = 1 + penataToLuhur.normX * luhurToWasid.normX + penataToLuhur.normZ * luhurToWasid.normZ;
+        asphaltPath[i] = {
+          ...asphaltPath[i],
+          nx: (penataToLuhur.normX + luhurToWasid.normX) / scale,
+          nz: (penataToLuhur.normZ + luhurToWasid.normZ) / scale,
+        };
+      }
       // Subtle hierarchy Y offset eliminates z-fighting wherever roads intersect
       const segRoadY =
         road.category === 'ARTERIAL'
@@ -673,9 +685,13 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
           if (seg === PASUPATI_TURN.continuation) {
             curbEnd = side === 1 ? len - PASUPATI_TURN.tutorSidewalk : 0;
           }
-          if (seg === PASUPATI_TURN.pagerToPenata && side === -1) curbEnd = 0;
-          if (seg === PASUPATI_TURN.penata && side === 1) {
-            spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, PASUPATI_TURN.penataReturn) }))
+          if (side === -1) {
+            if (seg === PASUPATI_TURN.pagerToPenata || seg === PASUPATI_TURN.penataToLuhur) curbEnd = 0;
+            if (seg === PASUPATI_TURN.luhurToWasid) curbEnd = PASUPATI_TURN.hotelEnd;
+          }
+          if (seg === PASUPATI_TURN.penata) {
+            const start = side === 1 ? PASUPATI_TURN.penataReturn : PASUPATI_TURN.shuttleReturn;
+            spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, start) }))
               .filter(span => span.endM > span.startM);
           }
           if (seg === PASUPATI_TURN.kyai) {

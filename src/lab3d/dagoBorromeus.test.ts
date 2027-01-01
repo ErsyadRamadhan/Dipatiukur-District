@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
   BANDUNG_BUILDING_FOOTPRINTS, DAGO_LOTS, DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING,
-  DAGO_DIPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
+  DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
   getBandungRoadZoneLabel, getDagoGroundOffset, LIKMI_STOP, PASUPATI_TURN,
   queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
@@ -185,7 +185,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       'pulau-du', 'warung-bca', 'haji-deno', 'sinar-warisan', 'kozi-du', 'gacoan-du', 'madtari-du',
       'laanor-du', 'dendeng-balado', 'co-co', 'mara-fm', 'tutor-time', 'pasupati-pier',
     ]);
-    for (const lot of [...lots, ...DAGO_DIPATI_LOTS].filter(l => l.title)) {
+    for (const lot of [...lots, ...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS].filter(l => l.title)) {
       const pois = BANDUNG_LANDMARKS.filter(l => l.id === lot.id);
       expect(pois, lot.id).toHaveLength(1);
       expect(pois[0]).toMatchObject(lot.entrance);
@@ -268,6 +268,37 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       const length = seg === penata ? 33 : seg.length;
       for (const lane of [-seg.halfWidth / 2, seg.halfWidth / 2]) {
         drive(Array.from({ length: Math.floor(length * 2) + 1 }, (_, i) => onLane(seg, i * .5, lane)));
+      }
+    }
+  });
+
+  it('joins the shuttle corner, fenced garden, house and hotel on the far side of Penata', () => {
+    const { penata, penataToLuhur, luhurToWasid, hotelEnd } = PASUPATI_TURN;
+    expect(DAGO_GARDENIA_LOTS.map(l => l.id)).toEqual([
+      'shuttle-penata', 'kebun-28', 'rumah-28', 'puri-gardenia',
+    ]);
+    const offset = (s: BandungRoadSegment, p: Point) => (p.x - s.ax) * s.normX + (p.z - s.az) * s.normZ;
+    const arc = DAGO_GARDENIA_LOTS[0].corner!;
+    expect(offset(penataToLuhur, arc[1])).toBeCloseTo(-penataToLuhur.halfWidth, 4);
+    expect(offset(penata, arc.at(-1)!)).toBeCloseTo(-penata.halfWidth, 4);
+    expect(surface({ x: (arc[0].x + arc[11].x) / 2, z: (arc[0].z + arc[11].z) / 2 }).onRoad).toBe(true);
+    let previous = arc[1];
+    for (const [i, lot] of DAGO_GARDENIA_LOTS.entries()) {
+      const seg = i < 2 ? penataToLuhur : luhurToWasid;
+      expect(offset(seg, lot.front)).toBeCloseTo(-seg.halfWidth, 4);
+      const dx = Math.cos(lot.parcel.rotY) * lot.parcel.width / 2;
+      const dz = -Math.sin(lot.parcel.rotY) * lot.parcel.width / 2;
+      expect(Math.hypot(lot.front.x + dx - previous.x, lot.front.z + dz - previous.z)).toBeLessThan(.001);
+      previous = { x: lot.front.x - dx, z: lot.front.z - dz };
+    }
+    const end = onLane(luhurToWasid, hotelEnd, luhurToWasid.halfWidth);
+    expect(Math.hypot(previous.x - end.x, previous.z - end.z)).toBeLessThan(.001);
+    for (const seg of [penata, penataToLuhur, luhurToWasid]) {
+      const start = seg === luhurToWasid ? hotelEnd : 0;
+      const length = seg === penata ? 32 : seg.length - start;
+      for (const side of [-1, 1]) {
+        drive(Array.from({ length: Math.floor(length * 2) + 1 },
+          (_, i) => onLane(seg, start + i * .5, side * seg.halfWidth / 2)));
       }
     }
   });

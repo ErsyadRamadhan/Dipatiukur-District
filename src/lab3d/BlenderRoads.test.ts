@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it, vi } from 'vitest';
-import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS } from './BandungRoadNetwork';
+import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, PASUPATI_TURN } from './BandungRoadNetwork';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import { roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
@@ -67,6 +67,18 @@ describe('Blender street asset', () => {
       }
     }
     expect(misses).toEqual([]);
+    // Check across the joint itself. Sampling inside each road segment
+    // misses a triangular opening on the outside of this shallow bend.
+    const { penataToLuhur: a, luhurToWasid: b } = PASUPATI_TURN;
+    for (const side of [-1, 1]) {
+      for (const t of [.2, .5, .8]) {
+        const x = a.ax + side * 5.8 * (a.normX * (1 - t) + b.normX * t);
+        const z = a.az + side * 5.8 * (a.normZ * (1 - t) + b.normZ * t);
+        const height = COURTYARD_UPPER_Y + getBandungElevationDeltaY(x, z);
+        ray.ray.origin.set(x, height + 1, z);
+        expect(ray.intersectObjects(tiles, false).some(hit => Math.abs(hit.point.y - height) < .035)).toBe(true);
+      }
+    }
   });
 
   it('settles loading when the city is removed and releases a late download', async () => {
