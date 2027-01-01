@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { polishedFloor } from './floorMaterial';
+import { buildLabWestCourt } from './LabWestCourt';
+import { RADIO_BIKES, RADIO_TREE } from './labWestPlan';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GraphicsQuality, InteractablePart } from '../store/useLabStore';
 import {
@@ -36,7 +38,7 @@ import {
   COURTYARD_PARKING_Y,
   KAMDAG,
   kamdagDrivewayY,
-  COURTYARD_WC_STALLS,
+  COURTYARD_WC_STALLS, WC_FIRST, WC_LAST, WC_PIERS,
   GLASS_DOOR_BOUNDS,
   KAMPUS_DAGO_FRONT_SHIFT_Z,
   LAB_FLOOR_Y,
@@ -75,7 +77,7 @@ import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildKamdag } from './Kamdag';
 import kamdagPlan from './kamdagPlan.json';
-import { wcEndZ, wcOffset } from './kamdagLayout';
+import { parkingGap, wcEndZ, wcOffset } from './kamdagLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
@@ -639,12 +641,6 @@ export function buildLabCourtyard(
     return trackTex(toCanvasTexture(canvas, 1, 1, true));
   };
 
-  const labVerandaSignTex = makeSignTex(
-    '#0046a8',
-    '#ffffff',
-    'LAB HARDWARE & JARINGAN',
-    'UNIVERSITAS KOMPUTER INDONESIA · UNIKOM'
-  );
   const satpamGateSignTex = makeSignTex(
     '#0b3b8c',
     '#f59e0b',
@@ -1439,12 +1435,13 @@ export function buildLabCourtyard(
 
   // Veranda support pillars at z = 10.25 (matching collider coordinates)
   for (const px of [-6.8, -1.6, 3.0, 7.4]) {
-    addBox(labShellGroup, 0.28, 3.04, 0.28, px, 1.56, 10.25, weatheredWhiteMat, true, true);
-    addBox(labShellGroup, 0.32, 0.42, 0.32, px, 0.24, 10.25, darkPlinthMat, false, true);
+    const post = px === -6.8 ? unikomDeepBlueMat : weatheredWhiteMat;
+    addBox(labShellGroup, 0.28, 3.04, 0.28, px, 1.56, 10.25, post, true, true);
+    addBox(labShellGroup, 0.32, 0.42, 0.32, px, 0.24, 10.25, px === -6.8 ? post : darkPlinthMat, false, true);
   }
 
   // Dark-tinted classroom windows & neighboring classroom door along Lab South veranda facade
-  const extWindowXs = [-6.0, -0.35, 1.65, 4.6, 8.4];
+  const extWindowXs = [1.65, 4.6, 8.4];
   for (const wx of extWindowXs) {
     addBox(labShellGroup, 1.48, 1.24, 0.08, wx, 1.68, southExtZ + 0.1, darkAluMat);
     addBox(labShellGroup, 1.36, 1.12, 0.04, wx, 1.68, southExtZ + 0.13, darkWindowGlassMat);
@@ -1454,15 +1451,16 @@ export function buildLabCourtyard(
   addBox(labShellGroup, 1.16, 2.28, 0.1, 6.4, 1.18, southExtZ + 0.09, darkAluMat);
   addBox(labShellGroup, 1.02, 2.14, 0.05, 6.4, 1.16, southExtZ + 0.12, darkWindowGlassMat);
 
-  // Lab Veranda Room Plaque right above our Lab's RearLeftGlassDoor
-  if (labVerandaSignTex) {
-    const signMesh = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(1.72, 0.4, 0.05)),
-      trackMat(new THREE.MeshStandardMaterial({ map: labVerandaSignTex, roughness: 0.35 }))
-    );
-    signMesh.position.set(GLASS_DOOR_BOUNDS.x, 2.78, southExtZ + 0.14);
-    labShellGroup.add(signMesh);
-  }
+  const westCourt = buildLabWestCourt({
+    trackGeo, trackMat, trackTex, addBox, random: createSeededRng(609),
+    frame: darkAluMat, chrome: silverAluMat, concrete: concreteMat,
+    timber: weatheredBenchMat, white: weatheredWhiteMat, roof: terracottaRoofMat,
+    hex: trackMat(new THREE.MeshStandardMaterial({
+      map: hexConblockTex, bumpMap: hexConblockBumpTex, bumpScale: .026, roughness: .92,
+      color: hexConblockTex ? 0xffffff : 0x878779,
+    })),
+  });
+  group.add(westCourt.group);
 
   // Two exterior AC condenser boxes mounted high beside Lab wing
   for (const ax of [3.2, 5.1]) {
@@ -1646,7 +1644,7 @@ export function buildLabCourtyard(
   oldBldgGroup.add(himaSubGroup);
 
   // LORONG concrete floor strip between LAB (-7.6) and Tempat HIMA (-10.2) — opens into Fotokopi, Kios Kopi & Lorong HIMA!
-  addBox(oldBldgGroup, 2.75, 0.05, 8.2, -8.9, 0.025, 7.8, concreteMat, false, true);
+  addBox(oldBldgGroup, 2.62, 0.05, 4.02, -8.91, 0.025, 5.71, concreteMat, false, true);
   oldBldgGroup.add(roofSlopeFront, roofSlopeBack, ridgeCap);
   group.add(oldBldgGroup);
 
@@ -1654,37 +1652,37 @@ export function buildLabCourtyard(
   // Connects East Lab Lorong cleanly straight West along Tempat HIMA & North edge of Gedung Hits Radio!
   const lorongHimaGroup = new THREE.Group();
   lorongHimaGroup.name = 'LorongHimaCoveredCorridor';
-  addBox(lorongHimaGroup, 13.7, 0.05, 2.4, -15.75, 0.025, 12.4, concreteMat, false, true);
+  addBox(lorongHimaGroup, 9.64, 0.05, 2.4, -17.78, 0.025, 12.4, concreteMat, false, true);
   const lhSlopeN = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.1, 0.14, 1.5)),
+    trackGeo(new THREE.BoxGeometry(9.65, 0.14, 1.5)),
     terracottaRoofMat
   );
-  lhSlopeN.position.set(-15.65, 3.64, 11.75);
+  lhSlopeN.position.set(-17.47, 3.64, 11.75);
   lhSlopeN.rotation.x = -0.38;
   lhSlopeN.castShadow = true;
   lhSlopeN.receiveShadow = true;
   const lhSlopeS = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.1, 0.14, 1.5)),
+    trackGeo(new THREE.BoxGeometry(9.65, 0.14, 1.5)),
     terracottaRoofMat
   );
-  lhSlopeS.position.set(-15.65, 3.64, 13.05);
+  lhSlopeS.position.set(-17.47, 3.64, 13.05);
   lhSlopeS.rotation.x = 0.38;
   lhSlopeS.castShadow = true;
   const lhRidge = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.15, 0.18, 0.24)),
+    trackGeo(new THREE.BoxGeometry(9.65, 0.18, 0.24)),
     terracottaRoofMat
   );
-  lhRidge.position.set(-15.65, 3.92, 12.4);
+  lhRidge.position.set(-17.47, 3.92, 12.4);
   lorongHimaGroup.add(lhSlopeN, lhSlopeS, lhRidge);
-  for (const px of [-20.2, -17.2, -14.2, -11.2]) {
+  for (const px of [-20.2, -17.2, -14.2]) {
     addBox(lorongHimaGroup, 0.18, 3.35, 0.18, px, 1.675, 11.32, weatheredWhiteMat, true, true);
     addBox(lorongHimaGroup, 0.18, 3.35, 0.18, px, 1.675, 13.48, weatheredWhiteMat, true, true);
   }
   const lorongLedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfff3c4, emissiveIntensity: 0.72, roughness: 0.3 })
   );
-  for (const lx of [-18.7, -15.7, -12.7, -9.8]) {
-    addBox(lorongHimaGroup, 1.1, 0.05, 0.22, lx, 3.12, 12.4, lorongLedMat, false, false);
+  for (const lx of [-18.7, -15.7, -13.25, -11.16]) {
+    addBox(lorongHimaGroup, 1.1, 0.05, 0.22, lx, lx > -12 ? 2.796 : 3.12, 12.4, lorongLedMat, false, false);
   }
   group.add(lorongHimaGroup);
 
@@ -1727,7 +1725,8 @@ export function buildLabCourtyard(
       trackGeo(new THREE.BoxGeometry(0.06, 0.74, 3.1)),
       radioSignMat
     );
-    radioSign.position.set(-12.92, 3.92, hitsFullCenterZ);
+    radioSign.position.set(-10.666, 2.816, 20.56);
+    radioSign.scale.set(1, .656, .89);
     hitsRadioGroup.add(radioSign);
 
     const radioSignWest = new THREE.Mesh(
@@ -2234,7 +2233,7 @@ export function buildLabCourtyard(
   restroomGroup.name = 'UnikomRestroomWing';
   restroomGroup.position.set(wcOffset.x - E, 0, wcOffset.z - S - EWZ);
   const wcDoorPivots: THREE.Group[] = [];
-  const wcDoorAngles = [0, 0, 0, 0];
+  const wcDoorAngles = COURTYARD_WC_STALLS.map(() => 0);
 
   // Procedural crisp bathroom floor ceramic tile texture
   let wcTileTex: THREE.CanvasTexture | null = null;
@@ -2342,47 +2341,39 @@ export function buildLabCourtyard(
   const wcMid = (wcEndZ + 29.5) / 2;
   addBox(restroomGroup, 7, 0.84, wcLength, 23.7, 3.2, wcMid, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 4.32, 2.62, wcLength, 25.04, 1.47, wcMid, weatheredWhiteMat, true, true);
-  const wcSouthEndLen = wcEndZ - 36.18;
-  addBox(restroomGroup, 2.68, 2.62, 0.72, 21.54, 1.47, 29.86, weatheredWhiteMat, true, true);
-  addBox(restroomGroup, 0.08, 0.56, 0.74, 20.16, 0.44, 29.86, unikomBlueMat);
-  addBox(restroomGroup, 2.68, 2.62, wcSouthEndLen, 21.54, 1.47, 36.18 + wcSouthEndLen * 0.5, weatheredWhiteMat, true, true);
-  addBox(restroomGroup, 0.08, 0.56, wcSouthEndLen + 0.02, 20.16, 0.44, 36.18 + wcSouthEndLen * 0.5, unikomBlueMat);
-
-  // 4) Front West wall lintel header above doorways (y: 2.46 .. 2.78) & 5 solid vertical piers between doors
-  addBox(restroomGroup, 0.16, 0.32, 5.98, 20.2, 2.62, 33.2, weatheredWhiteMat, true, true);
-  const frontPierSpans: readonly [number, number][] = [
-    [30.22, 30.4],
-    [31.3, 31.7],
-    [32.6, 33.8],
-    [34.7, 35.1],
-    [36.0, 36.18],
-  ];
-  for (const [zMin, zMax] of frontPierSpans) {
+  // Full-height returns at both ends, including the strip against the site wall.
+  for (const [a, b] of [[29.5, WC_FIRST.minZ], [WC_LAST.maxZ, wcEndZ]]) {
+    addBox(restroomGroup, 2.68, 2.62, b - a, 21.54, 1.47, (a + b) / 2, weatheredWhiteMat, true, true);
+    addBox(restroomGroup, .08, .56, b - a + .02, 20.16, .44, (a + b) / 2, unikomBlueMat);
+  }
+  const interiorLength = WC_LAST.maxZ - WC_FIRST.minZ;
+  const interiorMid = (WC_LAST.maxZ + WC_FIRST.minZ) / 2;
+  addBox(restroomGroup, .16, .32, interiorLength + .02, 20.2, 2.62, interiorMid, weatheredWhiteMat, true, true);
+  for (const [zMin, zMax] of WC_PIERS) {
     const len = zMax - zMin;
-    const zMid = (zMin + zMax) * 0.5;
-    addBox(restroomGroup, 0.16, 2.3, len, 20.2, 1.31, zMid, weatheredWhiteMat, true, true);
-    addBox(restroomGroup, 0.06, 0.56, len + 0.01, 20.11, 0.44, zMid, unikomBlueMat);
+    const zMid = (zMin + zMax) * .5;
+    addBox(restroomGroup, .16, 2.3, len, 20.2, 1.31, zMid, weatheredWhiteMat, true, true);
+    addBox(restroomGroup, .06, .56, len + .01, 20.11, .44, zMid, unikomBlueMat);
   }
 
-  // 5) Interior stall ceramic floor, ceiling slab & 3 partition walls (z = 31.50, 33.20, 34.90)
-  addBox(restroomGroup, 2.74, 0.03, 6.02, 21.54, 0.175, 33.2, wcFloorMat, false, true);
-  addBox(restroomGroup, 2.76, 0.08, 6.02, 21.55, 2.76, 33.2, wcUpperWallMat, false, false);
-  for (const divZ of [31.5, 33.2, 34.9]) {
-    addBox(restroomGroup, 2.68, 2.6, 0.08, 21.54, 1.46, divZ, wcUpperWallMat, false, true);
-    addBox(restroomGroup, 2.66, 1.44, 0.095, 21.54, 0.9, divZ, wcWallTileMat, false, true);
+  addBox(restroomGroup, 2.74, .03, interiorLength + .06, 21.54, .175, interiorMid, wcFloorMat, false, true);
+  addBox(restroomGroup, 2.76, .08, interiorLength + .06, 21.55, 2.76, interiorMid, wcUpperWallMat, false, false);
+  for (const stall of COURTYARD_WC_STALLS.slice(1)) {
+    const divZ = stall.minZ - .04;
+    addBox(restroomGroup, 2.68, 2.6, .08, 21.54, 1.46, divZ, wcUpperWallMat, false, true);
+    addBox(restroomGroup, 2.66, 1.44, .095, 21.54, .9, divZ, wcWallTileMat, false, true);
   }
-  // Glossy ceramic dado on interior East back wall & North/South inner walls
-  addBox(restroomGroup, 0.04, 1.44, 5.96, 22.86, 0.9, 33.2, wcWallTileMat, false, true);
-  addBox(restroomGroup, 2.66, 1.44, 0.04, 21.54, 0.9, 30.24, wcWallTileMat, false, true);
-  addBox(restroomGroup, 2.66, 1.44, 0.04, 21.54, 0.9, 36.16, wcWallTileMat, false, true);
+  addBox(restroomGroup, .04, 1.44, interiorLength, 22.86, .9, interiorMid, wcWallTileMat, false, true);
+  for (const end of [WC_FIRST.minZ + .02, WC_LAST.maxZ - .02]) {
+    addBox(restroomGroup, 2.66, 1.44, .04, 21.54, .9, end, wcWallTileMat, false, true);
+  }
 
-  // Subtle shared interior fill light illuminating all 4 WC stalls cleanly when opened
-  // Mounted on root group (outside kampusInnerGroup) so culling Kampus Dago never mutates NUM_POINT_LIGHTS!
+  // Keep this light on the root so culling the wing never changes the shader light count.
   const wcInteriorLight = new THREE.PointLight(0xfff6e5, 1.35, 7.5, 1.8);
-  wcInteriorLight.position.set(wcOffset.x + 21.6, COURTYARD_PARKING_Y + 2.45, wcOffset.z + 33.2);
+  wcInteriorLight.position.set(wcOffset.x + 21.6, COURTYARD_PARKING_Y + 2.45, wcOffset.z + interiorMid);
   group.add(wcInteriorLight);
 
-  // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
+  // The canopy covers the full row.
   const wcCanopy = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.35, 0.06, wcLength - .08)),
     mintCanopyMat
@@ -2391,7 +2382,7 @@ export function buildLabCourtyard(
   wcCanopy.rotation.z = 0.12;
   restroomGroup.add(wcCanopy);
 
-  // 6) Build all 4 hinged WC doors + realistic toilet / bak mandi interiors!
+  // Each hinged leaf owns its interaction hitbox.
   for (const stall of COURTYARD_WC_STALLS) {
     const { doorZ: dz, minZ: localMinZ, maxZ: localMaxZ } = stall;
     const stallCenterZ = (localMinZ + localMaxZ) * 0.5;
@@ -2523,7 +2514,7 @@ export function buildLabCourtyard(
       tubWater.position.set(tubX, 0.765, tubZ);
       stallGroup.add(tubWater);
       // Floating plastic gayung water scoop on tub water
-      const gayungMat = stall.index === 1 ? wcGayungBlueMat : wcGayungRedMat;
+      const gayungMat = stall.gender === 'MALE' ? wcGayungBlueMat : wcGayungRedMat;
       const gayungCup = new THREE.Mesh(
         trackGeo(new THREE.CylinderGeometry(0.085, 0.072, 0.11, 14)),
         gayungMat
@@ -2586,10 +2577,10 @@ export function buildLabCourtyard(
     [eastRopeLocalX, 17.5],
     [eastRopeLocalX, 19.8],
     [eastRopeLocalX, 22.1],
-    [eastRopeLocalX, 24.4],
+    [eastRopeLocalX, parkingGap.minZ - S - EWZ],
   ]);
   addRopeDividerSegment(unikomBldgGroup, [
-    [eastRopeLocalX, 27.8],
+    [eastRopeLocalX, parkingGap.maxZ - S - EWZ],
     [eastRopeLocalX, 30.8],
     [eastRopeLocalX, 34.6],
   ]);
@@ -2841,6 +2832,7 @@ export function buildLabCourtyard(
   addShadeTree(4.6, 14.8 - S, 4.8, 4.2, 3101);
   addShadeTree(4.6, 26.2 - S, 5.0, 4.3, 3102);
   addShadeTree(-5.2, 19.0 - S, 5.1, 4.4, 3103);
+  addShadeTree(RADIO_TREE.x, RADIO_TREE.z - S, 4.23, 3.51, 3104);
   addShadeTree(11.4, 45.4 + R, 5.0, 5.2, 3106);
   flushFoliageBucket(proceduralShadeFallback, 'CourtyardShadeFallbackCanopyInstanced', true);
   shadeTreeGroup.add(proceduralShadeFallback);
@@ -3161,6 +3153,7 @@ export function buildLabCourtyard(
       { key: 'common5', x: 4.6, y: 0.0, z: 14.8, scale: 2.65, rotY: 0.4, tintHex: 0x3b6e28 },
       { key: 'common3', x: 4.6, y: 0.0, z: 26.2, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
       { key: 'common5', x: -5.2, y: 0.0, z: 19.0, scale: 2.8, rotY: 3.1, tintHex: 0x2f5e21 },
+      { key: 'common3', ...RADIO_TREE, y: 0, scale: 2.35, rotY: 2.3, tintHex: 0x4b7930 },
       { key: 'common5', x: 21.6, y: 0.2, z: 22.0 + S, scale: 2.35, rotY: 2.2, tintHex: 0x2a541d },
       {
         key: 'common3',
@@ -3747,16 +3740,15 @@ export function buildLabCourtyard(
       bodyHex: 0x334155,
       optional: true,
     },
-    // Shaded beside Gedung Hits Radio wall (clear of Lorong HIMA corridor z = 11.2..13.6)
-    {
-      x: -11.0,
-      y: 0.01,
-      z: 14.6,
-      rotY: -1.35,
-      steerAngle: -0.26,
-      archetype: 'MATIC',
-      bodyHex: 0x27272a,
-    },
+    // Both sides of the entrance to Hits Radio remain separate from the HIMA porch.
+    { x: -9.88, y: .012, z: 15.96, rotY: -1.56, steerAngle: -.16, archetype: 'MATIC', bodyHex: 0x262934 },
+    ...RADIO_BIKES.map((z, i): CourtyardBikeSpec => ({
+      x: -11.77 + (i % 2) * .05, y: .012, z,
+      rotY: -1.49 + .09 * (i % 3), steerAngle: i % 2 ? -.18 : .24,
+      archetype: i % 3 === 0 ? 'SCOOPY_RETRO' : 'MATIC',
+      bodyHex: [0x273042, 0x25252a, 0x648daa, 0x272223, 0x612932, 0xe1e3d7, 0x252930][i],
+      helmet: i % 2 ? { placement: 'HANDLEBAR', colorHex: i === 3 ? 0xe1dfce : 0x181e25 } : undefined,
+    })),
     // Lower parkir motor strip (East half right in front of vertical South retaining wall near palms)
     {
       x: 4.5,
@@ -3917,9 +3909,9 @@ export function buildLabCourtyard(
       bodyHex: 0xf8fafc,
       helmet: { placement: 'HANDLEBAR', colorHex: 0xf1f5f9 },
     },
-    // KELAS Row 1: Rear row against KELAS facade across the empty 1-motor middle space (x = 18.75 + E)
+    // Leave the through aisle open between the scooters and the ramp.
     {
-      x: 18.75 + E,
+      x: kamdagPlan.roofs[0][0] - 1.09,
       y: 0.01,
       z: 15.2 + S + EWZ,
       rotY: -1.45,
@@ -3929,7 +3921,7 @@ export function buildLabCourtyard(
       optional: true,
     },
     {
-      x: 18.75 + E,
+      x: kamdagPlan.roofs[0][0] - 1.09,
       y: 0.01,
       z: 16.8 + S + EWZ,
       rotY: -1.58,
@@ -4233,6 +4225,7 @@ export function buildLabCourtyard(
     expansions.staticGroup,
     expansions.dynamicGroup,
     kamdag.group,
+    westCourt.leaf,
     ...wcDoorPivots,
   ];
   const courtyardStaticBatch = batchStaticMeshes(kampusInnerGroup, {
@@ -4363,7 +4356,7 @@ export function buildLabCourtyard(
     nowMs: number,
     outdoorBlend: number,
     glassDoorOpen: boolean,
-    courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+    courtyardWcDoorsOpen: readonly boolean[] = [],
     hitsRadioStation = 0,
     playerTrafficInput?: TrafficPlayerInput,
     renderDistance = 100,
@@ -4498,7 +4491,11 @@ export function buildLabCourtyard(
     courtyardSun.intensity = glassDoorOpen ? Math.max(0.36, 0.78 * blend) : 0.78 * blend;
     courtyardSkyBounce.intensity = 0.12 * blend;
 
-    // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
+    if (kampusInnerGroup.visible && playerTrafficInput) {
+      westCourt.updateDoor(dtSec, playerTrafficInput.x, playerTrafficInput.z);
+    }
+
+    // Swing the restroom doors inward toward the stalls.
     if (kampusInnerGroup.visible) {
       const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
       for (let i = 0; i < wcDoorPivots.length; i += 1) {

@@ -72,7 +72,7 @@ def wall(plan, name, u1, u2, v1, v2, *, rail=False):
 def staircase(plan):
     section('KamdagBridge')
     a,b,left,right=STAIR
-    steps=15
+    steps=21
     run=(b-a)/steps
     for i in range(steps):
         x=a+i*run
@@ -96,13 +96,13 @@ def staircase(plan):
     wall(plan,'bridge-front',BRIDGE[0],BRIDGE[0]+.2,right,RIGHT[2],rail=True)
     wall(plan,'bridge-back',BRIDGE[1]-.2,BRIDGE[1],LEFT[3],RIGHT[2],rail=True)
     wall(plan,'landing-return',b,b+.2,LEFT[3],left,rail=True)
-    for x in (24.53,27.47):
+    for x in (b+.12,BRIDGE[1]-.12):
         for z in (LEFT[3],RIGHT[2]):
             box('Pilar penghubung',x,-z,3.38,.205,.211,6.81,WHITE)
             box('Kaki pilar',x,-z,.38,.214,.223,.766,NAVY)
-            solid(plan,f'bridge-{x}-{z}',x-.107,x+.107,z-.112,z+.112)
-    for z in (49.218,51.598,53.633):
-        box('Lampu lorong',25.76,-z,UP-.309,.425,.39,.039,'fff3db','Lights')
+            solid(plan,f'bridge-{x:.2f}-{z:.2f}',x-.107,x+.107,z-.112,z+.112)
+    for z in row((LEFT[3]+RIGHT[2])/2,RIGHT[2]-LEFT[3],3):
+        box('Lampu lorong',(BRIDGE[0]+BRIDGE[1])/2,-z,UP-.309,.425,.39,.039,'fff3db','Lights')
 
 
 def facade(plan, start, end, z, doors, side):
@@ -129,7 +129,7 @@ def end_wall(plan,x,za,zb,angle):
     for p in (za+.31,zb-.31):
         slab('Pilar tepi',x-.1,x+.1,p-.31,p+.31,UP+.99,UP+2.59)
     with facing(x,-(za+zb)/2,UP+1.802,angle):
-        window(zb-za-1.211,1.57,6,glass=None)
+        window(zb-za-1.211,1.57,round((zb-za)/1.12),glass=None)
 
 
 def classroom(plan,code,x,z,du,dv):
@@ -166,7 +166,7 @@ def classroom(plan,code,x,z,du,dv):
         box('Gantungan',0,-3.1,HIGH-.254,.089,.088,.506,METAL)
         box('Proyektor',0,-3.1,HIGH-.553,.452,.362,.149,WHITE)
         tube('Lensa',(.128,-2.872,HIGH-.552),(.128,-2.932,HIGH-.552),.06,DARK,12)
-        for v in (2.16,5.496):
+        for v in ((1.74,4.03,6.32,8.61) if code<203 else (1.91,4.65)):
             for u in (-1.184,1.184):
                 box('Rumah lampu',u,-v,HIGH-.036,1.181,.49,.061,'677074')
                 box('Lampu',u,-v,HIGH-.075,1.109,.432,.021,'fff7ed','Lights')
@@ -174,7 +174,7 @@ def classroom(plan,code,x,z,du,dv):
         box('Daun meja',-1.25,-1.35,.797,1.307,.717,.076,'c78f61')
         box('Laptop',-1.25,-1.35,.857,.4,.285,.036,DARK)
         box('Layar laptop',-1.25,-1.457,.982,.405,.032,.254,DARK,lean=(0,-.057))
-        rows = (2.7,4.12,5.55) if code < 203 else (3.05,4.7,6.35)
+        rows = (2.65,4.08,5.51,6.94,8.37) if code < 203 else (2.22,3.54,4.86)
         for d in rows:
             for u in (-1.15,1.15):
                 box('Meja',u,-d,.746,1.321,.623,.069,'c99562')
@@ -197,19 +197,19 @@ def classroom(plan,code,x,z,du,dv):
 
 def restroom(plan):
     section('KelasL2Wc')
-    slab('Ubin WC',23.0,29.69,57.49,66.98,UP,UP+.016,'c6d9de')
-    slab('Bilik',26.28,26.4,64.72,66.98,UP,UP+2.107,'b9cdd3')
-    solid(plan,'wc-divider',26.28,26.4,64.72,66.98,upper=True)
-    for x in (24.65,28.05):
+    slab('Ubin WC',25.0,31.69,60.81,66.98,UP,UP+.016,'c6d9de')
+    slab('Bilik',28.28,28.4,64.72,66.98,UP,UP+2.107,'b9cdd3')
+    solid(plan,'wc-divider',28.28,28.4,64.72,66.98,upper=True)
+    for x in (26.65,30.05):
         box('Kloset',x,-66.14,UP+.214,.462,.648,.414,WHITE)
         box('Tangki',x,-66.55,UP+.536,.482,.224,.62,WHITE)
         tube('Dudukan',(x,-66.04,UP+.423),(x,-66.04,UP+.46),.221,'bbc8c8',14)
         solid(plan,'wc-'+str(x),x-.24,x+.24,65.75,66.73,upper=True)
-    box('Wastafel',23.29,-60.76,UP+.451,.584,1.715,.825,WHITE)
-    solid(plan,'wc-vanity',23,23.59,59.9,61.62,upper=True)
-    box('Cermin',23.035,-60.76,UP+1.501,.065,1.413,.969,METAL,'Satin')
-    for z in (60.1,64.6):
-        box('Lampu',26.33,-z,UP+HIGH-.061,1.164,.421,.064,'fffaf4','Lights')
+    box('Wastafel',25.29,-62.56,UP+.451,.584,1.715,.825,WHITE)
+    solid(plan,'wc-vanity',25,25.59,61.7,63.42,upper=True)
+    box('Cermin',25.035,-62.56,UP+1.501,.065,1.413,.969,METAL,'Satin')
+    for z in (62.23,65.22):
+        box('Lampu',28.33,-z,UP+HIGH-.061,1.164,.421,.064,'fffaf4','Lights')
 
 
 def upstairs_tiles(bounds):
@@ -243,39 +243,40 @@ def upper_floor(plan):
     plan['decks']=[LEFT,LANDING,BRIDGE,RIGHT]
     section('KelasL2LeftTeras')
     a,b,c,d=LEFT
+    front=d-2.8
     upstairs_tiles(LEFT)
     wall(plan,'outer-left',a,b,c,c+.2)
-    wall(plan,'partition-201',30.1,30.3,c+.2,44.707)
-    end_wall(plan,a+.1,c+.2,44.707,-pi/2)
-    end_wall(plan,b-.1,c+.2,44.707,pi/2)
-    facade(plan,a,b,44.707,[(27.2,'201'),(33,'202')],1)
+    wall(plan,'partition-201',(a+b)/2-.1,(a+b)/2+.1,c+.2,front)
+    end_wall(plan,a+.1,c+.2,front,-pi/2)
+    end_wall(plan,b-.1,c+.2,front,pi/2)
+    facade(plan,a,b,front,[(BOARDS[n][0],str(n)) for n in (201,202)],1)
     for x in (a,b-.19):
-        wall(plan,'left-'+str(x),x,x+.19,44.81,d,rail=True)
-    wall(plan,'balcony-left',BRIDGE[1],b,d-.19,d,rail=True)
-    for u in (24.53,30.62,33.21,35.87):
-        box('Tiang kiri',u,-47.48,UP+1.576,.179,.171,3.16,WHITE)
-    awning(b,41.01,7.98,pi/2,UP+HIGH-.011,.84)
+        wall(plan,'left-'+str(x),x,x+.19,front+.108,d,rail=True)
+    wall(plan,'stair-balcony',a,LANDING[0],d-.19,d,rail=True)
+    wall(plan,'balcony-left',LANDING[1],b,d-.19,d,rail=True)
+    for u in (a+.135,24.77,b-.135):
+        box('Tiang kiri',u,-d+.119,UP+1.576,.179,.171,3.16,WHITE)
+    awning(b,(front+c)/2,front-c+.21,pi/2,UP+HIGH-.011,.84)
 
     section('KelasL2RightTeras')
     a,b,c,d=RIGHT
+    front=c+3.65
     upstairs_tiles(RIGHT)
     wall(plan,'outer-right',a,b,d-.21,d)
     wall(plan,'right-end',b-.21,b,c,d-.21)
-    for i,u in enumerate((WC[1],37.5)):
-        wall(plan,'partition-right-'+str(i),u-.1,u+.1,57.378,d-.21)
-    facade(plan,a,b,57.378,[(27,'WC LANTAI 2'),(33.65,'203'),(41.35,'204')],-1)
-    # A recessed balcony and clerestory keep the long WC face legible at DU.
-    wall(plan,'right-start',a,a+.19,57.378,d-.21)
-    wall(plan,'wc-balcony',a,a+.19,c,57.378,rail=True)
-    for z in (59.42,62.22,65.02):
+    for i,u in enumerate((WC[1],(WC[1]+b)/2)):
+        wall(plan,'partition-right-'+str(i),u-.1,u+.1,front,d-.21)
+    facade(plan,a,b,front,[(28.3,'WC LANTAI 2'),(BOARDS[203][0],'203'),(BOARDS[204][0],'204')],-1)
+    wall(plan,'right-start',a,a+.19,front,d-.21)
+    wall(plan,'wc-balcony',a,a+.19,c,front,rail=True)
+    for z in (61.93,64,66.07):
         with facing(a-.026,-z,UP+2.288,-pi/2):
-            window(2.056,.715,4,glass='839499',transom=False)
-    for k,(u,w) in enumerate([(a,BRIDGE[0]),(BRIDGE[1],42.5)]):
+            window(1.628,.715,4,glass='839499',transom=False)
+    for k,(u,w) in enumerate([(a,BRIDGE[0]),(BRIDGE[1],b)]):
         wall(plan,'portico-'+str(k),u,w,c,c+.191,rail=True)
-    wall(plan,'codelabs',42.5,b,c,c+.2)
-    for u in (22.91,30.167,34.631,38.981,42.353):
-        box('Tiang teras',u,-54.897,UP+1.587,.159,.177,3.18,WHITE)
-    awning(36.21,c,12.38,pi,UP+HIGH+.036,1.53)
+    for u in (a+.122,36.71,40.45,b-.32):
+        box('Tiang teras',u,-c-.15,UP+1.587,.159,.177,3.18,WHITE)
+    awning((WC[1]+b)/2,c,b-WC[1],pi,UP+HIGH+.036,1.53)
     restroom(plan)
     for code,board in BOARDS.items():
         classroom(plan,code,*board)

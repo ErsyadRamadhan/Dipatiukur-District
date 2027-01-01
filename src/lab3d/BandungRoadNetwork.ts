@@ -1,5 +1,5 @@
 import { getDagoLots, pasupatiTurn } from './dagoLayout';
-import { kamdagExit, kamdagLanePoint, kamdagParking, kamdagTurn, onKamdagLane } from './kamdagLayout';
+import { kamdagExit, kamdagLanePoint, kamdagParking, kamdagStairs, kamdagStreetEdge, kamdagTurn, onKamdagLane } from './kamdagLayout';
 import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
@@ -1903,8 +1903,6 @@ const DISTRICT_SITES: DistrictSite[] = [
   ['deu', 'De.u Coffee', 'Jl. Dipati Ukur', 'RUKO', 241, 726, 15, 14, 6, -139],
   ['sushi-yay', 'Sushi Yay!', 'Jl. Dipati Ukur', 'RUKO', 219, 792, 12, 16, 7, 47],
   ['rs-pasundan', 'RS Pasundan', 'Jl. Dipati Ukur', 'HOSPITAL', 130, 861, 28, 23, 13, 52],
-  ['delapan-padi', 'Delapan Padi', 'Jl. Dipati Ukur', 'RUKO', 115, 876, 14, 16, 6, 53],
-  ['sinar-warisan', 'Sinar Warisan', 'Jl. Dipati Ukur', 'RUKO', 75, 859, 16, 13, 5, -127],
   ['hyphen', 'Hyphen', 'Jl. Kyai Luhur', 'RUKO', 221, 680, 11, 14, 7, 90],
   ['naughty-neighbors', 'Naughty Neighbors', 'Jl. Panatayuda', 'RUKO', 287, 817, 12, 11, 6, 35],
   ['penthaus', 'Penthaus', 'Jl. H. Hasan', 'RUKO', 273, 869, 14, 15, 7, 180],
@@ -1941,11 +1939,12 @@ export function insideDagoShoeShop(x: number, z: number): boolean {
 export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
 export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
 export const DAGO_PASUPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Pasupati');
+export const DAGO_DIPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Dipati');
 export const DAGO_GANESHA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Ganesha');
 export const DAGO_PARK = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Taman')[0];
-export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS);
+export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS, DAGO_DIPATI_LOTS);
 export const LIKMI_STOP = DAGO_PASUPATI_LOTS.find(lot => lot.busBay)!;
-const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS, ...DAGO_GANESHA_LOTS, DAGO_PARK];
+const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS, ...DAGO_DIPATI_LOTS, ...DAGO_GANESHA_LOTS, DAGO_PARK];
 const borromeusGate = DAGO_BORROMEUS_LOTS.find(lot => lot.id === 'borromeus-masuk')!;
 const MAJOR_LANDMARKS = buildMajorLandmarks(borromeusGate.entrance);
 export const DAGO_HOSPITAL_CROSSING = borromeusGate.along - 4.92;
@@ -1969,10 +1968,23 @@ const ramp = incline.ramp!;
 const rampCos = Math.cos(incline.rotY), rampSin = Math.sin(incline.rotY);
 const parkCos = Math.cos(DAGO_PARK.rotY), parkSin = Math.sin(DAGO_PARK.rotY);
 const plaza = DAGO_PARK.plaza!;
+const terraces = DAGO_PASUPATI_LOTS.flatMap(lot => lot.terrace ? [lot.terrace] : []);
 
 // Local X follows the west frontage northwards. Local Y runs into the lot.
 // The four curved steps flatten out to straight returns on either side.
 export function getDagoGroundOffset(x: number, z: number) {
+  // Kozi and Laanor have separate stairs and raised outdoor seating.
+  for (const pavilion of terraces) {
+    if (Math.abs(x - pavilion.x) > 15 || Math.abs(z - pavilion.z) > 15) continue;
+    const dx = x - pavilion.x, dz = z - pavilion.z;
+    const c = Math.cos(pavilion.yaw), s = Math.sin(pavilion.yaw);
+    const across = Math.abs(dx * c - dz * s);
+    const depth = -dx * s - dz * c;
+    if (across <= pavilion.width / 2 && depth >= pavilion.top && depth <= pavilion.back) return pavilion.height;
+    if (across <= pavilion.steps / 2 && depth >= pavilion.start && depth < pavilion.top) {
+      return pavilion.height * (depth - pavilion.start) / (pavilion.top - pavilion.start);
+    }
+  }
   const dx = x - DAGO_PARK.front.x, dz = z - DAGO_PARK.front.z;
   if (dx * dx + dz * dz < plaza.halfWidth ** 2 + plaza.back ** 2) {
     const u = dx * parkCos - dz * parkSin;
@@ -2098,7 +2110,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       out.push({
         ...building, source: 'BLENDER',
         kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' :
-          ['likmi', 'eduplex', 'sman1-dago'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
+          ['likmi', 'eduplex', 'sman1-dago', 'mwa-itb', 'taman-itb', 'halaman-itb'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
       });
     }
   }
@@ -2540,11 +2552,14 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
   }
 );
 
-const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance }): BandungLandmarkSpec => ({
-  id, title, ...entrance, label: title.slice(0, 2).toUpperCase(), subtitle: 'Jl. Ir. H. Juanda',
-  category: ['pascasarjana', 'likmi', 'eduplex', 'sman1-dago'].includes(id) ? 'KAMPUS' :
+const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance, side }): BandungLandmarkSpec => ({
+  id, title, ...entrance, label: title.slice(0, 2).toUpperCase(),
+  subtitle: side?.street ?? (side ? 'Jl. Dipati Ukur' : 'Jl. Ir. H. Juanda'),
+  category: ['pascasarjana', 'likmi', 'eduplex', 'sman1-dago', 'mwa-itb'].includes(id) ? 'KAMPUS' :
     ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan',
-      'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano', 'kartika-sari'].includes(id) ? 'KULINER' : 'LAYANAN',
+      'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano', 'kartika-sari',
+      'warung-bca', 'haji-deno', 'kozi-du', 'gacoan-du', 'madtari-du', 'laanor-du', 'dendeng-balado',
+      'co-co', 'delapan-padi'].includes(id) ? 'KULINER' : 'LAYANAN',
 }));
 
 export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [...MAJOR_LANDMARKS, ...districtLandmarks, ...dagoLandmarks];
@@ -3926,11 +3941,12 @@ const gateOffset = (depth: number) => ({
   x: pascaGate.entrance.x - Math.sin(pascaGate.rotY) * depth,
   z: pascaGate.entrance.z - Math.cos(pascaGate.rotY) * depth,
 });
-const parkingJunction = { x: 18.7, z: 51.4 };
+const parkingJunction = { x: 18.7, z: kamdagStairs.z };
 export const KAMDAG_PASSAGE: readonly BandungPoint2D[] = [
   { x: -32.8, z: 47.6 }, { x: -12, z: 47.6 }, { x: 2, z: 48.05 },
-  { x: 14, z: 51.23 }, parkingJunction, kamdagParking, kamdagTurn, kamdagExit,
-  kamdagLanePoint(5), kamdagLanePoint(15), gateOffset(12), gateOffset(5.62), pascaGate.entrance,
+  { x: 14, z: kamdagStairs.z }, parkingJunction, { x: parkingJunction.x, z: kamdagParking.z },
+  kamdagParking, kamdagTurn, kamdagExit,
+  kamdagLanePoint(5), kamdagLanePoint(15), kamdagLanePoint(30), kamdagStreetEdge, pascaGate.entrance,
 ];
 const juandaGate = gateOffset(-11.95);
 const duGate = { x: -41.5, z: 47.6 };

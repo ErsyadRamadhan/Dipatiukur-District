@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { DAGO_BORROMEUS_LOTS, DAGO_GANESHA_LOTS, DAGO_LOTS, DAGO_PARK, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { DAGO_BORROMEUS_LOTS, DAGO_DIPATI_LOTS, DAGO_GANESHA_LOTS, DAGO_LOTS, DAGO_PARK, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
 import { isDagoWest, type DagoStrip } from './dagoLayout';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
@@ -19,6 +19,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
     'Dago-Taman': [[DAGO_PARK], 'Taman Dago'],
     'Dago-Borromeus': [DAGO_BORROMEUS_LOTS, 'Juanda • Borromeus – Hasanudin'],
     'Dago-Pasupati': [DAGO_PASUPATI_LOTS, 'Juanda • Hasanudin – Pasupati'],
+    'Dago-Dipati': [DAGO_DIPATI_LOTS, 'Dipati Ukur • ITB – Delapan Padi'],
   } as const)[model];
   const group = new THREE.Group();
   group.name = name;
@@ -122,7 +123,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
           width: lot.parcel.width, yaw: lot.rotY,
         }));
         const joints = frontageJoints(fronts.filter((_, i) =>
-          !west || !DAGO_SIDE_STREETS.some(lane => lane.id === lots[i].id)), 2);
+          !lots[i].side && (!west || !DAGO_SIDE_STREETS.some(lane => lane.id === lots[i].id))), 2);
         lots.forEach((lot, i) => {
           const front = fronts[i];
           const dx = front.x - lot.origin.x, dz = front.z - lot.origin.z;

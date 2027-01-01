@@ -89,7 +89,7 @@ def shade(x,h):
 
 # Coordinates relative to the middle of each property. Keep driveways open.
 trees={
-    'dago158':[-6,5], 'bunga':[-6], 'dago154':[-8,-1], 'ojk-jabar':[4,9.7],
+    'dago158':[-4.3,5], 'bunga':[-4.1], 'dago154':[-7,-1], 'ojk-jabar':[4,9.7],
     'klinik':[-6.9,4.5], 'dago148':[-7,3,12], 'dago146':[-10,4,13],
     'bri':[-10,-3], 'btn':[-10,4], 'dago140':[-8,7], 'evermos':[-5.1,5.6],
     'villa-batu':[-7,7], 'patra':[-11], 'equity':[-9.7], 'ocbc':[10.3],

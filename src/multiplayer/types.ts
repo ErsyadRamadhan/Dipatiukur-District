@@ -10,6 +10,7 @@ import type { BiosScreenSnapshot } from '../store/biosScreenSync';
 import type { DesktopScreenSnapshot } from '../store/desktopScreenSync';
 import type { BetuahFanId, WhiteboardTool } from '../store/useLabStore';
 import type { BetuahTvMode } from '../lab3d/betuahTvChannels';
+import type { CourtyardWcSnapshot } from '../lab3d/kamdagLayout';
 import type { WorkstationId } from '../store/workstationRegistry';
 import type { CableState, DeskMode } from '../lab3d/utp/desk';
 
@@ -262,7 +263,7 @@ export interface SharedRoomEnvironmentState {
     LAN_CABLE: boolean;
   };
   betuahWcDoorOpen?: boolean;
-  courtyardWcDoorsOpen?: [boolean, boolean, boolean, boolean];
+  courtyardWcDoorsOpen?: CourtyardWcSnapshot;
   betuahClubDoorLocked?: boolean;
   betuahClubDoorOpen?: boolean;
   betuahClubTrackId?: string;

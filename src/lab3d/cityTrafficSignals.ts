@@ -22,6 +22,7 @@ export function signalAt(node: BandungNodeId, road: string, seconds: number): Tr
 export function signalSetback(length: number, node: BandungNodeId, road?: string) {
   // The BCA stop bar precedes a long sweeping turn into Dipati Ukur.
   if (node === 'SIMPANG_DU_SEL' && road === 'ir-h-juanda') return PASUPATI_TURN.stopDistance;
+  if (node === 'SIMPANG_DU_SEL' && road === 'dipati-ukur-south') return PASUPATI_TURN.duStopDistance;
   return Math.min(node === 'SIMPANG_DAGO' ? 14.65 : 10, length * 0.4);
 }
 
@@ -70,7 +71,9 @@ export function buildCityTrafficSignals() {
       put(frame, i * 3 + 2, lamp, 5.12, -2, 0.48, 1.22, 0.34);
       for (let j = 0; j < 3; j++) put(lenses, i * 3 + j, lamp, 5.5 - j * 0.38, -1.82, 1, 1, 1);
     }
-    put(lines, i, seg.halfWidth / 2, 0.018, 0, seg.halfWidth - 0.5, 0.008, 0.28);
+    // The divided DU crossing has two stop bars modelled with the refuge.
+    const modelled = seg === PASUPATI_TURN.du && sign === 1;
+    put(lines, i, seg.halfWidth / 2, 0.018, 0, modelled ? 0 : seg.halfWidth - 0.5, 0.008, 0.28);
   });
   group.add(frame, lenses, lines);
   const lit = [0xff3023, 0xffb51b, 0x28ff89].map(color => new THREE.Color(color));

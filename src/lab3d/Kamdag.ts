@@ -23,11 +23,11 @@ function withCeilingLight(source: THREE.MeshStandardMaterial) {
         float light;
         float z = vRoomPos.z;
         if (height > -0.1) {
-          float room = 1.0 - smoothstep(44.2, 45.2, z) + smoothstep(56.9, 57.9, z);
+          float room = 1.0 - smoothstep(49.15, 50.15, z) + smoothstep(60.2, 61.2, z);
           float ceiling = 1.0 - smoothstep(3.16, 3.26, height);
           light = (0.08 + 0.24 * room) * ceiling;
         } else {
-          float toPortico = abs(z - 56.08);
+          float toPortico = abs(z - 59.52);
           light = 0.19 * (1.0 - smoothstep(0.45, 2.1, toPortico));
         }
         totalEmissiveRadiance += diffuseColor.rgb * light * vec3(1.0, 0.96, 0.89);

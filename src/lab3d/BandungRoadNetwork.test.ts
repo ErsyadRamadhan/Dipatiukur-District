@@ -11,6 +11,7 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_PATHS,
   BANDUNG_ROAD_SEGMENTS,
+  PASUPATI_TURN,
   BANDUNG_STREET_FURNITURE_PLACEMENTS,
   BORROMEUS_COMPOUND_ZONES,
   DAGO_BORROMEUS_LOTS,
@@ -271,14 +272,14 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     }
 
     // 3. Zero building/median colliders block ANY drivable vehicle lane sampled every 4m
-    //    (Divided boulevards with physical central medians — ir-h-juanda & UNPAD-MONJU — keep the inner lanes open)
+    //    Include both sides of the concrete divider and refuge on the Pasupati approach.
     const roadblockIds = new Set(BANDUNG_ROADBLOCKS.flatMap((rb) => rb.colliders.map((c) => c.id)));
     for (const seg of BANDUNG_ROAD_SEGMENTS) {
       if (seg.isExistingDetailed || seg.category === 'STUB') continue;
       const isDivided =
         seg.roadId === 'ir-h-juanda' ||
         (seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE');
-      const laneOffsets = isDivided ? [-3.75, 3.75] : [0];
+      const laneOffsets = seg === PASUPATI_TURN.du ? [-3.2, 3.2] : isDivided ? [-3.75, 3.75] : [0];
       const steps = Math.max(2, Math.ceil(seg.length / 4));
       for (let i = 1; i < steps; i += 1) {
         const t = i / steps;
@@ -362,7 +363,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       const isDivided =
         seg.roadId === 'ir-h-juanda' ||
         (seg.fromNodeId === 'DU_UNPAD_NE' && seg.toNodeId === 'DU_UNPAD_SE');
-      const laneOffsets = isDivided ? [-2.22, 3.75] : [0];
+      const laneOffsets = seg === PASUPATI_TURN.du ? [-3.2, 3.2] : isDivided ? [-2.22, 3.75] : [0];
       const steps = Math.max(2, Math.ceil(seg.length / 6));
       for (let i = 1; i < steps; i += 1) {
         const t = i / steps;

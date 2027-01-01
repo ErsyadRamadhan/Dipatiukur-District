@@ -1,25 +1,21 @@
 import plan from './kamdagPlan.json';
 
-// Classrooms, stairs and the terrace use world X/Z, facing DU. Only the last
-// stretch of driveway follows the Juanda frontage and its two parking booths.
+// The north-south aisle links the straight DU passage to the parallel lane
+// beside BNI. Both booths use campus axes, even where Juanda turns away.
 const { lane } = plan;
 const [ox, oz] = lane.origin;
-const c = Math.cos(lane.angle), s = Math.sin(lane.angle);
-export const kamdagLanePoint = (u: number, v = 0) => ({
-  x: ox + u * c - v * s, z: oz + u * s + v * c,
-});
+export const kamdagLanePoint = (u: number, v = 0) => ({ x: ox + u, z: oz + v });
+export const kamdagStreetEdge = kamdagLanePoint(lane.gate);
 
 export function onKamdagLane(x: number, z: number, width = 3.2) {
-  const dx = x - ox, dz = z - oz;
-  const u = dx * c + dz * s;
-  return u >= 0 && u <= lane.gate + 1.8 && Math.abs(dz * c - dx * s) < width;
+  return x >= ox && x <= kamdagStreetEdge.x + 1.8 && Math.abs(z - oz) < width;
 }
 
 export const kamdagParking = { x: 22, z: plan.aisle };
 export const kamdagStairs = { x: plan.stairs[0] - .75, z: (plan.stairs[2] + plan.stairs[3]) / 2 };
-export const kamdagTurn = { x: 39.1, z: plan.aisle };
-export const kamdagExit = kamdagLanePoint((kamdagTurn.x - ox) / c);
-export const kamdagCodeLabs = { x: kamdagTurn.x, z: 50.4 };
+export const kamdagTurn = { x: ox, z: plan.aisle };
+export const kamdagExit = kamdagLanePoint(0);
+export const kamdagCodeLabs = { x: ox, z: 51.5 };
 
 export function inKamdagRect(x: number, z: number, bounds: readonly number[], pad = 0) {
   return x >= bounds[0] - pad && x <= bounds[1] + pad && z >= bounds[2] - pad && z <= bounds[3] + pad;
@@ -43,27 +39,19 @@ export function onKamdagPaving(x: number, z: number) {
   });
 }
 
-// A tight oriented collider keeps the exit clear beside the diagonal bike row.
-function laneCollider([u1, u2, v1, v2]: readonly number[]) {
-  const { x, z } = kamdagLanePoint((u1 + u2) / 2, (v1 + v2) / 2);
-  const halfWidth = (u2 - u1) / 2, halfLength = (v2 - v1) / 2;
-  const rx = c * halfWidth + s * halfLength, rz = s * halfWidth + c * halfLength;
-  return {
-    id: 'kamdag-lane-bikes', minX: x - rx, maxX: x + rx, minZ: z - rz, maxZ: z + rz,
-    obb: { x, z, halfWidth, halfLength, yaw: -lane.angle, axisX: c, axisZ: s },
-  };
-}
-
-export type KamdagBox = ReturnType<typeof laneCollider>['obb'];
-
 function fromPlan([id, x1, x2, z1, z2]: (string | number)[]) {
   return { id: String(id), minX: Number(x1), maxX: Number(x2), minZ: Number(z1), maxZ: Number(z2) };
 }
 
-export const kamdagGround = [...plan.solids.map(fromPlan), laneCollider(plan.laneBikes)];
+export const kamdagGround = plan.solids.map(fromPlan);
 export const kamdagUpstairs = plan.upstairs.map(fromPlan);
 
 // The hinged L1 doors are built in the WC module's own coordinates.
+export type CourtyardWcIndex = 0 | 1 | 2 | 3 | 4;
+export type CourtyardWcDoors = [boolean, boolean, boolean, boolean, boolean];
+export type CourtyardWcSnapshot = CourtyardWcDoors | [boolean, boolean, boolean, boolean];
+
+export const parkingGap = plan.apron;
 export const wcOffset = { x: plan.wc[0] - 20.2, z: plan.wc[2] - 29.5 };
 export const wcEndZ = plan.wc[3] - wcOffset.z;
 export function wcCollider(id: string, x1: number, x2: number, z1: number, z2: number) {

@@ -182,7 +182,7 @@ describe('Zero-Invisible-Collider World Audit', () => {
     const campus = buildLabCourtyard(scene, { loadExternalModels: false });
     try {
       scene.updateMatrixWorld(true);
-      for (const centre of [27.3, 33.1]) {
+      for (const centre of [24.925, 31.975]) {
         const ray = new THREE.Raycaster(
           new THREE.Vector3(centre - 2, COURTYARD_L2_FLOOR_Y + .4, 38.42),
           new THREE.Vector3(1, 0, 0), 0, 4,
@@ -191,7 +191,7 @@ describe('Zero-Invisible-Collider World Audit', () => {
         expect(hits.map(hit => hit.object.name)).toEqual([]);
       }
       // The DU perimeter should end at the WC facade, outside the upstairs stalls.
-      for (const x of [24.65, 28.05]) {
+      for (const x of [26.65, 30.05]) {
         const ray = new THREE.Raycaster(
           new THREE.Vector3(x, COURTYARD_L2_FLOOR_Y + .4, 64.5), new THREE.Vector3(0, 0, 1), 0, 2.48,
         );

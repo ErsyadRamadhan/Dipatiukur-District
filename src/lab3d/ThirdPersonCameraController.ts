@@ -431,11 +431,10 @@ export class ThirdPersonCameraController {
     );
 
     const col = input.collision;
-    const wcBits =
-      (col.courtyardWcDoorsOpen[0] ? 1 : 0) |
-      (col.courtyardWcDoorsOpen[1] ? 2 : 0) |
-      (col.courtyardWcDoorsOpen[2] ? 4 : 0) |
-      (col.courtyardWcDoorsOpen[3] ? 8 : 0);
+    let wcBits = 0;
+    for (let i = 0; i < col.courtyardWcDoorsOpen.length; i++) {
+      if (col.courtyardWcDoorsOpen[i]) wcBits |= 1 << i;
+    }
     const colKey = `${this.pivotPos.x.toFixed(3)}|${this.pivotPos.y.toFixed(3)}|${this.pivotPos.z.toFixed(3)}|${this.desiredPos.x.toFixed(3)}|${this.desiredPos.y.toFixed(3)}|${this.desiredPos.z.toFixed(3)}|${col.location}|${col.glassDoorOpen ? 1 : 0}|${col.playerInLabRoom ? 1 : 0}|${col.betuahFloor}|${col.betuahInClub ? 1 : 0}|${col.betuahWcDoorOpen ? 1 : 0}|${col.betuahClubDoorOpen ? 1 : 0}|${wcBits}`;
     let safeFrac: number;
     if (colKey === this.lastColKey) {

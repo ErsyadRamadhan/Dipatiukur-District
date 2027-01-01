@@ -699,7 +699,7 @@ export function getMinimapZoneLabel(
     return 'GEDUNG HITS RADIO 103.9';
   }
   if (y >= 4.2 && isOnKamdagDeck(x, z)) {
-    if (x < kamdagPlan.wc[1] && z > 57.38) return 'WC LANTAI 2 · KAMPUS DAGO';
+    if (x < kamdagPlan.wc[1] && z > kamdagPlan.wc[2] + 2.35) return 'WC LANTAI 2 · KAMPUS DAGO';
     return 'KELAS L2 · PASCA SARJANA';
   }
   if (x >= kamdagPlan.ramp.start && onKamdagLane(x, z, 3.8)) return 'KAMDAG · PINTU JL. DAGO';

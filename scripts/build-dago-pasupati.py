@@ -17,7 +17,9 @@ from juanda_street import (ball, bed, bench, bikes, building, cable, cone, court
                            export_street, facing, inset_kerb, palm, parked, parking, plot, strip,
                            terrace, tiled_gable, walk, wall)
 from pasupati_bridge import (BCA_CX, BCA_CY, BCA_DEPTH, BCA_LEFT, BCA_WIDTH, BCA_X, BCA_Y,
-                             BCA_YAW, bca_corner, viaduct)
+                             BCA_YAW, bca_corner, traffic_island, viaduct)
+from pasupati_warung import bank_side
+from pasupati_kyai import kyai_corner
 
 ICE = 'f4f5f0'
 IVORY = 'efe9dc'
@@ -1338,6 +1340,9 @@ if __name__ == '__main__':
     jabarano()
     outlet()
     bca()
-    bca_corner()
+    base=bca_corner()
+    traffic_island(base)
+    bank_side(base)
+    kyai_corner(base)
     viaduct()
     export_street('Pasupati',(1488.1,-4.73,3.42),(1529.7,1.46,4.29),29,38)

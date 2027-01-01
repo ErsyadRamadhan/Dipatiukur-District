@@ -24,6 +24,7 @@ import {
 } from '../lab3d/seatOccupancy';
 import { WORLD_SPAWN_IN_LAB_ROOM } from '../lab3d/worldSpawn';
 import type { KostBedPose } from '../lab3d/labLayout';
+import type { CourtyardWcDoors, CourtyardWcIndex, CourtyardWcSnapshot } from '../lab3d/kamdagLayout';
 import {
   BETUAH_TV_CHANNELS,
   sanitizeDirectVideoUrl,
@@ -302,10 +303,7 @@ export type InteractablePart =
   | 'CABINET_ITEM_MARKER'
   | 'CABINET_ITEM_CABLE'
   | 'LAB_EXIT_PORTAL'
-  | 'COURTYARD_WC_DOOR_0'
-  | 'COURTYARD_WC_DOOR_1'
-  | 'COURTYARD_WC_DOOR_2'
-  | 'COURTYARD_WC_DOOR_3'
+  | `COURTYARD_WC_DOOR_${CourtyardWcIndex}`
   | 'HITS_RADIO_CONSOLE'
   | 'COURTYARD_KELAS_SEAT'
   | 'COURTYARD_KIOS_PRINT'
@@ -449,7 +447,7 @@ export interface LabStoreState extends LabSettings {
   nearExitPortal: boolean;
   betuahFloor: 1 | 2;
   betuahWcDoorOpen: boolean;
-  courtyardWcDoorsOpen: [boolean, boolean, boolean, boolean];
+  courtyardWcDoorsOpen: CourtyardWcDoors;
   betuahClubDoorLocked: boolean;
   betuahClubDoorOpen: boolean;
   betuahInClub: boolean;
@@ -575,7 +573,7 @@ export interface LabStoreActions {
       cabinetDoorOpen: boolean;
       cabinetItemsTaken: Record<CabinetItemId, boolean>;
       betuahWcDoorOpen: boolean;
-      courtyardWcDoorsOpen: [boolean, boolean, boolean, boolean];
+      courtyardWcDoorsOpen: CourtyardWcSnapshot;
       betuahClubDoorLocked: boolean;
       betuahClubDoorOpen: boolean;
       betuahClubTrackId: string;
@@ -608,8 +606,8 @@ export interface LabStoreActions {
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
   setBetuahWcDoorOpen: (open: boolean) => void;
-  toggleCourtyardWcDoor: (index: 0 | 1 | 2 | 3) => void;
-  setCourtyardWcDoorOpen: (index: 0 | 1 | 2 | 3, open: boolean) => void;
+  toggleCourtyardWcDoor: (index: CourtyardWcIndex) => void;
+  setCourtyardWcDoorOpen: (index: CourtyardWcIndex, open: boolean) => void;
   setBetuahClubDoorState: (locked: boolean, open: boolean) => void;
   setBetuahInClub: (inClub: boolean) => void;
   setBetuahDjModalOpen: (open: boolean) => void;
@@ -756,7 +754,7 @@ export const useLabStore = create<LabStore>()(
       nearExitPortal: false,
       betuahFloor: 1,
       betuahWcDoorOpen: false,
-      courtyardWcDoorsOpen: [false, false, false, false],
+      courtyardWcDoorsOpen: [false, false, false, false, false],
       betuahClubDoorLocked: true,
       betuahClubDoorOpen: false,
       betuahInClub: false,
@@ -1227,6 +1225,8 @@ export const useLabStore = create<LabStore>()(
 
       applyRemoteRoomEnvironment: (env) =>
         set((s) => {
+          // Four-door clients still address the original doors, to the right of the new stall.
+          const doors = env.courtyardWcDoorsOpen;
           const nextClubLocked =
             typeof env.betuahClubDoorLocked === 'boolean'
               ? env.betuahClubDoorLocked
@@ -1271,14 +1271,11 @@ export const useLabStore = create<LabStore>()(
             ...(typeof env.betuahWcDoorOpen === 'boolean'
               ? { betuahWcDoorOpen: env.betuahWcDoorOpen }
               : {}),
-            ...(Array.isArray(env.courtyardWcDoorsOpen) && env.courtyardWcDoorsOpen.length === 4
+            ...(Array.isArray(doors) && (doors.length === 5 || doors.length === 4)
               ? {
-                  courtyardWcDoorsOpen: [
-                    Boolean(env.courtyardWcDoorsOpen[0]),
-                    Boolean(env.courtyardWcDoorsOpen[1]),
-                    Boolean(env.courtyardWcDoorsOpen[2]),
-                    Boolean(env.courtyardWcDoorsOpen[3]),
-                  ] as [boolean, boolean, boolean, boolean],
+                  courtyardWcDoorsOpen: (doors.length === 4
+                    ? [s.courtyardWcDoorsOpen[0], ...doors]
+                    : doors).map(Boolean) as CourtyardWcDoors,
                 }
               : {}),
             ...(typeof env.betuahClubDoorLocked === 'boolean' ||
@@ -1457,7 +1454,7 @@ export const useLabStore = create<LabStore>()(
 
       toggleCourtyardWcDoor: (index) =>
         set((s) => {
-          const next: [boolean, boolean, boolean, boolean] = [...s.courtyardWcDoorsOpen];
+          const next: CourtyardWcDoors = [...s.courtyardWcDoorsOpen];
           next[index] = !next[index];
           return { courtyardWcDoorsOpen: next };
         }),
@@ -1465,7 +1462,7 @@ export const useLabStore = create<LabStore>()(
       setCourtyardWcDoorOpen: (index, open) =>
         set((s) => {
           if (s.courtyardWcDoorsOpen[index] === open) return s;
-          const next: [boolean, boolean, boolean, boolean] = [...s.courtyardWcDoorsOpen];
+          const next: CourtyardWcDoors = [...s.courtyardWcDoorsOpen];
           next[index] = open;
           return { courtyardWcDoorsOpen: next };
         }),
@@ -2262,7 +2259,7 @@ export const useLabStore = create<LabStore>()(
           nearExitPortal: false,
           betuahFloor: 1,
           betuahWcDoorOpen: false,
-          courtyardWcDoorsOpen: [false, false, false, false],
+          courtyardWcDoorsOpen: [false, false, false, false, false],
           betuahClubDoorLocked: true,
           betuahClubDoorOpen: false,
           betuahInClub: false,

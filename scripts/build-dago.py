@@ -12,39 +12,38 @@ from dago_unikom import build_unikom_side
 build_unikom_side()
 
 # 10–15. Houses, courtyard, and the provincial OJK office.
-# Stop the return wall outside Kamdag's shaded exit and its blue end wall.
-lot('dago158',115,136,depth=28.34)
-villa(9,16)
-fence(-10.3,6)
-fence(6,10.3,K,W,True)
-hedge(-2,1.22,15.8,1.77)
-label('158',6,.05,1.27,.28,.14,K)
-tree(-7,5,10,True)
-lot('bunga',136,155)
-villa(14,16,'5a4d45')
-for x in [-6,5.6]:
-    for d in [3,6.3,10]:
-        bikes(x,d,5)
-for i,x in enumerate([-8.7,-7.6,-6.8,-5.8,-4.74,-3.7,-2.57,3.6,4.66,5.72,7,8]):
+# The UNIKOM exit on the south side ends at the boundary of no. 158.
+lot('dago158',136,149.5,depth=28.34)
+villa(9,10.5)
+fence(-6.55,2.8)
+fence(2.8,6.55,K,W,True)
+hedge(-2,1.22,8.65,1.77)
+label('158',2.8,.05,1.27,.28,.14,K)
+tree(-4.55,5,10,True)
+lot('bunga',149.5,162.5)
+villa(14,10.55,'5a4d45')
+for x in [-3.8,3.8]:
+    for d in [4.98,7.3,10]:
+        bikes(x,d,4)
+for i,x in enumerate([-5.7,-4.6,-3.6,-2.57,2.6,3.66,4.72,5.7]):
     plant(x,.59,1+.56*sin(4*i))
-hut(-7,1.4)
-board('BUNGA',-7,1.17,2.41,2.45,.45,'516835')
-lot('dago154',155,179)
-villa(10,19,'64584c',7.77)
-panes(0,10,5.57,16.8,2.94,9,2,'795236')
-block(0,8.3,3.42,17,3.7,.36,W)
-for x in [-7.8,-3,3,7.8]:
+hut(-4.43,1.4)
+board('BUNGA',-4.43,1.17,2.41,2.45,.45,'516835')
+lot('dago154',162.5,179)
+villa(10,14,'64584c',7.77)
+panes(0,10,5.57,12.8,2.94,9,2,'795236')
+block(0,8.3,3.42,13,3.7,.36,W)
+for x in [-5.8,-2,2,5.8]:
     block(x,7,3.63,.55,.56,7.22,C)
     solid(x,7,.55,.56)
-roof(0,8.5,7.43,18,4,1.31,'796c5e')
-fence(-11.8,3,K,W)
-fence(3,10.3,K,W,True)
+roof(0,8.5,7.43,14,4,1.31,'796c5e')
+fence(-8.05,3,K,W)
+fence(3,8.05,K,W,True)
 block(1.9,.24,.89,2.2,.4,1.82,W)
 label('154',2.42,.02,1.41,.5,.22,K)
-hedge(-5,1.22,12,1.39)
-for x in [-9,-6]:
+hedge(-3,1.22,9,1.39)
+for x in [-6.9,-4.5]:
     tree(x,3,11,True)
-
 lot('ojk-jabar',189,224,'OJK Jawa Barat',31,-10.6)
 mass(-2,13,20,10.55,W,16)
 block(-2,12.88,1.93,20.04,.31,3.96,'323237')

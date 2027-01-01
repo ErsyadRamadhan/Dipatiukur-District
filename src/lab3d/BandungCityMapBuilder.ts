@@ -1092,10 +1092,21 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
               ].filter(piece => piece.endM > piece.startM));
             }
           }
-          if ((side === -1 && seg === PASUPATI_TURN.segment) || (side === 1 && seg === PASUPATI_TURN.du)) {
-            // Join the two tangent points of the BCA garden instead of paving the turn.
-            const end = side === -1 ? PASUPATI_TURN.start : PASUPATI_TURN.duEnd;
-            spans = spans.map(span => ({ ...span, endM: Math.min(span.endM, end) }))
+          // The Blender strip supplies the garden, slip road and both corner
+          // pavements on Kyai Gede. End the generic curb at the same vertices.
+          let curbEnd = len;
+          if (side === -1 && seg === PASUPATI_TURN.segment) curbEnd = PASUPATI_TURN.start;
+          if (seg === PASUPATI_TURN.du) {
+            curbEnd = side === 1 ? PASUPATI_TURN.duEnd - PASUPATI_TURN.sideLength : 0;
+          }
+          if (seg === PASUPATI_TURN.continuation) {
+            curbEnd = len - (side === 1 ? PASUPATI_TURN.tutorSidewalk : PASUPATI_TURN.oppositeLength);
+          }
+          if (seg === PASUPATI_TURN.kyai) {
+            curbEnd = len - PASUPATI_TURN.kyaiLength(side);
+          }
+          if (curbEnd < len) {
+            spans = spans.map(span => ({ ...span, endM: Math.min(span.endM, curbEnd) }))
               .filter(span => span.endM > span.startM);
           }
           if (road.id === 'hasanudin' && nA.id === 'JUANDA_HASANUDIN') {
@@ -1172,7 +1183,9 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
         // Lane markings along trimmed segment (crisp multi-lane Bandung asphalt markings)
         // Skip painted DOUBLE_YELLOW centerline on DU_UNPAD_NE -> DU_UNPAD_SE (replaced by physical landscaped median!)
         const markY = ROAD_Y + 0.016;
-        const marked = pathSlice(gateway || taper ? asphaltPath : path, trimA, len - trimB);
+        const duApproach = seg === PASUPATI_TURN.du;
+        const paintEnd = duApproach ? PASUPATI_TURN.duEnd - 8.55 : len - trimB;
+        const marked = pathSlice(gateway || taper ? asphaltPath : path, trimA, paintEnd);
         if (atPertamina) {
           const at = SPBU_INLET_M - SEKELOA_SOUTH_MOUTH_M;
           const patch = buildSegmentRibbonGeo(pathSlice(path, at + 4, at + 7.6), hw - 1.22, hw - .12, markY, 4);
@@ -1201,11 +1214,15 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
             ].filter(p => p.end > p.start));
           }
           for (const { start, end } of west) {
-            const piece = westStreets.length ? pathSlice(marked, start, end) : marked;
+            const piece = duApproach ? pathSlice(path, start, PASUPATI_TURN.duEnd) :
+              seg === PASUPATI_TURN.continuation ? pathSlice(path, start, len - PASUPATI_TURN.tutorCorner) :
+              westStreets.length ? pathSlice(marked, start, end) : marked;
             whiteLineParts.push(buildSegmentRibbonGeo(piece, inner, outer, markY, 8));
           }
-          const east = seg === PASUPATI_TURN.segment
-            ? pathSlice(marked, trimA, Math.min(len - trimB, PASUPATI_TURN.start)) : marked;
+          const east = duApproach ? pathSlice(path, trimA, PASUPATI_TURN.slipStart) :
+            seg === PASUPATI_TURN.kyai ? pathSlice(path, trimA, len - PASUPATI_TURN.kyaiCorner) :
+            seg === PASUPATI_TURN.segment
+              ? pathSlice(marked, trimA, Math.min(len - trimB, PASUPATI_TURN.start)) : marked;
           whiteLineParts.push(buildSegmentRibbonGeo(east, -outer, -inner, markY, 8));
         }
         if (boulevard || dashed || (doubleYellow && road.width >= 11)) {
@@ -1215,7 +1232,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
           const lanes = atPertamina ? [0, hw - 1.35, 1.35 - hw] : dashed ? [0] : [-divider, divider];
           const halfPaint = dashed ? .09 : .075;
           const continuous = BANDUNG_ROAD_PATHS.rounded.has(nB.id);
-          const end = len - trimB;
+          const end = paintEnd;
           let d = trimA + dashPhase;
           for (; d < end; d += step) {
             if (!continuous && d + dash > end - 1.5) break;
@@ -1252,7 +1269,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
   const zebraNodes: readonly BandungNodeId[] = [
     'DU_HASANUDIN',
     'JUANDA_TU',
-    'SIMPANG_DU_SEL',
+    // Pasupati's two crossings are split by the refuge in the Blender strip.
   ];
   for (const nid of zebraNodes) {
     const seg = BANDUNG_ROAD_SEGMENTS.find(
@@ -2234,6 +2251,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail()): Ban
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Barat', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Borromeus', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Pasupati', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Dipati', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Taman', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Ganesha', dagoDetail),
     buildDagoShoeShop(SIDEWALK_Y, dagoDetail),

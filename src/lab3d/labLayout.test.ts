@@ -64,7 +64,7 @@ import {
   isInsideLabRoom,
   resolvePlayerMovement,
 } from './labLayout';
-
+    const front = wcOffset.x + 20.1;
 describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => {
   it('builds a physical Acer monitor with separate screen, bezel, stand, base, rear housing, and ACER logo mesh', () => {
     const res = createAcerMonitorResources();
@@ -594,6 +594,24 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     surf.material.dispose();
   });
 
+  it('keeps the 609 exit, HIMA passage and route beside the radio benches clear', () => {
+    // The diagonal return should stop the player without swallowing the steps.
+    const move = (x: number, z: number, toX: number, toZ: number) =>
+      resolvePlayerMovement(x, z, toX, toZ, PLAYER_RADIUS, LAB_COLLIDERS, true, [], getCourtyardGroundY(x, z));
+    expect(move(-3.75, 6.96, -3.75, 8.75).z).toBeCloseTo(8.75);
+    expect(move(-6.13, 9.82, -6.13, 7.56).z).toBeGreaterThan(8.6);
+    expect(move(-8.58, 12.4, -14.8, 12.4).x).toBeCloseTo(-14.8);
+    expect(getCourtyardGroundY(-9.73, 12.4)).toBeCloseTo(.16);
+    expect(move(-8.58, 11.47, -10.82, 11.47).x).toBeGreaterThan(-10.1);
+    expect(move(-8.58, 13.36, -10.82, 13.36).x).toBeGreaterThan(-10.1);
+    // Turn between the two tree seats and cross the gap in the motorcycle row.
+    expect(move(-6.35, 12.4, -6.35, 17.1).z).toBeCloseTo(17.1);
+    expect(move(-6.35, 17.1, -9.56, 17.1).x).toBeCloseTo(-9.56);
+    expect(move(-9.56, 17.1, -9.56, 18.2).z).toBeCloseTo(18.2);
+    expect(move(-9.56, 18.2, -14, 18.2).x).toBeCloseTo(-14);
+    expect(move(-7.95, 15.12, -7.95, 16.7).z).toBeLessThan(16.05);
+  });
+
   it('keeps the HITS UNIKOM porch open between the columns, with a solid facade', () => {
     const step = (x:number, z:number) =>
       resolvePlayerMovement(-24,z,x,z,PLAYER_RADIUS,LAB_COLLIDERS,true);
@@ -757,6 +775,18 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('OldTerracottaBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('TempatHimaUnikom')).toBeDefined();
     expect(courtyard.group.getObjectByName('LorongHimaCoveredCorridor')).toBeDefined();
+    const westCourt = courtyard.group.getObjectByName('Lab609WestCourt')!;
+    const slider = westCourt.getObjectByName('LorongHimaGlassSlider')!;
+    const walk = (x: number, z: number) => {
+      for (let frame = 0; frame < 15; ++frame) {
+        courtyard.update(.05, frame * 50, 1, true, [], 0, { x, z, groundY: getCourtyardGroundY(x, z), isRagdoll: false });
+      }
+    };
+    expect(slider.position.x).toBe(0);
+    walk(-9.74, 12.4);
+    expect(slider.position.x).toBeGreaterThan(1.24);
+    walk(-7.86, 15.18);
+    expect(slider.position.x).toBe(0);
     expect(courtyard.group.getObjectByName('UnikomSkylineTower')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')!.position.x).toBeCloseTo(
@@ -862,7 +892,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     useLabStore.getState().resetLabSession();
   });
 
-  it('builds 4 interactive UNIKOM Courtyard WC stalls with hinged open/close doors and dynamic stall collision', () => {
+  it('builds 5 interactive UNIKOM Courtyard WC stalls with hinged open/close doors and dynamic stall collision', () => {
     const S = COURTYARD_SOUTH_OFFSET;
     const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
     // Player can walk through breezeway (z=27.2+S+EWZ) onto the Restroom Wing walkway (x=18.8)
@@ -876,34 +906,36 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(centralBikeAisle.z).toBeCloseTo(15.5 + S + EWZ);
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
 
-    // All four doors face the parking lot along -X, with no change in Z.
+    // All five doors face the parking lot along -X, with no change in Z.
     for (const stall of COURTYARD_WC_STALLS) {
       const z = wcOffset.z + stall.doorZ;
       const walk = (x1: number, x2: number, open: boolean) => {
-        const doors = [false, false, false, false];
+        const doors = COURTYARD_WC_STALLS.map(() => false);
         doors[stall.index] = open;
         return resolvePlayerMovement(x1, z, x2, z, PLAYER_RADIUS, LAB_COLLIDERS, true, doors, COURTYARD_RESTROOM_TERRACE_Y);
       };
-      expect(walk(22, 22.95, false).x).toBeLessThanOrEqual(22.8 - PLAYER_RADIUS + .001);
-      const inside = walk(22, 24.1, true);
-      expect(inside.x).toBeCloseTo(24.1);
+      expect(walk(front - .8, front + .15, false).x).toBeLessThanOrEqual(front - PLAYER_RADIUS + .001);
+      const inside = walk(front - .8, front + 1.3, true);
+      expect(inside.x).toBeCloseTo(front + 1.3);
       expect(inside.z).toBeCloseTo(z);
       expect(getCourtyardGroundY(inside.x, z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
-      expect(walk(24.1, 26, true).x).toBeLessThanOrEqual(25.45 - PLAYER_RADIUS + .001);
+      expect(walk(inside.x, front + 3.2, true).x).toBeLessThanOrEqual(wcOffset.x + 22.85 - PLAYER_RADIUS + .001);
     }
     // No open strip between the last door and the south parking wall.
-    expect(resolvePlayerMovement(22, 65.45, 23.2, 65.45, PLAYER_RADIUS, LAB_COLLIDERS, true,
-      [], COURTYARD_RESTROOM_TERRACE_Y).x).toBeLessThan(22.8);
+    expect(resolvePlayerMovement(front - .8, 66.25, front + .4, 66.25, PLAYER_RADIUS, LAB_COLLIDERS, true,
+      [], COURTYARD_RESTROOM_TERRACE_Y).x).toBeLessThan(front);
 
-    // Verify all 4 door pivots, hitboxes, interiors, and smooth hinge swing animation
+    // Verify all 5 door pivots, hitboxes, interiors, and smooth hinge swing animation
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
-    expect(COURTYARD_WC_STALLS).toHaveLength(4);
-    for (let i = 0; i < 4; i += 1) {
+    expect(COURTYARD_WC_STALLS).toHaveLength(5);
+    expect(COURTYARD_WC_STALLS.map(s => +(wcOffset.z + s.doorZ).toFixed(2)))
+      .toEqual([58.4, 59.7, 61, 63.1, 64.4]);
+    for (let i = 0; i < COURTYARD_WC_STALLS.length; i += 1) {
       const pivot = courtyard.group.getObjectByName(`CourtyardWcDoorPivot-${i}`)!;
       const center = pivot.localToWorld(new THREE.Vector3(0, 0, .435));
-      expect(center.x).toBeCloseTo(22.78);
-      expect(center.z).toBeCloseTo(25.2 + COURTYARD_WC_STALLS[i].doorZ);
+      expect(center.x).toBeCloseTo(wcOffset.x + 20.18);
+      expect(center.z).toBeCloseTo(wcOffset.z + COURTYARD_WC_STALLS[i].doorZ);
       expect(courtyard.group.getObjectByName(`CourtyardWcInterior-${i}`)).toBeDefined();
       expect(
         courtyard.interactables.find((o) => o.userData?.part === `COURTYARD_WC_DOOR_${i}`)
@@ -913,19 +945,23 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const pivot0 = courtyard.group.getObjectByName('CourtyardWcDoorPivot-0')!;
     const pivot1 = courtyard.group.getObjectByName('CourtyardWcDoorPivot-1')!;
     for (let step = 0; step < 30; step += 1) {
-      courtyard.update(0.05, step * 50, 1, true, [true, false, false, true]);
+      courtyard.update(0.05, step * 50, 1, true, [true, false, false, false, true]);
     }
     expect(pivot0.rotation.y).toBeGreaterThan(1.4);
     expect(pivot1.rotation.y).toBeCloseTo(0, 2);
+    expect(courtyard.group.getObjectByName('CourtyardWcDoorPivot-4')!.rotation.y).toBeGreaterThan(1.4);
 
     // Store toggle + remote sync
     useLabStore.getState().resetLabSession();
-    useLabStore.getState().toggleCourtyardWcDoor(2);
-    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([false, false, true, false]);
+    useLabStore.getState().toggleCourtyardWcDoor(4);
+    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([false, false, false, false, true]);
+    useLabStore.getState().applyRemoteRoomEnvironment({ courtyardWcDoorsOpen: [true, false, true, false, false] });
+    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([true, false, true, false, false]);
+    // An older four-door snapshot leaves the extra stall at the left unchanged.
     useLabStore.getState().applyRemoteRoomEnvironment({
       courtyardWcDoorsOpen: [true, true, false, false],
     });
-    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([true, true, false, false]);
+    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([true, true, true, false, false]);
     useLabStore.getState().resetLabSession();
 
     courtyard.dispose();
@@ -940,15 +976,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(ground(top, mid, 3.2)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
 
     // The bridge, WC and all four room thresholds use the upper collider set.
-    for (const [x, z1, z2] of [[25.8, 49.1, 56], [27.2, 46.1, 44.1], [33, 46.1, 44.1],
-      [27, 56, 59], [33.65, 56, 59], [41.35, 56, 59]]) {
+    for (const [x, z1, z2] of [[30.5, mid, 59.48], [24.925, 48.65, 46.6], [31.975, 48.65, 46.6],
+      [28.3, 59.48, 61.4], [34.94, 59.48, 61.4], [41.21, 59.48, 61.4]]) {
       const p = resolvePlayerMovement(x, z1, x, z2, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
       expect(p.x).toBeCloseTo(x);
       expect(p.z).toBeCloseTo(z2);
       expect(ground(x, z2, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y);
     }
-    const rail = resolvePlayerMovement(26, 52.15, 27.8, 52.15, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
-    expect(rail.x).toBeLessThanOrEqual(27.4 - PLAYER_RADIUS + .001);
+    const rail = resolvePlayerMovement(31.4, 55.8, 33.1, 55.8, PLAYER_RADIUS, LAB_COLLIDERS, true, [], COURTYARD_L2_FLOOR_Y);
+    expect(rail.x).toBeLessThanOrEqual(32.75 - PLAYER_RADIUS + .001);
   });
 
   it('supports the Hits Radio studio, Fotokopi and Kios Kopi, the campus NPCs and the Dipati Ukur sidewalk', () => {
@@ -1478,13 +1514,13 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const wcClosed = [false, false, false, false] as const;
     const upperMove = (x: number, z: number, dx: number, dz: number) =>
       resolvePlayerMovement(x, z, x + dx, z + dz, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, COURTYARD_L2_FLOOR_Y);
-    expect(upperMove(27.3, 38.37, -1.25, 0).x).toBeGreaterThan(26.7);
-    expect(upperMove(27.3, 39.72, -1.15, 0).x).toBeGreaterThan(26.81);
-    expect(upperMove(27.3, 44.45, 0, -4.73).z).toBeCloseTo(39.72);
-    expect(upperMove(33.65, 63.93, 1.15, 0).x).toBeLessThan(34.15);
-    expect(upperMove(33.65, 58, 0, 5.93).z).toBeCloseTo(63.93);
-    expect(upperMove(24.55, 60.76, -1.1, 0).x).toBeGreaterThan(23.59);
-    expect(upperMove(25.69, 65, .65, 0).x).toBeLessThan(26.28);
+    expect(upperMove(24.925, 38.37, -1.25, 0).x).toBeGreaterThan(24.325);
+    expect(upperMove(24.925, 40.14, -1.15, 0).x).toBeGreaterThan(24.435);
+    expect(upperMove(24.925, 49, 0, -8.86).z).toBeCloseTo(40.14);
+    expect(upperMove(34.94, 63.44, 1.15, 0).x).toBeLessThan(35.44);
+    expect(upperMove(34.94, 61, 0, 2.44).z).toBeCloseTo(63.44);
+    expect(upperMove(26.55, 62.56, -1.1, 0).x).toBeGreaterThan(25.59);
+    expect(upperMove(27.69, 65, .65, 0).x).toBeLessThan(28.28);
   });
 
   it('keeps courtyard props, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {

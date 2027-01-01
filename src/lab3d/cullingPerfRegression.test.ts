@@ -48,8 +48,9 @@ describe('culling and batching performance regressions', () => {
         const ray = new THREE.Raycaster(new THREE.Vector3(x, 12, z), new THREE.Vector3(0, -1, 0), 0, 6);
         return ray.intersectObject(kampusExterior).length > 0;
       };
-      expect([22, 25, 29].map(x => covered(x, 52.15))).toEqual([false, true, false]);
-      expect([41, 43, 44, 47].map(x => covered(x, 50.4))).toEqual([false, true, true, false]);
+      expect([25, 30, 34].map(x => covered(x, 55.8))).toEqual([false, true, false]);
+      expect([43, 45, 47, 51].map(x => covered(x, 50.4))).toEqual([false, false, true, true]);
+      expect([45, 47, 51].map(x => covered(x, 47))).toEqual([false, false, true]);
 
       // Subsequent normal frame at (-40.9, -101.3) must keep KampusDagoInnerCullZone & Unikommart interior culled
       courtyard.update(

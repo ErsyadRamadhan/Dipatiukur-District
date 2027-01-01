@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
   BANDUNG_BUILDING_FOOTPRINTS, DAGO_LOTS, DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING,
-  DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
-  getBandungRoadZoneLabel, LIKMI_STOP, PASUPATI_TURN,
+  DAGO_DIPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
+  getBandungRoadZoneLabel, getDagoGroundOffset, LIKMI_STOP, PASUPATI_TURN,
   queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
 import { resolveCarMovement3Circle, resolveMotorcycleMovementObb } from './DrivableCarController';
 import { signalSetback } from './cityTrafficSignals';
-import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
+import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 
 type Point = { x: number; z: number };
@@ -53,7 +53,7 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
 
   it('matches the north-side plots and map, with the main arch in front of no. 162', () => {
     expect(DAGO_LOTS.slice(0, 4).map(l => l.id)).toEqual(['trans', 'indomaret-fresh', 'pascasarjana', 'dago158']);
-    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(10);
+    expect(campus.station - JUANDA_GAPURA_LAYOUT.station).toBeCloseTo(20.5);
     for (const lot of [byId('trans'), fresh, campus, byId('seabank'), byId('asta')]) {
       expect(lot.buildings.length).toBeGreaterThan(0);
       for (const b of lot.buildings) {
@@ -84,8 +84,11 @@ describe('Juanda from the Ganesa turn and the kiosks by Gapura Dago', () => {
   });
 
   it('keeps the booms, gates and street furniture clear of the access lanes', () => {
+    const lane = Array.from({ length: 58 }, (_, i) => ({ x: 86 - i / 2, z: 39.722 }));
+    drive(lane);
+    drive(lane.reverse());
     for (const [id, x, depth] of [
-      ['pascasarjana', 12.28, 17], ['seabank', .67, 4.2], ['asta', 1.24, 10],
+      ['seabank', .67, 4.2], ['asta', 1.24, 10],
       ['dago-parking', -1.12, 3], ['dago117', -2.91, 4],
     ] as const) {
       const lot = byId(id);
@@ -172,14 +175,17 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     expect(lots.map(l => l.id)).toEqual([
       'hasanudin-selatan', 'kisah-manis', 'likmi', 'halte-likmi', 'bosscha', 'palais-dago',
       'adc-dago', 'boven', 'eduplex', 'dago-82', 'asri-dago', 'dago-78', 'samsung-dago',
-      'dago-paviliun', 'jabarano', 'east-indies', 'bca-juanda', 'taman-pasupati', 'pasupati-pier',
+      'dago-paviliun', 'jabarano', 'east-indies', 'bca-juanda', 'taman-pasupati',
+      'pulau-du', 'warung-bca', 'haji-deno', 'sinar-warisan', 'kozi-du', 'gacoan-du', 'madtari-du',
+      'laanor-du', 'dendeng-balado', 'co-co', 'mara-fm', 'tutor-time', 'pasupati-pier',
     ]);
-    for (const lot of lots.filter(l => l.title)) {
+    for (const lot of [...lots, ...DAGO_DIPATI_LOTS].filter(l => l.title)) {
       const pois = BANDUNG_LANDMARKS.filter(l => l.id === lot.id);
       expect(pois, lot.id).toHaveLength(1);
       expect(pois[0]).toMatchObject(lot.entrance);
       for (let t = 0; t < 3; t += .2) {
-        const x = lot.entrance.x + lot.segment.normX * t, z = lot.entrance.z + lot.segment.normZ * t;
+        const x = lot.entrance.x + Math.sin(lot.parcel.rotY) * t;
+        const z = lot.entrance.z + Math.cos(lot.parcel.rotY) * t;
         const blockers = queryBandungCollidersNear(x, z, 1).filter(c =>
           x > c.minX - .32 && x < c.maxX + .32 && z > c.minZ - .32 && z < c.maxZ + .32);
         expect(blockers.map(b => b.id), lot.id).toEqual([]);
@@ -187,6 +193,169 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     }
     expect(BANDUNG_LANDMARKS.find(l => l.id === 'likmi')?.category).toBe('KAMPUS');
     expect(BANDUNG_LANDMARKS.find(l => l.id === 'simpang-du-selatan')?.title).toContain('Pasupati');
+  });
+  // The reference sequence follows the left curb when travelling away from BCA.
+  const sidePoint = (along: number, depth: number) => onLane(du, duEnd - along, -6.4 - depth);
+
+  it('follows the DU curb from BCA past Kozi to CO&CO and keeps the bank driveway open', () => {
+    const row = lots.filter(l => l.side && !l.side.street && !l.slip);
+    expect(PASUPATI_TURN.sideLength).toBeCloseTo(125.255);
+    for (const [i, lot] of row.entries()) {
+      const { start, end } = lot.side!;
+      if (i > 0) expect(row[i-1].side!.end).toBeCloseTo(start);
+      const curb = sidePoint((start + end) / 2, 0);
+      expect(lot.front.x).toBeCloseTo(curb.x, 2);
+      expect(lot.front.z).toBeCloseTo(curb.z, 2);
+      expect(BANDUNG_LANDMARKS.find(p => p.id === lot.id)?.subtitle).toBe('Jl. Dipati Ukur');
+    }
+    for (const lane of [-3.2, 3.2]) {
+      const path = Array.from({ length: 256 }, (_, i) => onLane(du, duEnd - i * .5, lane));
+      drive(lane < 0 ? path.reverse() : path);
+    }
+    const entry = Array.from({ length: 31 }, (_, i) => sidePoint(27.166, -5 + i * .5));
+    drive(entry);
+    drive(entry.reverse());
+  });
+
+  it('follows the opposite DU curb from the ITB lawn to the gated houses past Kyai Gede', () => {
+    const { continuation, oppositeLength } = PASUPATI_TURN;
+    expect(DAGO_DIPATI_LOTS.map(l => l.id)).toEqual([
+      'taman-itb', 'halaman-itb', 'mwa-itb', 'dipati-6', 'delapan-padi', 'dipati-10',
+      'dipati-12', 'dipati-14', 'dipati-16', 'dipati-18',
+    ]);
+    expect(oppositeLength).toBeCloseTo(28.594, 2);
+    let last: Point | undefined;
+    for (const lot of DAGO_DIPATI_LOTS) {
+      const { width, rotY } = lot.parcel;
+      const dx = Math.cos(rotY) * width / 2, dz = -Math.sin(rotY) * width / 2;
+      if (last) expect(Math.hypot(last.x - lot.front.x - dx, last.z - lot.front.z - dz), lot.id).toBeLessThan(.001);
+      last = { x: lot.front.x - dx, z: lot.front.z - dz };
+      const road = lot.side!.start < duEnd ? du : continuation;
+      const offset = (lot.front.x - road.ax) * road.normX + (lot.front.z - road.az) * road.normZ;
+      expect(offset, lot.id).toBeCloseTo(-road.halfWidth, 3);
+    }
+    for (const lane of [-3.2, 3.2]) {
+      const path = Array.from({ length: 66 }, (_, i) => onLane(continuation, continuation.length - i * .5, lane));
+      drive(path);
+      drive(path.reverse());
+    }
+  });
+
+  it('allows SUV and motorbike access into ITB and Delapan Padi while blocking the silver fence', () => {
+    for (const [t, depth] of [[30.193, 8.34], [92.416, 10.39]]) {
+      const path = Array.from({ length: 49 }, (_, i) => sidePoint(t, -5 - (7.8 + depth) * i / 48));
+      drive(path);
+      drive(path.reverse());
+    }
+    const a = sidePoint(42, -15.6);
+    let p = a;
+    for (let i = 1; i <= 20; ++i) {
+      const { x, z } = sidePoint(42, -15.6 - i * .2);
+      p = resolvePlayerMovement(p.x, p.z, x, z, undefined, undefined, false, [], getCourtyardGroundY(p.x, p.z));
+    }
+    expect(Math.hypot(p.x - a.x, p.z - a.z)).toBeLessThan(2);
+  });
+
+  it('keeps the campaign signs on the divided roadway across from the bank', () => {
+    const island = lots.find(l => l.id === 'pulau-du')!;
+    const signs = island.solids.filter(s => s.depth === .127);
+    expect(signs).toHaveLength(2);
+    for (const sign of signs) {
+      const lateral = (sign.cx - du.ax) * du.normX + (sign.cz - du.az) * du.normZ;
+      expect(lateral).toBeLessThan(0);
+      expect(queryBandungCollidersNear(sign.cx, sign.cz, .45).some(c => c.id.startsWith('col-' + sign.id + '-'))).toBe(true);
+    }
+    expect(lots.find(l => l.id === 'taman-pasupati')!.solids.filter(s => s.depth === .127)).toHaveLength(0);
+    expect(surface(sidePoint(-23, -14)).onRoad).toBe(true);
+    for (let t = -6; t < 8; ++t) {
+      const { x, z } = sidePoint(t, -6.4);
+      expect(queryBandungCollidersNear(x, z, .4).some(c => c.id.startsWith('col-juanda-pulau-du'))).toBe(true);
+    }
+  });
+
+  it('keeps both lanes open alongside the concrete barriers and stops vehicles crossing them', () => {
+    for (const d of [-3.2, -9.6]) {
+      const lane = Array.from({ length: 41 }, (_, i) => sidePoint(11 - i * .5, d));
+      drive(lane);
+      drive(lane.reverse());
+      const a = sidePoint(4, d), b = sidePoint(4, -6.4);
+      const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+      const ground = getCourtyardGroundY(a.x, a.z);
+      expect(resolveCarMovement3Circle(a.x, a.z, b.x, b.z, yaw, 'SUV', ground, false, []).blocked).toBe(true);
+      expect(resolveMotorcycleMovementObb(a.x, a.z, b.x, b.z, yaw, ground, false, []).blocked).toBe(true);
+    }
+  });
+
+  it('takes the left branch past the stop line and under the flyover', () => {
+    const stop = signalSetback(du.length, du.toNodeId, du.roadId);
+    expect(du.length - stop).toBeCloseTo(duEnd + 10.455);
+    const bends = [[-2,-9.48], [-12,-9.55], [-16.1,-10.16], [-18.7,-11.15],
+      [-21.3,-13.05], [-23.55,-16.48], [-26.24,-20.07], [-28,-22.824],
+      [-30.4,-23.68], [-32.73,-23.961], [-35.62,-23.028], [-38.85,-21.03],
+      [-41.68,-19.612], [-44.968,-19.776], [-48.658,-22.416]];
+    const path = [sidePoint(-2, -9.48)];
+    bends.slice(1).forEach(([t, d], i) => {
+      const [a, b] = bends[i];
+      const count = Math.ceil(Math.hypot(t - a, d - b) / .35);
+      for (let j = 1; j <= count; ++j) path.push(sidePoint(a + (t-a)*j/count, b + (d-b)*j/count));
+    });
+    drive(path);
+    drive(path.reverse());
+  });
+
+  it('leaves the two turns and the Mara parking entrance open on Kyai Gede Utama', () => {
+    const kyai = BANDUNG_ROAD_SEGMENTS.find(s => s.roadId === 'kyai-gede-utama' && s.toNodeId === du.fromNodeId)!;
+    const fromJunction = (a: number, left: number) => onLane(kyai, kyai.length - a, -left);
+    for (const lot of lots.filter(l => l.side?.street)) {
+      const side = lot.side!;
+      const front = fromJunction((side.start + side.end) / 2, side.curb! * kyai.halfWidth);
+      expect(Math.hypot(lot.front.x - front.x, lot.front.z - front.z)).toBeLessThan(.01);
+      expect(BANDUNG_LANDMARKS.find(p => p.id === lot.id)?.subtitle).toBe('Jl. Kyai Gede Utama');
+    }
+    for (const sign of [1, -1]) {
+      const start = onLane(du, 12 * sign, -sign * 3.2);
+      const end = fromJunction(14, sign * 2);
+      const turn = Array.from({ length: 51 }, (_, i) => {
+        const t = i / 50, u = 1 - t;
+        return {
+          x: u*u * start.x + 2*u*t * kyai.bx + t*t * end.x,
+          z: u*u * start.z + 2*u*t * kyai.bz + t*t * end.z,
+        };
+      });
+      drive(turn);
+      drive(Array.from({ length: 108 }, (_, i) => fromJunction(1 + i * .46, sign * 2)));
+    }
+    const entry = Array.from({ length: 24 }, (_, i) => fromJunction(22.67, 1.8 + i * .348));
+    drive(entry);
+    drive(entry.reverse());
+    // Stop at the centre of the marked bay, short of the covered walkway.
+    const ticket = Array.from({ length: 28 }, (_, i) => sidePoint(84.628, -4 + 12.297 * i / 27));
+    drive(ticket);
+    drive(ticket.reverse());
+  });
+
+  it('leaves a pedestrian gap in the Sinar Warisan gates and climbs the Kozi stairs to the terrace', () => {
+    for (const [t, end] of [[54.928, 9.2], [67.436, 10]]) {
+      let p = sidePoint(t, 0);
+      for (let i = 1; i <= end * 5; i++) {
+        const { x, z } = sidePoint(t, i / 5);
+        p = resolvePlayerMovement(p.x, p.z, x, z, undefined, undefined, false, [], getCourtyardGroundY(p.x, p.z));
+        expect(Math.hypot(p.x - x, p.z - z), `DU ${t} at ${i / 5}`).toBeLessThan(.01);
+      }
+    }
+    const height = (t: number, d: number) => {
+      const p = sidePoint(t, d);
+      return getDagoGroundOffset(p.x, p.z);
+    };
+    expect(height(67.436, 2)).toBe(0);
+    expect(height(67.436, 3.16)).toBeCloseTo(.44);
+    expect(height(67.436, 4)).toBeCloseTo(.879);
+    expect(height(67.436, 9.5)).toBeCloseTo(.879);
+    expect(height(69, 3.16)).toBe(0);
+    expect(height(74, 6)).toBe(0);
+    expect(height(105.48, 3.252)).toBeCloseTo(.1945, 2);
+    expect(height(105.48, 5.2)).toBeCloseTo(.389);
+    expect(height(107.77, 3.19)).toBe(0);
   });
 
   it('clears both LIKMI gates and keeps the bus stop on asphalt', () => {

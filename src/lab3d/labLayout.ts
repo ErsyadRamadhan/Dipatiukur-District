@@ -2,9 +2,10 @@ import { TOMORO_INDOMARET_SEAM_Z, TOMORO_NORTH_EDGE_Z, TOMORO_SHIFT_Z } from './
 import { JACKAL, jackalSurface } from './jackalLayout';
 import kamdagPlan from './kamdagPlan.json';
 import {
-  inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, type KamdagBox, onKamdagPaving, wcCollider, wcEndZ,
+  type CourtyardWcIndex, inKamdagRect, isOnKamdagDeck, kamdagGround, kamdagUpstairs, onKamdagPaving, wcCollider, wcEndZ,
 } from './kamdagLayout';
 import { HITS, grade, hitsPassageY } from './hitsRadioLayout';
+import { LAB_WEST_COLLIDERS, himaStepHeight } from './labWestPlan';
 import { onDagoForecourt, sekeloaSpbuSurfaceY } from './fuelStations';
 import { ithbStepHeight } from './ithbFrontage';
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
@@ -214,7 +215,7 @@ export const COURTYARD_PARKING_LEDGE_SHIFT_Z = COURTYARD_PARKING_LEDGE_Z - COURT
 export const COURTYARD_SATPAM_LANE_MAX_X = HITS.guardCorner;
 
 export interface CourtyardWcStallSpec {
-  index: 0 | 1 | 2 | 3;
+  index: CourtyardWcIndex;
   label: string;
   gender: 'MALE' | 'FEMALE';
   toiletStyle: 'SIT' | 'SQUAT';
@@ -225,12 +226,32 @@ export interface CourtyardWcStallSpec {
   maxZ: number;
 }
 
-export const COURTYARD_WC_STALLS: readonly CourtyardWcStallSpec[] = [
-  { index: 0, label: 'WC Pria 1', gender: 'MALE', toiletStyle: 'SIT', doorZ: 30.85, doorHalfWidth: .45, minZ: 30.22, maxZ: 31.46 },
-  { index: 1, label: 'WC Pria 2', gender: 'MALE', toiletStyle: 'SQUAT', doorZ: 32.15, doorHalfWidth: .45, minZ: 31.54, maxZ: 33.16 },
-  { index: 2, label: 'WC Wanita 1', gender: 'FEMALE', toiletStyle: 'SIT', doorZ: 34.25, doorHalfWidth: .45, minZ: 33.24, maxZ: 34.86 },
-  { index: 3, label: 'WC Wanita 2', gender: 'FEMALE', toiletStyle: 'SQUAT', doorZ: 35.55, doorHalfWidth: .45, minZ: 34.94, maxZ: 36.18 },
-];
+const wcFixtures = [
+  { index: 0, label: 'WC Pria 1', gender: 'MALE', toiletStyle: 'SIT' },
+  { index: 1, label: 'WC Pria 2', gender: 'MALE', toiletStyle: 'SIT' },
+  { index: 2, label: 'WC Pria 3', gender: 'MALE', toiletStyle: 'SQUAT' },
+  { index: 3, label: 'WC Wanita 1', gender: 'FEMALE', toiletStyle: 'SIT' },
+  { index: 4, label: 'WC Wanita 2', gender: 'FEMALE', toiletStyle: 'SQUAT' },
+] as const;
+
+// Hinges, piers, and hitboxes all follow the Blender door centres. Each
+// shared partition is 8 cm thick and halfway between the adjoining doors.
+const wcCenters = kamdagPlan.wcDoors.map(z => 29.5 + z);
+export const COURTYARD_WC_STALLS: readonly CourtyardWcStallSpec[] = wcFixtures.map((fixture, i) => {
+  const doorZ = wcCenters[i];
+  return {
+    ...fixture, doorZ, doorHalfWidth: .45,
+    minZ: i ? (wcCenters[i - 1] + doorZ) / 2 + .04 : doorZ - .63,
+    maxZ: i < wcCenters.length - 1 ? (doorZ + wcCenters[i + 1]) / 2 - .04 : doorZ + .63,
+  };
+});
+export const WC_FIRST = COURTYARD_WC_STALLS[0];
+export const WC_LAST = COURTYARD_WC_STALLS[COURTYARD_WC_STALLS.length - 1];
+export const WC_PIERS: [number, number][] = COURTYARD_WC_STALLS.map((stall, i) => {
+  const prev = COURTYARD_WC_STALLS[i - 1];
+  return [prev ? prev.doorZ + prev.doorHalfWidth : stall.minZ, stall.doorZ - stall.doorHalfWidth];
+});
+WC_PIERS.push([WC_LAST.doorZ + WC_LAST.doorHalfWidth, WC_LAST.maxZ]);
 
 /**
  * Returns true strictly when the player is physically inside the UNIKOM Lab classroom walls.
@@ -264,7 +285,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   if (x >= apron.start && x <= apron.end && z >= apron.minZ && z <= apron.maxZ) {
     return COURTYARD_RESTROOM_TERRACE_Y - apron.drop * (apron.end - x) / (apron.end - apron.start);
   }
-  if (x >= 17 && x < 76 && z >= 30 && z <= 72) {
+  if (x >= 17 && x < 84 && z >= 30 && z <= 72) {
     const { stairs, ramp } = kamdagPlan;
     if (inKamdagRect(x, z, stairs, .08)) {
       const t = Math.max(0, Math.min(1, (x - stairs[0]) / (stairs[1] - stairs[0])));
@@ -617,6 +638,9 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return x >= LAB_VERANDA_BOUNDS.minX && x <= LAB_VERANDA_BOUNDS.maxX ? LAB_FLOOR_Y : 0;
   }
 
+  const porchY = himaStepHeight(x, z);
+  if (porchY > 0) return porchY;
+
   // 3-step concrete staircase at the West-left corner of the Lab veranda climbing 500mm (-0.50m -> 0.0m)
   if (
     x >= LAB_VERANDA_STAIR_BOUNDS.minX &&
@@ -939,7 +963,7 @@ export function getWorkstationSlot(pcId: WorkstationId): WorkstationSlot {
 
 export interface AabbCollider2D {
   /** For rotated surfaces, min/max bound the box for the broad phase only. */
-  obb?: KamdagBox;
+  obb?: { x: number; z: number; halfWidth: number; halfLength: number; yaw: number; axisX: number; axisZ: number };
   id: string;
   minX: number;
   maxX: number;
@@ -964,7 +988,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Veranda edge parked scooters (Photo 1 right of Lab door, set back cleanly on y=0 courtyard pavers outside z=10.6 step)
   { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 11.0, maxZ: 12.3 },
   { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 11.0, maxZ: 12.3 },
-  // Light Blue "Tempat HIMA UNIKOM" building flush South of Unikommart (z = 3.8..11.2, opens South onto Lorong HIMA)
+  ...LAB_WEST_COLLIDERS,
+  // Main HIMA block opens onto the covered passage behind its parking entrance.
   { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 3.8, maxZ: 11.2 },
   // Concrete bench in front of Tempat HIMA UNIKOM
   { id: 'hima-front-bench', minX: -17.0, maxX: -15.2, minZ: 11.18, maxZ: 11.66, topY: 0.5 },
@@ -1502,19 +1527,15 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   // The two rear scooters end before the foot of the stair.
-  { id: 'courtyard-east-breezeway-bike', minX: 20.4, maxX: 22.3, minZ: 39.95, maxZ: 42.45 },
+  { id: 'courtyard-east-breezeway-bike', minX: kamdagPlan.roofs[0][0] - 2.04, maxX: kamdagPlan.roofs[0][0] - .14, minZ: 39.95, maxZ: 42.45 },
   { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   wcCollider('east-back', 22.85, 27.2, 29.5, wcEndZ),
-  wcCollider('north-end', 20.1, 22.9, 29.5, 30.22),
-  wcCollider('south-end', 20.1, 22.9, 36.18, wcEndZ),
-  ...COURTYARD_WC_STALLS.flatMap((stall, i) => {
-    const previous = COURTYARD_WC_STALLS[i - 1];
-    const start = previous ? previous.doorZ + previous.doorHalfWidth : stall.minZ;
-    const piers = [wcCollider('pier-' + i, 20.1, 20.28, start, stall.doorZ - stall.doorHalfWidth)];
-    if (i) piers.push(wcCollider('div-' + (i - 1) + i, 20.1, 22.9, stall.minZ - .08, stall.minZ));
-    return piers;
-  }),
-  wcCollider('pier-4', 20.1, 20.28, 36, 36.18),
+  wcCollider('north-end', 20.1, 22.9, 29.5, WC_FIRST.minZ),
+  wcCollider('south-end', 20.1, 22.9, WC_LAST.maxZ, wcEndZ),
+  ...WC_PIERS.map(([a, b], i) => wcCollider('pier-' + i, 20.1, 20.28, a, b)),
+  ...COURTYARD_WC_STALLS.slice(1).map((stall, i) =>
+    wcCollider('div-' + i + (i + 1), 20.1, 22.9, COURTYARD_WC_STALLS[i].maxZ, stall.minZ)
+  ),
 ];
 
 export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_WC_STALLS.map(
@@ -1742,7 +1763,7 @@ function getActiveCollidersForGround(
 
 export function getActiveLabColliders(
   glassDoorOpen = false,
-  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  courtyardWcDoorsOpen: readonly boolean[] = [],
   currentGroundY = 0,
   ignoreColliderIds?: ReadonlySet<string>,
   currentX = 0,
@@ -1769,7 +1790,7 @@ export function findOverlappingParkedCarColliderIds(
   groundY = 0,
   pad = 0.35
 ): string[] {
-  const active = getActiveLabColliders(false, [false, false, false, false], groundY, undefined, x, z);
+  const active = getActiveLabColliders(false, [], groundY, undefined, x, z);
   const matched: string[] = [];
   for (let i = 0; i < active.length; i += 1) {
     const c = active[i];
@@ -1915,7 +1936,7 @@ export function getClimbableSurfaceY(
   radius: number = PLAYER_RADIUS,
   playerFeetY = 0,
   glassDoorOpen = false,
-  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  courtyardWcDoorsOpen: readonly boolean[] = [],
   currentGroundY = 0,
   ignoreColliderIds?: ReadonlySet<string>
 ): number | null {
@@ -1952,7 +1973,7 @@ export function resolvePlayerMovement(
   radius: number = PLAYER_RADIUS,
   colliders: readonly AabbCollider2D[] = LAB_COLLIDERS,
   glassDoorOpen = false,
-  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  courtyardWcDoorsOpen: readonly boolean[] = [],
   currentGroundY = 0,
   ignoreColliderIds?: ReadonlySet<string>,
   playerFeetY?: number
@@ -2021,7 +2042,7 @@ export function findSafeDismountPosition(
   fallbackX: number,
   fallbackZ: number,
   glassDoorOpen = false,
-  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  courtyardWcDoorsOpen: readonly boolean[] = [],
   currentGroundY = 0,
   radius: number = PLAYER_RADIUS
 ): { x: number; z: number } {

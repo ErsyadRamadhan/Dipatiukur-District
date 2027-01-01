@@ -4,7 +4,8 @@ from dago_kit import (A, B, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, d
                       graphic, label, leaves, letters, lots, panel, part, plant, pos, roof, row,
                       shade, solid, tree, tube)
 from du_blender import artwork
-from juanda_street import ball, bench, dark_glass, facing, plot, strip, walk, wall
+from juanda_street import ball, bench, dark_glass, facing, oriented_site, plot, strip, walk, wall
+
 
 # Chainage of the Juanda junction and the direction of incoming Dipati Ukur.
 CROSS = 1531.586
@@ -58,11 +59,16 @@ def banner(x,y,h,w,i,angle):
         for u in [-w/2,w/2]:
             block(u,0,(h+.546)/2,.064,.083,h+.657,M)
         block(0,0,.427+h/2,w,.083,h,'b2532d' if i==0 else '344977')
-        artwork('taman-pasupati-Spanduk'+str(i+1),'pasupati-spanduk.png',
+        artwork('pulau-du-Spanduk'+str(i+1),'pasupati-spanduk.png',
                 [pos(u,-.053,.427+v) for u,v in [(-w/2,0),(w/2,0),(w/2,h),(-w/2,h)]],
                 [(u/822,1-v/642) for u,v in corners[i]])
     # The supports follow the diagonal on the island, leaving the kerb clear.
     solid(x,y,w+.063,.127,angle)
+
+
+def du_point(base, t, d):
+    """Distance from the garden tangent and setback from the DU curb."""
+    return base[0]-DU_X*t+DU_Y*d, base[1]-DU_Y*t-DU_X*d
 
 
 def bca_corner():
@@ -211,24 +217,15 @@ def bca_corner():
             leaves(*led_point((5.656+.389*i)*side,wall_offset+.754),1.639,.93,.949)
     for u,v,h in [(1493.117,1.372,1.781),(1493.475,2.84,1.964),(1493.721,4.279,1.715)]:
         leaves(u,v,1.058,1.152,h*.612)
-    # Billboard cluster by the left turn and the .bdg mark in the pocket park.
-    banner(1499.36,18.69,3.093,2.045,0,2.065)
-    banner(1497.8,21.34,3.855,2.477,1,2.168)
-    for j in range(9):
-        u=1500.34-.372*j
-        v=17.71+.545*j
-        leaves(u,v,.212,.455,.242)
+    # The bank side has the LED in its garden and an open path to the warungs.
+    end=curve[-1]
+    for j in range(10):
+        u,v=du_point(end,.92+.567*j,3.825+.09*sin(j))
+        leaves(u,v,.263,.482,.329)
         if j%2==0:
-            plant(u,v,.557,.038,False)
-    for i,t in enumerate('.bdg'):
-        with facing(1496.75-.677*i,18.61+1.011*i,.042,2.168):
-            block(0,0,1.354,1.133,.322,2.743,'cb682f')
-            label(t,0,-.189,1.671,.62,.991 if i else .581,CREAM)
-            for z in [.234,.458,.689]:
-                block(0,-.166,z,1.124,.081,.102,N)
-    solid(1495.734,20.127,4.786,.343,2.168)
+            plant(u,v,.67,.038,False)
     for x,y,h in [(1489.3,3.5,11.119),(1493.37,2.84,13.539),
-                  (1492.5,21.2,14.237),(1494.74,23.47,11.547)]:
+                  (1492.5,21.2,7.239),(*du_point(end,7.132,6.396),8.824)]:
         tree(x,y,h)
         leaves(x,y,h*.663,3.641,2.842)
     bench(1491.045,-2.452)
@@ -247,6 +244,130 @@ def bca_corner():
         v=-front+.67*sin(i*pi/4)
         block(u,v,14.864,.32,.32,.192,D)
         block(u,v,14.714,.241,.227,.063,'fff6da')
+    return end
+
+def path_strip(points,width,z,color,kerb=False):
+    """Short painted segments follow the actual outline, including the tight tip."""
+    index=0
+    for (x,y),(u,v) in zip(points,points[1:]):
+        span=hypot(u-x,v-y)
+        count=max(1,round(span/.71)) if kerb else 1
+        for j in range(count):
+            t=(j+.5)/count
+            with facing(x+(u-x)*t,y+(v-y)*t,z,atan2(v-y,u-x)):
+                if kerb:
+                    block(0,0,0,span/count+.009,width,.209,BLACK if index%2 else W)
+                else:
+                    block(0,0,0,span+.031,width,.007,color)
+            index+=1
+
+
+def road_dividers(stop):
+    # Alternating battered precast barriers, with a low foot and a narrow flared head.
+    for i,x in enumerate(row(.48,15.54,7)):
+        cross=[(-.28,-.082),(.28,-.082),(.28,.057),(.124,.202),(.09,.521),
+               (-.09,.521),(-.124,.202),(-.28,.057)]
+        pts=[pos(x+u,-6.4+v,z) for u in (-1.067,1.067) for v,z in cross]
+        faces=[(j,(j+1)%8,(j+1)%8+8,j+8) for j in range(8)]
+        part('Median beton',pts,faces+[tuple(reversed(range(8))),tuple(range(8,16))],
+             ['838177','938f87','7b7d76'][i%3])
+        for s in (-1,1):
+            block(x+s*.852,-6.4,.526,.123,.178,.012,'b3ad98')
+            block(x+s*1.073,-6.4,.392,.014,.118,.088,'eec356')
+        solid(x,-6.4,2.153,.546)
+    for s in (-1,1):
+        block(.315,-6.4+s*.534,-.053,17.34,.113,.009,CREAM)
+        block(stop,-6.4+s*3.403,-.051,.242,5.312,.012,W)
+        for d in row(-6.4+s*3.43,5.51,8):
+            block(-12.493,d,-.051,2.751,.325,.012,'f5f2e7')
+    # A keep-left disc and clipped shrubs at the nose, just before the crossing.
+    x=-8.16
+    tube('Rambu',(x,-6.4,0),(x,-6.4,2.72),.044,STEEL,8)
+    with facing(x,-6.4,2.558,pi/2):
+        tube('Pelat',(0,-.039,0),(0,.039,0),.486,'8e9499',24)
+        disc('Biru',0,-.043,0,.454,.454,'1356a2')
+        graphic('Ikuti kiri',-.052,[(-.325,-.124),(-.137,.213),(-.085,.071),
+                                     (.243,.203),(.307,.046),(-.03,-.087),(.023,-.218)],W)
+    for x in (-7.6,-8.1,-8.66,-9.19,-9.74):
+        leaves(x,-6.401,.251,.321,.32)
+
+
+def traffic_island(base):
+    """Separate DU's bank-side lane from its curving slip lane under Pasupati."""
+    angle=atan2(-DU_Y,-DU_X)
+    # Reserve a separate area for the refuge, so the signs and their locations
+    # stream together, independently of the garden across the carriageway.
+    x,y=du_point(base,-18,-27)
+    plot('pulau-du',x-17,x+17,depth=21,pavement=False)
+    lot=lots[-1]
+    lot['side']=dict(back=round(y,5),angle=round(angle,8),start=-35,end=-1)
+    # Extend only the outside of the curve beyond the regular 12.8 m road.
+    edge=[(-11.3,-12.8),(-14.7,-12.94),(-16.98,-13.41),(-19.32,-14.53),
+          (-20.98,-16.28),(-23.85,-20.45),(-26.16,-23.55),(-28.31,-25.19),
+          (-31.24,-26.11),(-36.77,-26.29),(-42.16,-26.28)]
+    slip=edge+[(-32.06,-12.67)]
+    lot['slip']=[[round(a,4),round(b,4)] for a,b in (du_point(base,*p) for p in slip)]
+    # The through lanes remain clear for two-way traffic. The lower refuge
+    # separates the flared left turn from the exit under the second span.
+    lot['stopLine']=-10.455
+    upper=[(-7.16,-6.4),(-7.61,-6.067),(-12.42,-5.995),(-16.28,-5.672),
+           (-20.92,-5.397),(-23.29,-5.47),(-24.59,-5.627),(-25.665,-5.983),
+           (-26.038,-6.496)]
+    lower=[(-25.781,-6.969),(-25.15,-7.283),(-23.47,-7.416),(-19.04,-7.42),
+           (-17.31,-7.319),(-14.07,-6.971),(-10.55,-6.846),(-7.63,-6.708)]
+    ring=upper+lower
+    wedge=[(-23.718,-11.659),(-25.186,-11.779),(-26.726,-12.437),
+           (-28.545,-14.051),(-29.742,-16.212),(-30.378,-19.044),
+           (-30.572,-20.444),(-29.369,-20.11),(-27.794,-17.919),
+           (-25.665,-14.503),(-23.619,-12.228)]
+    with oriented_site(*base,angle):
+        part('Aspal belokan',[pos(*p,-.066) for p in slip],[tuple(reversed(range(len(slip))))],'545456')
+        path_strip(edge,.198,-.011,None,True)
+        path_strip([(x-.194,y+.239) for x,y in edge],.103,-.051,W)
+        path_strip(ring+ring[:1],.182,.006,None,True)
+        path_strip([(x-.241,y+.184) for x,y in upper[1:]],.104,-.049,W)
+        path_strip([(x+.24,y-.206) for x,y in lower],.101,-.048,W)
+        part('Pulau hijau',[pos(*p,.077) for p in ring],[tuple(range(len(ring)))],'647444')
+        path_strip(wedge+wedge[:1],.186,.008,None,True)
+        path_strip([(x+.155,y-.24) for x,y in wedge[7:]],.106,-.056,W)
+        part('Pemisah belokan',[pos(*p,.077) for p in wedge],[tuple(range(len(wedge)))],'697946')
+        road_dividers(lot['stopLine'])
+        for j in range(16):
+            leaves(-14.74-j*.671,-6.313+.241*sin(j*.191),.186,.352,.221)
+        for j in range(8):
+            leaves(-25.16-.642*j,-12.486-.88*j,.214,.457,.271)
+        for u,v in [(-16.73,-6.873),(-17.17,-6.932),(-17.61,-6.966)]:
+            for i in range(5):
+                tube('Patok',(u,v,.061+.192*i),(u,v,.253+.192*i),.06,BLACK if i%2==0 else A,7)
+        for u,v,h in [(-24.261,-6.602,5.586),(-20.067,-6.923,5.142),(-27.385,-14.551,5.644)]:
+            tree(u,v,h)
+            leaves(u,v,h*.777,1.959,1.311)
+        # Plastic chevrons line the bottom of the island, clear of the left turn.
+        for j in range(3):
+            u,v=-29.26-1.226*j,-20.96-.342*j
+            with facing(u,v,0,.248):
+                block(0,0,.047,1.106,.509,.222,'d34523')
+                block(0,0,.353,1.068,.319,.537,'fa522d')
+                for t in row(0,.837,4):
+                    block(t,0,.512,.176,.338,.133,A)
+                    box('Chevron',t,0,.512,.071,.35,.134,BLACK,lean=(.058,0))
+            solid(u,v,1.1,.49,.248)
+        # The small .bdg columns sit beyond the slip lane, behind the posters.
+        for i,t in enumerate('.bdg'):
+            u,v=-12.406-1.263*i,-18.32-.151*i
+            with facing(u,v,.042,pi+.118):
+                block(0,0,1.354,1.133,.322,2.743,'cb682f')
+                label(t,0,-.189,1.671,.62,.991 if i else .581,CREAM)
+                for z in (.234,.458,.689):
+                    block(0,-.166,z,1.124,.081,.102,N)
+            solid(u,v,1.133,.322,pi+.118)
+    banner(*du_point(base,-18.834,-6.631),3.093,2.045,0,angle+pi-.092)
+    banner(*du_point(base,-21.844,-6.674),3.855,2.477,1,angle+pi+.224)
+    with oriented_site(*base,angle):
+        solid(-11.49,-6.41,8.42,.576)
+        solid(-20.51,-6.438,9.724,1.221)
+        solid(-28.433,-15.941,5.486,1.11,1.032)
+        solid(-25.432,-12.659,2.35,.672,.667)
 
 
 def parapet_tile(i):
@@ -385,6 +506,17 @@ def backdrop():
             shade_tree(x,d,12.892+1.93*cos(x))
         for d in [44.982,53.628,62.321,71.774]:
             shade_tree(1547.248+2.28*sin(d),d*s,12.5+2.15*cos(d))
+    # Looking through the columns from the ITB fence, the opposite tree
+    # belt and low roofs break up the gap between the two distant rows.
+    for i,x in enumerate((1557.3,1568.7,1580.4,1592.3)):
+        v=53.6+3.5*i-front
+        block(x,v,2.521,11.732,8.61,5.339,('b3afa2','bbb7ac')[i%2])
+        roof(x,v,5.211,12.707,9.214,2.139,'735b53' if i%2 else '544d47')
+        for z in (1.421,3.888):
+            dark_glass(x,v-4.381,z,10.591,1.726,9,'8f9284')
+        for j in (-1,1):
+            shade_tree(x+j*2.94,v+front-7.029+1.4*sin(i+j),10.622+2.45*cos(i*2.47+j))
+            leaves(x+j*2.94,v-7.703,1.044,3.324,1.342+.215*j)
     with facing(1584.578,-4.569-front,0,-pi/2-.086):
         for i in range(7):
             block(0,2.5+5*i,-.146,18.866,5,.138,'48484b')

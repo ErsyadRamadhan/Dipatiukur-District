@@ -61,6 +61,7 @@ import { getDesk } from './utp/desk';
 import {
   DIPATI_UKUR_SHIFT_X,
   LAB_FLOOR_Y,
+  COURTYARD_WC_STALLS,
   LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PARKED_BIKE_COLLIDER_IDS,
@@ -355,6 +356,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   COURTYARD_WC_DOOR_1: 3,
   COURTYARD_WC_DOOR_2: 3,
   COURTYARD_WC_DOOR_3: 3,
+  COURTYARD_WC_DOOR_4: 3,
   HITS_RADIO_CONSOLE: 2,
   COURTYARD_KELAS_SEAT: 3,
   COURTYARD_KIOS_PRINT: 2,
@@ -544,21 +546,13 @@ function buildRoomInteractableHint(
     case 'LAB_EXIT_PORTAL':
       return '[Klik / E / B] Pergi ke Betuah';
     case 'COURTYARD_WC_DOOR_0':
-      return lab.courtyardWcDoorsOpen[0]
-        ? '[Klik / E] Tutup Pintu WC Pria 1'
-        : '[Klik / E] Buka Pintu WC Pria 1';
     case 'COURTYARD_WC_DOOR_1':
-      return lab.courtyardWcDoorsOpen[1]
-        ? '[Klik / E] Tutup Pintu WC Pria 2'
-        : '[Klik / E] Buka Pintu WC Pria 2';
     case 'COURTYARD_WC_DOOR_2':
-      return lab.courtyardWcDoorsOpen[2]
-        ? '[Klik / E] Tutup Pintu WC Wanita 1'
-        : '[Klik / E] Buka Pintu WC Wanita 1';
     case 'COURTYARD_WC_DOOR_3':
-      return lab.courtyardWcDoorsOpen[3]
-        ? '[Klik / E] Tutup Pintu WC Wanita 2'
-        : '[Klik / E] Buka Pintu WC Wanita 2';
+    case 'COURTYARD_WC_DOOR_4': {
+      const stall = COURTYARD_WC_STALLS[Number(part.slice(-1))];
+      return `[Klik / E] ${lab.courtyardWcDoorsOpen[stall.index] ? 'Tutup' : 'Buka'} Pintu ${stall.label}`;
+    }
     case 'HITS_RADIO_CONSOLE': {
       const st = getHitsRadioStation(lab.hitsRadioStation);
       return `[Klik / E] Mixer Hits Radio 103.9 FM (${st.name} → Ganti Siaran)`;
@@ -4340,13 +4334,8 @@ export class LabSceneEngine {
       lab.teleportToLocation('BETUAH');
       return;
     }
-    if (
-      part === 'COURTYARD_WC_DOOR_0' ||
-      part === 'COURTYARD_WC_DOOR_1' ||
-      part === 'COURTYARD_WC_DOOR_2' ||
-      part === 'COURTYARD_WC_DOOR_3'
-    ) {
-      const idx = Number(part.slice(-1)) as 0 | 1 | 2 | 3;
+    if (part.startsWith('COURTYARD_WC_DOOR_')) {
+      const idx = COURTYARD_WC_STALLS[Number(part.slice(-1))].index;
       const nextOpen = !lab.courtyardWcDoorsOpen[idx];
       soundEngine.playDoorAction(nextOpen);
       lab.setCourtyardWcDoorOpen(idx, nextOpen);

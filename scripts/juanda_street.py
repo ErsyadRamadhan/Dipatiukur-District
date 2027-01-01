@@ -2,11 +2,11 @@
 from contextlib import contextmanager
 import json
 from math import ceil, cos, pi, sin, tau
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 import du_blender as model
-from dago_kit import (ROOT, A, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, disc, export, front,
+from dago_kit import (ROOT, A, C, D, F, G, H, K, L, M, N, R, S, T, W, block, box, crown_mesh, disc, export, front,
                       graphic, lantern, leaves, letters, lots, panel, part, plant, pos, row,
                       section, shade, solid, tube)
 
@@ -23,6 +23,47 @@ def facing(x, y, z, yaw, flat=False):
         yield
     finally:
         model.base, model.u, model.v, model.up = saved
+
+
+@contextmanager
+def oriented_site(x, back, angle):
+    """Align a group of structures and their footprints to the same site axes.
+
+    Apply a rigid transform after modelling so that objects with their own
+    facing (doors, signs, bikes) stay aligned. The exporter batches vertex
+    positions, so bake rotation into unique meshes but keep crowns linked.
+    """
+    lot = lots[-1]
+    keys = ('solids', 'buildings', 'cars', 'crowns')
+    start = {key: len(lot.get(key, ())) for key in keys}
+    first = len(model.parts)
+    origin = model.base.copy()
+    previous = set(model.collection.objects)
+    yield
+    rotation = Matrix.Rotation(angle, 4, 'Z')
+    target = origin + Vector((x, back, 0))
+    for obj, _ in model.parts[first:]:
+        obj.location = target + rotation @ (obj.location - origin)
+        obj.data.transform(rotation)
+    for obj in model.collection.objects:
+        if obj not in previous and obj.data == crown_mesh:
+            obj.location = target + rotation @ (obj.location - origin)
+            obj.rotation_euler.z += angle
+
+    c, s = cos(angle), sin(angle)
+    def point(a, b):
+        return round(x + c*a - s*b, 3), round(back + s*a + c*b, 3)
+
+    for key in keys:
+        for item in lot.get(key, ())[start[key]:]:
+            if key in ('buildings', 'cars'):
+                item['x'], item['back'] = point(item['x'], item['back'])
+                item['yaw'] = round(item.get('yaw', 0) + angle, 6)
+            else:
+                item[:2] = point(*item[:2])
+                if len(item) == 4:
+                    item.append(0)
+                item[-1] = round(item[-1] + angle, 6)
 
 
 def strip(name, x0, x1, y, depth, z, color):

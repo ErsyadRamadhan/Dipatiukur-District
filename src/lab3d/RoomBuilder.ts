@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { polishedFloor } from './floorMaterial';
 import type { CabinetItemId, GraphicsQuality, InteractablePart } from '../store/useLabStore';
 import { createAcRemoteModel } from './AcRemoteModel';
+import { labPlate } from './labWestPaint';
 import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
@@ -660,7 +661,8 @@ export function buildLabRoom(
   // Opaque satin frosted white architectural glass with clearcoat sheen
   const glassDoorMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xf1f5f9,
+      color: 0xc1dcdb,
+      emissive: 0x30413f,
       transparent: false,
       roughness: 0.2,
       metalness: 0.08,
@@ -714,6 +716,15 @@ export function buildLabRoom(
   transomGlass.rotation.y = Math.PI;
   transomGlass.position.set(doorX, 2.37, doorZ - 0.052);
   doorGroup.add(topHeader, transomBar, transomGlass);
+  const entranceLabel = labPlate(['RUANG', 'LAB. HARDWARE']);
+  const roomNumber = labPlate(['609']);
+  const plate = (texture: THREE.Texture | null, w: number, h: number) =>
+    new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)),
+      trackMat(new THREE.MeshBasicMaterial({ map: texture, color: texture ? 0xffffff : 0x173981 })));
+  const entranceSign = plate(entranceLabel, .65, .238);
+  entranceSign.name = 'LabHardwareTransom';
+  entranceSign.position.set(doorX, 2.37, doorZ - .012);
+  doorGroup.add(entranceSign);
 
   // Hinged Glass Door Leaf Pivot (hinged on left jamb, opens outward into exterior corridor)
   const glassDoorPivot = new THREE.Group();
@@ -722,6 +733,10 @@ export function buildLabRoom(
   const hingeZ = doorZ - 0.055;
   glassDoorPivot.position.set(hingeX, 0, hingeZ);
   const leafOffset = doorX - hingeX;
+  const label609 = plate(roomNumber, .235, .09);
+  label609.name = 'LabDoor609';
+  label609.position.set(leafOffset, 1.928, .008);
+  glassDoorPivot.add(label609);
 
   const stileGeo = trackGeo(new THREE.BoxGeometry(0.055, 2.12, 0.05));
   const leafLeftStile = new THREE.Mesh(stileGeo, aluDarkMat);
@@ -2263,6 +2278,8 @@ export function buildLabRoom(
       acDisplay.texture?.dispose();
       acMistTexture?.dispose();
       mcbLabelTexture?.dispose();
+      entranceLabel?.dispose();
+      roomNumber?.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },
