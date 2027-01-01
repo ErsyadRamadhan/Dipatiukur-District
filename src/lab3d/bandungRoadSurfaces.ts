@@ -687,10 +687,14 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
           }
           if (side === -1) {
             if (seg === PASUPATI_TURN.pagerToPenata || seg === PASUPATI_TURN.penataToLuhur) curbEnd = 0;
-            if (seg === PASUPATI_TURN.luhurToWasid) curbEnd = PASUPATI_TURN.hotelEnd;
+            if (seg === PASUPATI_TURN.luhurToWasid || seg === PASUPATI_TURN.singaToWasid) curbEnd = 0;
           }
-          if (seg === PASUPATI_TURN.penata) {
-            const start = side === 1 ? PASUPATI_TURN.penataReturn : PASUPATI_TURN.shuttleReturn;
+          const turn = PASUPATI_TURN;
+          let start = 0;
+          if (seg === turn.penata) start = side === 1 ? turn.penataReturn : turn.shuttleReturn;
+          if (seg === turn.wasid) start = side === 1 ? turn.wasidEast : turn.wasidWest;
+          if (seg === turn.singa && side === 1) start = turn.singaReturn;
+          if (start > 0) {
             spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, start) }))
               .filter(span => span.endM > span.startM);
           }

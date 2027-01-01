@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { DAGO_BORROMEUS_LOTS, DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_GANESHA_LOTS, DAGO_LOTS, DAGO_PARK, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { DAGO_BORROMEUS_LOTS, DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SINGA_LOTS, DAGO_GANESHA_LOTS, DAGO_LOTS, DAGO_PARK, DAGO_PASUPATI_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, queryBandungRoadSurface } from './BandungRoadNetwork';
 import { isDagoWest, type DagoStrip } from './dagoLayout';
 import type { createDagoSurfaceDetail } from './DagoSurfaceDetail';
 import { createTreeCrown, createTreeMaterial } from './TreeAssets';
@@ -20,6 +20,7 @@ export function buildDagoFrontages(sidewalkY: number, model: DagoStrip = 'Dago-J
     'Dago-Borromeus': [DAGO_BORROMEUS_LOTS, 'Juanda • Borromeus – Hasanudin'],
     'Dago-Pasupati': [DAGO_PASUPATI_LOTS, 'Juanda • Hasanudin – Pasupati'],
     'Dago-Dipati': [DAGO_DIPATI_LOTS, 'Dipati Ukur • ITB – Penata Yudha'],
+    'Dago-Singa': [DAGO_SINGA_LOTS, 'Dipati Ukur � Puri Gardenia � Singa Perbangsa'],
     'Dago-Gardenia': [DAGO_GARDENIA_LOTS, 'Dipati Ukur • Penata Yudha – Puri Gardenia'],
   } as const)[model];
   const group = new THREE.Group();

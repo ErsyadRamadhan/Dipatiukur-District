@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
   BANDUNG_BUILDING_FOOTPRINTS, DAGO_LOTS, DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING,
-  DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
+  DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SINGA_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
   getBandungRoadZoneLabel, getDagoGroundOffset, LIKMI_STOP, PASUPATI_TURN,
   queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
@@ -185,7 +185,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       'pulau-du', 'warung-bca', 'haji-deno', 'sinar-warisan', 'kozi-du', 'gacoan-du', 'madtari-du',
       'laanor-du', 'dendeng-balado', 'co-co', 'mara-fm', 'tutor-time', 'pasupati-pier',
     ]);
-    for (const lot of [...lots, ...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS].filter(l => l.title)) {
+    for (const lot of [...lots, ...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS].filter(l => l.title)) {
       const pois = BANDUNG_LANDMARKS.filter(l => l.id === lot.id);
       expect(pois, lot.id).toHaveLength(1);
       expect(pois[0]).toMatchObject(lot.entrance);
@@ -299,6 +299,34 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       for (const side of [-1, 1]) {
         drive(Array.from({ length: Math.floor(length * 2) + 1 },
           (_, i) => onLane(seg, start + i * .5, side * seg.halfWidth / 2)));
+      }
+    }
+  });
+
+  it('joins the hotel, shop lots and both Wasid and Singa kerb returns within a millimetre', () => {
+    const { wasid, singa, luhurToWasid, singaToWasid } = PASUPATI_TURN;
+    const [villa, print, terminal, coffee, rabbani] = DAGO_SINGA_LOTS;
+    const edge = (lot: typeof villa, side: number) => ({
+      x: lot.front.x + side * Math.cos(lot.parcel.rotY) * lot.parcel.width / 2,
+      z: lot.front.z - side * Math.sin(lot.parcel.rotY) * lot.parcel.width / 2,
+    });
+    const joined = (a: Point, b: Point) => expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(.001);
+    joined(edge(DAGO_GARDENIA_LOTS.at(-1)!, -1), edge(villa, 1));
+    joined(edge(villa, -1), edge(print, 1));
+    joined(edge(terminal, -1), edge(coffee, 1));
+    joined(edge(coffee, -1), edge(rabbani, 1));
+    for (const [lot, seg, sign] of [[print, wasid, 1], [terminal, wasid, -1], [rabbani, singa, 1]] as const) {
+      const arc = lot.corner!;
+      joined(edge(lot, -sign), arc[1]);
+      const end = arc.at(-1)!;
+      expect((end.x - seg.ax) * seg.normX + (end.z - seg.az) * seg.normZ).toBeCloseTo(sign * seg.halfWidth, 4);
+      expect(surface({ x: (arc[0].x + arc[11].x) / 2, z: (arc[0].z + arc[11].z) / 2 }).onRoad).toBe(true);
+    }
+    for (const seg of [wasid, singa, luhurToWasid, singaToWasid]) {
+      const distance = seg === singaToWasid ? seg.length : 40;
+      for (const side of [-1, 1]) {
+        drive(Array.from({ length: Math.floor(distance * 2) + 1 },
+          (_, i) => onLane(seg, i * .5, side * seg.halfWidth / 2)));
       }
     }
   });

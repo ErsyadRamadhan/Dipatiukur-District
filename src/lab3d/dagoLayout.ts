@@ -3,6 +3,7 @@ import eastPlan from './dagoLots.json';
 import hospitalPlan from './dagoBorromeusLots.json';
 import pasupatiPlan from './dagoPasupatiLots.json';
 import dipatiPlan from './dagoDipatiLots.json';
+import singaPlan from './dagoSingaLots.json';
 import gardeniaPlan from './dagoGardeniaLots.json';
 import ganeshaPlan from './dagoGaneshaLots.json';
 import tamanPlan from './dagoTamanLots.json';
@@ -15,7 +16,7 @@ const plans = {
   'Dago-Juanda': eastPlan, 'Dago-Barat': westPlan,
   'Dago-Ganesha': ganeshaPlan, 'Dago-Taman': tamanPlan,
   'Dago-Borromeus': hospitalPlan, 'Dago-Pasupati': pasupatiPlan,
-  'Dago-Dipati': dipatiPlan, 'Dago-Gardenia': gardeniaPlan,
+  'Dago-Dipati': dipatiPlan, 'Dago-Gardenia': gardeniaPlan, 'Dago-Singa': singaPlan,
 };
 export type DagoStrip = keyof typeof plans;
 
@@ -26,12 +27,13 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
   const west = isDagoWest(strip);
   const plan = plans[strip];
   const sign = west ? -1 : 1;
-  // The Gardenia file has its own local origin at the Penata intersection.
-  // Its second tangent is already baked into both the models and their plan.
+  // These DU models bake the bends around their own junction origins.
   const gardenia = strip === 'Dago-Gardenia';
-  const road = segments.filter(s => gardenia
-    ? s.roadId === 'dipati-ukur-south' && s.toNodeId === 'DU_H_WASID'
-    : s.roadId === 'ir-h-juanda');
+  const road = segments.filter(s => {
+    if (strip === 'Dago-Singa') return s.roadId === 'dipati-ukur-south' && s.fromNodeId === 'DU_WASID_N';
+    if (gardenia) return s.roadId === 'dipati-ukur-south' && s.toNodeId === 'DU_H_WASID';
+    return s.roadId === 'ir-h-juanda';
+  });
   let index = 0;
   let start = gardenia ? -road[0].length : 0;
   type Parcel = {
@@ -153,7 +155,7 @@ export function pasupatiTurn(
   ];
   const penataLot = opposite.find(lot => lot.id === 'penata-yudha')!;
   const terminal = opposite.find(lot => lot.id === 'shuttle-penata')!;
-  const turns = [polygon, slip, penataLot.corner!, terminal.corner!].map(vertices => ({
+  const turns = [polygon, slip, ...opposite.flatMap(lot => lot.corner ? [lot.corner] : [])].map(vertices => ({
     vertices,
     minX: Math.min(...vertices.map(p => p.x)), maxX: Math.max(...vertices.map(p => p.x)),
     minZ: Math.min(...vertices.map(p => p.z)), maxZ: Math.max(...vertices.map(p => p.z)),
@@ -168,6 +170,10 @@ export function pasupatiTurn(
   const penataReturn = penataLot.side!.returnLength!;
   const penataToLuhur = terminal.segment;
   const luhurToWasid = segments.find(s => s.roadId === du.roadId && s.toNodeId === penataToLuhur.fromNodeId)!;
+  const singaToWasid = segments.find(s => s.roadId === du.roadId && s.toNodeId === luhurToWasid.fromNodeId)!;
+  const wasid = segments.find(s => s.roadId === 'h-wasid' && s.fromNodeId === luhurToWasid.fromNodeId)!;
+  const singa = segments.find(s => s.roadId === 'singa-perbangsa' && s.fromNodeId === singaToWasid.fromNodeId)!;
+  const returnLength = (id: string) => opposite.find(lot => lot.id === id)!.side!.returnLength!;
   // Measure the hotel driveway's far edge on the second tangent.
   const hotel = opposite.find(lot => lot.id === 'puri-gardenia')!;
   const hotelEnd = (hotel.front.x - luhurToWasid.ax) * luhurToWasid.dirX +
@@ -181,6 +187,8 @@ export function pasupatiTurn(
   const tutorCorner = tutor.returnLength!;
   const tutorSidewalk = tutorCorner + continuation.sidewalkWidth * dot / cross;
   return {
+    singaToWasid, wasid, singa, singaReturn: returnLength('rabbani'),
+    wasidEast: returnLength('kip-bingsu'), wasidWest: returnLength('kencana-pajajaran'),
     penataToLuhur, luhurToWasid, hotelEnd, shuttleReturn: terminal.side!.returnLength!,
     segment, du, continuation, pagerToPenata, penata, penataReturn, tutorCorner, tutorSidewalk, kyai, kyaiCorner: tutor.start,
     sideLength, kyaiLength, slipStart: turnStart, bridge, southStart, signal, local,
