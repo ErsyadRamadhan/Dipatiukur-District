@@ -2,6 +2,7 @@ import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BANDUNG_NODES, MONJU_FRAME } from './BandungRoadNetwork';
+import monjuApproach from './monjuApproach.json';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
 export interface MonjuOuterPerimeterOptions {
@@ -21,6 +22,7 @@ export interface MonjuOuterPerimeterResult {
  * (exported for integrator colliders and regression tests).
  */
 export const MONJU_OUTER_GATES = {
+  northParking: { minLz: monjuApproach.entry[0], maxLz: monjuApproach.entry[1] },
   mainVehicle: { minLz: 104.5, maxLz: 111.5 },
   southPedestrian: { minLz: 131.0, maxLz: 135.0 },
 } as const;
@@ -149,63 +151,6 @@ function createSarnafilRoofGeometry(
         );
       }
     }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Builds an arching tropical banana frond (`pohon pisang`) extending along local +Z
- * from stem base (0,0,0) with graceful upward curve and drooping tip.
- */
-function createBananaLeafGeometry(length: number, width: number): THREE.BufferGeometry {
-  const segs = 4;
-  const hw = width * 0.5;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-
-  const profileY = (t: number): number => Math.sin(t * Math.PI * 0.85) * length * 0.24 - t * t * length * 0.14;
-  const profileW = (t: number): number => {
-    if (t <= 0.08) return hw * (0.22 + (t / 0.08) * 0.78);
-    if (t >= 0.82) return hw * Math.max(0.08, 1 - ((t - 0.82) / 0.18) * 0.92);
-    return hw * (0.95 + 0.08 * Math.sin(t * Math.PI));
-  };
-
-  for (let i = 0; i < segs; i += 1) {
-    const t0 = i / segs;
-    const t1 = (i + 1) / segs;
-    const z0 = t0 * length;
-    const z1 = t1 * length;
-    const y0 = profileY(t0);
-    const y1 = profileY(t1);
-    const w0 = profileW(t0);
-    const w1 = profileW(t1);
-    const fold0 = w0 * 0.16;
-    const fold1 = w1 * 0.16;
-
-    // Left blade half (-X to midrib 0)
-    positions.push(
-      -w0, y0 - fold0, z0, 0, y0, z0, 0, y1, z1,
-      -w0, y0 - fold0, z0, 0, y1, z1, -w1, y1 - fold1, z1
-    );
-    uvs.push(
-      0, t0, 0.5, t0, 0.5, t1,
-      0, t0, 0.5, t1, 0, t1
-    );
-
-    // Right blade half (midrib 0 to +X)
-    positions.push(
-      0, y0, z0, w0, y0 - fold0, z0, w1, y1 - fold1, z1,
-      0, y0, z0, w1, y1 - fold1, z1, 0, y1, z1
-    );
-    uvs.push(
-      0.5, t0, 1, t0, 1, t1,
-      0.5, t0, 1, t1, 0.5, t1
-    );
   }
 
   const geo = new THREE.BufferGeometry();
@@ -636,67 +581,6 @@ export function buildMonjuOuterPerimeter(
     true
   );
 
-  // 1G. Sweeping Banana Leaf Texture (256x256, alphaTest 0.4)
-  const bananaLeafTex = makeTex(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      // Leaf blade shape
-      const grad = ctx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#3e7325');
-      grad.addColorStop(0.46, '#5c9a35');
-      grad.addColorStop(0.5, '#89b752');
-      grad.addColorStop(0.54, '#548e30');
-      grad.addColorStop(1, '#366820');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5, 4);
-      ctx.quadraticCurveTo(w * 0.96, h * 0.25, w * 0.92, h * 0.84);
-      ctx.quadraticCurveTo(w * 0.68, h * 0.98, w * 0.5, h - 4);
-      ctx.quadraticCurveTo(w * 0.32, h * 0.98, w * 0.08, h * 0.84);
-      ctx.quadraticCurveTo(w * 0.04, h * 0.25, w * 0.5, 4);
-      ctx.closePath();
-      ctx.fill();
-
-      // Parallel leaf veins
-      ctx.strokeStyle = 'rgba(28, 62, 16, 0.35)';
-      ctx.lineWidth = 1.6;
-      for (let y = 18; y < h - 18; y += 11) {
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5, y);
-        ctx.lineTo(w * 0.92, y + 7);
-        ctx.moveTo(w * 0.5, y);
-        ctx.lineTo(w * 0.08, y + 7);
-        ctx.stroke();
-      }
-      // Natural wind-splits along blade edges
-      ctx.globalCompositeOperation = 'destination-out';
-      for (const sy of [62, 118, 168, 208]) {
-        ctx.beginPath();
-        ctx.moveTo(w, sy);
-        ctx.lineTo(w * 0.66, sy + 5);
-        ctx.lineTo(w, sy + 9);
-        ctx.closePath();
-        ctx.fill();
-      }
-      for (const sy of [86, 148, 192]) {
-        ctx.beginPath();
-        ctx.moveTo(0, sy);
-        ctx.lineTo(w * 0.34, sy + 5);
-        ctx.lineTo(0, sy + 9);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      // Pale central midrib
-      ctx.fillStyle = '#97be5d';
-      ctx.fillRect(w * 0.5 - 3, 6, 6, h - 12);
-    },
-    false
-  );
-
-  // Shared materials (18 + up to 2 from signAtlas = 20 total <= 22!)
   const wroughtIronFenceMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -782,17 +666,6 @@ export function buildMonjuOuterPerimeter(
     })
   );
 
-  const bananaLeafMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: bananaLeafTex ? 0xffffff : 0x4d852d,
-      ...(bananaLeafTex ? { map: bananaLeafTex } : {}),
-      alphaTest: 0.4,
-      side: THREE.DoubleSide,
-      roughness: 0.72,
-      metalness: 0.02,
-    })
-  );
-
   const barkMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x544537,
@@ -868,117 +741,7 @@ export function buildMonjuOuterPerimeter(
   // =========================================================================
   const signAtlas = createSignAtlas(2048, 2048, 6);
 
-  const drawCorrugatedBase = (ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) => {
-    ctx.fillStyle = '#2c2f32';
-    ctx.fillRect(0, 0, w, h);
-    const ribs = 32;
-    const rw = w / ribs;
-    for (let i = 0; i < ribs; i += 1) {
-      const rx = i * rw;
-      ctx.fillStyle = 'rgba(0,0,0,0.34)';
-      ctx.fillRect(rx, 0, rw * 0.35, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(rx + rw * 0.55, 0, rw * 0.25, h);
-    }
-    // Weathered rust patches
-    for (let k = 0; k < 10; k += 1) {
-      const rx = hash01(seed + k * 7) * w;
-      const ry = hash01(seed + k * 13) * h;
-      const rr = 14 + hash01(seed + k * 19) * 34;
-      ctx.fillStyle = 'rgba(92, 54, 34, 0.22)';
-      ctx.beginPath();
-      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-
   const tiles = {
-    graffitiNorthPillar: signAtlas.addTile(192, 320, (ctx, w, h) => {
-      ctx.fillStyle = '#c8c5bc';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(72,70,64,0.22)';
-      ctx.fillRect(0, h * 0.72, w, h * 0.28);
-      ctx.save();
-      ctx.translate(w * 0.5, h * 0.5);
-      ctx.rotate(-0.08);
-      ctx.strokeStyle = '#141618';
-      ctx.lineWidth = 7;
-      ctx.font = '900 44px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeText('BOWO', 0, -40);
-      ctx.strokeText('BDG', 0, 18);
-      ctx.strokeText('2025', 0, 74);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-64, 96);
-      ctx.bezierCurveTo(-10, 114, 24, 84, 68, 108);
-      ctx.stroke();
-      ctx.restore();
-    }),
-
-    graffitiZincA: signAtlas.addTile(
-      384,
-      192,
-      (ctx, w, h) => {
-        drawCorrugatedBase(ctx, w, h, 11);
-        ctx.strokeStyle = 'rgba(232, 236, 240, 0.78)';
-        ctx.lineWidth = 5;
-        ctx.font = 'italic 900 66px sans-serif';
-        ctx.strokeText('RENO', 22, 116);
-        ctx.strokeStyle = 'rgba(205, 212, 218, 0.68)';
-        ctx.lineWidth = 4;
-        ctx.font = '900 54px sans-serif';
-        ctx.strokeText('DU-40', 206, 134);
-        ctx.beginPath();
-        ctx.arc(76, 138, 28, 0, Math.PI * 2);
-        ctx.stroke();
-      },
-      { doubleSide: true }
-    ),
-
-    graffitiZincB: signAtlas.addTile(
-      384,
-      192,
-      (ctx, w, h) => {
-        drawCorrugatedBase(ctx, w, h, 27);
-        ctx.strokeStyle = 'rgba(236, 240, 244, 0.82)';
-        ctx.lineWidth = 6;
-        ctx.font = '900 76px sans-serif';
-        ctx.strokeText('B E T', 18, 128);
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = 'rgba(215, 222, 228, 0.65)';
-        ctx.font = 'italic 700 42px sans-serif';
-        ctx.strokeText('MONJU', 220, 148);
-        ctx.beginPath();
-        ctx.moveTo(22, 154);
-        ctx.quadraticCurveTo(185, 132, 358, 162);
-        ctx.stroke();
-      },
-      { doubleSide: true }
-    ),
-
-    graffitiZincC: signAtlas.addTile(
-      384,
-      192,
-      (ctx, w, h) => {
-        drawCorrugatedBase(ctx, w, h, 43);
-        ctx.strokeStyle = 'rgba(225, 230, 234, 0.74)';
-        ctx.lineWidth = 4;
-        ctx.font = 'italic 700 46px sans-serif';
-        ctx.strokeText('ASLM', 26, 98);
-        ctx.font = '700 42px sans-serif';
-        ctx.strokeText('BANDUNG', 160, 144);
-        ctx.lineWidth = 2.5;
-        for (let i = 0; i < 6; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(40 + i * 54, 118);
-          ctx.lineTo(44 + i * 54, 166);
-          ctx.stroke();
-        }
-      },
-      { doubleSide: true }
-    ),
-
     metroJabarBusSign: signAtlas.addTile(
       192,
       192,
@@ -1618,88 +1381,6 @@ export function buildMonjuOuterPerimeter(
     });
   };
 
-  /** Tall lush tropical shade tree */
-  const addTropicalTree = (
-    lx: number,
-    lz: number,
-    trunkH: number,
-    crownR: number,
-    seed: number
-  ) => {
-    const leanX = (hash01(seed) - 0.5) * 0.12;
-    const leanZ = (hash01(seed + 1) - 0.5) * 0.12;
-    addCyl(
-      crownR * 0.065,
-      crownR * 0.11,
-      trunkH,
-      7,
-      barkMat,
-      lx,
-      trunkH * 0.5,
-      lz,
-      { rx: leanZ, rz: leanX, castShadow: true }
-    );
-    // 2 spreading upper limbs
-    for (let b = 0; b < 2; b += 1) {
-      const ang = seed * 2.1 + b * Math.PI + 0.4;
-      addCyl(
-        crownR * 0.035,
-        crownR * 0.055,
-        trunkH * 0.44,
-        6,
-        barkMat,
-        lx + Math.cos(ang) * crownR * 0.25,
-        trunkH * 0.85,
-        lz + Math.sin(ang) * crownR * 0.25,
-        { rx: Math.sin(ang) * 0.45, rz: -Math.cos(ang) * 0.45, castShadow: false }
-      );
-    }
-    // Multi-lobe organic foliage crown
-    const lobes = 5;
-    for (let i = 0; i < lobes; i += 1) {
-      const a = (i / lobes) * Math.PI * 2 + seed;
-      const dist = i === 0 ? 0 : crownR * (0.42 + hash01(seed + i * 5) * 0.22);
-      const r = crownR * (i === 0 ? 0.78 : 0.56 + hash01(seed + i * 9) * 0.18);
-      const hy = trunkH + (i === 0 ? crownR * 0.34 : (hash01(seed + i * 13) - 0.2) * crownR * 0.42);
-      pushGeo(
-        createBranchSpray(2 * r),
-        treeFoliage(foliageDarkMat),
-        lx + Math.cos(a) * dist,
-        hy,
-        lz + Math.sin(a) * dist,
-        { sx: 1.15, sy: 0.78, sz: 1.15, ry: a, castShadow: true }
-      );
-    }
-  };
-
-  /** Giant tropical banana tree cluster (`pohon pisang`) */
-  const addBananaCluster = (lx: number, lz: number, scale: number, seed: number) => {
-    const stems = 2;
-    for (let s = 0; s < stems; s += 1) {
-      const ox = (s === 0 ? 0 : (hash01(seed + 4) - 0.5) * 0.9) * scale;
-      const oz = (s === 0 ? 0 : (hash01(seed + 8) - 0.5) * 0.9) * scale;
-      const stemH = (2.6 + hash01(seed + s * 11) * 1.1) * scale;
-      addCyl(0.11 * scale, 0.17 * scale, stemH, 7, barkMat, lx + ox, stemH * 0.5, lz + oz, {
-        castShadow: true,
-      });
-      const fronds = 8;
-      for (let f = 0; f < fronds; f += 1) {
-        const yaw = (f / fronds) * Math.PI * 2 + hash01(seed + f * 3) * 0.4;
-        const pitch = -0.35 - hash01(seed + f * 7) * 0.42;
-        const fLen = (2.2 + hash01(seed + f * 13) * 0.85) * scale;
-        const fWid = (0.62 + hash01(seed + f * 17) * 0.18) * scale;
-        pushGeo(
-          createBananaLeafGeometry(fLen, fWid),
-          bananaLeafMat,
-          lx + ox,
-          stemH - 0.15 * scale,
-          lz + oz,
-          { rx: pitch, ry: yaw, castShadow: true }
-        );
-      }
-    }
-  };
-
   /** Static parked Indonesian scooter (vertex-colored bodywork -> 0 extra materials) */
   const addStaticScooter = (
     lx: number,
@@ -1846,96 +1527,9 @@ export function buildMonjuOuterPerimeter(
   };
 
   // =========================================================================
-  // 5. ZONE 1: NORTH TREED & GRAFFITI-BACKED FENCE (lz = 2.0 .. 36.0)
-  // =========================================================================
-  // North concrete corner pillar with black graffiti tag (Photo 1 far left)
-  addWhitePier(0.0, 2.0, 0.72, 2.45, 0.28, true);
-  addSignQuad(0.62, 1.65, tiles.graffitiNorthPillar, -0.37, 1.25, 2.0, -Math.PI / 2);
-
-  // Dark stone plinth + wrought-iron double-circle-ring fence
-  addWroughtIronStretch(2.38, 36.0, 2.8);
-
-  // Weathered dark corrugated zinc graffiti backing panels behind North fence (lx = +0.10)
-  const graffitiTiles = [tiles.graffitiZincA, tiles.graffitiZincB, tiles.graffitiZincC];
-  const zincPanels = 11;
-  const zincStart = 4.6;
-  const zincSpan = 35.6 - zincStart;
-  const zincPanelW = zincSpan / zincPanels;
-  for (let i = 0; i < zincPanels; i += 1) {
-    const pz = zincStart + (i + 0.5) * zincPanelW;
-    const panelH = 1.82 + (i % 3 === 1 ? 0.06 : 0);
-    addSignQuad(
-      zincPanelW - 0.04,
-      panelH,
-      graffitiTiles[i % graffitiTiles.length],
-      0.11,
-      0.74 + panelH * 0.5,
-      pz,
-      -Math.PI / 2
-    );
-  }
-
-  // Giant sweeping banana tree grove (`pohon pisang`) right behind North fence (Photo 1)
-  const bananaSpots: ReadonlyArray<readonly [number, number, number]> = [
-    [2.1, 5.2, 1.15],
-    [2.6, 9.4, 1.22],
-    [2.0, 13.8, 1.05],
-    [3.1, 19.6, 1.12],
-    [2.2, 26.2, 1.08],
-    [2.4, 33.4, 0.96],
-  ];
-  bananaSpots.forEach(([bx, bz, sc], idx) => addBananaCluster(bx, bz, sc, 10 + idx * 7));
-
-  // Tall tropical shade tree canopy grove behind North & Mid-North fence (Photos 1-3)
-  const northTrees: ReadonlyArray<readonly [number, number, number, number]> = [
-    [6.4, 4.4, 6.2, 4.2],
-    [7.2, 10.6, 7.6, 4.8],
-    [8.4, 17.2, 8.2, 5.1],
-    [6.2, 23.4, 7.1, 4.5],
-    [7.4, 29.8, 7.8, 4.7],
-    [5.4, 35.8, 6.6, 4.1],
-    [6.2, 41.2, 6.2, 3.8],
-    [4.8, 48.2, 5.4, 3.6],
-  ];
-  northTrees.forEach(([txPos, tzPos, th, cr], idx) =>
-    addTropicalTree(txPos, tzPos, th, cr, 33 + idx * 13)
-  );
-
-  // Small rustic park shed peeking above the North graffiti fence (Photos 1-2)
-  addBox(3.2, 2.7, 5.2, pavingGreyMat, 5.6, 1.35, 13.4, { castShadow: true });
-  addBox(3.7, 0.12, 5.6, darkIronSolidMat, 5.6, 2.86, 13.4, { rz: -0.14, castShadow: true });
-
-  // Sidewalk yellow tactile guiding strip (lx = -1.15, strictly inside sidewalk)
-  addBox(0.3, 0.016, 59.5, accentYellowMat, -1.15, 0.008, 32.25);
-
-  // Stacked grey paving slabs near curb (Photo 1 foreground, outer edge >= -2.02)
-  const slabStacks: ReadonlyArray<readonly [number, number, number]> = [
-    [-1.68, 6.4, 5],
-    [-1.68, 7.5, 7],
-    [-1.68, 8.5, 6],
-    [-1.68, 9.6, 4],
-  ];
-  for (const [sx, sz, layers] of slabStacks) {
-    for (let l = 0; l < layers; l += 1) {
-      addBox(0.56, 0.055, 0.58, pavingGreyMat, sx, 0.03 + l * 0.058, sz);
-    }
-  }
-
-  // Low metal bench frames along North plinth base (Photos 1-2)
-  for (const bz of [4.2, 7.0, 9.8, 12.6, 15.6, 18.8, 22.4, 27.6, 31.8]) {
-    addBox(0.44, 0.04, 0.92, pavingGreyMat, -0.52, 0.34, bz);
-    for (const lo of [-0.34, 0.34]) {
-      addBox(0.34, 0.32, 0.05, darkIronSolidMat, -0.52, 0.16, bz + lo);
-    }
-  }
-
-  // Red plastic road barrier on North sidewalk edge (Photo 1 right, lx >= -2.06)
-  addPlasticBarrier(-1.82, 24.4, 0.08, 0.96);
-
-  // =========================================================================
   // 6. ZONE 2: MID-NORTH OPEN VISTA, BUS STOP & VENDOR STALLS (lz = 36.0 .. 64.0)
   // =========================================================================
-  addWroughtIronStretch(36.0, 64.0, 2.8);
+  addWroughtIronStretch(monjuApproach.frontageEnd, 64.0, 2.8);
 
   // Yellow tubular Metro Jabar Trans bus-stop sign pole (Photo 4 left)
   addCyl(0.055, 0.06, 3.2, 8, accentYellowMat, -1.62, 1.6, 46.5, { castShadow: true });
@@ -1961,7 +1555,6 @@ export function buildMonjuOuterPerimeter(
     }
   }
   // Static scooters parked neatly on sidewalk (clear of curb lx = -2.2)
-  addStaticScooter(-1.12, 43.8, 0.35, [0.16, 0.17, 0.2]);
   addStaticScooter(-1.08, 59.4, -0.28, [0.68, 0.14, 0.14]);
 
   // Cluster of 4 inner white peaked `sarnafil` event tents behind Mid-North fence (Photo 5 left)

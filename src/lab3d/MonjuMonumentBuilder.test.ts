@@ -7,6 +7,7 @@ import {
   BANDUNG_CITY_COLLIDERS,
   BANDUNG_DUMMY_BUILDINGS,
   BANDUNG_NODES,
+  BANDUNG_ROAD_SEGMENTS,
   MONJU_FRAME,
   getMonjuGroundOffset,
   isOnMonjuMound,
@@ -15,6 +16,7 @@ import {
   worldToMonjuLocal,
 } from './BandungRoadNetwork';
 import { COURTYARD_UPPER_Y, PLAYER_RADIUS, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
+import { resolveCarMovement3Circle } from './DrivableCarController';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 
 const SW_Y = COURTYARD_UPPER_Y + 0.08;
@@ -383,8 +385,52 @@ describe('Monumen Perjuangan Rakyat Jawa Barat (MONJU)', () => {
     expect(walkAcrossLine(MONJU_OUTER_GATES.southPedestrian.minLz + 0.9), 'South ped gate North half passable').toBe(true);
     expect(walkAcrossLine(MONJU_OUTER_GATES.southPedestrian.maxLz - 0.9), 'South ped gate South half passable').toBe(true);
 
+    const northParking = MONJU_OUTER_GATES.northParking;
+    expect(walkAcrossLine((northParking.minLz + northParking.maxLz) / 2)).toBe(true);
+    expect(walkAcrossLine(northParking.minLz + 1)).toBe(true);
+    expect(walkAcrossLine(northParking.maxLz - 1)).toBe(true);
+    expect(walkAcrossLine(37)).toBe(false);
+
     // Closed wrought-iron fence & closed double gate stretches MUST block walking straight through
     expect(walkAcrossLine(50.0), 'Closed wrought-iron fence must block').toBe(false);
     expect(walkAcrossLine(118.0), 'Closed scroll-top double gate must block').toBe(false);
   });
+
+  it('lets a car turn into Haur Pancuh and enter the separate north Monju parking gate', () => {
+    const du = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'DU_UNPAD_NE' && s.toNodeId === 'DU_UNPAD_SE')!;
+    const haur = BANDUNG_ROAD_SEGMENTS.find(s => s.roadId === 'haur-pancuh')!;
+    expect(haur.fromNodeId).toBe(du.fromNodeId);
+    const drive = (start: { x: number; z: number }, end: { x: number; z: number }) => {
+      const yaw = Math.atan2(start.x - end.x, start.z - end.z);
+      const steps = Math.ceil(Math.hypot(end.x - start.x, end.z - start.z) / .27);
+      for (let i = 0; i < steps; ++i) {
+        const px = THREE.MathUtils.lerp(start.x, end.x, i / steps);
+        const pz = THREE.MathUtils.lerp(start.z, end.z, i / steps);
+        const x = THREE.MathUtils.lerp(start.x, end.x, (i + 1) / steps);
+        const z = THREE.MathUtils.lerp(start.z, end.z, (i + 1) / steps);
+        const y = getCourtyardGroundY(px, pz, SW_Y);
+        const result = resolveCarMovement3Circle(px, pz, x, z, yaw, 'SUV', y, false, []);
+        expect(result.blocked, 'SUV at ' + JSON.stringify({ x, z })).toBe(false);
+      }
+    };
+    const lane = (m: number) => ({ x: haur.ax + m * haur.dirX, z: haur.az + m * haur.dirZ });
+    for (const m of [10, 16, 24, 35, 43]) {
+      const point = lane(m);
+      expect(queryBandungRoadSurface(point.x, point.z)).toMatchObject({ onRoad: true, roadId: 'haur-pancuh' });
+    }
+    const point = (station: number, back: number) => ({
+      x: du.ax + du.dirX * station - du.normX * back,
+      z: du.az + du.dirZ * station - du.normZ * back,
+    });
+    const turn = Array.from({ length: 13 }, (_, i) => {
+      const angle = (Math.PI / 2) * i / 12;
+      return point(6.25 - 5.75 * Math.sin(angle), 12.5 - 6.8 * Math.cos(angle));
+    });
+    drive(point(14, 5.7), turn[0]);
+    for (let i = 1; i < turn.length; ++i) drive(turn[i - 1], turn[i]);
+    drive(turn.at(-1)!, lane(45));
+    const gate = (MONJU_OUTER_GATES.northParking.minLz + MONJU_OUTER_GATES.northParking.maxLz) / 2;
+    drive(point(gate, 6.5), point(gate, 19));
+  });
+
 });

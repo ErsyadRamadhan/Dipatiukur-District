@@ -1,6 +1,7 @@
 import { createBranchSpray, treeFoliage } from './TreeAssets';
 import * as THREE from 'three';
 import { BANDUNG_NODES } from './BandungRoadNetwork';
+import monjuApproach from './monjuApproach.json';
 import { DU_BOULEVARD } from './bandungRoadPaths';
 import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 
@@ -524,7 +525,7 @@ export function buildUnpadMonjuBoulevard(
   // =========================================================================
   // Yellow painted DAMRI bus bay markings along East outer lane
   for (const [bStart, bEnd] of [
-    [14.0, 52.0],
+    [46.0, 61.0],
     [76.0, 100.0],
   ] as const) {
     const bLen = bEnd - bStart;
@@ -580,9 +581,7 @@ export function buildUnpadMonjuBoulevard(
   };
 
   // Staged cleanly in the DAMRI bus bay (Photos 1, 4, 6)
-  addDamriBus(22.0);
-  addDamriBus(36.5);
-  addDamriBus(86.0);
+  for (const station of monjuApproach.busStations) addDamriBus(station);
 
   signAtlas.finalize();
   const signAtlasOverflow = signAtlas.hasOverflowed();

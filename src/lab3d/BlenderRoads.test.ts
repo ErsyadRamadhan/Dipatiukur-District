@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it, vi } from 'vitest';
-import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, PASUPATI_TURN } from './BandungRoadNetwork';
-import { getBandungElevationDeltaY } from './bandungElevationProfile';
+import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_MONJU_LOTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, PASUPATI_TURN } from './BandungRoadNetwork';
+import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 import { roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
 import unpadPlan from './dagoUnpadLots.json';
@@ -130,6 +130,43 @@ describe('Blender street asset', () => {
           -(unpadPlan.front + back + u * Math.sin(angle) + y * Math.cos(angle)));
         expect(ray.intersectObject(scene).length, lot.id + ' at ' + y).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('ships a continuous low entrance to north Monju and joins the boulevard sidewalk', async () => {
+    const fs = await import(/* @vite-ignore */ 'node:' + 'fs') as { readFileSync(path: string): Uint8Array };
+    const data = Uint8Array.from(fs.readFileSync('public/models/street/du/Dago-Monju.glb'));
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const { scene } = await loader.parseAsync(data.buffer, '');
+    const { segment, rotY, origin } = DAGO_MONJU_LOTS[0];
+    scene.position.set(origin.x, COURTYARD_UPPER_Y + .08, origin.z);
+    scene.rotation.y = rotY;
+    applyBandungElevationToObject(scene);
+    scene.updateMatrixWorld(true);
+
+    const streets = await readStreets();
+    const ray = new THREE.Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    const surface = (station: number, back: number) => {
+      const x = origin.x + segment.dirX * station - segment.normX * back;
+      const z = origin.z + segment.dirZ * station - segment.normZ * back;
+      const grade = COURTYARD_UPPER_Y + getBandungElevationDeltaY(x, z);
+      ray.ray.origin.set(x, grade + 1, z);
+      return [
+        ...ray.intersectObject(scene).map(hit => hit.point.y - grade),
+        ...ray.intersectObject(streets.scene).map(hit => hit.point.y - grade),
+      ];
+    };
+
+    for (const x of [19, 23, 27]) {
+      for (const back of [9.46, 9.64, 10.25, 10.88, 11.6, 12.1]) {
+        const hits = surface(x, back);
+        expect(hits.length, 'lateral station ' + x + ', depth ' + back).toBeGreaterThan(0);
+        expect(Math.max(...hits)).toBeLessThan(.11);
+      }
+    }
+    for (const x of [45.8, 46, 46.2]) {
+      expect(surface(x, 10.65).some(y => y > .105 && y < .18)).toBe(true);
     }
   });
 

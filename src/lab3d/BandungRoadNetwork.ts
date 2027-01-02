@@ -4,6 +4,7 @@ import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, 
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { isInsideNdowerLot, ithbFrontageColliders } from './ithbFrontage';
+import monjuApproach from './monjuApproach.json';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
 import { createDistrictLots } from './bandungDistrictLots';
 import {
@@ -181,6 +182,7 @@ export type BandungNodeId =
   | 'SEKELOA_FORK'
   | 'DU_MID_CURVE'
   | 'DU_BEBEK_ALI'
+  | 'HAUR_PANCUH_END'
   | 'DU_UNPAD_NE'
   | 'DU_UNPAD_SE'
   | 'DU_HASANUDIN'
@@ -291,6 +293,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   SEKELOA_END: makeNode('SEKELOA_END', SEKELOA_END_POINT),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
   DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(340, 489.5), 'Simpang Teuku Umar'),
+  HAUR_PANCUH_END: makeNode('HAUR_PANCUH_END', pxToGame(391, 515)),
   DU_UNPAD_NE: makeNode('DU_UNPAD_NE', pxToGame(356, 515)),
   DU_UNPAD_SE: makeNode('DU_UNPAD_SE', pxToGame(358, 594)),
   DU_HASANUDIN: makeNode('DU_HASANUDIN', pxToGame(314, 650)),
@@ -685,6 +688,12 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     category: 'STUB', width: 6, sidewalkWidth: 1.4, dividerStyle: 'NONE',
     nodeIds: ['SEKELOA_END', 'TUBAGUS_BEND', 'TUBAGUS_DALAM'],
     closedEndNodeId: 'TUBAGUS_DALAM',
+  },
+  {
+    id: 'haur-pancuh', name: 'JL. HAUR PANCUH', shortName: 'Jl. Haur Pancuh',
+    category: 'STUB', width: monjuApproach.laneWidth, sidewalkWidth: 0.65, dividerStyle: 'NONE',
+    nodeIds: ['DU_UNPAD_NE', 'HAUR_PANCUH_END'],
+    closedEndNodeId: 'HAUR_PANCUH_END',
   },
   {
     id: 'singa-perbangsa', name: 'JL. SINGAPERBANGSA', shortName: 'Jl. Singaperbangsa',
@@ -1943,12 +1952,13 @@ export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
 export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
 export const DAGO_PASUPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Pasupati');
 export const DAGO_DIPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Dipati');
+export const DAGO_MONJU_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Monju');
 export const DAGO_UNPAD_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Unpad');
 export const DAGO_SINGA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Singa');
 export const DAGO_GARDENIA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Gardenia');
 export const DAGO_GANESHA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Ganesha');
 export const DAGO_PARK = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Taman')[0];
-const dipatiLots = [...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS, ...DAGO_UNPAD_LOTS];
+const dipatiLots = [...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS, ...DAGO_UNPAD_LOTS, ...DAGO_MONJU_LOTS];
 export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS, dipatiLots);
 export const LIKMI_STOP = DAGO_PASUPATI_LOTS.find(lot => lot.busBay)!;
 const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS, ...dipatiLots, ...DAGO_GANESHA_LOTS, DAGO_PARK];
@@ -3319,8 +3329,8 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     pushCurveBand('col-simpang-dago-lintas', BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.SIMPANG_DAGO, 4.5, 22.0, 2.2, 17.0, 2.2);
     pushInnerCurveAabb('col-simpang-dago-lintas-sign', BANDUNG_NODES.DU_CURVE_N2, BANDUNG_NODES.SIMPANG_DAGO, 7.2, 1.5, 0.55);
 
-    // 10. Monju Outer Perimeter Fence, Guardhouse (Pos Jaga) & Le Minerale Warung Corner
-    //     Along DU_UNPAD_NE -> DU_UNPAD_SE on the Monju (East) side, leaving BOTH gates 100% OPEN & passable:
+    // 10. Monju perimeter beyond the modeled Haur Pancuh and north parking frontage.
+    //     Keep the two existing driveways farther along DU open:
     //     - Main Vehicle Entrance Gate: lz = 104.5 .. 111.5
     //     - South Pedestrian/Motorcycle Gate: lz = 131.0 .. 135.0
     {
@@ -3353,7 +3363,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       };
 
       // 10A. North treed graffiti fence + central wrought-iron vista + North white balustrade (ends before main gate 104.5)
-      pushMonjuFenceSpan('col-monju-fence-north', 2.4, 103.8, 1.4);
+      pushMonjuFenceSpan('col-monju-fence-north', monjuApproach.frontageEnd + .3, 103.8, 1.4);
       // 10B. Closed scroll-top double gate + South balustrade + guardhouse front wall (between main gate 111.5 and ped gate 131.0)
       pushMonjuFenceSpan('col-monju-fence-mid', 112.2, 130.3, 1.4);
       // 10C. Pos Jaga white mid-century guardhouse solid body (lx = 3.9 => lat = 12.5, clears ped gate 131.0)
@@ -3362,8 +3372,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       // 10D. South pier & Le Minerale warung corner strictly past ped gate 135.0
       pushMonjuFenceSpan('col-monju-fence-south', 135.8, 139.2, 1.4);
       pushMonjuOuterAabb('col-monju-le-minerale-warung', 138.0, 11.3, 1.65);
-      // 10E. Inside Monju compound: Rustic shed, Twin Sarnafil tents, 5 smaller concourse tents, billboard truss legs, Banyan tree trunk, PKL gerobak & Segelas Cerita booth
-      pushMonjuOuterAabb('col-monju-rustic-shed', 13.4, 8.6 + 5.6, 2.2);
+      // 10E. Tents, billboard, banyan and food carts farther inside the Monju compound.
       pushMonjuOuterAabb('col-monju-sarnafil-lg-0', 114.7, 8.6 + 4.2, 2.65);
       pushMonjuOuterAabb('col-monju-sarnafil-lg-1', 120.3, 8.6 + 4.2, 2.65);
       for (let ti = 0; ti < 5; ti += 1) {
@@ -3376,17 +3385,6 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
         pushMonjuOuterAabb(`col-monju-pkl-gerobak-${gi}`, glz, 7.58, 0.65);
       }
       pushMonjuOuterAabb('col-monju-segelas-cerita', 100.8, 9.6, 1.15);
-      // Monju perimeter canopy trees inside fence belt (North & East edge)
-      for (const [ti, [tlz, tlat]] of [
-        [6.5, 13.2],
-        [16.0, 14.2],
-        [24.5, 13.6],
-        [33.0, 14.0],
-        [44.0, 14.4],
-      ].entries()) {
-        pushMonjuOuterAabb(`col-monju-north-tree-${ti}`, tlz, tlat, 0.55);
-      }
-
       // 10F. Monju South Taman Reflecting Fountain Pool (r = 9.2m stone basin & spire)
       for (let hx = -7.2; hx <= 7.2; hx += 3.6) {
         for (let hz = -7.2; hz <= 7.2; hz += 3.6) {
@@ -3735,7 +3733,7 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       }
 
       // 3 Staged DAMRI / Metro Jabar Trans Buses
-      for (const [bIdx, busLz] of [22.0, 36.5, 86.0].entries()) {
+      for (const [bIdx, busLz] of monjuApproach.busStations.entries()) {
         for (let i = 0; i < 5; i += 1) {
           const lz = busLz - 4.0 + i * 2.0;
           pushUnpadBoulevardBox(`col-unpad-boulevard-damri-${bIdx}-${i}`, lz, DU_BOULEVARD.bus, 1.15);

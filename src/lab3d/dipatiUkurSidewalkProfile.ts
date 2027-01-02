@@ -1,3 +1,4 @@
+import monjuApproach from './monjuApproach.json';
 import type { RoadFrame } from './bandungRoadPaths';
 import { GRAHA_CENTER_M, SEKELOA_SOUTH_MOUTH_M, SPBU_CENTER_M, SPBU_INLET_M } from './sekeloaJunctionLayout';
 import { BANDUNG_NODES, simpangDagoFrontageScale, type BandungNodeId } from './BandungRoadNetwork';
@@ -92,9 +93,10 @@ export const DIPATIUKUR_SIDEWALK_INVENTORY: readonly DipatiUkurSidewalkRecord[] 
     hasTactilePaving: true,
     hasDrainageGrates: true,
     obstructions: 'Halte DAMRI shelter, mature banyan/umbrella tree roots, roadside warung corner',
-    accessibility: 'Good; interrupted at MONJU Main Vehicle Gate & South Ped/Moto Gate',
+    accessibility: 'Interrupted at the Monju driveways',
     confidence: 'ESTIMATED (Street View)',
     interruptions: [
+      { startM: monjuApproach.entry[0], endM: monjuApproach.entry[1], reason: 'MONJU North Parking Gate' },
       { startM: 104.5, endM: 111.5, reason: 'MONJU Main Vehicle Entrance Gate' },
       { startM: 131.0, endM: 135.0, reason: 'MONJU South Pedestrian/Motorcycle Gate' },
     ],

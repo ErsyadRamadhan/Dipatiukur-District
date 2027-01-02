@@ -1315,6 +1315,7 @@ export function buildBandungCityMap(dagoDetail = createDagoSurfaceDetail(), blen
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Gardenia', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Singa', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Unpad', dagoDetail),
+    buildDagoFrontages(SIDEWALK_Y, 'Dago-Monju', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Taman', dagoDetail),
     buildDagoFrontages(SIDEWALK_Y, 'Dago-Ganesha', dagoDetail),
     buildDagoShoeShop(SIDEWALK_Y, dagoDetail),

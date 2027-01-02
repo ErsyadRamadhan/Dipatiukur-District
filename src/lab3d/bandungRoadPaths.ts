@@ -92,8 +92,10 @@ export function buildRoadPaths(segments: readonly BandungRoadSegment[]) {
   }
 
   for (const [id, links] of adjacent) {
-    if (links.length !== 2) continue;
-    const [a, b] = links;
+    // Haur Pancuh joins the side of the existing rounded DU carriageway.
+    const through = id === 'DU_UNPAD_NE' ? links.filter(s => s.roadId === 'dipati-ukur-south') : links;
+    if (through.length !== 2) continue;
+    const [a, b] = through;
     if (a.toNodeId !== id || b.fromNodeId !== id || a.roadId !== b.roadId || a.isExistingDetailed) continue;
     const dot = a.dirX * b.dirX + a.dirZ * b.dirZ;
     if (dot < Math.SQRT1_2) continue; // Keep sharp turns and their original aprons.

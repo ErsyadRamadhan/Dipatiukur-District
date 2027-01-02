@@ -1,3 +1,4 @@
+import monjuApproach from './monjuApproach.json';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -689,11 +690,18 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
             if (seg.fromNodeId === 'DU_HASANUDIN' && seg.toNodeId === 'DU_SINGA') curbEnd = 0;
             // Keep the rounded approach up to the start of the motorcycle court.
             if (taper) curbEnd = 7;
+            if (seg.toNodeId === 'DU_UNPAD_NE') curbEnd = len - 13;
             if (seg === PASUPATI_TURN.pagerToPenata || seg === PASUPATI_TURN.penataToLuhur) curbEnd = 0;
             if (seg === PASUPATI_TURN.luhurToWasid || seg === PASUPATI_TURN.singaToWasid) curbEnd = 0;
           }
+          if (road.id === 'haur-pancuh') {
+            // The Blender corners include the apron and sloped shoulders.
+            spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, 24) }))
+              .filter(span => span.endM > span.startM);
+          }
           const turn = PASUPATI_TURN;
           let start = 0;
+          if (boulevard && side === -1) start = monjuApproach.frontageEnd;
           if (seg === turn.penata) start = side === 1 ? turn.penataReturn : turn.shuttleReturn;
           if (seg === turn.wasid) start = side === 1 ? turn.wasidEast : turn.wasidWest;
           if (seg === turn.singa) start = side === 1 ? turn.singaReturn : turn.unpadReturn;
@@ -825,7 +833,10 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
             seg === PASUPATI_TURN.kyai ? pathSlice(path, trimA, len - PASUPATI_TURN.kyaiCorner) :
             seg === PASUPATI_TURN.segment
               ? pathSlice(marked, trimA, Math.min(len - trimB, PASUPATI_TURN.start)) : marked;
-          whiteLineParts.push(buildSegmentRibbonGeo(east, -outer, -inner, markY, 8));
+          const eastPaint = boulevard ? pathSlice(east, monjuApproach.entry[1], paintEnd)
+            : nB.id === 'DU_UNPAD_NE' ? pathSlice(east, paintStart, Math.min(paintEnd, len - 13))
+            : east;
+          whiteLineParts.push(buildSegmentRibbonGeo(eastPaint, -outer, -inner, markY, 8));
         }
         if (boulevard || dashed || (doubleYellow && road.width >= 11)) {
           // Carry the dash pattern around a bend, including split dashes at the seam.
