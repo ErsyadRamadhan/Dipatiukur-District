@@ -16,6 +16,7 @@ import {
   BORROMEUS_COMPOUND_ZONES,
   DAGO_BORROMEUS_LOTS,
   DAGO_LOTS,
+  DAGO_UNPAD_LOTS,
   DAGO_SHOE_SHOP,
   DAGO_SIDE_STREETS,
   DAGO_WEST_LOTS,
@@ -998,7 +999,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     city.dispose();
   });
 
-  it('maps Monumen Perjuangan (MONJU) & Taman 1 satellite compound with landmark, zone label, 3 flanking buildings, solid podium collider, zero filler intrusion, and single merged monument mesh', () => {
+  it('maps Monumen Perjuangan (MONJU) & Taman 1 satellite compound with landmark, zone label, Unpad frontage and rear hall, solid podium collider, zero filler intrusion, and single merged monument mesh', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'monumen-perjuangan');
     expect(lm).toBeDefined();
     expect(lm?.label).toBe('MP');
@@ -1007,7 +1008,15 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     );
 
     const monjuBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('monju-'));
-    expect(monjuBuildings.length).toBe(3);
+    expect(monjuBuildings.map(b => b.id)).toEqual(['monju-north-gazebo', 'monju-sw-hall']);
+    const unpadIds = new Set(DAGO_UNPAD_LOTS.flatMap(lot => lot.buildings.map(b => b.id)));
+    const unpad = BANDUNG_DUMMY_BUILDINGS.filter(b => unpadIds.has(b.id));
+    expect(unpad).toHaveLength(unpadIds.size);
+    expect(unpad.find(b => b.id === 'aula-unpad')).toMatchObject({ kind: 'CAMPUS', source: 'BLENDER' });
+    for (const b of unpad) {
+      expect(b.source).toBe('BLENDER');
+      expect(queryBandungRoadSurface(b.cx, b.cz).onRoad).toBe(false);
+    }
     for (const b of monjuBuildings) {
       expect(isPointInsideMonjuCompound(b.cx, b.cz)).toBe(true);
       const surf = queryBandungRoadSurface(b.cx, b.cz);
@@ -1016,7 +1025,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
 
     // Zero random procedural or OSM buildings may intrude inside Monju & Taman 1 grounds
     const intruders = BANDUNG_DUMMY_BUILDINGS.filter(
-      (b) => !b.id.startsWith('monju-') && isPointInsideMonjuCompound(b.cx, b.cz)
+      (b) => !b.id.startsWith('monju-') && !unpadIds.has(b.id) && isPointInsideMonjuCompound(b.cx, b.cz)
     );
     expect(intruders).toEqual([]);
 

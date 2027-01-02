@@ -2141,6 +2141,22 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       kind: 'CAMPUS',
       roofStyle: 'HIPPED',
     },
+    // The DU office is now the Blender aula. The separate rear hall remains.
+    {
+      id: 'monju-sw-hall',
+      ...(() => {
+        const pt = pxToGame(353, 665);
+        return { cx: pt.x, cz: pt.z };
+      })(),
+      width: 32,
+      depth: 16,
+      height: 9.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe5dfd5,
+      roofHex: 0x5c4742,
+      kind: 'OFFICE',
+      roofStyle: 'HIPPED',
+    },
   ];
   for (const b of monjuBuildings) {
     const pts = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY);
