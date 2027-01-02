@@ -101,8 +101,11 @@ def site(key,left,right,gates=(),title='',entry=None,corner=False):
         x1 = w-((DEPTH+HALF_DU)*tan(-TURN/2) if right==0 else 0)
         if corner:
             x1 += 1+(DEPTH-6.8)*tan(CORNER.skew)
-        block((x0+x1)/2,DEPTH-.086,1.17,x1-x0+.05,.197,2.46,'a49b86')
-        solid((x0+x1)/2,DEPTH-.086,x1-x0,.197)
+        spans = ((x0, .3), (9.7, x1)) if key == 'mm-unpad' else ((x0, x1),)
+        for a,b in spans:
+            if b > a:
+                block((a+b)/2,DEPTH-.086,1.17,b-a+.05,.197,2.46,'a49b86')
+                solid((a+b)/2,DEPTH-.086,b-a,.197)
         # Loose stone between the tiled path and the open channel.
         rng=Random(round(left*100))
         for i in range(round(w*1.34)):
@@ -379,6 +382,11 @@ def yard(w):
     car_row(11.27,16.72,7,2)
     building('sayap-unpad',13.27,23.4,23.8,14.48,12.74,'dbcfae')
     roof(13.27,30.58,12.91,25.02,14.79,2.83,'655047')
+    # A raised roof light is visible in the satellite views.
+    block(13.27,30.58,15.66,5.9,4.25,.36,'786e59')
+    box('Skylight',13.27,30.57,15.93,5.62,3.98,.25,'718189','Satin')
+    for u in row(13.27,5.0,5):
+        block(u,30.57,16.07,.082,4.01,.06,'d6d1c0')
     for i in range(3):
         for x in row(13.27,22.4,4):
             dark_glass(x,23.38,2.31+4.08*i,4.69,2.16,5)
@@ -447,6 +455,11 @@ def hall():
     block(x,26,9.16,46.28,22.75,.53,CREAM)
     box('Aluminium',x,26,11.27,46.15,22.44,3.7,'aaaead','Satin')
     block(x,26,13.24,46.62,22.93,.29,'c8c7be')
+    roof(x,26.3,13.43,43.2,21.44,2.58,'a4a096')
+    block(x,26.3,16.0,6.31,4.62,.44,'6e6252')
+    box('Cahaya atap aula',x,26.3,16.24,5.9,4.23,.20,'748087','Satin')
+    for u in row(x,5.39,5):
+        block(u,26.3,16.362,.081,4.35,.069,'c6bca9')
     for u in row(x,46.15,22):
         panel('Ventilasi',u,14.769,11.89,.58,1.68,'46494a','Satin')
         block(u,14.734,11.04,.655,.18,.095,'c3c3bb')
@@ -560,11 +573,42 @@ def motorcourt():
         solid(u,5.58,1.81,.57)
 
 
+def campus_interior():
+    # Fill the court behind the existing street block, beside the older rear hall.
+    block(24.5,58.0,-.069,48.55,40.07,.139,'837f73')
+    block(3.72,49.9,.008,6.4,23.86,.012,'a39c8d')
+    block(9.19,74.2,.008,17.16,6.69,.021,'9c9381')
+    for key,x,y,w,d,h,wall,tile,sign in (
+        ('doktor-manajemen-unpad',16.8,62.8,24.8,23.2,11.89,'a7a69b','56544e','DOKTOR ILMU MANAJEMEN'),
+        ('cisral-unpad',34.6,47.4,18.21,15.8,8.56,'b6a58b','705346','CISRAL UNPAD'),
+    ):
+        building(key,x,y-d/2,w,d,h,wall,tile)
+        roof(x,y,h+.16,w+.84,d+.83,3.1,tile)
+        fy=y-d/2-.018
+        for i,u in enumerate(row(x,w-1.9,5)):
+            for z in (1.96,5.03,7.76):
+                panes(u,fy,z,2.08,1.52,2,1,'5a554c')
+            if h>10:
+                panes(u,fy,10.52,2.08,1.46,2,1,'5a554c')
+        block(x,fy-.164,3.33,min(8.24,w),.26,.56,'4a4840')
+        label(sign,x,fy-.31,3.33,min(7.72,w),.293,W)
+        for side in (-1,1):
+            with facing(x+side*(w/2+.015),y,0,side*pi/2):
+                for u in row(0,d-1.4,4):
+                    for z in (1.96,5.03,7.76):
+                        panes(u,0,z,1.85,1.46,2,1,'655d51')
+    for i,u in enumerate([3.77,11.0,28.1,43.3]):
+        shade(u,77.1-i%2*3,8.8+i*.64,3.34,941+i)
+    for i,u in enumerate([12.28,16.26,20.26]):
+        parked(u,44.5,['b5b3a9','45535a','6f4b43'][i],0,4.4)
+
+
 if __name__ == '__main__':
     with site('seng-singa',51.5,END,corner=True) as w:
         fenced_land(w)
     with site('mm-unpad',0,51.5,[(2.9,9.5),(46.67,51.5)],'Magister Manajemen Unpad',6.19):
         management()
+        campus_interior()
     with site('pelataran-unpad',86-L,0) as w:
         yard(w)
     with site('aula-du',32-L,86-L,[(24,31)],'Aula Unpad Dipati Ukur',27.5):

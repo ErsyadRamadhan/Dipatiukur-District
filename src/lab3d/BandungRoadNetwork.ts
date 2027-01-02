@@ -4,6 +4,7 @@ import { buildRoadPaths, DU_BOULEVARD, DU_FORK_HALF_WIDTH, JUANDA_APPROACH_END, 
 import { changChainage, foreChainage, foreHouseColliders, isInsideForeHouseLot } from './brotherChangFrontage';
 import { getDipatiUkurStorefrontLots, overlapsDipatiUkurStorefront } from './dipatiUkurStorefrontLayout';
 import { isInsideNdowerLot, ithbFrontageColliders } from './ithbFrontage';
+import { MONJU_SITE_TREES } from './monjuSitePlan';
 import monjuApproach from './monjuApproach.json';
 import { DISTRICT_FOOTPRINTS } from './bandungDistrictFootprints';
 import { createDistrictLots } from './bandungDistrictLots';
@@ -1362,6 +1363,13 @@ export const MONJU_FRAME = {
   southZ: -Math.cos(BANDUNG_DIPATI_ANGLE_RAD),
   rotY: Math.PI - BANDUNG_DIPATI_ANGLE_RAD,
 } as const;
+
+export function monjuSitePoint(east: number, south: number): BandungPoint2D {
+  return {
+    x: MONJU_FRAME.cx + east * MONJU_FRAME.eastX + south * MONJU_FRAME.southX,
+    z: MONJU_FRAME.cz + east * MONJU_FRAME.eastZ + south * MONJU_FRAME.southZ,
+  };
+}
 
 /** World (x, z) -> metres East / South of the MONJU plaza centre. */
 export function worldToMonjuLocal(x: number, z: number): { e: number; s: number } {
@@ -2725,28 +2733,10 @@ export const BANDUNG_STREET_FURNITURE_PLACEMENTS = (() => {
     const pt = pxToGame(px, py);
     treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
   }
+  for (const [east, south, scale] of MONJU_SITE_TREES) {
+    treeTransforms.push({ ...monjuSitePoint(east, south), scale });
+  }
   for (const [px, py, sc] of [
-    [380, 492, 1.12],
-    [396, 491, 1.08],
-    [416, 491, 1.08],
-    [434, 492, 1.14],
-    [378, 514, 1.18],
-    [386, 510, 1.16],
-    [418, 511, 1.14],
-    [429, 516, 1.18],
-    [375, 528, 1.2],
-    [388, 526, 1.16],
-    [402, 525, 1.14],
-    [416, 526, 1.18],
-    [431, 530, 1.2],
-    [374, 540, 1.16],
-    [434, 542, 1.18],
-    [452, 508, 1.22],
-    [453, 524, 1.22],
-    [453, 542, 1.22],
-    [453, 560, 1.18],
-    [451, 578, 1.2],
-    [445, 592, 1.22],
     [426, 616, 1.22],
     [433, 632, 1.16],
     [432, 648, 1.18],

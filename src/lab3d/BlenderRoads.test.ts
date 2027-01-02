@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it, vi } from 'vitest';
-import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_MONJU_LOTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, PASUPATI_TURN } from './BandungRoadNetwork';
+import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_MONJU_LOTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, PASUPATI_TURN, monjuSitePoint } from './BandungRoadNetwork';
 import { applyBandungElevationToObject, getBandungElevationDeltaY } from './bandungElevationProfile';
 import { roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
 import unpadPlan from './dagoUnpadLots.json';
 import singaPlan from './dagoSingaLots.json';
+import { MONJU_SITE_DRIVES } from './monjuSitePlan';
 import { attachBandungRoads } from './BlenderRoads';
 
 async function readStreets() {
@@ -167,6 +168,21 @@ describe('Blender street asset', () => {
     }
     for (const x of [45.8, 46, 46.2]) {
       expect(surface(x, 10.65).some(y => y > .105 && y < .18)).toBe(true);
+    }
+  });
+
+  it('covers the Monju access loop and campus link in the shipped street mesh', async () => {
+    const { scene } = await readStreets();
+    const ray = new THREE.Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    for (const { points } of MONJU_SITE_DRIVES) {
+      for (let i = 1; i < points.length; ++i) {
+        const [e0, s0] = points[i - 1], [e1, s1] = points[i];
+        const { x, z } = monjuSitePoint((e0 + e1) / 2, (s0 + s1) / 2);
+        const grade = COURTYARD_UPPER_Y + getBandungElevationDeltaY(x, z);
+        ray.ray.origin.set(x, grade + 1, z);
+        expect(ray.intersectObject(scene).some(hit => Math.abs(hit.point.y - grade - .072) < .06)).toBe(true);
+      }
     }
   });
 

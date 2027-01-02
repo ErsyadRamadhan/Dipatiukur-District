@@ -1,3 +1,4 @@
+import { MONJU_SITE_DRIVES, MONJU_SITE_LAWNS, MONJU_SITE_PLAZA } from './monjuSitePlan';
 import monjuApproach from './monjuApproach.json';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,7 +12,7 @@ import {
   BANDUNG_ROAD_SEGMENTS, BANDUNG_ROAD_PATHS, snapPointToRoadSegment, BORROMEUS_COMPOUND_ZONES,
   DAGO_CROSSINGS, DAGO_INSET_KERBS, PASUPATI_TURN, DAGO_SIDE_STREETS, DAGO_WEST_LOTS,
   DISTRICT_DRIVEWAYS, DISTRICT_GARDENS, MONJU_COMPOUND_ZONES, JUANDA_GAPURA_LAYOUT, SIMPANG_DAGO_MCD_ACCESS,
-  SIMPANG_DAGO_TRIM, UNPAD_COMPOUND_ZONES, pxToGame, type BandungDummyBuilding, type BandungNodeId,
+  SIMPANG_DAGO_TRIM, UNPAD_COMPOUND_ZONES, monjuSitePoint, pxToGame, type BandungDummyBuilding, type BandungNodeId,
 } from './BandungRoadNetwork';
 import { COURTYARD_UPPER_Y } from './labLayout';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
@@ -982,9 +983,73 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
     return geo;
   };
 
-  const compoundPavingParts: THREE.BufferGeometry[] = [];
-  const compoundGardenParts: THREE.BufferGeometry[] = [];
-  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
+  const sitePolygon = (outline: readonly (readonly [number, number])[], y: number) => {
+    const vertices = outline.map(([east, south]) => new THREE.Vector2(east, south));
+    const triangles = THREE.ShapeUtils.triangulateShape(vertices, []);
+    const position: number[] = [], uv: number[] = [];
+    for (const [a, b, c] of triangles) {
+      const up = (vertices[b].y - vertices[a].y) * (vertices[c].x - vertices[a].x) -
+        (vertices[b].x - vertices[a].x) * (vertices[c].y - vertices[a].y);
+      for (const k of up > 0 ? [a, b, c] : [a, c, b]) {
+        const p = vertices[k];
+        const { x, z } = monjuSitePoint(p.x, p.y);
+        position.push(x, y, z);
+        uv.push(p.x / 8, p.y / 8);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+
+  const monjuRibbon = (points: readonly (readonly [number, number])[], width: number, y: number) => {
+    const world = [monjuSitePoint(...points[0])];
+    for (let i = 1; i < points.length; ++i) {
+      const [e0, s0] = points[i - 1], [e1, s1] = points[i];
+      const count = Math.ceil(Math.hypot(e1 - e0, s1 - s0) / 8);
+      for (let j = 1; j <= count; ++j) {
+        world.push(monjuSitePoint(THREE.MathUtils.lerp(e0, e1, j / count), THREE.MathUtils.lerp(s0, s1, j / count)));
+      }
+    }
+    const last = world.length - 1;
+    const closed = Math.hypot(world[0].x - world[last].x, world[0].z - world[last].z) < 1e-6;
+    let station = 0;
+    const path = world.map((p, i) => {
+      const a = world[i === 0 ? closed ? last - 1 : 0 : i - 1];
+      const b = world[i === last ? closed ? 1 : last : i + 1];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      if (i > 0) station += Math.hypot(p.x - a.x, p.z - a.z);
+      return { ...p, m: station, nx: (a.z - b.z) / length, nz: (b.x - a.x) / length };
+    });
+    return buildSegmentRibbonGeo(path, -width / 2, width / 2, y, 18, 18);
+  };
+
+  asphaltParts.push(...MONJU_SITE_DRIVES.map(({ width, points }) => monjuRibbon(points, width, SIDEWALK_Y - .008)));
+  const stoneInlay: THREE.BufferGeometry[] = [];
+  for (const radius of [46, 48.1, 62.7, 65]) {
+    const arc = Array.from({ length: 24 }, (_, i) => {
+      const angle = (2 * i / 23 - 1) * (radius < 50 ? 1.39 : .78);
+      return [radius * Math.sin(angle), radius * Math.cos(angle)] as const;
+    });
+    stoneInlay.push(monjuRibbon(arc, .27, SIDEWALK_Y + .007));
+  }
+  for (const east of [-37, -26, -15, -4, 7, 18, 29, 40]) {
+    const south = Math.sqrt(55 ** 2 - east ** 2);
+    for (const radius of [3.15, 4.46]) {
+      const loop = Array.from({ length: 17 }, (_, i) => {
+        const a = i * Math.PI / 8;
+        return [east + radius * Math.cos(a), south + radius * Math.sin(a)] as const;
+      });
+      stoneInlay.push(monjuRibbon(loop, .24, SIDEWALK_Y + .007));
+    }
+  }
+
+  const compoundPavingParts = [sitePolygon(MONJU_SITE_PLAZA, SIDEWALK_Y + .001)];
+  const compoundGardenParts = MONJU_SITE_LAWNS.map(outline => sitePolygon(outline, SIDEWALK_Y - .019));
+  const tamanZones = MONJU_COMPOUND_ZONES.filter(zone => zone.id.startsWith('monju-taman1-'));
+  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, tamanZones, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
     for (let i = 0; i < zones.length; i += 1) {
       const zone = zones[i];
       // Long gardens and driveways need intermediate elevation samples.
@@ -1062,6 +1127,7 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
     layer('BandungBuildingFrontageMesh', 0x96928c, frontageParts),
     layer('BandungYellowMarkingsMesh', 0xe8b735, yellowLineParts),
     layer('BandungWhiteMarkingsMesh', 0xe4e2d9, [...whiteLineParts, ...simpangZebra]),
+    layer('MonjuStoneInlay', 0xbab19a, stoneInlay),
     layer('BandungCompoundPaving', 0x787671, compoundPavingParts),
     layer('BandungCompoundGardens', 0x4b6b3c, compoundGardenParts),
     layer('PertaminaCycleMarking', 0x659077, bicycle),

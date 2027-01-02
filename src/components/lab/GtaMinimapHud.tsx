@@ -29,6 +29,7 @@ import {
   UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from '../../lab3d/labLayout';
+import { MONJU_SITE_DRIVES, MONJU_SITE_LAWNS, MONJU_SITE_PLAZA } from '../../lab3d/monjuSitePlan';
 import kamdagPlan from '../../lab3d/kamdagPlan.json';
 import {
   isOnKamdagDeck, kamdagCodeLabs, kamdagParking, kamdagStairs, onKamdagLane, onKamdagPaving,
@@ -48,7 +49,7 @@ import {
   DISTRICT_DRIVEWAYS,
   DISTRICT_GARDENS,
   MONJU_CENTER_POS,
-  MONJU_COMPOUND_ZONES,
+  MONJU_COMPOUND_ZONES, monjuSitePoint,
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
@@ -797,7 +798,8 @@ function drawLabWorldLayer(
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
   // Subtle RS Santo Borromeus, UNPAD & Monumen Perjuangan satellite site plans (parking aprons & lawns)
-  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
+  const tamanZones = MONJU_COMPOUND_ZONES.filter(zone => zone.id.startsWith('monju-taman1-'));
+  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, tamanZones, DISTRICT_GARDENS, DISTRICT_DRIVEWAYS]) {
     for (let i = 0; i < zones.length; i += 1) {
       const z = zones[i];
       if (
@@ -815,6 +817,34 @@ function drawLabWorldLayer(
       ctx.restore();
     }
   }
+  if (!cull || Math.hypot(cull.x - MONJU_CENTER_POS.x, cull.z - MONJU_CENTER_POS.z) < cull.radius + 200) {
+    const trace = (points: readonly (readonly [number, number])[]) => {
+      ctx.beginPath();
+      for (const [index, [east, south]] of points.entries()) {
+        const { x, z } = monjuSitePoint(east, south);
+        if (index === 0) ctx.moveTo(x, z); else ctx.lineTo(x, z);
+      }
+    };
+    ctx.save();
+    ctx.fillStyle = '#173e37';
+    for (const outline of MONJU_SITE_LAWNS) {
+      trace(outline);
+      ctx.fill();
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#31383a';
+    for (const { points, width } of MONJU_SITE_DRIVES) {
+      trace(points);
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    trace(MONJU_SITE_PLAZA);
+    ctx.fillStyle = '#535553';
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Iconic UNPAD circular front fountain roundabout on 2D map
   if (
     !cull ||
