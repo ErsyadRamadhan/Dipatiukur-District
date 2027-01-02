@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it, vi } from 'vitest';
-import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_SINGA_LOTS, PASUPATI_TURN } from './BandungRoadNetwork';
+import { BANDUNG_ROAD_PATHS, BANDUNG_ROAD_SEGMENTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, PASUPATI_TURN } from './BandungRoadNetwork';
 import { getBandungElevationDeltaY } from './bandungElevationProfile';
 import { roadFrameAt, roadHalfWidthAt } from './bandungRoadPaths';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
+import unpadPlan from './dagoUnpadLots.json';
 import singaPlan from './dagoSingaLots.json';
 import { attachBandungRoads } from './BlenderRoads';
 
@@ -102,6 +103,31 @@ describe('Blender street asset', () => {
         const x = lot.parcel.width / 2;
         ray.ray.origin.set(lot.station + x * Math.cos(angle) - y * Math.sin(angle), 24,
           -(singaPlan.front + lot.side!.back + x * Math.sin(angle) + y * Math.cos(angle)));
+        expect(ray.intersectObject(scene).length, lot.id + ' at ' + y).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('covers the Unpad property joins in the compressed model including the Hasanudin mitre', async () => {
+    const fs = await import(/* @vite-ignore */ 'node:' + 'fs') as { readFileSync(path: string): Uint8Array };
+    const data = Uint8Array.from(fs.readFileSync('public/models/street/du/Dago-Unpad.glb'));
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const { scene } = await loader.parseAsync(data.buffer, '');
+    scene.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    for (const lot of DAGO_UNPAD_LOTS) {
+      for (const finish of ['Matte', 'Satin']) {
+        const mesh = scene.getObjectByName(lot.id + '-' + finish) as THREE.Mesh;
+        expect(mesh.geometry.getAttribute('color')).toBeDefined();
+      }
+      if (lot.corner) continue;
+      const { angle, back, end } = lot.side!;
+      for (let y = .16; y < lot.parcel.depth; y += .52) {
+        const inset = end === 0 ? (lot.segment.halfWidth + y) * Math.tan(-angle / 2) : 0;
+        const u = lot.parcel.width / 2 - inset;
+        ray.ray.origin.set(lot.station + u * Math.cos(angle) - y * Math.sin(angle), .1,
+          -(unpadPlan.front + back + u * Math.sin(angle) + y * Math.cos(angle)));
         expect(ray.intersectObject(scene).length, lot.id + ' at ' + y).toBeGreaterThan(0);
       }
     }

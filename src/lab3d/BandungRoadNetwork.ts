@@ -1943,11 +1943,12 @@ export const DAGO_WEST_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Barat');
 export const DAGO_BORROMEUS_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Borromeus');
 export const DAGO_PASUPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Pasupati');
 export const DAGO_DIPATI_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Dipati');
+export const DAGO_UNPAD_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Unpad');
 export const DAGO_SINGA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Singa');
 export const DAGO_GARDENIA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Gardenia');
 export const DAGO_GANESHA_LOTS = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Ganesha');
 export const DAGO_PARK = getDagoLots(BANDUNG_ROAD_SEGMENTS, 'Dago-Taman')[0];
-const dipatiLots = [...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS];
+const dipatiLots = [...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS, ...DAGO_UNPAD_LOTS];
 export const PASUPATI_TURN = pasupatiTurn(DAGO_PASUPATI_LOTS, BANDUNG_ROAD_SEGMENTS, dipatiLots);
 export const LIKMI_STOP = DAGO_PASUPATI_LOTS.find(lot => lot.busBay)!;
 const southLots = [...DAGO_BORROMEUS_LOTS, ...DAGO_PASUPATI_LOTS, ...dipatiLots, ...DAGO_GANESHA_LOTS, DAGO_PARK];
@@ -2116,7 +2117,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       out.push({
         ...building, source: 'BLENDER',
         kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' :
-          ['likmi', 'eduplex', 'sman1-dago', 'mwa-itb', 'taman-itb', 'halaman-itb'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
+          ['likmi', 'eduplex', 'sman1-dago', 'mwa-itb', 'taman-itb', 'halaman-itb',
+            'mm-unpad', 'pelataran-unpad', 'aula-du'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
       });
     }
   }
@@ -2137,38 +2139,6 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       colorHex: 0xebe4d8,
       roofHex: 0x9a4b34,
       kind: 'CAMPUS',
-      roofStyle: 'HIPPED',
-    },
-    // SW institutional square hipped building with central skylight west of Taman 1
-    {
-      id: 'monju-sw-office',
-      ...(() => {
-        const pt = pxToGame(354, 642);
-        return { cx: pt.x, cz: pt.z };
-      })(),
-      width: 30,
-      depth: 28,
-      height: 10.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xe8e4dc,
-      roofHex: 0x7c746d,
-      kind: 'OFFICE',
-      roofStyle: 'HIPPED',
-    },
-    // SW brown-roofed institutional hall directly south of monju-sw-office
-    {
-      id: 'monju-sw-hall',
-      ...(() => {
-        const pt = pxToGame(353, 665);
-        return { cx: pt.x, cz: pt.z };
-      })(),
-      width: 32,
-      depth: 16,
-      height: 9.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xe5dfd5,
-      roofHex: 0x5c4742,
-      kind: 'OFFICE',
       roofStyle: 'HIPPED',
     },
   ];
@@ -2561,7 +2531,7 @@ const districtLandmarks = BANDUNG_DUMMY_BUILDINGS.flatMap(
 const dagoLandmarks = dagoSites.filter(lot => lot.title).map(({ id, title, entrance, side }): BandungLandmarkSpec => ({
   id, title, ...entrance, label: title.slice(0, 2).toUpperCase(),
   subtitle: side?.street ?? (side ? 'Jl. Dipati Ukur' : 'Jl. Ir. H. Juanda'),
-  category: ['pascasarjana', 'likmi', 'eduplex', 'sman1-dago', 'mwa-itb'].includes(id) ? 'KAMPUS' :
+  category: ['pascasarjana', 'likmi', 'eduplex', 'sman1-dago', 'mwa-itb', 'mm-unpad', 'aula-du'].includes(id) ? 'KAMPUS' :
     ['lounge', 'hokben-dago', 'shu-guo', 'seuri', 'aroem', 'saisan', 'gacoan', 'dago-panyawangan',
       'riels-coffee', 'richeese-pizza', 'kisah-manis', 'bosscha', 'boven', 'jabarano', 'kartika-sari',
       'warung-bca', 'haji-deno', 'kozi-du', 'gacoan-du', 'madtari-du', 'laanor-du', 'dendeng-balado',

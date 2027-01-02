@@ -3,6 +3,7 @@ import eastPlan from './dagoLots.json';
 import hospitalPlan from './dagoBorromeusLots.json';
 import pasupatiPlan from './dagoPasupatiLots.json';
 import dipatiPlan from './dagoDipatiLots.json';
+import unpadPlan from './dagoUnpadLots.json';
 import singaPlan from './dagoSingaLots.json';
 import gardeniaPlan from './dagoGardeniaLots.json';
 import ganeshaPlan from './dagoGaneshaLots.json';
@@ -17,6 +18,7 @@ const plans = {
   'Dago-Ganesha': ganeshaPlan, 'Dago-Taman': tamanPlan,
   'Dago-Borromeus': hospitalPlan, 'Dago-Pasupati': pasupatiPlan,
   'Dago-Dipati': dipatiPlan, 'Dago-Gardenia': gardeniaPlan, 'Dago-Singa': singaPlan,
+  'Dago-Unpad': unpadPlan,
 };
 export type DagoStrip = keyof typeof plans;
 
@@ -30,6 +32,7 @@ export function getDagoLots(segments: readonly BandungRoadSegment[], strip: Dago
   // These DU models bake the bends around their own junction origins.
   const gardenia = strip === 'Dago-Gardenia';
   const road = segments.filter(s => {
+    if (strip === 'Dago-Unpad') return s.roadId === 'dipati-ukur-south' && s.fromNodeId === 'DU_HASANUDIN';
     if (strip === 'Dago-Singa') return s.roadId === 'dipati-ukur-south' && s.fromNodeId === 'DU_WASID_N';
     if (gardenia) return s.roadId === 'dipati-ukur-south' && s.toNodeId === 'DU_H_WASID';
     return s.roadId === 'ir-h-juanda';
@@ -187,7 +190,7 @@ export function pasupatiTurn(
   const tutorCorner = tutor.returnLength!;
   const tutorSidewalk = tutorCorner + continuation.sidewalkWidth * dot / cross;
   return {
-    singaToWasid, wasid, singa, singaReturn: returnLength('rabbani'),
+    singaToWasid, wasid, singa, singaReturn: returnLength('rabbani'), unpadReturn: returnLength('seng-singa'),
     wasidEast: returnLength('kip-bingsu'), wasidWest: returnLength('kencana-pajajaran'),
     penataToLuhur, luhurToWasid, hotelEnd, shuttleReturn: terminal.side!.returnLength!,
     segment, du, continuation, pagerToPenata, penata, penataReturn, tutorCorner, tutorSidewalk, kyai, kyaiCorner: tutor.start,

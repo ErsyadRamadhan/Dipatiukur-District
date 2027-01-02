@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BANDUNG_LANDMARKS, BANDUNG_ROAD_SEGMENTS, DAGO_BORROMEUS_LOTS, DAGO_PASUPATI_LOTS, DAGO_SHOE_SHOP,
   BANDUNG_BUILDING_FOOTPRINTS, DAGO_LOTS, DAGO_GANESHA_LOTS, DAGO_PARK, DAGO_SCHOOL_CROSSING,
-  DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SINGA_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
+  DAGO_DIPATI_LOTS, DAGO_GARDENIA_LOTS, DAGO_SINGA_LOTS, DAGO_UNPAD_LOTS, DAGO_SIDE_STREETS, DAGO_WEST_LOTS, JUANDA_GAPURA_LAYOUT,
   getBandungRoadZoneLabel, getDagoGroundOffset, LIKMI_STOP, PASUPATI_TURN,
   queryBandungCollidersNear, queryBandungRoadSurface, type BandungRoadSegment,
 } from './BandungRoadNetwork';
@@ -185,7 +185,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
       'pulau-du', 'warung-bca', 'haji-deno', 'sinar-warisan', 'kozi-du', 'gacoan-du', 'madtari-du',
       'laanor-du', 'dendeng-balado', 'co-co', 'mara-fm', 'tutor-time', 'pasupati-pier',
     ]);
-    for (const lot of [...lots, ...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS].filter(l => l.title)) {
+    for (const lot of [...lots, ...DAGO_DIPATI_LOTS, ...DAGO_GARDENIA_LOTS, ...DAGO_SINGA_LOTS, ...DAGO_UNPAD_LOTS].filter(l => l.title)) {
       const pois = BANDUNG_LANDMARKS.filter(l => l.id === lot.id);
       expect(pois, lot.id).toHaveLength(1);
       expect(pois[0]).toMatchObject(lot.entrance);
@@ -315,7 +315,7 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     joined(edge(villa, -1), edge(print, 1));
     joined(edge(terminal, -1), edge(coffee, 1));
     joined(edge(coffee, -1), edge(rabbani, 1));
-    for (const [lot, seg, sign] of [[print, wasid, 1], [terminal, wasid, -1], [rabbani, singa, 1]] as const) {
+    for (const [lot, seg, sign] of [[print, wasid, 1], [terminal, wasid, -1], [rabbani, singa, 1], [DAGO_UNPAD_LOTS[0], singa, -1]] as const) {
       const arc = lot.corner!;
       joined(edge(lot, -sign), arc[1]);
       const end = arc.at(-1)!;
@@ -328,6 +328,28 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
         drive(Array.from({ length: Math.floor(distance * 2) + 1 },
           (_, i) => onLane(seg, i * .5, side * seg.halfWidth / 2)));
       }
+    }
+  });
+
+  it('keeps both DU tangents and the three Unpad driveways open from the Monju approach', () => {
+    const [fence, mm, yard, hall, bikes] = DAGO_UNPAD_LOTS;
+    const west = BANDUNG_ROAD_SEGMENTS.find(s => s.fromNodeId === 'DU_UNPAD_SE' && s.toNodeId === 'DU_HASANUDIN')!;
+    expect(bikes.side!.start + west.length).toBeCloseTo(7, 5);
+    expect(fence.side!.end).toBeLessThan(mm.segment.length);
+    expect(yard.side!.end).toBe(mm.side!.start);
+    for (const seg of [west, mm.segment]) {
+      for (const side of [-1, 1]) {
+        drive(Array.from({ length: Math.floor(seg.length * 2) + 1 },
+          (_, i) => onLane(seg, i * .5, side * seg.halfWidth / 2)));
+      }
+    }
+    for (const [lot, x] of [[mm, 6.19], [mm, 49.07], [hall, 27.5]] as const) {
+      const u = x - lot.parcel.width / 2;
+      const c = Math.cos(lot.parcel.rotY), s = Math.sin(lot.parcel.rotY);
+      drive(Array.from({ length: 52 }, (_, i) => ({
+        x: lot.front.x + u*c - (i*.25-3)*s,
+        z: lot.front.z - u*s - (i*.25-3)*c,
+      })));
     }
   });
 

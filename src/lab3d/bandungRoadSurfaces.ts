@@ -686,6 +686,9 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
             curbEnd = side === 1 ? len - PASUPATI_TURN.tutorSidewalk : 0;
           }
           if (side === -1) {
+            if (seg.fromNodeId === 'DU_HASANUDIN' && seg.toNodeId === 'DU_SINGA') curbEnd = 0;
+            // Keep the rounded approach up to the start of the motorcycle court.
+            if (taper) curbEnd = 7;
             if (seg === PASUPATI_TURN.pagerToPenata || seg === PASUPATI_TURN.penataToLuhur) curbEnd = 0;
             if (seg === PASUPATI_TURN.luhurToWasid || seg === PASUPATI_TURN.singaToWasid) curbEnd = 0;
           }
@@ -693,7 +696,7 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
           let start = 0;
           if (seg === turn.penata) start = side === 1 ? turn.penataReturn : turn.shuttleReturn;
           if (seg === turn.wasid) start = side === 1 ? turn.wasidEast : turn.wasidWest;
-          if (seg === turn.singa && side === 1) start = turn.singaReturn;
+          if (seg === turn.singa) start = side === 1 ? turn.singaReturn : turn.unpadReturn;
           if (start > 0) {
             spans = spans.map(span => ({ ...span, startM: Math.max(span.startM, start) }))
               .filter(span => span.endM > span.startM);
