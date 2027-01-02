@@ -1026,7 +1026,7 @@ export function buildBandungRoadSurfaces(footpaths?: Footpath[]): RoadLayer[] {
     return buildSegmentRibbonGeo(path, -width / 2, width / 2, y, 18, 18);
   };
 
-  asphaltParts.push(...MONJU_SITE_DRIVES.map(({ width, points }) => monjuRibbon(points, width, SIDEWALK_Y - .008)));
+  asphaltParts.push(...MONJU_SITE_DRIVES.map(({ width, points }) => monjuRibbon(points, width, SIDEWALK_Y + .002)));
   const stoneInlay: THREE.BufferGeometry[] = [];
   for (const radius of [46, 48.1, 62.7, 65]) {
     const arc = Array.from({ length: 24 }, (_, i) => {

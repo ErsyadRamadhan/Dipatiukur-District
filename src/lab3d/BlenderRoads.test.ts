@@ -181,7 +181,7 @@ describe('Blender street asset', () => {
         const { x, z } = monjuSitePoint((e0 + e1) / 2, (s0 + s1) / 2);
         const grade = COURTYARD_UPPER_Y + getBandungElevationDeltaY(x, z);
         ray.ray.origin.set(x, grade + 1, z);
-        expect(ray.intersectObject(scene).some(hit => Math.abs(hit.point.y - grade - .072) < .06)).toBe(true);
+        expect(ray.intersectObject(scene).some(hit => Math.abs(hit.point.y - grade - .082) < .06)).toBe(true);
       }
     }
   });

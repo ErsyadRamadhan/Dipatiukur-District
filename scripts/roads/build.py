@@ -175,7 +175,7 @@ def add_layer(layer):
             # Decode the survey's original 2 x 2 UV grid with its 8/1024 inset.
             face(pos, [((u-1/128)*64/31, (v-1/128)*64/31*4.8) for u, v in uv], 'TILES', None)
         elif name == 'MonjuStoneInlay':
-            face(pos, uv, 'SLABS', None)
+            face(pos, [(0.65, v * 18) for _, v in uv], 'white', None)
         elif name in ('BandungCompoundGardens', 'BandungCompoundPaving'):
             if name.endswith('Gardens'):
                 tiled_face(pos, [(u, v*8) for u, v in uv], 'grass')
