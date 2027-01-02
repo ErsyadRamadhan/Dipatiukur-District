@@ -1001,7 +1001,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     city.dispose();
   });
 
-  it('maps Monumen Perjuangan (MONJU) & Taman 1 satellite compound with landmark, zone label, Unpad frontage and rear hall, solid podium collider, zero filler intrusion, and single merged monument mesh', () => {
+  it('maps Monumen Perjuangan (MONJU) & Taman 1 satellite compound with landmark, zone label, the Unpad campus layout, solid podium collider, zero filler intrusion, and single merged monument mesh', () => {
     const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'monumen-perjuangan');
     expect(lm).toBeDefined();
     expect(lm?.label).toBe('MP');
@@ -1010,7 +1010,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     );
 
     const monjuBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('monju-'));
-    expect(monjuBuildings.map(b => b.id)).toEqual(['monju-north-gazebo', 'monju-sw-hall']);
+    expect(monjuBuildings.map(b => b.id)).toEqual(['monju-north-gazebo']);
     const unpadIds = new Set(DAGO_UNPAD_LOTS.flatMap(lot => lot.buildings.map(b => b.id)));
     const unpad = BANDUNG_DUMMY_BUILDINGS.filter(b => unpadIds.has(b.id));
     expect(unpad).toHaveLength(unpadIds.size);

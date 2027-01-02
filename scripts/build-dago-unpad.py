@@ -3,6 +3,7 @@ Blender metres in the DU_HASANUDIN frame. +X points towards Singa.
 """
 import sys
 from contextlib import contextmanager
+from statistics import mean
 from math import atan2, ceil, cos, hypot, pi, sin, tan, tau
 from pathlib import Path
 from random import Random
@@ -56,7 +57,12 @@ def pavement(left,right,gates,corner):
         tile(a,b,-.024,2.29,.014,'777066')
         tile(a,b,2.28,CORNER.radius if corner else 6.3,.008,'958d80' if drive else '806e58')
         if not corner:
-            tile(a,b,6.28,DEPTH,.009,'918b80')
+            is_campus = lots[-1]['id'] in ('mm-unpad','pelataran-unpad','aula-du')
+            if is_campus:
+                tile(a,b,6.28,15.7,.009,'918b80')
+                tile(a,b,15.69,DEPTH,.005,'797f61')
+            else:
+                tile(a,b,6.28,DEPTH,.009,'918b80')
         if drive:
             tile(a,b,.02,6.3,.018,'b1a999')
             for j in range(4):
@@ -101,7 +107,7 @@ def site(key,left,right,gates=(),title='',entry=None,corner=False):
         x1 = w-((DEPTH+HALF_DU)*tan(-TURN/2) if right==0 else 0)
         if corner:
             x1 += 1+(DEPTH-6.8)*tan(CORNER.skew)
-        spans = ((x0, .3), (9.7, x1)) if key == 'mm-unpad' else ((x0, x1),)
+        spans = () if key in ('mm-unpad','pelataran-unpad','aula-du') else ((x0, x1),)
         for a,b in spans:
             if b > a:
                 block((a+b)/2,DEPTH-.086,1.17,b-a+.05,.197,2.46,'a49b86')
@@ -255,43 +261,6 @@ def car_row(x,y,n,seed):
 
 
 def management():
-    building('magister-unpad',25.9,15.8,37.6,21.9,15.78,'dbd0b7','53514c')
-    roof(25.9,26.75,15.99,39.7,23.3,2.07,'54504c')
-    for i,z in enumerate([2.12,6.03,9.92,13.76]):
-        for j,x in enumerate(row(26.65,28.1,9)):
-            if i==0 and j==4:
-                dark_glass(x,15.7,1.66,3.07,3.23,4)
-                continue
-            panes(x,15.79,z,1.68,1.67,2,2,W)
-            block(x,15.6,z-.91,1.87,.39,.11,C)
-            block(x,15.755,z+1.39,.19,.096,.19,'9e5441')
-            if (i*7+j)%5==1:
-                vent(x+.28,15.53,z-1.29)
-        for x in [13.1,21.88,31.34,40.28]:
-            block(x,15.54,z,.54,.6,4.04,'e4d9c1')
-        with facing(8.1,27.1,0,-pi/2):
-            for u in row(0,18.2,6):
-                panes(u,0,z,1.75,1.71,2,2,W)
-        with facing(44.7,27,0,pi/2):
-            for u in row(0,18.2,6):
-                panes(u,0,z,1.69,1.71,2,2,W)
-    block(26,15.52,3.99,36.4,.63,.32,'a55b48')
-    for z in (7.97,11.89,15.86):
-        for u in row(26.7,28.45,3):
-            block(u,15.09,z-.17,9.44,1.58,.19,'393a3c')
-            for j in range(4):
-                block(u,14.44+.367*j,z+.065*j,9.46,.38,.126,'4b4c4d')
-    for x,w,h,c in [(10,4.7,16.78,'905852'),(42.74,3.53,16.05,'746781')]:
-        building('Core-MM' if x<20 else 'Core-FEB',x,14.19,w,3.28,h,c)
-        for i in range(1,15):
-            block(x,14.174,i*1.054,w,.028,.019,'524953')
-        block(x,15.74,h,w+.54,3.89,.184,C)
-    crest(42.74,14.086,13.87,1.07)
-    for i,s in enumerate(['PROGRAM MAGISTER MANAJEMEN','PROGRAM PASCASARJANA','UNIVERSITAS PADJADJARAN','BANDUNG']):
-        label(s,42.74,14.089,12.49-i*.218,min(3.21,len(s)*.139),.154,'e8ddc9')
-    for i in range(3):
-        block(26.65,14.1+.42*i,.078+i*.147,5.82,.438,.156,'c7beb2')
-    solid(26.65,14.48,5.82,1.28)
     car_row(16.65,11.01,5,4)
     car_row(35.76,11.01,5,1)
     bars(9.5,46.67,4.62,1.96,'774738',sill=.84,base='44403e',pitch=.178)
@@ -320,12 +289,6 @@ def management():
     bars(2.89,3.56,4.64,1.7,D,sill=0)
     bars(8.82,9.51,4.64,1.7,D,sill=0)
     banner(6.19)
-    shade(4.59,25.1,12.42,5.24,519)
-    shade(48.83,31.32,11.88,5.61,679)
-    clipped(2.2,8.1,35.63,3.43)
-    clipped(44.8,51.45,35.63,2.91)
-    for x in [3.91,6.61,47.43]:
-        parked(x,31 if x<10 else 21.6,'abb3b6')
     # Confer depth on the basalt plinth below the painted metal bars.
     rng=Random(483)
     for j in range(3):
@@ -380,28 +343,6 @@ def yard(w):
     boundary(0,w-.43)
     car_row(10,8.07,6,5)
     car_row(11.27,16.72,7,2)
-    building('sayap-unpad',13.27,23.4,23.8,14.48,12.74,'dbcfae')
-    roof(13.27,30.58,12.91,25.02,14.79,2.83,'655047')
-    # A raised roof light is visible in the satellite views.
-    block(13.27,30.58,15.66,5.9,4.25,.36,'786e59')
-    box('Skylight',13.27,30.57,15.93,5.62,3.98,.25,'718189','Satin')
-    for u in row(13.27,5.0,5):
-        block(u,30.57,16.07,.082,4.01,.06,'d6d1c0')
-    for i in range(3):
-        for x in row(13.27,22.4,4):
-            dark_glass(x,23.38,2.31+4.08*i,4.69,2.16,5)
-        block(13.27,22.9,4.14+4.08*i,24.41,1.27,.288,CREAM)
-    for s in [-1,1]:
-        with facing(13.27+s*11.92,30.48,0,s*pi/2):
-            for z in [2.31,6.39,10.47]:
-                for u in row(0,12.91,3):
-                    dark_glass(u,0,z,3.36,1.98,4)
-    shade(27.92,17.59,12.42,4.81,899)
-    shade(27.46,33.8,14.36,6.41,912)
-    shade(4.21,20.34,9.82,4.46,354)
-    for x in row(13.27,22.4,5):
-        block(x,22.42,6.26,.38,.38,12.58,CREAM)
-        solid(x,22.42,.38,.38)
     building('pos-unpad',w-4.74,6.2,3.15,2.93,2.89,'ac957b')
     roof(w-4.74,7.68,2.999,4.63,4.5,1.24,'744635')
     panes(w-4.74,6.196,1.68,2.64,1.39,3,1,BRONZE)
@@ -427,70 +368,6 @@ def hall():
     cone(29.58,5.43)
     car_row(40.84,9.26,6,3)
     car_row(15.83,9.31,5,1)
-    # Set the recessed lower volume behind a freestanding double colonnade.
-    x=24.46
-    building('aula-unpad',x,20.49,36.74,16.78,9.03,'ded1ae','858887')
-    block(x,19.96,1.14,36.71,1.16,2.35,'d9bd77')
-    solid(x,19.96,36.71,1.16)
-    for i,u in enumerate(row(x,36.74,5)):
-        dark_glass(u,20.45,3.53,6.72,2.33,6,'362f2d')
-        front_y = 18.43 if i in (1,3) else 18.85
-        block(u,front_y+1,7.19,7.32,2.02,3.59,'dfd4b7')
-        dark_glass(u,front_y-.04,7.72 if i in (1,3) else 7.13,6.89,
-                   .83 if i in (1,3) else 1.92,6,'342f2c')
-        block(u,front_y-.06,5.49,7.35,.32,.3,'c4b798')
-    for s in (-1,1):
-        with facing(x+s*18.38,28.77,0,s*pi/2):
-            for u in row(0,15.76,3):
-                for z in [3.5,7.12]:
-                    dark_glass(u,0,z,4.9,1.91,4)
-    for u in [3.25,8.52,13.56,19.51,29.41,35.36,40.4,45.67]:
-        block(u,25.57,8.92,.57,19.39,.56,'d4c7a8')
-        for y in [16.9,33.85]:
-            block(u,y,4.42,.478,.608,8.93,CREAM)
-            block(u,y,.45,.569,.689,.91,'514f49')
-            block(u,y-.31,4.81,.053,.03,7.97,'794f3d')
-            solid(u,y,.58,.68)
-    # Metal clerestory. Separate flutes catch the sun at oblique views.
-    block(x,26,9.16,46.28,22.75,.53,CREAM)
-    box('Aluminium',x,26,11.27,46.15,22.44,3.7,'aaaead','Satin')
-    block(x,26,13.24,46.62,22.93,.29,'c8c7be')
-    roof(x,26.3,13.43,43.2,21.44,2.58,'a4a096')
-    block(x,26.3,16.0,6.31,4.62,.44,'6e6252')
-    box('Cahaya atap aula',x,26.3,16.24,5.9,4.23,.20,'748087','Satin')
-    for u in row(x,5.39,5):
-        block(u,26.3,16.362,.081,4.35,.069,'c6bca9')
-    for u in row(x,46.15,22):
-        panel('Ventilasi',u,14.769,11.89,.58,1.68,'46494a','Satin')
-        block(u,14.734,11.04,.655,.18,.095,'c3c3bb')
-        for i in range(12):
-            offset=(i-5.5)*46.15/264
-            h=1.56 if abs(offset)<.32 else 3.67
-            block(u+offset,14.76,9.43+h/2,.047,.078,h,'898f8e')
-    for s in (-1,1):
-        with facing(x+s*23.08,26,0,s*pi/2):
-            for u in row(0,22.4,112):
-                block(u,0,11.27,.046,.086,3.68,'878a89')
-    for j in range(14):
-        h=(j+1)*.163
-        block(x,14.59+.337*j,h/2,6.08,.342,h,'e4d9be')
-    block(x,19.82,1.175,6.08,1.4,2.31,CREAM)
-    solid(x,17.1,6.09,5.14)
-    for s in (-1,1):
-        u=x+s*2.93
-        for j in [0,4,8,13]:
-            block(u,14.59+.337*j,(j+1)*.163+.45,.065,.062,.919,K)
-        for z in [.39,1.04]:
-            tube('Pegangan',(u,14.53,z),(u,19.06,z+2.19),.041,K,6)
-    banyan(4.6,7.63,13.42,333)
-    shade(49.7,12.5,12.86,5.9,313)
-    for i,x0 in enumerate([1.41,51.8]):
-        shade(x0,27.05,13.05,5.03,839+i)
-        clipped(x0-1.2,x0+1.37,33.76,3.07)
-    shade(49.82,34.96,12.26,4.95,481)
-    clipped(43.67,53.9,36.76,2.09)
-    for j in range(14):
-        block(x,14.409+.337*j,.145+j*.163,5.99,.034,.028,'877e6e')
     for i,u in enumerate([8.65,16.51,37.39,46.52]):
         shade(u,2.51,8.89+i*.76,3.76,829+i)
     umbrella(6.28,3.17,'c45746',1.02)
@@ -573,34 +450,97 @@ def motorcourt():
         solid(u,5.58,1.81,.57)
 
 
-def campus_interior():
-    # Fill the court behind the existing street block, beside the older rear hall.
-    block(24.5,58.0,-.069,48.55,40.07,.139,'837f73')
-    block(3.72,49.9,.008,6.4,23.86,.012,'a39c8d')
-    block(9.19,74.2,.008,17.16,6.69,.021,'9c9381')
-    for key,x,y,w,d,h,wall,tile,sign in (
-        ('doktor-manajemen-unpad',16.8,62.8,24.8,23.2,11.89,'a7a69b','56544e','DOKTOR ILMU MANAJEMEN'),
-        ('cisral-unpad',34.6,47.4,18.21,15.8,8.56,'b6a58b','705346','CISRAL UNPAD'),
-    ):
-        building(key,x,y-d/2,w,d,h,wall,tile)
-        roof(x,y,h+.16,w+.84,d+.83,3.1,tile)
-        fy=y-d/2-.018
-        for i,u in enumerate(row(x,w-1.9,5)):
-            for z in (1.96,5.03,7.76):
-                panes(u,fy,z,2.08,1.52,2,1,'5a554c')
-            if h>10:
-                panes(u,fy,10.52,2.08,1.46,2,1,'5a554c')
-        block(x,fy-.164,3.33,min(8.24,w),.26,.56,'4a4840')
-        label(sign,x,fy-.31,3.33,min(7.72,w),.293,W)
+# Coordinates traced from the user's marked Earth view. The origin is the DU
+# bend and the second point follows the DU centreline. The scale is estimated
+# from the round Taman 1 forecourt, then held fixed for the entire campus.
+DU_BEND_PIXEL = (177,448)
+DU_AXIS_ANGLE = atan2(510-448,815-177)
+METRES_PER_PIXEL = .224
+CAMPUS_BOUNDARY = [(256,306),(691,50),(878,369),(718,455),(638,463),(268,379)]
+CAMPUS_BLOCKS = [
+    ('aula-unpad',[(349,282),(483,218),(548,351),(420,413)],
+     'AULA UNIVERSITAS PADJADJARAN',13.15,'ddd1b5','a69f92'),
+    ('magister-unpad',[(483,218),(558,181),(622,315),(548,351)],
+     'MAGISTER MANAJEMEN',15.25,'d0c5ab','58524a'),
+    ('doktor-manajemen-unpad',[(558,181),(677,138),(746,274),(624,319)],
+     'DOKTOR ILMU MANAJEMEN',14.85,'aba89e','514c46'),
+    ('cisral-unpad',[(610,334),(753,268),(808,355),(672,433)],
+     'CISRAL UNPAD',9.9,'b7a78f','795849'),
+]
+
+
+def earth_point(pixel):
+    px,py=pixel
+    dx=(px-DU_BEND_PIXEL[0])*METRES_PER_PIXEL
+    dy=(DU_BEND_PIXEL[1]-py)*METRES_PER_PIXEL
+    along=dx*cos(DU_AXIS_ANGLE)-dy*sin(DU_AXIS_ANGLE)-L
+    inward=dx*sin(DU_AXIS_ANGLE)+dy*cos(DU_AXIS_ANGLE)
+    return along*cos(TURN)-inward*sin(TURN),along*sin(TURN)+inward*cos(TURN)
+
+
+def rotated_block(key,pixels,title,h,wall,tile):
+    corners=[earth_point(pixel) for pixel in pixels]
+    x,y=[mean(axis) for axis in zip(*corners)]
+    a,b,c,d=corners
+    direction=(b[0]-a[0]+c[0]-d[0],b[1]-a[1]+c[1]-d[1])
+    angle=atan2(direction[1],direction[0])
+    w=hypot(*direction)/2-.61
+    depth=(hypot(d[0]-a[0],d[1]-a[1])+hypot(c[0]-b[0],c[1]-b[1]))/2-.61
+    n=ceil(w/5.6)
+    with oriented_site(x,y,angle):
+        face=-depth/2
+        building(key,0,face,w,depth,h,wall,tile)
+        hip=2.75 if key=='aula-unpad' else 2.82
+        roof(0,0,h+.17,w+.66,depth+.63,hip,tile)
+        if key=='aula-unpad':
+            block(0,0,h+hip+.18,5.78,4.06,.35,'706958')
+            box('Skylight',0,0,h+hip+.41,5.61,3.91,.19,'74838b','Satin')
+            for u in row(0,5.38,5):
+                block(u,0,h+hip+.52,.09,3.98,.056,'b9b7ac')
+        for floor in range(round(h/3.5)):
+            level=2.01+floor*3.45
+            for j,u in enumerate(row(0,w-1.44,n)):
+                if key=='aula-unpad':
+                    dark_glass(u,face-.041,level,w/n-.67,1.76,4,'473e35')
+                else:
+                    panes(u,face-.015,level,w/n-1.64,1.72,2,2,'d4cbb8')
+                    if (floor+j)%4==2:
+                        vent(u,face-.16,level-1.07)
+            block(0,face-.14,level+1.44,w+.11,.55,.18,
+                  '8e8980' if key=='aula-unpad' else '68645a')
         for side in (-1,1):
-            with facing(x+side*(w/2+.015),y,0,side*pi/2):
-                for u in row(0,d-1.4,4):
-                    for z in (1.96,5.03,7.76):
-                        panes(u,0,z,1.85,1.46,2,1,'655d51')
-    for i,u in enumerate([3.77,11.0,28.1,43.3]):
-        shade(u,77.1-i%2*3,8.8+i*.64,3.34,941+i)
-    for i,u in enumerate([12.28,16.26,20.26]):
-        parked(u,44.5,['b5b3a9','45535a','6f4b43'][i],0,4.4)
+            with facing(side*(w/2+.015),0,0,side*pi/2):
+                for u in row(0,depth-2.2,ceil(depth/4.75)):
+                    for z in [2.01,5.46,8.91]:
+                        panes(u,0,z,2.15,1.58,2,1,'8e826f')
+        block(0,face-.198,3.42,min(w-.38,12.66),.29,.73,'514c42')
+        label(title,0,face-.36,3.42,min(w-.62,11.8),.43,W)
+        if key=='magister-unpad':
+            block(w/2-1.6,face-.22,h*.54,2.76,.44,h*1.08,'75697c')
+            crest(w/2-1.6,face-.45,h*.84,.83)
+
+
+def campus_from_aerial():
+    outline=[earth_point(pixel) for pixel in CAMPUS_BOUNDARY]
+    left=min(x for x,y in outline)
+    right=max(x for x,y in outline)
+    near=min(y for x,y in outline)
+    depth=max(y for x,y in outline)-near
+    plot('tapak-unpad',left,right,depth=depth,pavement=False)
+    lots[-1]['side']=dict(back=near-front,angle=0,start=left,end=right,street='Jl. Dipati Ukur',curb=-1)
+    with oriented_site(0,-front,0):
+        part('Pelataran Unpad',[pos(x,y,.023) for x,y in outline],[tuple(reversed(range(len(outline))))],'8c8373')
+        for key,pixels,title,h,wall,tile in CAMPUS_BLOCKS:
+            rotated_block(key,pixels,title,h,wall,tile)
+        for i,pixel in enumerate([(288,346),(331,307),(410,255),(469,199),
+                                  (555,155),(603,132),(674,83),(720,139),
+                                  (760,196),(800,268),(831,334),(759,398),
+                                  (615,424),(547,398),(465,420)]):
+            x,y=earth_point(pixel)
+            shade(x,y,9.9+(i%4)*.91,3.4+(i%5)*.28,419+i)
+        for i,pixel in enumerate([(296,363),(340,367),(350,383),(375,396)]):
+            x,y=earth_point(pixel)
+            parked(x,y,('bbbcb3','41474b','697581','dbd8cb')[i],TURN,4.31)
 
 
 if __name__ == '__main__':
@@ -608,11 +548,11 @@ if __name__ == '__main__':
         fenced_land(w)
     with site('mm-unpad',0,51.5,[(2.9,9.5),(46.67,51.5)],'Magister Manajemen Unpad',6.19):
         management()
-        campus_interior()
     with site('pelataran-unpad',86-L,0) as w:
         yard(w)
     with site('aula-du',32-L,86-L,[(24,31)],'Aula Unpad Dipati Ukur',27.5):
         hall()
     with site('parkir-monju',7-L,32-L):
         motorcourt()
-    export_street('Unpad',(-56,-8,3),(-55,22,6.53),23,36)
+    campus_from_aerial()
+    export_street('Unpad',(-65,-8,4.2),(-54,32,8),26,50)

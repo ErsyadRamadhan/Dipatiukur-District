@@ -346,11 +346,29 @@ describe('Dago from Hasanudin through the Pasupati underpass', () => {
     for (const [lot, x] of [[mm, 6.19], [mm, 49.07], [hall, 27.5]] as const) {
       const u = x - lot.parcel.width / 2;
       const c = Math.cos(lot.parcel.rotY), s = Math.sin(lot.parcel.rotY);
-      drive(Array.from({ length: 52 }, (_, i) => ({
-        x: lot.front.x + u*c - (i*.25-3)*s,
-        z: lot.front.z - u*s - (i*.25-3)*c,
-      })));
+      drive(Array.from({ length: 52 }, (_, i) => {
+        const depth = i * .25 - 3;
+        // The new oblique aula leaves an angled forecourt behind its gate.
+        const across = u + (lot === hall ? Math.max(0, depth - 6.5) * .86 : 0);
+        return { x: lot.front.x + across*c - depth*s, z: lot.front.z - across*s - depth*c };
+      }));
     }
+  });
+
+  it('keeps the Unpad blocks on the oblique campus footprint', () => {
+    const campus = DAGO_UNPAD_LOTS.find(lot => lot.id === 'tapak-unpad')!;
+    expect(campus.buildings.map(building => building.id)).toEqual([
+      'aula-unpad', 'magister-unpad', 'doktor-manajemen-unpad', 'cisral-unpad',
+    ]);
+    const roadYaw = Math.atan2(-campus.segment.dirZ, campus.segment.dirX);
+    for (const building of campus.buildings) {
+      expect(building.rotY - roadYaw).toBeGreaterThan(.35);
+      expect(building.rotY - roadYaw).toBeLessThan(.57);
+      expect(queryBandungRoadSurface(building.cx, building.cz).onRoad).toBe(false);
+    }
+    const [aula, magister, doktor, cisral] = campus.buildings;
+    expect(Math.hypot(aula.cx - magister.cx, aula.cz - magister.cz)).toBeLessThan(28);
+    expect(Math.hypot(doktor.cx - cisral.cx, doktor.cz - cisral.cz)).toBeLessThan(32);
   });
 
   it('aligns the Delapan Padi forecourt and facade with the axis of Kyai Gede Utama', () => {

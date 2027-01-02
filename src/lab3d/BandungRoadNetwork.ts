@@ -2136,7 +2136,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         ...building, source: 'BLENDER',
         kind: building.id.startsWith('borromeus-') ? 'HOSPITAL' :
           ['likmi', 'eduplex', 'sman1-dago', 'mwa-itb', 'taman-itb', 'halaman-itb',
-            'mm-unpad', 'pelataran-unpad', 'aula-du'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
+            'mm-unpad', 'pelataran-unpad', 'aula-du', 'tapak-unpad'].includes(lot.id) ? 'CAMPUS' : 'RUKO',
       });
     }
   }
@@ -2157,22 +2157,6 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       colorHex: 0xebe4d8,
       roofHex: 0x9a4b34,
       kind: 'CAMPUS',
-      roofStyle: 'HIPPED',
-    },
-    // The DU office is now the Blender aula. The separate rear hall remains.
-    {
-      id: 'monju-sw-hall',
-      ...(() => {
-        const pt = pxToGame(353, 665);
-        return { cx: pt.x, cz: pt.z };
-      })(),
-      width: 32,
-      depth: 16,
-      height: 9.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xe5dfd5,
-      roofHex: 0x5c4742,
-      kind: 'OFFICE',
       roofStyle: 'HIPPED',
     },
   ];
